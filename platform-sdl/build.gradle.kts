@@ -20,7 +20,10 @@
  * SOFTWARE.
  */
 
+import java.io.File
 import java.util.Base64
+import org.gradle.api.tasks.Copy
+import org.gradle.api.tasks.Exec
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
@@ -53,9 +56,130 @@ val embedDeviceShaders by tasks.registering {
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }
+            for ((suffix, label) in listOf("vert" to "rectVertex", "frag" to "rectFragment")) {
+                val source = shaderDirectory.file("rect.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("rect.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("rect.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
             appendLine("}")
         })
     }
+}
+
+val hostOs = System.getProperty("os.name").lowercase()
+val hostArch = System.getProperty("os.arch").lowercase()
+val hostJvmKey = when {
+    hostOs.contains("mac") || hostOs.contains("darwin") -> "macos"
+    hostOs.contains("win") -> "windows"
+    else -> "linux"
+} + "-" + when {
+    hostArch.contains("aarch64") || hostArch.contains("arm64") -> "aarch64"
+    hostArch.contains("64") -> "x86_64"
+    hostArch.contains("arm") -> "arm"
+    else -> "x86"
+}
+val nativeProject = layout.projectDirectory.dir("native")
+val hostJniBuild = layout.buildDirectory.dir("native/host-$hostJvmKey")
+val hostJniOutput = hostJniBuild.map { it.dir("lib") }
+val generatedJniResources = layout.buildDirectory.dir("generated/jniResources")
+val cmakeExecutable = sequenceOf(
+    System.getenv("CMAKE"),
+    "/opt/homebrew/bin/cmake",
+    "/usr/local/bin/cmake",
+    System.getenv("ANDROID_HOME")?.let { "$it/cmake/bin/cmake" },
+    "cmake",
+).filterNotNull().firstOrNull { !it.contains('/') || File(it).isFile() } ?: "cmake"
+
+val configureHostJni by tasks.registering(Exec::class) {
+    inputs.files(nativeProject.file("CMakeLists.txt"), nativeProject.file("compencil_jni.cpp"))
+    outputs.dir(hostJniBuild)
+    environment("JAVA_HOME", System.getProperty("java.home"))
+    commandLine(
+        cmakeExecutable,
+        "-S", nativeProject.asFile.absolutePath,
+        "-B", hostJniBuild.get().asFile.absolutePath,
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${hostJniOutput.get().asFile.absolutePath}",
+        *(if (hostOs.contains("mac") || hostOs.contains("darwin")) arrayOf(
+            "-DCMAKE_OSX_ARCHITECTURES=" + if (hostArch.contains("aarch64") || hostArch.contains("arm64")) "arm64" else "x86_64",
+        ) else emptyArray()),
+    )
+}
+
+val buildHostJni by tasks.registering(Exec::class) {
+    dependsOn(configureHostJni)
+    inputs.files(nativeProject.file("compencil_jni.cpp"))
+    outputs.dir(hostJniOutput)
+    commandLine(cmakeExecutable, "--build", hostJniBuild.get().asFile.absolutePath, "--config", "Release")
+}
+
+val copyHostJni by tasks.registering(Copy::class) {
+    dependsOn(buildHostJni)
+    from(hostJniOutput)
+    into(generatedJniResources.map { it.dir("native/$hostJvmKey") })
+}
+
+tasks.matching { it.name == "jvmProcessResources" }.configureEach {
+    dependsOn(copyHostJni)
+}
+
+val androidSdkDir = sequenceOf(
+    System.getenv("ANDROID_HOME"),
+    System.getenv("ANDROID_SDK_ROOT"),
+    "${System.getProperty("user.home")}/Library/Android/sdk",
+).filterNotNull().map(::File).firstOrNull { it.isDirectory }
+val androidNdkDir = sequenceOf(
+    System.getenv("ANDROID_NDK_HOME"),
+    System.getenv("ANDROID_NDK_ROOT"),
+).filterNotNull().map(::File).firstOrNull { it.isDirectory }
+    ?: androidSdkDir?.resolve("ndk")?.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }
+val androidJniLibs = layout.projectDirectory.dir("src/androidMain/jniLibs")
+val androidAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+val androidJniBuilds = androidAbis.map { abi ->
+    val buildDir = layout.buildDirectory.dir("native/android-$abi")
+    val configure = tasks.register<Exec>("configureAndroidJni${abi.replace("-", "")}") {
+        inputs.files(nativeProject.file("CMakeLists.txt"), nativeProject.file("compencil_jni.cpp"))
+        outputs.dir(buildDir)
+        doFirst {
+            val ndk = requireNotNull(androidNdkDir) {
+                "Android NDK was not found. Set ANDROID_NDK_HOME or install an NDK under the Android SDK."
+            }
+            val hostTag = ndk.resolve("toolchains/llvm/prebuilt").listFiles()?.firstOrNull { it.isDirectory }
+                ?: error("The Android NDK has no LLVM prebuilt toolchain")
+            commandLine(
+                cmakeExecutable,
+                "-S", nativeProject.asFile.absolutePath,
+                "-B", buildDir.get().asFile.absolutePath,
+                "-DCMAKE_TOOLCHAIN_FILE=${ndk.resolve("build/cmake/android.toolchain.cmake").absolutePath}",
+                "-DANDROID_ABI=$abi",
+                "-DANDROID_PLATFORM=android-24",
+                "-DANDROID_STL=c++_static",
+                "-DCMAKE_BUILD_TYPE=Release",
+                "-DJAVA_HOME=${hostTag.resolve("sysroot/usr").absolutePath}",
+                "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${androidJniLibs.dir(abi).asFile.absolutePath}",
+            )
+        }
+    }
+    tasks.register<Exec>("buildAndroidJni${abi.replace("-", "")}") {
+        dependsOn(configure)
+        inputs.files(nativeProject.file("compencil_jni.cpp"))
+        outputs.dir(androidJniLibs.dir(abi))
+        doFirst {
+            commandLine(cmakeExecutable, "--build", buildDir.get().asFile.absolutePath, "--config", "Release")
+        }
+    }
+}
+val buildAndroidJni by tasks.registering {
+    description = "Builds libcompencil_jni.so for every Android ABI."
+    dependsOn(androidJniBuilds)
+}
+tasks.matching {
+    it.name == "mergeAndroidMainJniLibFolders" || it.name == "copyAndroidMainJniLibsProjectOnly"
+}.configureEach {
+    dependsOn(buildAndroidJni)
 }
 
 kotlin {
@@ -120,12 +244,11 @@ kotlin {
 
     sourceSets {
         commonMain.get().kotlin.srcDir(embedDeviceShaders)
+        jvmMain.get().resources.srcDir(generatedJniResources)
         listOf(jvmMain, androidMain, wasmJsMain).forEach { it.get().kotlin.srcDir("src/sdlEventImeMain/kotlin") }
         jvmMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
         jvmTest.get().kotlin.srcDir("src/deviceTest/kotlin")
         androidMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
-        jvmMain.dependencies { implementation("net.java.dev.jna:jna:5.18.1") }
-        androidMain.dependencies { implementation("net.java.dev.jna:jna:5.18.1@aar") }
         getByName("androidDeviceTest").dependencies {
             implementation(project(":foundation"))
             implementation("androidx.test:runner:1.7.0")
@@ -146,6 +269,7 @@ kotlin {
 }
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    dependsOn(copyHostJni)
     environment("SDL_VIDEODRIVER", "dummy")
 }
 

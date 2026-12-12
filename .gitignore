@@ -9,3 +9,6 @@ local.properties
 node_modules/
 kotlin-js-store/yarn.lock
 captures/
+
+# Generated JNI binaries built from platform-sdl/native
+platform-sdl/src/androidMain/jniLibs/

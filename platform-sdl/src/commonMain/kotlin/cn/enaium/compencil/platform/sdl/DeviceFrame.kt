@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.*
 import cn.enaium.compencil.graphics.*
 import cn.enaium.compencil.graphics.text.TextDecoration
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 // These tags and record offsets are consumed by draw.frag on every device backend.
@@ -36,7 +37,14 @@ private const val PATH = 3
 private const val IMAGE = 4
 private const val TEXT_MASK = 5
 
-internal data class DeviceDraw(val record: Int, val bounds: Rect, val image: ImageBitmap?, val linear: Boolean)
+internal data class FastRect(val bounds: Rect, val color: Int, val opaque: Boolean)
+internal data class DeviceDraw(
+    val record: Int,
+    val bounds: Rect,
+    val image: ImageBitmap?,
+    val linear: Boolean,
+    val fast: FastRect? = null,
+)
 
 // Each instance uses two vec4s in draw.vert, within the minimum ES 3 vertex uniform limit.
 internal const val MAX_BATCH_DRAWS = 32
@@ -135,6 +143,61 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
             scalar(offset + 2, bounds.right)
             scalar(offset + 3, bounds.bottom)
             scalar(offset + 6, draw.record.toFloat())
+        }
+    }
+
+    /** Writes two vec4 attributes per fast rectangle into an instance vertex buffer. */
+    inline fun writeFastVertices(first: Int, count: Int, write: (Int, Float) -> Unit) {
+        for (i in 0 until count) {
+            val fast = draws[first + i].fast ?: continue
+            val bounds = fast.bounds
+            val offset = i * 8
+            write(offset, bounds.left)
+            write(offset + 1, bounds.top)
+            write(offset + 2, bounds.right)
+            write(offset + 3, bounds.bottom)
+            write(offset + 4, ((fast.color ushr 16) and 0xFF) / 255f)
+            write(offset + 5, ((fast.color ushr 8) and 0xFF) / 255f)
+            write(offset + 6, (fast.color and 0xFF) / 255f)
+            write(offset + 7, ((fast.color ushr 24) and 0xFF) / 255f)
+        }
+    }
+
+    /**
+     * Preserves painter order while allowing consecutive solid rectangles to use the fast
+     * rectangle pipeline and other draws to use the general parameter-table pipeline.
+     */
+    inline fun forEachOrderedBatch(
+        fast: (first: Int, count: Int, opaque: Boolean) -> Unit,
+        generic: (first: Int, count: Int, image: ImageBitmap?, linear: Boolean) -> Unit,
+    ) {
+        var index = 0
+        while (index < draws.size) {
+            val draw = draws[index]
+            val fastDraw = draw.fast
+            if (fastDraw != null) {
+                var end = index + 1
+                while (end < draws.size && draws[end].fast?.opaque == fastDraw.opaque) end++
+                fast(index, end - index, fastDraw.opaque)
+                index = end
+            } else {
+                var end = index
+                val limit = minOf(index + MAX_BATCH_DRAWS, draws.size)
+                var image: ImageBitmap? = null
+                var linear = false
+                while (end < limit) {
+                    val candidate = draws[end]
+                    if (candidate.fast != null) break
+                    if (candidate.image != null) {
+                        if (image != null && (image !== candidate.image || linear != candidate.linear)) break
+                        image = candidate.image
+                        linear = candidate.linear
+                    }
+                    end++
+                }
+                generic(index, end - index, image, linear)
+                index = end
+            }
         }
     }
 
@@ -246,7 +309,13 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
         if (device.isEmpty || visible.isEmpty) return
         val inverse = transform.inverted() ?: return
         val paint = brushes.getOrPut(brush) { writeBrush(brush) }
-        draws.add(DeviceDraw(table.size, device, image, linear))
+        val fast = if (kind == RECT && clip == 0 && transform == Matrix.Identity && brush is Brush.Solid) {
+            val bounds = rect.intersect(visible)
+            val a = (brush.color.alpha * opacity * alpha).roundToInt().coerceIn(0, 255)
+            if (bounds.isEmpty || a == 0) null else FastRect(bounds,
+                (a shl 24) or (brush.color.red shl 16) or (brush.color.green shl 8) or brush.color.blue, a == 255)
+        } else null
+        draws.add(DeviceDraw(table.size, device, image, linear, fast))
         table.word(kind)
         table.word(clip)
         table.word(paint)

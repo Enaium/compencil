@@ -24,7 +24,7 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.sdl.SDLWindow
 
-internal actual fun frameDelayFor(window: SDLWindow): SdlFrameDelay {
-    val precise = liveSdlWindowFunction(window, "SDL_DelayPrecise") ?: return SdlFrameDelay(::delayWholeMillis)
-    return SdlFrameDelay { nanos -> precise.invokeVoid(arrayOf(nanos)) }
-}
+internal actual fun frameDelayFor(window: SDLWindow): SdlFrameDelay =
+    SdlFrameDelay { nanos ->
+        if (!SdlJni.delayPrecise(nanos)) delayWholeMillis(nanos)
+    }

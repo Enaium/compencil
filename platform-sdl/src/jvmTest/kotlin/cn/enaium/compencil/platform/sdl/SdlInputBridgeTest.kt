@@ -28,9 +28,6 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.*
 import cn.enaium.sdl.*
-import com.sun.jna.Memory
-import com.sun.jna.Pointer
-import com.sun.jna.Platform
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -59,16 +56,15 @@ class SdlInputBridgeTest {
                 LaunchedEffect(Unit) {
                     try {
                         withFrameNanos { }
-                        val event = Pointer(raw.ptr)
-                        event.clear(128)
-                        event.setInt(0, SDLEventType.MOUSE_MOTION)
-                        event.setFloat(28, 8f)
-                        event.setFloat(32, 8f)
+                        SdlJni.eventClear(raw.ptr, 128)
+                        SdlJni.eventSetInt(raw.ptr, 0, SDLEventType.MOUSE_MOTION)
+                        SdlJni.eventSetFloat(raw.ptr, 28, 8f)
+                        SdlJni.eventSetFloat(raw.ptr, 32, 8f)
                         if (!SDL.pushEvent(raw)) return@LaunchedEffect
-                        event.clear(128)
-                        event.setInt(0, SDLEventType.MOUSE_WHEEL)
-                        event.setFloat(24, 0.5f)
-                        event.setFloat(28, -1.25f)
+                        SdlJni.eventClear(raw.ptr, 128)
+                        SdlJni.eventSetInt(raw.ptr, 0, SDLEventType.MOUSE_WHEEL)
+                        SdlJni.eventSetFloat(raw.ptr, 24, 0.5f)
+                        SdlJni.eventSetFloat(raw.ptr, 28, -1.25f)
                         pushed = SDL.pushEvent(raw)
                         withFrameNanos { }
                     } finally { app.requestExit() }
@@ -89,11 +85,11 @@ class SdlInputBridgeTest {
                 window.show()
                 assertNotNull(SDL.pollEventRaw()).use { raw ->
                     while (SDL.pollEvent() != null) { /* Finish the window creation poll cycle. */ }
-                    val p = Pointer(raw.ptr)
+                    val p = raw.ptr
                     fun compare(type: Int, fill: () -> Unit = {}) {
-                        p.clear(128)
-                        p.setInt(0, type)
-                        p.setInt(16, window.id)
+                        SdlJni.eventClear(p, 128)
+                        SdlJni.eventSetInt(p, 0, type)
+                        SdlJni.eventSetInt(p, 16, window.id)
                         fill()
                         fun readWith(poll: () -> SDLEvent?): SDLEvent {
                             assertTrue(SDL.pushEvent(raw), SDL.error())
@@ -116,22 +112,23 @@ class SdlInputBridgeTest {
                         }
                         assertEquals(expected, decoded)
                     }
-                    compare(SDLWindowEventType.CLOSE_REQUESTED) { p.setInt(20, 14); p.setInt(24, -9) }
+                    compare(SDLWindowEventType.CLOSE_REQUESTED) { SdlJni.eventSetInt(p, 20, 14); SdlJni.eventSetInt(p, 24, -9) }
                     for (type in listOf(SDLEventType.KEY_DOWN, SDLEventType.KEY_UP)) compare(type) {
-                        p.setInt(24, 17)
-                        p.setInt(28, SDLKeycode.A)
-                        p.setShort(32, 0x1003)
-                        p.setByte(36, if (type == SDLEventType.KEY_DOWN) 1 else 0)
-                        p.setByte(37, 1)
+                        SdlJni.eventSetInt(p, 24, 17)
+                        SdlJni.eventSetInt(p, 28, SDLKeycode.A)
+                        SdlJni.eventSetInt(p, 32, 0x1003)
+                        SdlJni.eventSetByte(p, 36, if (type == SDLEventType.KEY_DOWN) 1 else 0)
+                        SdlJni.eventSetByte(p, 37, 1)
                     }
                     compare(SDLEventType.MOUSE_MOTION) {
-                        p.setFloat(28, 3.5f); p.setFloat(32, 8f); p.setFloat(36, -1.5f); p.setFloat(40, 7f)
+                        SdlJni.eventSetFloat(p, 28, 3.5f); SdlJni.eventSetFloat(p, 32, 8f)
+                        SdlJni.eventSetFloat(p, 36, -1.5f); SdlJni.eventSetFloat(p, 40, 7f)
                     }
                     for (type in listOf(SDLEventType.MOUSE_BUTTON_DOWN, SDLEventType.MOUSE_BUTTON_UP)) compare(type) {
-                        p.setByte(24, 3); p.setByte(25, if (type == SDLEventType.MOUSE_BUTTON_DOWN) 1 else 0)
-                        p.setByte(26, 2); p.setFloat(28, 4f); p.setFloat(32, 11f)
+                        SdlJni.eventSetByte(p, 24, 3); SdlJni.eventSetByte(p, 25, if (type == SDLEventType.MOUSE_BUTTON_DOWN) 1 else 0)
+                        SdlJni.eventSetByte(p, 26, 2); SdlJni.eventSetFloat(p, 28, 4f); SdlJni.eventSetFloat(p, 32, 11f)
                     }
-                    compare(SDLEventType.MOUSE_WHEEL) { p.setFloat(24, -5f); p.setFloat(28, 2f); p.setInt(32, 1) }
+                    compare(SDLEventType.MOUSE_WHEEL) { SdlJni.eventSetFloat(p, 24, -5f); SdlJni.eventSetFloat(p, 28, 2f); SdlJni.eventSetInt(p, 32, 1) }
                     compare(SDLEventType.RENDER_DEVICE_RESET)
                     compare(SDLEventType.QUIT)
                 }
@@ -156,60 +153,58 @@ class SdlInputBridgeTest {
                     SdlInputBridge(window, ui).use { bridge ->
                         ui.render(192, 64)
                         bridge.sync()
-                        val getArea = liveSdlWindowFunction(window, "SDL_GetTextInputArea")
-                        if (Platform.isMac()) assertNotNull(getArea, "Bundled macOS JNI image exports the SDL IME functions")
-                        getArea?.let { get ->
-                            Memory(16).use { rect -> Memory(4).use { cursor ->
-                                val success = get.invoke(Byte::class.javaPrimitiveType, arrayOf(Pointer(window.ptr), rect, cursor))
-                                assertEquals(1.toByte(), success)
-                                val caret = assertNotNull(ui.textInputCaretBounds)
-                                assertEquals(kotlin.math.round(caret.left * 0.5).toInt(), cursor.getInt(0))
-                                assertEquals(kotlin.math.ceil(caret.bottom * 0.5).toInt(), rect.getInt(12))
-                            } }
+                        val rect = IntArray(4)
+                        val cursor = IntArray(1)
+                        val hasArea = SdlJni.getTextInputArea(window.ptr, rect, cursor)
+                        if (System.getProperty("os.name").startsWith("Mac")) {
+                            assertTrue(hasArea, "The host JNI image exposes the SDL IME functions")
+                        }
+                        if (hasArea) {
+                            val caret = assertNotNull(ui.textInputCaretBounds)
+                            assertEquals(kotlin.math.round(caret.left * 0.5).toInt(), cursor[0])
+                            assertEquals(kotlin.math.ceil(caret.bottom * 0.5).toInt(), rect[3])
                         }
                         val bytes = "😀字".encodeToByteArray()
                         window.show()
                         requireNotNull(SDL.pollEventRaw()).use { event ->
                             // Finish the current poll cycle before pushing into the next one.
                             while (SDL.pollEvent() != null) { /* Drain window creation events. */ }
-                            Memory(bytes.size + 1L).use { text ->
-                                text.clear()
-                                text.write(0, bytes, 0, bytes.size)
-                                SdlEditingStruct(Pointer(event.ptr)).apply {
-                                    type = SDLEventType.TEXT_EDITING
-                                    windowId = window.id
-                                    this.text = text
-                                    start = 1
-                                    length = 1
-                                    write()
-                                }
-                                fun pushAndDispatch() {
-                                    assertTrue(SDL.pushEvent(event), SDL.error())
-                                    while (bridge.pollEvent() != null) { /* Drain the current poll cycle. */ }
-                                }
-                                val p = Pointer(event.ptr)
-                                // Flush a different window's watched sample before our real preedit.
-                                p.setInt(16, window.id + 1)
+                            val p = event.ptr
+                            var textPointer = SdlJni.eventSetTextUtf8(p, bytes)
+                            SdlJni.eventSetInt(p, 0, SDLEventType.TEXT_EDITING)
+                            SdlJni.eventSetInt(p, 16, window.id)
+                            SdlJni.eventSetTextStart(p, 1)
+                            SdlJni.eventSetTextLength(p, 1)
+                            fun pushAndDispatch() {
                                 assertTrue(SDL.pushEvent(event), SDL.error())
-                                SDL.flushEvents(SDLEventType.TEXT_EDITING, SDLEventType.TEXT_EDITING)
-                                p.setInt(16, window.id)
-                                pushAndDispatch()
-                                assertEquals(TextInputState("a😀字b", TextRange(3, 4), TextRange(1, 4)), ui.textInputState)
-                                assertTrue(commits.isEmpty())
-                                // SDL_TextInputEvent shares the editing event's header and text pointer.
-                                Pointer(event.ptr).setInt(0, SDLEventType.TEXT_INPUT)
-                                p.setInt(16, window.id + 1)
-                                text.setString(0, "stale", "UTF-8")
-                                assertTrue(SDL.pushEvent(event), SDL.error())
-                                SDL.flushEvents(SDLEventType.TEXT_INPUT, SDLEventType.TEXT_INPUT)
-                                pushAndDispatch()
-                                assertTrue(commits.isEmpty())
-                                p.setInt(16, window.id)
-                                text.setString(0, "𠮷", "UTF-8")
-                                pushAndDispatch()
-                                p.setInt(0, SDLWindowEventType.FOCUS_LOST)
-                                pushAndDispatch()
+                                while (bridge.pollEvent() != null) { /* Drain the current poll cycle. */ }
                             }
+                            fun setText(value: String) {
+                                SdlJni.freeNative(textPointer)
+                                textPointer = SdlJni.eventSetTextUtf8(p, value.encodeToByteArray())
+                            }
+                            // Flush a different window's watched sample before our real preedit.
+                            SdlJni.eventSetInt(p, 16, window.id + 1)
+                            assertTrue(SDL.pushEvent(event), SDL.error())
+                            SDL.flushEvents(SDLEventType.TEXT_EDITING, SDLEventType.TEXT_EDITING)
+                            SdlJni.eventSetInt(p, 16, window.id)
+                            pushAndDispatch()
+                            assertEquals(TextInputState("a😀字b", TextRange(3, 4), TextRange(1, 4)), ui.textInputState)
+                            assertTrue(commits.isEmpty())
+                            // SDL_TextInputEvent shares the editing event's header and text pointer.
+                            SdlJni.eventSetInt(p, 0, SDLEventType.TEXT_INPUT)
+                            SdlJni.eventSetInt(p, 16, window.id + 1)
+                            setText("stale")
+                            assertTrue(SDL.pushEvent(event), SDL.error())
+                            SDL.flushEvents(SDLEventType.TEXT_INPUT, SDLEventType.TEXT_INPUT)
+                            pushAndDispatch()
+                            assertTrue(commits.isEmpty())
+                            SdlJni.eventSetInt(p, 16, window.id)
+                            setText("𠮷")
+                            pushAndDispatch()
+                            SdlJni.freeNative(textPointer)
+                            SdlJni.eventSetInt(p, 0, SDLWindowEventType.FOCUS_LOST)
+                            pushAndDispatch()
                         }
                         assertEquals(listOf("a𠮷b"), commits)
                         bridge.sync()

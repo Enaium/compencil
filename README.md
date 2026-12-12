@@ -86,7 +86,7 @@ version `0.1.0`:
 | `material3` | Material 3 tokens, themes, and components |
 | `fluent2` | Fluent 2 tokens, themes, and components |
 | `platform` | Platform contracts and window configuration |
-| `platform-sdl` | SDL3 window, input, accessibility, and Vulkan, OpenGL, GLES, Metal, and software presentation |
+| `platform-sdl` | SDL3 window, input, accessibility, JNI host bridge, and Vulkan, OpenGL, GLES, Metal, and software presentation |
 | `platform-web` | Browser input, accessibility, text, WebGPU, WebGL2, and software presentation for JS and Wasm |
 | `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
 | `testing` | Shared test utilities |
@@ -186,7 +186,13 @@ Run a browser gallery by choosing its sample and Kotlin target.
 ./gradlew :samples:material:compileKotlinJs :samples:fluent:compileKotlinJs
 ./gradlew :samples:material:compileKotlinWasmJs :samples:fluent:compileKotlinWasmJs
 ./gradlew :ui:compileKotlinMacosArm64               # Native compile check
+./gradlew :platform-sdl:buildHostJni                # JVM host JNI library (CMake + JDK)
+./gradlew :platform-sdl:buildAndroidJni             # Android JNI libraries (NDK + CMake)
 ```
+
+The JVM gallery and tests package the host `compencil_jni` library from
+`platform-sdl/native`; Android packages all four ABIs as `jniLibs`. The native
+targets continue to use Kotlin/Native cinterop and do not depend on JNI or JNA.
 
 The Material screenshot tests write images to `samples/material/build/screenshots/`.
 
@@ -220,6 +226,62 @@ requires separate instrumentation. [Raw intervals and environment](benchmarks/ap
 The earlier fixed-delay SDL loop recorded a median of 18.103 ms across 101
 intervals. The two runs used different warmup and sample counts.
 [Fixed-delay baseline](benchmarks/apple-m5-window-fixed-delay.json)
+
+`python3 benchmarks/bouncing_squares.py` runs 5000 deterministically moving,
+edge-bouncing rectangles in both frameworks. With the display locked, the
+runner falls back to render-only frames: update, display-list or scene
+construction and GPU submission, followed by one readback that waits for all
+measured submissions; presentation and vsync are excluded. On Apple M5, 600
+post-warmup frames had a median of 0.978 ms for Compencil (P95 1.063 ms) and
+0.189 ms for GPUI (P95 0.198 ms). Both are well inside the 16.7 ms budget at
+60 Hz, but this is not a presentation-cadence measurement. The runner switches
+to real window callback intervals when the display is awake.
+[Raw samples and environment](benchmarks/apple-m5-bouncing.json)
+
+With the display awake, a 1200-frame real-window run at 60 Hz produced callback
+interval medians of 16.666 ms for both frameworks. P95 was 16.759 ms for
+Compencil and 16.754 ms for GPUI, P99 was 17.072 ms and 16.983 ms, and the
+maximum was 24.551 ms and 19.792 ms. Median Canvas paint was 0.117 ms versus
+0.621 ms. Both applications remain locked to the 60 Hz refresh cadence; the rare
+24.5 ms and 19.8 ms intervals are single missed refreshes, each followed by a
+catch-up interval rather than a sustained frame-rate drop.
+[Real-window samples and environment](benchmarks/apple-m5-bouncing-window.json)
+
+The same runner accepts `--count`: with 10,000 rectangles and 1200 real-window
+frames, callback interval medians were 16.666 ms for both frameworks. P95 was
+16.825 ms for Compencil and 16.809 ms for GPUI, P99 was 17.487 ms and 17.302 ms,
+and the maximum was 22.806 ms and 25.957 ms. Median Canvas paint was 0.219 ms
+versus 1.609 ms. Both remained at 60 Hz.
+[10k real-window samples and environment](benchmarks/apple-m5-bouncing-10k-window.json)
+
+### Window and GPU scheduling
+
+`SdlApplication` raises a newly shown window, pauses frame production when the
+window is hidden, minimized or fully occluded, and caps a visible but unfocused
+window at 30 Hz. The cap is configurable through
+`SdlApplication(..., unfocusedRefreshRate = ...)`.
+
+On an Apple M5 with 10,000 rectangles:
+
+| State | Compencil | GPUI |
+| --- | --- | --- |
+| Focused | 60 Hz, system GPU utilization ~34-36% | 60 Hz, ~32% |
+| Visible, unfocused | 30 Hz (33.33 ms median) | 30 Hz (33.32 ms) |
+| Minimized | frame production paused | frame callbacks paused |
+
+Opaque solid rectangles are batched into an instance vertex buffer and use a
+non-blending pipeline; their fragment cost dropped enough to take focused
+system GPU utilization from about 48% to about 34-36%. Rounded, clipped, translucent
+and image-backed content still uses the general parameter-table pipeline, so it
+keeps edge filtering and blending. The GPU percentages were sampled through
+`ioreg` `Device Utilization %`; they are system-wide (baseline was about 20-22%)
+rather than per-process counters. Metal System Trace confirmed the reduction in
+the target process's GPU interval time. Before the focus cap, Compencil stayed
+at 60 Hz when unfocused while GPUI already dropped to 30 Hz. While minimized,
+Compencil previously kept submitting frames and now stops after the next poll.
+During the focused 10k run, system GPU memory in use ranged from roughly
+0.3-0.7 GB for Compencil and 0.8-1.3 GB for GPUI, but those values include other
+processes.
 
 ## Roadmap
 

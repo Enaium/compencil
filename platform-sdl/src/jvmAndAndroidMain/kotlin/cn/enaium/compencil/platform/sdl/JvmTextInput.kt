@@ -24,11 +24,8 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLWindow
-import com.sun.jna.Pointer
 
-internal actual fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): Boolean {
-    val start = liveSdlWindowFunction(window, "SDL_StartTextInputWithProperties") ?: return SDL.startTextInput(window.id)
-    return withTextInputProperties(singleLine) { properties ->
-        start.invoke(Byte::class.javaPrimitiveType, arrayOf(Pointer(window.ptr), properties.toInt())) != 0.toByte()
-    }
-}
+internal actual fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): Boolean =
+    withTextInputProperties(singleLine) { properties ->
+        SdlJni.startTextInputWithProperties(window.ptr, properties.toInt())
+    } || SDL.startTextInput(window.id)

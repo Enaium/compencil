@@ -42,6 +42,14 @@ class SdlFrameScheduleTest {
     }
 
     @Test
+    fun unfocusedRateIsCappedByTheDisplayRefresh() {
+        assertEquals(60f, frameRateFor(true, 60f, 30f))
+        assertEquals(30f, frameRateFor(false, 60f, 30f))
+        assertEquals(24f, frameRateFor(false, 24f, 30f))
+        assertEquals(30f, frameRateFor(false, 0f, 30f))
+    }
+
+    @Test
     fun windowMovesAndModeChangesRefreshTheClock() {
         val moved = SDLEvent.Window(0u, 4, SDLWindowEventType.DISPLAY_CHANGED, 0, 0)
         assertTrue(moved.changesFrameRate(4))

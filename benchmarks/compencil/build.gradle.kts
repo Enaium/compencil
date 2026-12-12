@@ -50,3 +50,17 @@ tasks.register<Sync>("installWindowFrames") {
     from(windowFrames.output) { into("classes") }
     from(configurations.named(windowFrames.runtimeClasspathConfigurationName)) { into("lib") }
 }
+
+tasks.register<JavaExec>("bouncingSquares") {
+    group = "application"
+    description = "Runs 5000 moving, edge-bouncing rectangles in a real window."
+    dependsOn(windowFrames.classesTaskName)
+    classpath = windowFrames.runtimeClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.BouncingSquaresKt")
+    args(
+        providers.gradleProperty("warmup").getOrElse("120"),
+        providers.gradleProperty("samples").getOrElse("600"),
+    )
+    jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseSerialGC")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}

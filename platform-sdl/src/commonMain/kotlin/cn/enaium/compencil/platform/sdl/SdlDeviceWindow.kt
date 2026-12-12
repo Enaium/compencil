@@ -99,6 +99,12 @@ internal class SdlDeviceWindow private constructor(
         throw loss
     }
 
+    /** Draws without acquiring or presenting a display swapchain. */
+    fun drawOffscreen(list: DisplayList, width: Int, height: Int) {
+        renderer.resize(width, height)
+        renderer.render(list)
+    }
+
     fun drawFrame(list: DisplayList, width: Int, height: Int) {
         while (true) {
             try {
@@ -152,7 +158,10 @@ internal class SdlDeviceWindow private constructor(
                 val surface = SdlDeviceWindow(window, backend, resources)
                 resources.releaseWith(surface::detach)
                 surface.attach(backend)
-                if (!hidden) window.show()
+                if (!hidden) {
+                    window.show()
+                    window.raise()
+                }
                 return surface
             } catch (error: Throwable) {
                 resources.close()

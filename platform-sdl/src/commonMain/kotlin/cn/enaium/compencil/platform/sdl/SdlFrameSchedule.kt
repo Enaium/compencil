@@ -73,6 +73,11 @@ internal fun interface SdlFrameDelay {
     fun waitNanos(nanos: Long)
 }
 
+/** Caps a visible but unfocused window without exceeding the display refresh rate. */
+internal fun frameRateFor(focused: Boolean, refreshRate: Float, unfocusedRefreshRate: Float): Float =
+    if (focused) refreshRate
+    else minOf(unfocusedRefreshRate, refreshRate.takeIf { it > 0f } ?: unfocusedRefreshRate)
+
 internal expect fun frameDelayFor(window: SDLWindow): SdlFrameDelay
 
 internal fun delayWholeMillis(nanos: Long) = SDL.delay(((nanos + 999_999) / 1_000_000).toInt())

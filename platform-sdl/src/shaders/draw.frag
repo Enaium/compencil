@@ -85,7 +85,25 @@ bool covers(vec2 samplePoint, int kind, int shape) {
 }
 
 void main() {
-    int kind = int(word(record)), shape = record+10;
+    int kind = int(word(record));
+    // Axis-aligned or transformed solid rectangles are the dominant UI primitive.
+    // Skip four-sample supersampling and the generic clip/brush walk for them.
+    if (kind == 0 && int(word(record+1)) == 0) {
+        int brush = int(word(record+2));
+        if (int(word(brush)) == 0) {
+            vec4 rect = rectAt(record+10);
+            vec2 p = localPoint(record+4,pixel);
+            if (all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw))) {
+                vec4 color = colorAt(brush+1);
+                vec2 near = clamp(min(p-rect.xy,rect.zw-p)+0.5,0.0,1.0);
+                color.a *= scalar(record+3) * near.x * near.y;
+                result = color;
+                return;
+            }
+            discard;
+        }
+    }
+    int shape = record+10;
     // Sample in physical pixels so transformed edges retain their coverage.
     float coverage = 0.0;
     for (int i=0; i<4; ++i) {

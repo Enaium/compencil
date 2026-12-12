@@ -39,6 +39,7 @@ import cn.enaium.sdl.SDLKeycode
 import cn.enaium.sdl.SDLMouseButton
 import cn.enaium.sdl.SDLWindow
 import cn.enaium.sdl.SDLWindowEventType
+import cn.enaium.sdl.SDLWindowFlags
 import kotlin.time.TimeSource
 
 enum class SdlRendererPreference {
@@ -53,7 +54,10 @@ enum class SdlRendererPreference {
 /** Hosts a display list on an SDL window. Auto tries Vulkan first, followed by GL, GLES, Metal and CPU. */
 class SdlApplication(
     private val preference: SdlRendererPreference = SdlRendererPreference.Auto,
+    /** Frame rate cap used while the window is visible but does not receive input focus. */
+    private val unfocusedRefreshRate: Float = 30f,
 ) : ApplicationHost {
+    init { require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" } }
 
     private var lastFrame: SdlDeviceRenderer? = null
     private var exitRequested = false
@@ -99,7 +103,12 @@ class SdlApplication(
             val clock = TimeSource.Monotonic.markNow()
             val frameDelay = frameDelayFor(window)
             val windowId = window.id
-            var schedule = SdlFrameSchedule(window.currentRefreshRate(), clock.elapsedNow().inWholeNanoseconds)
+            val focusedMask = SDLWindowFlags.INPUT_FOCUS
+            fun frameRate(focused: Boolean): Float =
+                frameRateFor(focused, window.currentRefreshRate(), unfocusedRefreshRate)
+            var focused = window.flags and focusedMask != 0uL
+            var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
+            var paused = false
             while (!exitRequested) {
                 var refreshChanged = false
                 var rendererReset = false
@@ -157,11 +166,35 @@ class SdlApplication(
                     }
                     inputBridge.sync(primaryPress)
                 }
-                if (refreshChanged) schedule = SdlFrameSchedule(window.currentRefreshRate(), clock.elapsedNow().inWholeNanoseconds)
+                if (refreshChanged) schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                 if (rendererReset && !exitRequested) {
                     lastFrame = null
                     surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
                     activeRendererName = surface.renderer.name
+                }
+
+                // Hidden, minimized and fully occluded windows cannot expose a new frame.
+                // Keep polling events, but do not advance animations or submit GPU work.
+                val pauseMask = SDLWindowFlags.MINIMIZED or SDLWindowFlags.HIDDEN or SDLWindowFlags.OCCLUDED
+                if (window.flags and pauseMask != 0uL) {
+                    lastFrame = null
+                    if (!paused) {
+                        paused = true
+                        schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
+                    }
+                    SDL.delay(16)
+                    continue
+                }
+                if (paused) {
+                    paused = false
+                    focused = window.flags and focusedMask != 0uL
+                    schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
+                } else {
+                    val nowFocused = window.flags and focusedMask != 0uL
+                    if (nowFocused != focused) {
+                        focused = nowFocused
+                        schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
+                    }
                 }
 
                 val output = window.sizeInPixels

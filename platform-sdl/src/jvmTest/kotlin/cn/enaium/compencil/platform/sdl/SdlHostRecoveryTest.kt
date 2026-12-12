@@ -42,7 +42,6 @@ import cn.enaium.sdl.SDLEventRaw
 import cn.enaium.sdl.SDLEventType
 import cn.enaium.sdl.SDLKeycode
 import cn.enaium.sdl.SDLWindowFlags
-import com.sun.jna.Pointer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -114,15 +113,14 @@ class SdlHostRecoveryTest {
                     try {
                         if (++starts != 1) return@LaunchedEffect
                         withFrameNanos { }
-                        val pointer = Pointer(event.ptr)
-                        pointer.clear(128) // sizeof(SDL_Event) in SDL3.
-                        pointer.setInt(0, SDLEventType.KEY_DOWN)
-                        pointer.setInt(28, SDLKeycode.TAB) // SDL_KeyboardEvent.key
-                        pointer.setByte(36, 1) // SDL_KeyboardEvent.down
+                        SdlJni.eventClear(event.ptr, 128) // sizeof(SDL_Event) in SDL3.
+                        SdlJni.eventSetInt(event.ptr, 0, SDLEventType.KEY_DOWN)
+                        SdlJni.eventSetInt(event.ptr, 28, SDLKeycode.TAB) // SDL_KeyboardEvent.key
+                        SdlJni.eventSetByte(event.ptr, 36, 1) // SDL_KeyboardEvent.down
                         check(SDL.pushEvent(event))
                         withFrameNanos { }
                         focusedBefore = interaction.focused && app.readPixels() != null
-                        pointer.setInt(0, 0x2001) // SDL_EVENT_RENDER_DEVICE_RESET
+                        SdlJni.eventSetInt(event.ptr, 0, 0x2001) // SDL_EVENT_RENDER_DEVICE_RESET
                         check(SDL.pushEvent(event))
                         withFrameNanos { }
                         invalidated = app.readPixels() == null
