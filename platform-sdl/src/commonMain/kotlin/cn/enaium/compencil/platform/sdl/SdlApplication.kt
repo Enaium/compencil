@@ -32,6 +32,7 @@ import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.WindowInsets
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
 import cn.enaium.sdl.SDLInitFlags
@@ -40,6 +41,7 @@ import cn.enaium.sdl.SDLMouseButton
 import cn.enaium.sdl.SDLWindow
 import cn.enaium.sdl.SDLWindowEventType
 import cn.enaium.sdl.SDLWindowFlags
+import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
 
 enum class SdlRendererPreference {
@@ -71,6 +73,17 @@ class SdlApplication(
     var activeRendererName: String = ""
         private set
 
+    /** Invoked on the SDL thread once the concrete renderer has been created or recovered. */
+    var onRendererReady: ((String) -> Unit)? = null
+
+    @Volatile
+    private var windowInsets = WindowInsets()
+
+    /** Publishes surface-local insets without changing the SDL window or its swapchain. */
+    fun updateWindowInsets(insets: WindowInsets) {
+        windowInsets = insets
+    }
+
     override fun run(config: WindowConfig, content: @Composable () -> Unit) {
         exitRequested = false
         SDL.setMainReady()
@@ -78,6 +91,7 @@ class SdlApplication(
         try {
             SdlDeviceWindow.open(config, preference).use { surface ->
                 activeRendererName = surface.renderer.name
+                onRendererReady?.invoke(activeRendererName)
                 runLoop(surface, content)
             }
         } finally {
@@ -95,6 +109,7 @@ class SdlApplication(
         DeviceResources().use { resources ->
             val ui = UiComposition()
             resources.releaseWith(ui::close)
+            ui.windowInsets = windowInsets
             ui.setContent(content)
             var lastMouseX = 0f
             var lastMouseY = 0f
@@ -171,6 +186,7 @@ class SdlApplication(
                     lastFrame = null
                     surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
                     activeRendererName = surface.renderer.name
+                    onRendererReady?.invoke(activeRendererName)
                 }
 
                 // Hidden, minimized and fully occluded windows cannot expose a new frame.
@@ -204,6 +220,7 @@ class SdlApplication(
                 }
                 if (surface.renderer.width != output.x || surface.renderer.height != output.y) lastFrame = null
                 updateDensity(ui, window, output.x)
+                ui.windowInsets = windowInsets
                 ui.sendFrame(clock.elapsedNow().inWholeNanoseconds)
                 val displayList = ui.render(output.x, output.y)
                 accessibility?.sync(ui.semanticsTree(), output.x, output.y)

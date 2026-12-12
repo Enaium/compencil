@@ -60,6 +60,8 @@ class UiComposition(
 
     private val textEngineState = mutableStateOf<TextEngine>(BitmapTextEngine)
 
+    private val windowInsetsState = mutableStateOf(WindowInsets())
+
     var density: Density
         get() = densityState.value
         set(value) {
@@ -76,6 +78,13 @@ class UiComposition(
         get() = textEngineState.value
         set(value) {
             textEngineState.value = value
+        }
+
+    /** IME and system-bar insets forwarded by the platform host. */
+    var windowInsets: WindowInsets
+        get() = windowInsetsState.value
+        set(value) {
+            if (windowInsetsState.value != value) windowInsetsState.value = value
         }
 
     private val saveablePath: () -> List<Any?> = ::saveableNodePath
@@ -113,6 +122,7 @@ class UiComposition(
                     LocalTextEngine provides textEngineState.value,
                     LocalSaveableStateRegistry provides saveableStateRegistry,
                     LocalSaveableStatePath provides saveablePath,
+                    LocalWindowInsets provides windowInsetsState.value,
                 ) {
                     val scope = UiScope(rootNode)
                     val previous = ActiveUiScope.current
@@ -138,10 +148,12 @@ class UiComposition(
     fun render(width: Int, height: Int): DisplayList {
         if (closed || width <= 0 || height <= 0) return DisplayList.Empty
         recomposer.performRecompose()
-        val revealEditor = focusedNode is BasicTextFieldNode && (height < rootNode.height || width < rootNode.width)
+        val imeBottom = windowInsets.ime.bottom
+        val revealEditor = focusedNode is BasicTextFieldNode &&
+            (imeBottom > 0f || height < rootNode.height || width < rootNode.width)
         val constraints = Constraints.fixed(width, height)
         placeRoot(constraints)
-        if (revealEditor && inputDispatcher.revealFocusedEditor()) {
+        if (revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f))) {
             recomposer.performRecompose()
             placeRoot(constraints)
         }

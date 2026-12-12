@@ -39,12 +39,17 @@ import cn.enaium.compencil.ui.currentUiScope
 import cn.enaium.compencil.ui.fillMaxSize
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.time.TimeSource
 
 private const val DefaultCount = 5000
 private const val Width = 1280f
 private const val Height = 800f
 private const val Seed = 42
 private const val Background = 0xFF1E1E1E.toInt()
+
+// Kotlin/Native has no System.nanoTime; a monotonic TimeSource is available on every target.
+private val monotonic = TimeSource.Monotonic.markNow()
+private fun nanoTime(): Long = monotonic.elapsedNow().inWholeNanoseconds
 
 /** A 32-bit LCG so the JVM and GPUI workloads consume the same random sequence. */
 private class Lcg(seed: Int) {
@@ -110,14 +115,14 @@ private class Squares(val count: Int) {
  * Independently moving, edge-bouncing rectangles rendered in one canvas.
  * The callback interval and CPU work are recorded separately.
  */
-private fun headless(warmup: Int, samples: Int, count: Int) {
+private fun headless(warmup: Int, samples: Int, count: Int, preference: SdlRendererPreference) {
     val squares = Squares(count)
     val frames = LongArray(samples)
     val updates = LongArray(samples)
     val builds = LongArray(samples)
     val draws = LongArray(samples)
     UiComposition().use { ui ->
-        SdlOffscreenWindow(Width.toInt(), Height.toInt(), SdlRendererPreference.Metal).use { surface ->
+        SdlOffscreenWindow(Width.toInt(), Height.toInt(), preference).use { surface ->
             ui.density = Density(surface.width / Width, 1f)
             ui.setContent {
                 Canvas(Modifier.fillMaxSize().background(Color.fromArgb(Background))) {
@@ -137,17 +142,17 @@ private fun headless(warmup: Int, samples: Int, count: Int) {
                 surface.render(ui.render(surface.width, surface.height))
             }
             for (index in 0 until samples) {
-                val start = System.nanoTime()
-                val updateStart = System.nanoTime()
+                val start = nanoTime()
+                val updateStart = nanoTime()
                 squares.update(1f / 60f)
-                updates[index] = System.nanoTime() - updateStart
-                val buildStart = System.nanoTime()
+                updates[index] = nanoTime() - updateStart
+                val buildStart = nanoTime()
                 val list = ui.render(surface.width, surface.height)
-                builds[index] = System.nanoTime() - buildStart
-                val drawStart = System.nanoTime()
+                builds[index] = nanoTime() - buildStart
+                val drawStart = nanoTime()
                 surface.draw(list)
-                draws[index] = System.nanoTime() - drawStart
-                frames[index] = System.nanoTime() - start
+                draws[index] = nanoTime() - drawStart
+                frames[index] = nanoTime() - start
             }
             // A single download after the measured frames waits for all submitted GPU work.
             surface.readPixels()
@@ -170,20 +175,28 @@ fun main(args: Array<String>) {
     val samples = args[1].toInt()
     var headlessMode = false
     var count = DefaultCount
+    var preference = SdlRendererPreference.Metal
     for (argument in args.drop(2)) {
-        if (argument == "headless") headlessMode = true
-        else count = argument.toIntOrNull() ?: error("Invalid count: $argument")
+        when {
+            argument == "headless" -> headlessMode = true
+            argument.startsWith("--backend=") -> {
+                val value = argument.substringAfter('=')
+                preference = SdlRendererPreference.entries.firstOrNull { it.name.equals(value, true) }
+                    ?: error("Invalid backend: $value")
+            }
+            else -> count = argument.toIntOrNull() ?: error("Invalid count: $argument")
+        }
     }
     require(warmup >= 0 && samples > 0 && count > 0)
     if (headlessMode) {
-        headless(warmup, samples, count)
+        headless(warmup, samples, count, preference)
         return
     }
     val squares = Squares(count)
     val intervals = LongArray(samples)
     val updates = LongArray(samples)
     val paints = LongArray(samples)
-    val host = SdlApplication(SdlRendererPreference.Metal)
+    val host = SdlApplication(preference)
     var sample = -1
     var previous = 0L
     var completed = false
@@ -192,7 +205,7 @@ fun main(args: Array<String>) {
         val ui = currentUiScope.composition
         Canvas(Modifier.fillMaxSize().background(Color.fromArgb(Background))) {
             val densityScale = density.density
-            val start = System.nanoTime()
+            val start = nanoTime()
             for (index in 0 until count) {
                 val left = squares.x[index] * densityScale
                 val top = squares.y[index] * densityScale
@@ -202,7 +215,7 @@ fun main(args: Array<String>) {
                 )
             }
             if (sample in 0 until samples) {
-                paints[sample] = System.nanoTime() - start
+                paints[sample] = nanoTime() - start
             }
         }
         LaunchedEffect(Unit) {
@@ -213,9 +226,9 @@ fun main(args: Array<String>) {
                         if (frame in (warmup + 1)..end) {
                             sample = frame - warmup - 1
                             if (previous != 0L) intervals[sample] = now - previous
-                            val start = System.nanoTime()
+                            val start = nanoTime()
                             squares.update(if (previous == 0L) 0f else (now - previous) / 1_000_000_000f)
-                            updates[sample] = System.nanoTime() - start
+                            updates[sample] = nanoTime() - start
                         } else {
                             sample = -1
                             squares.update(if (previous == 0L) 0f else (now - previous) / 1_000_000_000f)

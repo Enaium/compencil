@@ -227,32 +227,60 @@ The earlier fixed-delay SDL loop recorded a median of 18.103 ms across 101
 intervals. The two runs used different warmup and sample counts.
 [Fixed-delay baseline](benchmarks/apple-m5-window-fixed-delay.json)
 
-`python3 benchmarks/bouncing_squares.py` runs 5000 deterministically moving,
-edge-bouncing rectangles in both frameworks. With the display locked, the
-runner falls back to render-only frames: update, display-list or scene
-construction and GPU submission, followed by one readback that waits for all
-measured submissions; presentation and vsync are excluded. On Apple M5, 600
-post-warmup frames had a median of 0.978 ms for Compencil (P95 1.063 ms) and
-0.189 ms for GPUI (P95 0.198 ms). Both are well inside the 16.7 ms budget at
-60 Hz, but this is not a presentation-cadence measurement. The runner switches
-to real window callback intervals when the display is awake.
-[Raw samples and environment](benchmarks/apple-m5-bouncing.json)
+`python3 benchmarks/bouncing_squares.py` builds a Kotlin/Native release
+executable and runs 5000 deterministically moving, edge-bouncing rectangles in
+both frameworks. The Kotlin/Native path is the default; `--runtime jvm` keeps
+the old JVM launcher available. With the display locked, the runner falls back
+to render-only frames: update, display-list construction and GPU submission,
+followed by one readback that waits for all measured submissions; presentation
+and vsync are excluded. The runner switches to real window callback intervals
+when the display is awake.
 
-With the display awake, a 1200-frame real-window run at 60 Hz produced callback
-interval medians of 16.666 ms for both frameworks. P95 was 16.759 ms for
-Compencil and 16.754 ms for GPUI, P99 was 17.072 ms and 16.983 ms, and the
-maximum was 24.551 ms and 19.792 ms. Median Canvas paint was 0.117 ms versus
-0.621 ms. Both applications remain locked to the 60 Hz refresh cadence; the rare
-24.5 ms and 19.8 ms intervals are single missed refreshes, each followed by a
-catch-up interval rather than a sustained frame-rate drop.
-[Real-window samples and environment](benchmarks/apple-m5-bouncing-window.json)
+On an Apple M5 with the display awake, 1200-frame Kotlin/Native runs produced:
 
-The same runner accepts `--count`: with 10,000 rectangles and 1200 real-window
-frames, callback interval medians were 16.666 ms for both frameworks. P95 was
-16.825 ms for Compencil and 16.809 ms for GPUI, P99 was 17.487 ms and 17.302 ms,
-and the maximum was 22.806 ms and 25.957 ms. Median Canvas paint was 0.219 ms
-versus 1.609 ms. Both remained at 60 Hz.
-[10k real-window samples and environment](benchmarks/apple-m5-bouncing-10k-window.json)
+| Rectangles | Runtime | Median | P95 | P99 | Max | Canvas paint median |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5,000 | Compencil Kotlin/Native | 16.666 ms | 16.851 ms | 17.319 ms | 40.829 ms | 0.325 ms |
+| 5,000 | GPUI | 16.667 ms | 16.726 ms | 17.043 ms | 24.498 ms | 0.682 ms |
+| 10,000 | Compencil Kotlin/Native | 16.666 ms | 16.924 ms | 17.823 ms | 33.055 ms | 0.411 ms |
+| 10,000 | GPUI | 16.667 ms | 16.903 ms | 18.458 ms | 27.389 ms | 1.014 ms |
+
+Both workloads stayed at 60 Hz. At 10,000 rectangles the Kotlin/Native runner
+has a slightly better P99 and a slower single maximum than GPUI; at 5,000 GPUI
+has a slightly better P99 and maximum. An earlier 5,000-frame Kotlin/Native run
+recorded a single 66.49 ms maximum, so the tail varies between runs. The Canvas
+paint path remains faster in Compencil. These are callback intervals, not
+scanout or photon latency.
+[Native 5k samples](benchmarks/apple-m5-bouncing-native-window.json) ·
+[Native 10k samples](benchmarks/apple-m5-bouncing-native-10k-window.json)
+
+The earlier JVM measurements remain in the repository for comparison; they are
+not the default benchmark runtime.
+
+### Vulkan backend
+
+The Compencil benchmark can select a renderer with `--backend`. The following
+10,000-rectangle result was recorded with the JVM path before the `sdl-kmp`
+1.0.17 upgrade. Version 1.0.17 ships Vulkan-enabled macOS JNI and Kotlin/Native
+artifacts: the published dependency now initializes `Vulkan (SDL_GPU)` without
+a locally rebuilt JNI. This host uses the Homebrew Vulkan loader and MoltenVK
+ICD. macOS K/N results above use Metal.
+
+With the same 10,000 rectangles and 1200 real-window frames:
+
+| Metric | Compencil Vulkan | GPUI Metal |
+| --- | ---: | ---: |
+| Median | 16.666 ms | 16.666 ms |
+| P95 | 16.851 ms | 16.735 ms |
+| P99 | 17.576 ms | 16.968 ms |
+| Maximum | 23.034 ms | 22.578 ms |
+| Canvas paint median | 0.181 ms | 1.376 ms |
+| System GPU utilization | ~48% | ~32% |
+
+Vulkan stays at 60 Hz but has higher GPU utilization than the Metal fast path,
+which is expected from the MoltenVK translation layer. The 1.0.17 dependency no
+longer requires the local JNI rebuild used for this historical sample.
+[Vulkan real-window samples and environment](benchmarks/apple-m5-bouncing-vulkan-10k-window.json)
 
 ### Window and GPU scheduling
 

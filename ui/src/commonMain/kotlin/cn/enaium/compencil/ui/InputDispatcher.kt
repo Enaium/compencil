@@ -98,8 +98,12 @@ internal class InputDispatcher(
         return false
     }
 
-    /** Reveal the retained editor after measuring a smaller viewport, before clipped focus is cleared. */
-    fun revealFocusedEditor(): Boolean {
+    /**
+     * Reveal the retained editor after measuring, before clipped focus is cleared.
+     * [visibleBottom] is a root-space occlusion boundary from the platform IME.
+     * Only the nearest scroll ancestors are moved, and only by the minimum needed.
+     */
+    fun revealFocusedEditor(visibleBottom: Float = Float.POSITIVE_INFINITY): Boolean {
         val editor = focusedNode as? BasicTextFieldNode ?: return false
         if (!inScope(editor)) return false
         val field = editor.editorBounds(clipped = false)
@@ -118,8 +122,15 @@ internal class InputDispatcher(
                     val delta = revealDelta(target.left - scrolledX, target.right - scrolledX, viewport.left, viewport.right)
                     if (delta != 0f) scrolledX += scroll.scrollByConsuming(delta)
                 } else {
+                    val visibleViewportBottom = minOf(viewport.bottom, visibleBottom)
+                    if (visibleViewportBottom <= viewport.top) continue
                     val target = if (field.height > viewport.height) caret else field
-                    val delta = revealDelta(target.top - scrolledY, target.bottom - scrolledY, viewport.top, viewport.bottom)
+                    val delta = revealDelta(
+                        target.top - scrolledY,
+                        target.bottom - scrolledY,
+                        viewport.top,
+                        visibleViewportBottom,
+                    )
                     if (delta != 0f) scrolledY += scroll.scrollByConsuming(delta)
                 }
             }

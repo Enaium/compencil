@@ -25,11 +25,12 @@ package cn.enaium.compencil.platform.sdl
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowInsets
-import android.view.WindowInsetsAnimation
+import android.view.WindowInsets as AndroidWindowInsets
 import android.view.WindowManager
+import cn.enaium.compencil.geometry.InsetsPx
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.WindowInsets
 import org.libsdl.app.SDLActivity
 
 /** Android entry point for a Compencil window. Declare the concrete activity in the app manifest. */
@@ -40,47 +41,61 @@ abstract class SdlApplicationActivity : SDLActivity() {
     @Composable
     protected abstract fun Content()
 
+    /** Called on the SDL thread when the concrete GPU or software backend is ready. */
+    protected open fun onRendererReady(name: String) {}
+
+    /** Called on the SDL thread before the application loop starts. */
+    protected open fun onApplicationCreated(application: SdlApplication) {}
+
+    @Volatile
+    private var application: SdlApplication? = null
+    @Volatile
+    private var latestWindowInsets = WindowInsets()
+
     final override fun getLibraries(): Array<String> = arrayOf("sdl_jni")
 
     final override fun main() {
-        SdlApplication(rendererPreference).run(windowConfig) { Content() }
+        val app = SdlApplication(rendererPreference)
+        application = app
+        app.onRendererReady = ::onRendererReady
+        app.updateWindowInsets(latestWindowInsets)
+        onApplicationCreated(app)
+        app.run(windowConfig) { Content() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (mBrokenLibraries) return
         val mode = window.attributes.softInputMode
-        window.setSoftInputMode((mode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val adjust = if (Build.VERSION.SDK_INT >= 30) {
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        } else {
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        window.setSoftInputMode((mode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or adjust)
         val layout = mLayout
         if (Build.VERSION.SDK_INT >= 30) {
-            // On an edge-to-edge window the entire SDL layout (surface and IME proxy) shares these insets.
             window.setDecorFitsSystemWindows(false)
-            val types = WindowInsets.Type.ime() or WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-            fun fit(insets: WindowInsets) {
-                val padding = insets.getInsets(types)
-                layout.setPadding(padding.left, padding.top, padding.right, padding.bottom)
-            }
-            var insetAnimations = 0
+            // Keep the SDL surface at a fixed size while the IME animates. The composition receives
+            // the insets and moves the composer; resizing the surface per animation frame makes the
+            // native window and its swapchain oscillate.
             layout.setOnApplyWindowInsetsListener { _, insets ->
-                // Android dispatches the final insets before the animation's first frame.
-                if (insetAnimations == 0) fit(insets)
+                val bars = insets.getInsets(
+                    AndroidWindowInsets.Type.systemBars() or AndroidWindowInsets.Type.displayCutout(),
+                )
+                layout.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                val ime = insets.getInsets(AndroidWindowInsets.Type.ime())
+                // The SDL layout is already padded by system bars, so the composition receives
+                // surface-local insets. In particular, do not subtract or add the IME again.
+                val forwarded = WindowInsets(
+                    ime = InsetsPx(
+                        bottom = (ime.bottom - bars.bottom).coerceAtLeast(0).toFloat(),
+                    ),
+                )
+                latestWindowInsets = forwarded
+                application?.updateWindowInsets(forwarded)
                 insets
             }
-            layout.setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
-                override fun onPrepare(animation: WindowInsetsAnimation) {
-                    if (animation.typeMask and types != 0) insetAnimations++
-                }
-
-                override fun onProgress(insets: WindowInsets, runningAnimations: MutableList<WindowInsetsAnimation>): WindowInsets {
-                    fit(insets)
-                    return insets
-                }
-
-                override fun onEnd(animation: WindowInsetsAnimation) {
-                    if (animation.typeMask and types != 0 && --insetAnimations == 0) layout.requestApplyInsets()
-                }
-            })
             layout.requestApplyInsets()
         } else {
             // Older windows may already resize the content. Only subtract overlap still inside the SDL layout.

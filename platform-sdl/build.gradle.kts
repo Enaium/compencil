@@ -251,6 +251,7 @@ kotlin {
         androidMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
         getByName("androidDeviceTest").dependencies {
             implementation(project(":foundation"))
+            implementation(project(":material3"))
             implementation("androidx.test:runner:1.7.0")
         }
         commonMain.dependencies {

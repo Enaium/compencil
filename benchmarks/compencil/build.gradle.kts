@@ -36,6 +36,7 @@ application {
 }
 
 val windowFrames = sourceSets.create("windowFrames")
+windowFrames.kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
 
 dependencies {
     add(windowFrames.implementationConfigurationName, project(":foundation"))
