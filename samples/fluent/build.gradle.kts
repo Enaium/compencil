@@ -86,6 +86,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":fluent2"))
             implementation(project(":animation"))
+            implementation(project(":theme-core"))
         }
         jvmMain.get().kotlin.srcDir("src/desktopMain/kotlin")
         jvmMain.dependencies {

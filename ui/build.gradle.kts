@@ -30,6 +30,7 @@ kotlin {
             api(project(":geometry"))
             api(project(":runtime"))
             api(project(":graphics"))
+            api(project(":theme-core"))
         }
         commonTest.dependencies {
             implementation(project(":renderer"))

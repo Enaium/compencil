@@ -103,8 +103,9 @@ private fun CatalogSearch(state: FluentCatalogState, modifier: Modifier) {
 
 @Composable
 private fun ThemeButton(state: FluentCatalogState) {
-    val label = if (state.dark) "Use light theme" else "Use dark theme"
-    IconButton({ state.dark = !state.dark }, Modifier.semantics { this.label = label }) {
+    val next = state.theme.mode.next()
+    val label = "Use ${next.label.lowercase()} theme"
+    IconButton({ state.theme.cycle() }, Modifier.semantics { this.label = label }) {
         DocGlyph(if (state.dark) Symbol.Sun else Symbol.Moon, FluentTheme.colors.neutralForeground2)
     }
 }

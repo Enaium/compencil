@@ -31,6 +31,7 @@ import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.theme.SystemAppearance
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLCanvasElement
@@ -59,6 +60,13 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
         val ui = UiComposition()
         ui.textEngine = CanvasTextEngine.platformDefault()
         val inputBridge = WebInputBridge(canvas, ui)
+        val appearanceQuery = window.matchMedia("(prefers-color-scheme: dark)")
+        fun updateSystemAppearance() {
+            ui.systemAppearance = SystemAppearance(appearanceQuery.matches)
+        }
+        updateSystemAppearance()
+        val appearanceListener: (org.w3c.dom.events.Event) -> Unit = { updateSystemAppearance() }
+        appearanceQuery.addEventListener("change", appearanceListener)
 
         var pixelWidth = 1
         var pixelHeight = 1
@@ -95,6 +103,7 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
 
         fun close() {
             window.removeEventListener("resize", resize)
+            appearanceQuery.removeEventListener("change", appearanceListener)
             renderer.close()
             inputBridge.close()
             ui.close()

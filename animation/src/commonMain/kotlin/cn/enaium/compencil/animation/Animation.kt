@@ -174,8 +174,15 @@ fun animateDpAsState(
     start + (end - start) * fraction
 }
 
+/**
+ * Animates any immutable value between successive [targetValue]s.
+ *
+ * The state is initialized to the first target, so the first composition never
+ * plays an animation. [interpolate] receives the previous displayed value, the
+ * target and the eased fraction in `[0, 1]`.
+ */
 @Composable
-internal fun <T : Any> animateValueAsState(
+fun <T : Any> animateValueAsState(
     targetValue: T,
     animationSpec: AnimationSpec,
     interpolate: (T, T, Float) -> T,

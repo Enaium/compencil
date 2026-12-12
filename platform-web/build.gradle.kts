@@ -61,6 +61,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":platform"))
+            implementation(project(":theme-core"))
             implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
         }
         jsMain { kotlin.srcDir(generateBrowserGpuFactory) }

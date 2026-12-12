@@ -39,6 +39,8 @@ import cn.enaium.compencil.runtime.Recomposer
 import cn.enaium.compencil.runtime.SaveableStateRegistry
 import cn.enaium.compencil.runtime.Snapshot
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.theme.LocalSystemAppearance
+import cn.enaium.compencil.theme.SystemAppearance
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,6 +67,24 @@ class UiComposition(
     private val windowInsetsState = mutableStateOf(WindowInsets())
 
     private val windowSizeState = mutableStateOf(IntSize.Zero)
+
+    private val systemAppearanceState = mutableStateOf(SystemAppearance.Light)
+
+    /**
+     * System appearance forwarded by the platform host.
+     *
+     * Hosts update this when the OS light/dark preference changes. Theme
+     * providers read it through [LocalSystemAppearance] and never query the OS
+     * directly.
+     */
+    var systemAppearance: SystemAppearance
+        get() = systemAppearanceState.value
+        set(value) {
+            if (systemAppearanceState.value != value) {
+                systemAppearanceState.value = value
+                invalidateLayout()
+            }
+        }
 
     var density: Density
         get() = densityState.value
@@ -151,6 +171,7 @@ class UiComposition(
                     LocalSaveableStatePath provides saveablePath,
                     LocalWindowInsets provides windowInsetsState.value,
                     LocalWindowSize provides windowSizeState.value,
+                    LocalSystemAppearance provides systemAppearanceState.value,
                 ) {
                     val scope = UiScope(rootNode)
                     val previous = ActiveUiScope.current

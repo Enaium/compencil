@@ -280,6 +280,7 @@ kotlin {
         }
         commonMain.dependencies {
             api(project(":platform"))
+            api(project(":theme-core"))
             api(libs.sdl.kmp)
         }
         commonTest.dependencies {

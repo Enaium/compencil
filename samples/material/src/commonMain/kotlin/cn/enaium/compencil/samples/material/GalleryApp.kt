@@ -36,6 +36,7 @@ import cn.enaium.compencil.graphics.text.FontWeight
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.text.sp
+import cn.enaium.compencil.material3.AnimatedTheme
 import cn.enaium.compencil.material3.MaterialTheme
 import cn.enaium.compencil.material3.darkColorScheme
 import cn.enaium.compencil.material3.lightColorScheme
@@ -44,6 +45,9 @@ import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.theme.ThemeMode
+import cn.enaium.compencil.theme.ThemeProvider
+import cn.enaium.compencil.theme.rememberThemeState
 import cn.enaium.compencil.ui.*
 
 internal const val MaterialGalleryTitle = "Compencil · Material Gallery"
@@ -54,7 +58,8 @@ private enum class GalleryWidth(val compact: Boolean, val columns: Int, val marg
 
 @Composable
 fun MaterialGalleryApp(initialDark: Boolean = false) {
-    val nav = remember { GalleryNavigation(initialDark) }
+    val theme = rememberThemeState(if (initialDark) ThemeMode.Dark else ThemeMode.Light)
+    val nav = remember { GalleryNavigation(theme) }
     val density = LocalDensity.current
     val windowWidth = LocalWindowSize.current.width
     val widthDp = with(density) { (if (windowWidth == 0) 1100 else windowWidth).toDp().value }
@@ -67,8 +72,9 @@ fun MaterialGalleryApp(initialDark: Boolean = false) {
     val scheme = remember(nav.dark) {
         if (nav.dark) darkColorScheme() else lightColorScheme(background = Color(0xfffdfbffU), surface = Color.White)
     }
-    MaterialTheme(colorScheme = scheme) {
-        PopupHost {
+    ThemeProvider(theme) {
+        AnimatedTheme(targetColorScheme = scheme) {
+            PopupHost {
             CompositionLocalProvider(LocalGalleryOverlay provides nav.overlay) {
                 val insets = LocalWindowInsets.current
                 val safe = Modifier.padding(
@@ -77,10 +83,11 @@ fun MaterialGalleryApp(initialDark: Boolean = false) {
                     end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
                     bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
                 )
-                Box(Modifier.fillMaxSize().background(scheme.background)) {
-                    Box(Modifier.fillMaxSize().then(safe)) {
-                        GalleryShell(nav, width)
-                        nav.overlay.value?.invoke()
+                    Box(Modifier.fillMaxSize().background(scheme.background)) {
+                        Box(Modifier.fillMaxSize().then(safe)) {
+                            GalleryShell(nav, width)
+                            nav.overlay.value?.invoke()
+                        }
                     }
                 }
             }
@@ -193,10 +200,10 @@ private fun CompactNavigation(nav: GalleryNavigation, margin: Dp) {
 
 @Composable
 private fun ThemeControl(nav: GalleryNavigation) {
-    val label = if (nav.dark) "Light theme" else "Dark theme"
+    val label = "Theme: ${nav.theme.mode.label}"
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    Row(Modifier.galleryAction(label, source, RoundedCornerShape(20.dp), onClick = { nav.dark = !nav.dark }).padding(horizontal = 10.dp).height(36.dp),
+    Row(Modifier.galleryAction(label, source, RoundedCornerShape(20.dp), onClick = { nav.theme.cycle() }).padding(horizontal = 10.dp).height(36.dp),
         verticalAlignment = Alignment.Center) {
         Canvas(Modifier.size(18.dp)) {
             val radius = size.width * .4f

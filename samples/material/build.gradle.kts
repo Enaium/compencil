@@ -87,6 +87,7 @@ kotlin {
             implementation(project(":material3"))
             implementation(project(":foundation"))
             implementation(project(":animation"))
+            implementation(project(":theme-core"))
         }
         jvmMain.get().kotlin.srcDir("src/desktopMain/kotlin")
         jvmMain.dependencies {

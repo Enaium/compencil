@@ -29,6 +29,7 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.MutableState
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
+import cn.enaium.compencil.theme.ThemeState
 import cn.enaium.compencil.ui.*
 
 internal enum class GalleryLibrary(val title: String) {
@@ -44,7 +45,7 @@ internal enum class GalleryLibrary(val title: String) {
     val apiCount by lazy { families.flatMap { it.components }.distinct().size }
 }
 
-internal class GalleryNavigation(initialDark: Boolean) {
+internal class GalleryNavigation(val theme: ThemeState) {
     var library by mutableStateOf(GalleryLibrary.Material)
         private set
     var category by mutableStateOf<GalleryCategory?>(null)
@@ -53,7 +54,7 @@ internal class GalleryNavigation(initialDark: Boolean) {
         private set
     var query by mutableStateOf("")
         private set
-    var dark by mutableStateOf(initialDark)
+    val dark: Boolean get() = theme.isDark
     val overlay = mutableStateOf<(@Composable () -> Unit)?>(null)
 
     fun selectLibrary(next: GalleryLibrary) {

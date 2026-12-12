@@ -34,6 +34,7 @@ import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.ui.WindowInsets
+import cn.enaium.compencil.theme.SystemAppearance
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
 import cn.enaium.sdl.SDLInitFlags
@@ -79,6 +80,7 @@ class SdlApplication(
      */
     private val contentDensity: Float? = null,
     private val contentFontScale: Float = 1f,
+    private val systemAppearanceProvider: () -> SystemAppearance = ::platformSystemAppearance,
 ) : ApplicationHost {
     init {
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
@@ -148,6 +150,7 @@ class SdlApplication(
             resources.releaseWith(ui::close)
             if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
             ui.windowInsets = windowInsets
+            ui.systemAppearance = systemAppearanceProvider()
             ui.setContent(content)
             backgroundRender = surface.renderer is SdlGpuRenderer
             val renderFrames = if (backgroundRender) Channel<RenderFrame>(Channel.CONFLATED) else null
@@ -184,6 +187,7 @@ class SdlApplication(
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
             var initialRaisePending = true
+            var appearanceCountdown = 0
             try {
             while (!exitRequested) {
                 var refreshChanged = false
@@ -276,6 +280,12 @@ class SdlApplication(
                         focused = nowFocused
                         schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                     }
+                }
+
+                if (appearanceCountdown-- <= 0) {
+                    val appearance = systemAppearanceProvider()
+                    if (ui.systemAppearance != appearance) ui.systemAppearance = appearance
+                    appearanceCountdown = 30
                 }
 
                 val output = window.sizeInPixels

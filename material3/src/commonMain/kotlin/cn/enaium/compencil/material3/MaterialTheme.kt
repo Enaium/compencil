@@ -75,6 +75,7 @@ data class ColorScheme(
     val surfaceContainerLow: Color = surfaceContainer,
     val surfaceDim: Color = surface,
     val surfaceBright: Color = surface,
+    val surfaceContainerLowest: Color = surface,
 )
 
 fun lightColorScheme(
@@ -113,6 +114,7 @@ fun lightColorScheme(
     surfaceContainerLow: Color = Color.parse("#F7F2FA"),
     surfaceDim: Color = Color.parse("#DED8E1"),
     surfaceBright: Color = Color.parse("#FEF7FF"),
+    surfaceContainerLowest: Color = Color.White,
 ): ColorScheme = ColorScheme(
     primary, onPrimary, primaryContainer, onPrimaryContainer,
     secondary, onSecondary, secondaryContainer, onSecondaryContainer,
@@ -121,7 +123,7 @@ fun lightColorScheme(
     background, onBackground, surface, onSurface, surfaceVariant, onSurfaceVariant,
     surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
     inverseSurface, inverseOnSurface, inversePrimary, scrim, true, surfaceContainerHighest,
-    surfaceContainerLow, surfaceDim, surfaceBright,
+    surfaceContainerLow, surfaceDim, surfaceBright, surfaceContainerLowest,
 )
 
 fun darkColorScheme(
@@ -160,6 +162,7 @@ fun darkColorScheme(
     surfaceContainerLow: Color = Color.parse("#1D1B20"),
     surfaceDim: Color = Color.parse("#141218"),
     surfaceBright: Color = Color.parse("#3B383E"),
+    surfaceContainerLowest: Color = Color.parse("#0F0D13"),
 ): ColorScheme = ColorScheme(
     primary, onPrimary, primaryContainer, onPrimaryContainer,
     secondary, onSecondary, secondaryContainer, onSecondaryContainer,
@@ -168,7 +171,7 @@ fun darkColorScheme(
     background, onBackground, surface, onSurface, surfaceVariant, onSurfaceVariant,
     surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
     inverseSurface, inverseOnSurface, inversePrimary, scrim, false, surfaceContainerHighest,
-    surfaceContainerLow, surfaceDim, surfaceBright,
+    surfaceContainerLow, surfaceDim, surfaceBright, surfaceContainerLowest,
 )
 
 private fun textStyle(size: Int, lineHeight: Int, weight: FontWeight): TextStyle = TextStyle(

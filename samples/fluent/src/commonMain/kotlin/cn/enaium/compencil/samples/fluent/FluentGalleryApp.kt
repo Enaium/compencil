@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.samples.fluent
 
+import cn.enaium.compencil.fluent2.AnimatedFluentTheme
 import cn.enaium.compencil.fluent2.FluentTheme
 import cn.enaium.compencil.fluent2.darkFluentColorScheme
 import cn.enaium.compencil.fluent2.lightFluentColorScheme
@@ -34,6 +35,10 @@ import cn.enaium.compencil.runtime.MutableState
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
+import cn.enaium.compencil.theme.ThemeMode
+import cn.enaium.compencil.theme.ThemeProvider
+import cn.enaium.compencil.theme.ThemeState
+import cn.enaium.compencil.theme.rememberThemeState
 import cn.enaium.compencil.ui.*
 
 internal val LocalFluentOverlay = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>> {
@@ -44,8 +49,8 @@ internal enum class CatalogWidth(val sidebar: Boolean, val columns: Int, val ins
     Phone(false, 1, 16.dp), Tablet(false, 2, 22.dp), Desktop(true, 2, 26.dp), Wide(true, 3, 32.dp), Large(true, 4, 40.dp);
 }
 
-internal class FluentCatalogState(initialDark: Boolean) {
-    var dark by mutableStateOf(initialDark)
+internal class FluentCatalogState(val theme: ThemeState) {
+    val dark: Boolean get() = theme.isDark
     var listView by mutableStateOf(false)
     var menuOpen by mutableStateOf(false)
     var styles by mutableStateOf(false)
@@ -95,7 +100,8 @@ internal class FluentCatalogState(initialDark: Boolean) {
 
 @Composable
 fun FluentGalleryApp(initialDark: Boolean = false) {
-    val state = remember { FluentCatalogState(initialDark) }
+    val theme = rememberThemeState(if (initialDark) ThemeMode.Dark else ThemeMode.Light)
+    val state = remember { FluentCatalogState(theme) }
     val density = LocalDensity.current
     val windowWidth = LocalWindowSize.current.width
     val widthDp = with(density) { (if (windowWidth == 0) 1100 else windowWidth).toDp().value }
@@ -108,8 +114,9 @@ fun FluentGalleryApp(initialDark: Boolean = false) {
     }
     val scheme = remember(state.dark) { if (state.dark) darkFluentColorScheme() else lightFluentColorScheme() }
     val overlay = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
-    FluentTheme(colorScheme = scheme) {
-        PopupHost {
+    ThemeProvider(state.theme) {
+        AnimatedFluentTheme(targetColorScheme = scheme) {
+            PopupHost {
             CompositionLocalProvider(LocalFluentOverlay provides overlay) {
                 val insets = LocalWindowInsets.current
                 val safe = Modifier.padding(
@@ -118,11 +125,12 @@ fun FluentGalleryApp(initialDark: Boolean = false) {
                     end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
                     bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
                 )
-                Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
-                    Box(Modifier.fillMaxSize().then(safe)) {
-                        GalleryWindow(state, width)
-                        if (!width.sidebar && state.menuOpen) CatalogDrawer(state)
-                        overlay.value?.invoke()
+                    Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
+                        Box(Modifier.fillMaxSize().then(safe)) {
+                            GalleryWindow(state, width)
+                            if (!width.sidebar && state.menuOpen) CatalogDrawer(state)
+                            overlay.value?.invoke()
+                        }
                     }
                 }
             }
