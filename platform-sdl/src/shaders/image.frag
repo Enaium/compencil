@@ -44,12 +44,15 @@ void main() {
     vec2 t = (pixel - rectOut.xy) / max(rectOut.zw - rectOut.xy, vec2(0.0001));
     t = clamp(t, 0.0, 1.0);
     vec4 texel = texture(image, mix(uvOut.xy, uvOut.zw, t));
-    vec2 clipHalf = (clipOut.zw - clipOut.xy) * 0.5;
-    vec2 clipD = pixel - (clipOut.xy + clipHalf);
-    float clipR = clipD.y < 0.0 ? (clipD.x < 0.0 ? clipRadiiOut.x : clipRadiiOut.y) : (clipD.x < 0.0 ? clipRadiiOut.w : clipRadiiOut.z);
-    vec2 clipQ = abs(clipD) - clipHalf + clipR;
-    float clipSd = length(max(clipQ, 0.0)) + min(max(clipQ.x, clipQ.y), 0.0) - clipR;
-    float coverage = clamp(0.5 - clipSd / max(fwidth(clipSd), 0.0001), 0.0, 1.0);
+    float coverage = 1.0;
+    if (clipOut.z > clipOut.x && clipOut.w > clipOut.y) {
+        vec2 clipHalf = (clipOut.zw - clipOut.xy) * 0.5;
+        vec2 clipD = pixel - (clipOut.xy + clipHalf);
+        float clipR = clipD.y < 0.0 ? (clipD.x < 0.0 ? clipRadiiOut.x : clipRadiiOut.y) : (clipD.x < 0.0 ? clipRadiiOut.w : clipRadiiOut.z);
+        vec2 clipQ = abs(clipD) - clipHalf + clipR;
+        float clipSd = length(max(clipQ, 0.0)) + min(max(clipQ.x, clipQ.y), 0.0) - clipR;
+        coverage = clamp(0.5 - clipSd / max(fwidth(clipSd), 0.0001), 0.0, 1.0);
+    }
     if (coverage <= 0.0) discard;
     result = vec4(colorOut.rgb * texel.rgb, colorOut.a * texel.a * coverage);
 }

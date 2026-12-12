@@ -37,6 +37,7 @@ import cn.enaium.compencil.runtime.LocalSaveableStatePath
 import cn.enaium.compencil.runtime.LocalSaveableStateRegistry
 import cn.enaium.compencil.runtime.Recomposer
 import cn.enaium.compencil.runtime.SaveableStateRegistry
+import cn.enaium.compencil.runtime.Snapshot
 import cn.enaium.compencil.runtime.mutableStateOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,25 +70,31 @@ class UiComposition(
         get() = densityState.value
         set(value) {
             densityState.value = value
+            invalidateLayoutTree()
         }
 
     var layoutDirection: LayoutDirection
         get() = directionState.value
         set(value) {
             directionState.value = value
+            invalidateLayoutTree()
         }
 
     var textEngine: TextEngine
         get() = textEngineState.value
         set(value) {
             textEngineState.value = value
+            invalidateLayoutTree()
         }
 
     /** IME and system-bar insets forwarded by the platform host. */
     var windowInsets: WindowInsets
         get() = windowInsetsState.value
         set(value) {
-            if (windowInsetsState.value != value) windowInsetsState.value = value
+            if (windowInsetsState.value != value) {
+                windowInsetsState.value = value
+                invalidateLayoutTree()
+            }
         }
 
     private val saveablePath: () -> List<Any?> = ::saveableNodePath
@@ -109,14 +116,31 @@ class UiComposition(
 
     private var content: (@Composable () -> Unit)? = null
 
+    private var frameInvalidated = true
+    private val frameObserver = Snapshot.observe(writeObserver = { frameInvalidated = true })
     private var closed = false
 
     val root: UiNode get() = rootNode
+
+    /** True when the host must render another frame. */
+    val hasFrameWork: Boolean get() = frameInvalidated || recomposer.hasPendingWork
+
+    /** Requests a frame without changing the composition. */
+    fun requestFrame() {
+        frameInvalidated = true
+    }
+
+    private fun invalidateLayout() {
+        frameInvalidated = true
+    }
+
+    private fun invalidateLayoutTree() = invalidateLayout()
 
     /** Sets or replaces the root content. */
     fun setContent(content: @Composable () -> Unit) {
         check(!closed) { "UiComposition is closed" }
         this.content = content
+        invalidateLayout()
         rootScope.update(
             {
                 CompositionLocalProvider(
@@ -152,22 +176,34 @@ class UiComposition(
     fun render(width: Int, height: Int): DisplayList {
         if (closed || width <= 0 || height <= 0) return DisplayList.Empty
         val size = IntSize(width, height)
-        if (windowSizeState.value != size) windowSizeState.value = size
-        recomposer.performRecompose()
+        if (windowSizeState.value != size) {
+            windowSizeState.value = size
+            invalidateLayout()
+        }
+        val pendingFrame = recomposer.hasPendingWork
+        if (recomposer.performRecompose() || pendingFrame) invalidateLayout()
         val imeBottom = windowInsets.ime.bottom
         val revealEditor = focusedNode is BasicTextFieldNode &&
             (imeBottom > 0f || height < rootNode.height || width < rootNode.width)
         val constraints = Constraints.fixed(width, height)
-        placeRoot(constraints)
-        if (revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f))) {
-            recomposer.performRecompose()
+        var layoutPasses = 0
+        var more = true
+        while (more) {
             placeRoot(constraints)
+            more = revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f))
+            if (layoutPasses++ >= 4) break
+            // Lazy layouts add their visible window while measuring. Recompose
+            // and measure again in the same frame so a static page is complete
+            // before it is presented, instead of relying on an extra host frame.
+            if (recomposer.performRecompose()) more = true
         }
         inputDispatcher.finishLayout()
         displayListBuilder.clear()
         val viewport = rootNode.bounds
         rootNode.children.forEach { child -> drawNode(child, displayListBuilder, viewport) }
-        return displayListBuilder.build()
+        val list = displayListBuilder.build()
+        frameInvalidated = false
+        return list
     }
 
     private fun placeRoot(constraints: Constraints) {
@@ -181,13 +217,22 @@ class UiComposition(
     fun semanticsTree(): SemanticsNode? = inputDispatcher.inputRoot.let { it.semanticsTree(it.visibleBounds()) }
 
     /** Dispatches a pointer event in root coordinates. */
-    fun pointerEvent(event: PointerEvent) = inputDispatcher.pointerEvent(event)
+    fun pointerEvent(event: PointerEvent) {
+        invalidateLayout()
+        inputDispatcher.pointerEvent(event)
+    }
 
     /** Dispatches a keyboard event to the focused node. */
-    fun keyEvent(event: KeyEvent): Boolean = inputDispatcher.keyEvent(event)
+    fun keyEvent(event: KeyEvent): Boolean {
+        invalidateLayout()
+        return inputDispatcher.keyEvent(event)
+    }
 
     /** Dispatches committed text input to the focused text field. */
-    fun textInput(text: String): Boolean = inputDispatcher.textInput(text)
+    fun textInput(text: String): Boolean {
+        invalidateLayout()
+        return inputDispatcher.textInput(text)
+    }
 
     val textInputState: TextInputState? get() = (focusedNode as? BasicTextFieldNode)?.inputState
 
@@ -197,12 +242,21 @@ class UiComposition(
     /** Bounds of the rendered selection edge in root pixels for platform input methods. */
     val textInputCaretBounds: Rect? get() = (focusedNode as? BasicTextFieldNode)?.caretBoundsInRoot
 
-    fun editText(event: TextEditEvent): Boolean = (focusedNode as? BasicTextFieldNode)?.edit(event) ?: false
+    fun editText(event: TextEditEvent): Boolean {
+        invalidateLayout()
+        return (focusedNode as? BasicTextFieldNode)?.edit(event) ?: false
+    }
 
-    fun clearFocus() = inputDispatcher.focus(null)
+    fun clearFocus() {
+        invalidateLayout()
+        inputDispatcher.focus(null)
+    }
 
     /** Requests focus for a node, typically a text field. */
-    fun requestFocus(node: UiNode) = inputDispatcher.focus(node)
+    fun requestFocus(node: UiNode) {
+        invalidateLayout()
+        inputDispatcher.focus(node)
+    }
 
     /** The node currently holding input focus, if any. */
     val focusedNode: UiNode? get() = inputDispatcher.focusedNode
@@ -211,6 +265,7 @@ class UiComposition(
     override fun close() {
         if (closed) return
         closed = true
+        frameObserver.close()
         clearFocus()
         pointerScope.cancel()
         rootNode.children.toList().forEach { it.dispose() }

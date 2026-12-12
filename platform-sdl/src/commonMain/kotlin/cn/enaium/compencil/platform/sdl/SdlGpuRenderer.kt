@@ -63,6 +63,28 @@ internal class DeviceResources : AutoCloseable {
 }
 
 /** SDL_GPU manages the Vulkan or Metal device, transfer queue and swapchain. */
+private const val VERTEX_BUFFER_BYTES = 32 * 1024
+private const val FAST = 0
+private const val ROUND = 1
+private const val BORDER = 2
+private const val IMAGE = 3
+private const val GENERIC = 4
+
+private class GpuBatch(
+    val kind: Int,
+    val offset: Int,
+    val count: Int,
+    val opaque: Boolean = false,
+    val image: ImageBitmap? = null,
+    val linear: Boolean = false,
+    val first: Int = 0,
+)
+
+private fun writeFloat(bytes: ByteArray, offset: Int, value: Float) {
+    val bits = value.toBits()
+    for (i in 0..3) bytes[offset * 4 + i] = (bits ushr (8 * i)).toByte()
+}
+
 internal class SdlGpuRenderer private constructor(
     driverName: String,
     private val device: SDLGPUDevice,
@@ -72,6 +94,7 @@ internal class SdlGpuRenderer private constructor(
     private val fastPipeline: SDLGPUGraphicsPipeline,
     private val fastOpaquePipeline: SDLGPUGraphicsPipeline,
     private val roundPipeline: SDLGPUGraphicsPipeline,
+    private val borderPipeline: SDLGPUGraphicsPipeline,
     private val imagePipeline: SDLGPUGraphicsPipeline,
     private val nearest: SDLGPUSampler,
     private val linear: SDLGPUSampler,
@@ -88,8 +111,15 @@ internal class SdlGpuRenderer private constructor(
     private val instances = ByteArray(MAX_BATCH_DRAWS * 32)
     private var fastVertices = ByteArray(0)
     private var roundVertices = ByteArray(0)
+    private var borderVertices = ByteArray(0)
     private var imageVertices = ByteArray(0)
     private val viewport = ByteArray(16)
+    private var frameSlot = 0
+    internal var hasRendered = false
+        private set
+    private val vertexBuffers = Array(4) { arrayOfNulls<SDLGPUBuffer>(4) }
+    private val parameterTextures = arrayOfNulls<SDLGPUTexture>(4)
+    private val parameterTextureHeights = IntArray(4) { 0 }
 
     private fun sourceTexture(image: ImageBitmap) = sourceTextures.get(image) { bitmap, owner ->
         upload(bitmap.width, bitmap.height, bitmap.rgba(), owner)
@@ -117,6 +147,28 @@ internal class SdlGpuRenderer private constructor(
         }
     }
 
+    private fun vertexBuffer(slot: Int, kind: Int): SDLGPUBuffer {
+        vertexBuffers[slot][kind]?.let { return it }
+        return resources.own(device.createBuffer(SDLGPUBufferCreateInfo(
+            SDLGPUBufferUsage.VERTEX, VERTEX_BUFFER_BYTES,
+        )).gpu("SDL_GPU reusable vertex buffer")).also { vertexBuffers[slot][kind] = it }
+    }
+
+    private fun parameterTexture(slot: Int, width: Int, height: Int): SDLGPUTexture {
+        val current = parameterTextures[slot]
+        if (current == null || parameterTextureHeights[slot] < height) {
+            val nextHeight = maxOf(height, 256)
+            val next = resources.own(device.createTexture(SDLGPUTextureCreateInfo(
+                format = SDLGPUTextureFormat.R8G8B8A8_UNORM, usage = SDLGPUTextureUsage.SAMPLE,
+                width = width, height = nextHeight,
+            )).gpu("SDL_GPU parameter texture"))
+            parameterTextures[slot] = next
+            parameterTextureHeights[slot] = nextHeight
+            return next
+        }
+        return current
+    }
+
     private fun upload(width: Int, height: Int, bytes: ByteArray, frame: DeviceResources): SDLGPUTexture {
         val texture = frame.own(device.createTexture(SDLGPUTextureCreateInfo(
             format = SDLGPUTextureFormat.R8G8B8A8_UNORM, usage = SDLGPUTextureUsage.SAMPLE,
@@ -129,93 +181,146 @@ internal class SdlGpuRenderer private constructor(
     override fun render(displayList: DisplayList) {
         check(!closed)
         val target = target ?: return
-        val frame = DeviceFrame(displayList, width, height, table)
-        DeviceResources().use { transient ->
-            // Frames made only of the specialized pipelines do not sample the parameter table.
-            val parameters = if (frame.draws.any { it.fast == null && it.rounded == null && it.imageFast == null })
-                upload(table.width,table.height,table.pixels(),transient) else null
-            sourceTextures.beginFrame()
-            for (draw in frame.draws) draw.image?.let(::sourceTexture)
-            val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
-            var submitted = false
-            try {
-                cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target,SDLColor(30,30,30,255)))).gpu("SDL_GPU render pass").use { pass ->
-                    frame.forEachOrderedBatch(
-                        maxSpecialized = Int.MAX_VALUE,
-                        fast = { first, count, opaque ->
-                            val size = count * 32
-                            if (fastVertices.size < size) fastVertices = ByteArray(size)
-                            frame.writeFastVertices(first, count) { offset, value ->
-                                val bits = value.toBits()
-                                for (i in 0..3) fastVertices[offset * 4 + i] = (bits ushr (8 * i)).toByte()
-                            }
-                            val buffer = transient.own(device.createBuffer(SDLGPUBufferCreateInfo(
-                                SDLGPUBufferUsage.VERTEX, fastVertices.size,
-                            )).gpu("SDL_GPU fast vertex buffer"))
-                            gpuCheck(buffer.setData(fastVertices), "SDL_GPU fast vertex upload")
+        val slot = frameSlot
+        frameSlot = (frameSlot + 1) % vertexBuffers.size
+        val frame = DeviceFrame(displayList, width, height, table, enableFastBorders = true)
+        var clear = SDLColor(30, 30, 30, 255)
+        while (frame.draws.isNotEmpty()) {
+            val first = frame.draws.first()
+            val fast = first.fast
+            if (fast != null && fast.opaque && first.bounds.left <= 0f && first.bounds.top <= 0f &&
+                first.bounds.right >= width && first.bounds.bottom >= height) {
+                clear = SDLColor((fast.color ushr 16) and 0xFF, (fast.color ushr 8) and 0xFF,
+                    fast.color and 0xFF, (fast.color ushr 24) and 0xFF)
+                frame.draws.removeAt(0)
+            } else break
+        }
+
+        // Build all vertex data first, then upload it through the same command
+        // buffer. SDLGPUBuffer.setData creates and submits its own command
+        // buffer, so using it per batch serializes the UI thread against the GPU.
+        val batches = ArrayList<GpuBatch>(32)
+        var fastUsed = 0
+        var roundUsed = 0
+        var borderUsed = 0
+        var imageUsed = 0
+        frame.forEachOrderedBatch(
+            maxSpecialized = MAX_BATCH_DRAWS,
+            fast = { first, count, opaque ->
+                val base = fastUsed
+                fastUsed += count * 8
+                if (fastVertices.size < fastUsed * 4) fastVertices = ByteArray(fastUsed * 4)
+                frame.writeFastVertices(first, count, base) { offset, value ->
+                    writeFloat(fastVertices, offset, value)
+                }
+                batches.add(GpuBatch(FAST, base * 4, count, opaque = opaque))
+            },
+            rounded = { first, count ->
+                val base = roundUsed
+                roundUsed += count * 24
+                if (roundVertices.size < roundUsed * 4) roundVertices = ByteArray(roundUsed * 4)
+                frame.writeRoundVertices(first, count, base) { offset, value ->
+                    writeFloat(roundVertices, offset, value)
+                }
+                batches.add(GpuBatch(ROUND, base * 4, count))
+            },
+            border = { first, count ->
+                val base = borderUsed
+                borderUsed += count * 28
+                if (borderVertices.size < borderUsed * 4) borderVertices = ByteArray(borderUsed * 4)
+                frame.writeBorderVertices(first, count, base) { offset, value ->
+                    writeFloat(borderVertices, offset, value)
+                }
+                batches.add(GpuBatch(BORDER, base * 4, count))
+            },
+            fastImage = { first, count, bitmap, useLinear ->
+                val base = imageUsed
+                imageUsed += count * 24
+                if (imageVertices.size < imageUsed * 4) imageVertices = ByteArray(imageUsed * 4)
+                frame.writeImageVertices(first, count, base) { offset, value ->
+                    writeFloat(imageVertices, offset, value)
+                }
+                batches.add(GpuBatch(IMAGE, base * 4, count, image = bitmap, linear = useLinear))
+            },
+            generic = { first, count, bitmap, useLinear ->
+                batches.add(GpuBatch(GENERIC, 0, count, image = bitmap, linear = useLinear, first = first))
+            },
+        )
+
+        val fastBytes = if (fastUsed == 0) null else if (fastVertices.size == fastUsed * 4) fastVertices else fastVertices.copyOf(fastUsed * 4)
+        val roundBytes = if (roundUsed == 0) null else if (roundVertices.size == roundUsed * 4) roundVertices else roundVertices.copyOf(roundUsed * 4)
+        val borderBytes = if (borderUsed == 0) null else if (borderVertices.size == borderUsed * 4) borderVertices else borderVertices.copyOf(borderUsed * 4)
+        val imageBytes = if (imageUsed == 0) null else if (imageVertices.size == imageUsed * 4) imageVertices else imageVertices.copyOf(imageUsed * 4)
+
+        // Frames made only of the specialized pipelines do not sample the parameter table.
+        val parameters = if (batches.any { it.kind == GENERIC }) {
+            val texture = parameterTexture(slot, table.width, table.height)
+            gpuCheck(texture.upload(table.pixels(), table.width * 4, 0, 0, table.width, table.height),
+                "SDL_GPU parameter upload")
+            texture
+        } else null
+        sourceTextures.beginFrame()
+        for (draw in frame.draws) draw.image?.let(::sourceTexture)
+
+        val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
+        var submitted = false
+        try {
+            if (fastBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 0), fastBytes), "SDL_GPU fast vertex upload")
+            if (roundBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 1), roundBytes), "SDL_GPU rounded vertex upload")
+            if (borderBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 2), borderBytes), "SDL_GPU border vertex upload")
+            if (imageBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 3), imageBytes), "SDL_GPU image vertex upload")
+            cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, clear))).gpu("SDL_GPU render pass").use { pass ->
+                for (batch in batches) {
+                    when (batch.kind) {
+                        FAST -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
-                            pass.bindGraphicsPipeline(if (opaque) fastOpaquePipeline else fastPipeline)
-                            pass.bindVertexBuffers(buffer to 0)
-                            pass.drawPrimitives(4, count)
-                        },
-                        rounded = { first, count ->
-                            val size = count * 96
-                            if (roundVertices.size < size) roundVertices = ByteArray(size)
-                            frame.writeRoundVertices(first, count) { offset, value ->
-                                val bits = value.toBits()
-                                for (i in 0..3) roundVertices[offset * 4 + i] = (bits ushr (8 * i)).toByte()
-                            }
-                            val buffer = transient.own(device.createBuffer(SDLGPUBufferCreateInfo(
-                                SDLGPUBufferUsage.VERTEX, roundVertices.size,
-                            )).gpu("SDL_GPU rounded vertex buffer"))
-                            gpuCheck(buffer.setData(roundVertices), "SDL_GPU rounded vertex upload")
+                            pass.bindGraphicsPipeline(if (batch.opaque) fastOpaquePipeline else fastPipeline)
+                            pass.bindVertexBuffers(vertexBuffer(slot, 0) to batch.offset)
+                            pass.drawPrimitives(4, batch.count)
+                        }
+                        ROUND -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
                             pass.bindGraphicsPipeline(roundPipeline)
-                            pass.bindVertexBuffers(buffer to 0)
-                            pass.drawPrimitives(4, count)
-                        },
-                        fastImage = { first, count, bitmap, useLinear ->
-                            val size = count * 96
-                            if (imageVertices.size < size) imageVertices = ByteArray(size)
-                            frame.writeImageVertices(first, count) { offset, value ->
-                                val bits = value.toBits()
-                                for (i in 0..3) imageVertices[offset * 4 + i] = (bits ushr (8 * i)).toByte()
-                            }
-                            val buffer = transient.own(device.createBuffer(SDLGPUBufferCreateInfo(
-                                SDLGPUBufferUsage.VERTEX, imageVertices.size,
-                            )).gpu("SDL_GPU image vertex buffer"))
-                            gpuCheck(buffer.setData(imageVertices), "SDL_GPU image vertex upload")
+                            pass.bindVertexBuffers(vertexBuffer(slot, 1) to batch.offset)
+                            pass.drawPrimitives(4, batch.count)
+                        }
+                        BORDER -> {
+                            writeViewport()
+                            cmd.pushVertexUniformData(0, viewport)
+                            pass.bindGraphicsPipeline(borderPipeline)
+                            pass.bindVertexBuffers(vertexBuffer(slot, 2) to batch.offset)
+                            pass.drawPrimitives(4, batch.count)
+                        }
+                        IMAGE -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
                             pass.bindGraphicsPipeline(imagePipeline)
-                            pass.bindVertexBuffers(buffer to 0)
-                            pass.bindGraphicsTextureSamplers(0, sourceTexture(bitmap) to if (useLinear) linear else nearest)
-                            pass.drawPrimitives(4, count)
-                        },
-                        generic = { first, count, bitmap, useLinear ->
-                            frame.writeInstances(first, count) { offset, value ->
-                                val bits = value.toBits()
-                                for (i in 0..3) instances[offset * 4 + i] = (bits ushr (8 * i)).toByte()
-                            }
+                            pass.bindVertexBuffers(vertexBuffer(slot, 3) to batch.offset)
+                            pass.bindGraphicsTextureSamplers(0, sourceTexture(batch.image!!) to if (batch.linear) linear else nearest)
+                            pass.drawPrimitives(4, batch.count)
+                        }
+                        else -> {
+                            frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
                             cmd.pushVertexUniformData(0, instances)
                             pass.bindGraphicsPipeline(pipeline)
                             val parameterTexture = checkNotNull(parameters) { "parameter texture for a general draw" }
-                            val image = bitmap?.let(::sourceTexture) ?: parameterTexture
-                            pass.bindGraphicsTextureSamplers(0, parameterTexture to nearest, image to if (useLinear) linear else nearest)
-                            pass.drawPrimitives(4, count)
-                        },
-                    )
+                            val image = batch.image?.let(::sourceTexture) ?: parameterTexture
+                            pass.bindGraphicsTextureSamplers(0, parameterTexture to nearest, image to if (batch.linear) linear else nearest)
+                            pass.drawPrimitives(4, batch.count)
+                        }
+                    }
                 }
-                // SDL takes ownership when submit is called, including submission failures.
-                submitted = true
-                if (!device.submit(cmd)) deviceFailure("SDL_GPU render submission")
-            } finally {
-                if (!submitted) cmd.close()
             }
+            // SDL takes ownership when submit is called, including submission failures.
+            submitted = true
+            if (!device.submit(cmd)) deviceFailure("SDL_GPU render submission")
+        } finally {
+            if (!submitted) cmd.close()
         }
         sourceTextures.endFrame()
+        hasRendered = true
     }
 
     override fun readPixels() = SdlFramePixels(width, height,
@@ -234,8 +339,11 @@ internal class SdlGpuRenderer private constructor(
                 SDLGPUBlitRegion(source, width = width, height = height),
                 SDLGPUBlitRegion(texture, width = swap.srcRect.width, height = swap.srcRect.height),
             )), "SDL_GPU swapchain blit")
-        } finally {
+            try { if (!device.submit(cmd)) deviceFailure("SDL_GPU present submission") }
+            finally { }
+        } catch (error: Throwable) {
             if (!device.submit(cmd)) deviceFailure("SDL_GPU present submission")
+            throw error
         }
     }
 
@@ -341,6 +449,27 @@ internal class SdlGpuRenderer private constructor(
                             ))
                     }
                 }
+                val borderPipeline = shader(SDLGPUShaderStage.VERTEX, 0, 1,
+                    DeviceShaders.borderVertexSpirv, DeviceShaders.borderVertexMetal).use { vert ->
+                    shader(SDLGPUShaderStage.FRAGMENT, 0, 0,
+                        DeviceShaders.borderFragmentSpirv, DeviceShaders.borderFragmentMetal).use { frag ->
+                        createPipeline(vert, frag, "SDL_GPU rounded border pipeline",
+                            SDLGPUVertexInputState(
+                                vertexBufferDescriptions = listOf(SDLGPUVertexBufferDescription(
+                                    slot = 0, pitch = 112, inputRate = SDLGPUVertexInputRate.INSTANCE, instanceStepRate = 1,
+                                )),
+                                vertexAttributes = listOf(
+                                    SDLGPUVertexAttribute(0, 0, SDLGPUVertexElementFormat.FLOAT4, 0),
+                                    SDLGPUVertexAttribute(1, 0, SDLGPUVertexElementFormat.FLOAT4, 16),
+                                    SDLGPUVertexAttribute(2, 0, SDLGPUVertexElementFormat.FLOAT4, 32),
+                                    SDLGPUVertexAttribute(3, 0, SDLGPUVertexElementFormat.FLOAT4, 48),
+                                    SDLGPUVertexAttribute(4, 0, SDLGPUVertexElementFormat.FLOAT4, 64),
+                                    SDLGPUVertexAttribute(5, 0, SDLGPUVertexElementFormat.FLOAT4, 80),
+                                    SDLGPUVertexAttribute(6, 0, SDLGPUVertexElementFormat.FLOAT4, 96),
+                                ),
+                            ))
+                    }
+                }
                 val imagePipeline = shader(SDLGPUShaderStage.VERTEX, 0, 1,
                     DeviceShaders.imageVertexSpirv, DeviceShaders.imageVertexMetal).use { vert ->
                     shader(SDLGPUShaderStage.FRAGMENT, 1, 0,
@@ -365,7 +494,7 @@ internal class SdlGpuRenderer private constructor(
                 val linear = resources.own(device.createSampler(SDLGPUSamplerCreateInfo(
                     minFilter=SDLGPUFilter.LINEAR,magFilter=SDLGPUFilter.LINEAR,
                 )).gpu("SDL_GPU linear sampler"))
-                return SdlGpuRenderer(driver.name,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,roundPipeline,imagePipeline,nearest,linear)
+                return SdlGpuRenderer(driver.name,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,roundPipeline,borderPipeline,imagePipeline,nearest,linear)
             } catch (error: Throwable) {
                 resources.close()
                 throw error

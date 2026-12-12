@@ -32,6 +32,7 @@ import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.ui.WindowInsets
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
@@ -43,6 +44,18 @@ import cn.enaium.sdl.SDLWindowEventType
 import cn.enaium.sdl.SDLWindowFlags
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal expect fun <T> blockForResult(block: suspend () -> T): T
+
+private class RenderFrame(val displayList: DisplayList, val width: Int, val height: Int)
 
 enum class SdlRendererPreference {
     Auto,
@@ -73,15 +86,27 @@ class SdlApplication(
         require(contentFontScale > 0f) { "contentFontScale must be positive" }
     }
 
+    @Volatile
     private var lastFrame: SdlDeviceRenderer? = null
+    @Volatile
+    private var renderError: Throwable? = null
+    @Volatile
+    private var pendingRecovery = false
+    @Volatile
+    private var backgroundRender = false
+    private val renderMutex = Mutex()
     private var exitRequested = false
 
-    /** Synchronously reads the last completed frame on the SDL thread, or null while no frame is available. */
-    fun readPixels(): SdlFramePixels? = lastFrame?.readPixels()
+    /** Synchronously reads the last completed frame, or null while no frame is available. */
+    fun readPixels(): SdlFramePixels? {
+        if (!backgroundRender) return lastFrame?.readPixels()
+        return blockForResult { renderMutex.withLock { lastFrame?.readPixels() } }
+    }
 
     /** Finishes the current event-loop iteration and closes the window. Call on the SDL thread. */
     fun requestExit() { exitRequested = true }
 
+    @Volatile
     var activeRendererName: String = ""
         private set
 
@@ -124,6 +149,27 @@ class SdlApplication(
             if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
             ui.windowInsets = windowInsets
             ui.setContent(content)
+            backgroundRender = surface.renderer is SdlGpuRenderer
+            val renderFrames = if (backgroundRender) Channel<RenderFrame>(Channel.CONFLATED) else null
+            val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+            val renderJob = if (renderFrames != null) renderScope.launch {
+                for (frame in renderFrames) {
+                    try {
+                        renderMutex.withLock {
+                            if (pendingRecovery) {
+                                pendingRecovery = false
+                                surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
+                                activeRendererName = surface.renderer.name
+                            }
+                            surface.drawFrame(frame.displayList, frame.width, frame.height)
+                            lastFrame = surface.renderer
+                        }
+                    } catch (error: Throwable) {
+                        renderError = error
+                        break
+                    }
+                }
+            } else null
             var lastMouseX = 0f
             var lastMouseY = 0f
             val inputBridge = resources.own(SdlInputBridge(window, ui))
@@ -138,6 +184,7 @@ class SdlApplication(
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
             var initialRaisePending = true
+            try {
             while (!exitRequested) {
                 var refreshChanged = false
                 var rendererReset = false
@@ -198,9 +245,13 @@ class SdlApplication(
                 if (refreshChanged) schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                 if (rendererReset && !exitRequested) {
                     lastFrame = null
-                    surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
-                    activeRendererName = surface.renderer.name
-                    onRendererReady?.invoke(activeRendererName)
+                    if (backgroundRender) {
+                        pendingRecovery = true
+                    } else {
+                        surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
+                        activeRendererName = surface.renderer.name
+                        onRendererReady?.invoke(activeRendererName)
+                    }
                 }
 
                 // Hidden, minimized and fully occluded windows cannot expose a new frame.
@@ -232,29 +283,42 @@ class SdlApplication(
                     SDL.delay(8)
                     continue
                 }
-                if (surface.renderer.width != output.x || surface.renderer.height != output.y) lastFrame = null
                 updateDensity(ui, window, output.x)
                 ui.windowInsets = windowInsets
-                ui.sendFrame(clock.elapsedNow().inWholeNanoseconds)
-                val displayList = ui.render(output.x, output.y)
-                accessibility?.sync(ui.semanticsTree(), output.x, output.y)
-
                 inputBridge.sync()
-                surface.drawFrame(displayList, output.x, output.y)
-                if (initialRaisePending) {
-                    initialRaisePending = false
-                    // macOS can finish app activation after the first show/raise pair.
-                    // Re-raise once the first frame is mapped and visible.
-                    window.raise()
+                renderError?.let { throw it }
+                if (ui.hasFrameWork) {
+                    ui.sendFrame(clock.elapsedNow().inWholeNanoseconds)
+                    val displayList = ui.render(output.x, output.y)
+                    accessibility?.sync(ui.semanticsTree(), output.x, output.y)
+
+                    if (renderFrames != null) {
+                        renderFrames.trySend(RenderFrame(displayList, output.x, output.y))
+                    } else {
+                        surface.drawFrame(displayList, output.x, output.y)
+                        lastFrame = surface.renderer
+                    }
+                    if (initialRaisePending) {
+                        initialRaisePending = false
+                        // macOS can finish app activation after the first show/raise pair.
+                        // Re-raise once the first frame is mapped and visible.
+                        window.raise()
+                    }
+                    activeRendererName = surface.renderer.name
                 }
-                activeRendererName = surface.renderer.name
-                lastFrame = surface.renderer
 
                 if (!exitRequested) {
                     val waitNanos = schedule.delayAfterFrame(clock.elapsedNow().inWholeNanoseconds)
                     if (waitNanos > 0) frameDelay.waitNanos(waitNanos)
                 }
             }
+            } finally {
+                renderFrames?.close()
+                renderJob?.let { job -> blockForResult { job.join() } }
+                renderScope.cancel()
+                backgroundRender = false
+            }
+            renderError?.let { throw it }
         }
     }
 

@@ -59,12 +59,25 @@ vec4 brushAt(int i) {
     return mix(colorAt(stop+1), colorAt(stop+3), b>a ? clamp((t-a)/(b-a),0.0,1.0) : 0.0);
 }
 
-bool covers(vec2 samplePoint, int kind, int shape) {
+bool insideClip(vec2 samplePoint) {
     // Clip links reference the transform active when each clip was pushed.
     for (int clip=int(word(record+1)); clip!=0; clip=int(word(clip))) {
         vec2 p = localPoint(clip+1,samplePoint);
         if (!rounded(p,rectAt(clip+7),rectAt(clip+11))) return false;
     }
+    return true;
+}
+
+float roundedDistance(vec2 p, vec4 rect, vec4 radii) {
+    vec2 halfSize = (rect.zw - rect.xy) * 0.5;
+    vec2 d = p - (rect.xy + halfSize);
+    float r = d.y < 0.0 ? (d.x < 0.0 ? radii.x : radii.y) : (d.x < 0.0 ? radii.w : radii.z);
+    vec2 q = max(abs(d) - halfSize + r, 0.0);
+    return length(q) + min(max(q.x, q.y), 0.0) - r;
+}
+
+bool covers(vec2 samplePoint, int kind, int shape) {
+    if (!insideClip(samplePoint)) return false;
     vec2 p = localPoint(record+4, samplePoint);
     vec4 rect = rectAt(shape);
     if (kind == 3) {
@@ -104,6 +117,30 @@ void main() {
         }
     }
     int shape = record+10;
+    // Rounded borders are thin rings but their bounds cover the whole control.
+    // Computing the ring once avoids four supersampled clip/brush walks.
+    if (kind == 2) {
+        vec2 p = localPoint(record+4,pixel);
+        if (insideClip(pixel)) {
+            vec4 rect = rectAt(shape);
+            vec4 radii = rectAt(shape+4);
+            float width = scalar(shape+8);
+            if (width > 0.0) {
+                float outer = roundedDistance(p, rect, radii);
+                float inner = roundedDistance(p, rect + vec4(width,width,-width,-width),
+                    max(radii - width, 0.0));
+                float aa = max(fwidth(outer), 0.0001);
+                float coverage = clamp(0.5 - outer/aa, 0.0, 1.0) *
+                    (1.0 - clamp(0.5 - inner/aa, 0.0, 1.0));
+                if (coverage > 0.0) {
+                    vec4 color = brushAt(int(word(record+2)));
+                    result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
+                    return;
+                }
+            }
+        }
+        discard;
+    }
     // Sample in physical pixels so transformed edges retain their coverage.
     float coverage = 0.0;
     for (int i=0; i<4; ++i) {

@@ -72,6 +72,14 @@ val embedDeviceShaders by tasks.registering {
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }
+            for ((suffix, label) in listOf("vert" to "borderVertex", "frag" to "borderFragment")) {
+                val source = shaderDirectory.file("border.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("border.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("border.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
             for ((suffix, label) in listOf("vert" to "imageVertex", "frag" to "imageFragment")) {
                 val source = shaderDirectory.file("image.$suffix").asFile.readText()
                 val binary = shaderDirectory.file("image.$suffix.spv").asFile.readBytes()

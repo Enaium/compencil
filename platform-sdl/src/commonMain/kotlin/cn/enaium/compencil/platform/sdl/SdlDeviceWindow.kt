@@ -109,7 +109,10 @@ internal class SdlDeviceWindow private constructor(
         while (true) {
             try {
                 renderer.resize(width, height)
-                renderer.render(list)
+                val targetRenderer = renderer
+                val warmFirstFrame = targetRenderer is SdlGpuRenderer && !targetRenderer.hasRendered
+                targetRenderer.render(list)
+                if (warmFirstFrame) targetRenderer.render(list)
                 renderer.present()
                 return
             } catch (loss: SdlDeviceLost) {
