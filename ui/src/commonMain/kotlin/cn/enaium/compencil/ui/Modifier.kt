@@ -341,7 +341,10 @@ fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f
 fun Modifier.shadow(
     elevation: Dp,
     shape: Shape = RectangleShape,
-    color: Color = Color.Black,
+    // Material and desktop elevation shadows are soft ambient layers, not
+    // opaque silhouettes. Callers that need a stronger shadow pass an explicit
+    // opaque color and control its alpha.
+    color: Color = Color.Black.withAlpha(0.12f),
 ): Modifier = then(ShadowElement(elevation, shape, color))
 
 fun Modifier.clickable(

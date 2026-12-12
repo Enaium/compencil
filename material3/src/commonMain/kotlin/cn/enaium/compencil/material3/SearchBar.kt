@@ -34,6 +34,7 @@ import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.SideEffect
@@ -59,6 +60,9 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.focusRequester
+import cn.enaium.compencil.ui.onPlaced
+import cn.enaium.compencil.ui.FocusRequester
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
@@ -419,6 +423,8 @@ private fun SearchEditor(
     // The editor is measured as multi-line so Enter reaches onValueChange; the
     // newline is stripped and this counter forces the node back to [input].
     val reset = remember { mutableStateOf(0) }
+    val focusRequester = remember { FocusRequester() }
+    val focusedOnce = remember { mutableStateOf(false) }
     val bodyLarge = MaterialTheme.typography.bodyLarge
     val textStyle = remember(reset.value) { bodyLarge }
     BasicTextField(
@@ -434,7 +440,12 @@ private fun SearchEditor(
                 onInputChange(text)
             }
         },
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.weight(1f).focusRequester(focusRequester).onPlaced {
+            if (!focusedOnce.value) {
+                focusedOnce.value = true
+                focusRequester.requestFocus()
+            }
+        },
         enabled = enabled,
         textStyle = textStyle,
         singleLine = false,
@@ -465,7 +476,8 @@ private fun SearchClearButton(onClick: () -> Unit) {
             .clip(CircleShape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
-            .focusable(interactionSource = source),
+            .focusable(interactionSource = source)
+            .semantics { role = SemanticsRole.Button; label = "Clear search" },
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -482,7 +494,8 @@ private fun SearchBackButton(onClick: () -> Unit) {
             .clip(CircleShape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
-            .focusable(interactionSource = source),
+            .focusable(interactionSource = source)
+            .semantics { role = SemanticsRole.Button; label = "Close search" },
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -502,6 +515,7 @@ private fun SearchActionButton(enabled: Boolean, onClick: () -> Unit) {
                 if (enabled) base.clickable(interactionSource = source, onClick = onClick)
                     .hoverable(interactionSource = source)
                     .focusable(interactionSource = source)
+                    .semantics { role = SemanticsRole.Button; label = "Search" }
                 else base
             },
         contentAlignment = Alignment.Center,

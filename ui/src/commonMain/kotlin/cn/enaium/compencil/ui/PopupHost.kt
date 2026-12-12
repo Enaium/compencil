@@ -57,7 +57,12 @@ fun PopupHost(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalPopupHost provides host) {
         Box(Modifier.fillMaxSize()) {
             content()
-            host.content?.invoke()
+            PopupSlot(host)
         }
     }
+}
+
+@Composable
+private fun PopupSlot(host: PopupHostState) {
+    host.content?.invoke()
 }

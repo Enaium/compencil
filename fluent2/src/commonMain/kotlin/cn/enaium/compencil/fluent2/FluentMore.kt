@@ -31,6 +31,7 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
@@ -39,11 +40,15 @@ import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
+import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
+import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.fillMaxHeight
+import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
@@ -65,7 +70,7 @@ fun Alert(
 ) {
     val colors = FluentTheme.colors
     val (background, foreground, border) = when (intent) {
-        FluentAlertIntent.Info -> Triple(colors.neutralBackground3, colors.neutralForeground3, colors.neutralStroke1)
+        FluentAlertIntent.Info -> Triple(colors.neutralBackground3, colors.brandForeground, colors.neutralStroke1)
         FluentAlertIntent.Success -> Triple(colors.statusSuccessBackground, colors.statusSuccessForeground, colors.statusSuccessBorder)
         FluentAlertIntent.Warning -> Triple(colors.statusWarningBackground, colors.statusWarningForeground, colors.statusWarningBorder)
         FluentAlertIntent.Error -> Triple(colors.statusDangerBackground, colors.statusDangerForeground, colors.statusDangerBorder)
@@ -77,9 +82,16 @@ fun Alert(
         verticalAlignment = Alignment.Center,
         horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(20.dp), Alignment.Center) {
-            Box(Modifier.size(8.dp).background(foreground, RoundedCornerShape(50))) {}
-        }
+        StatusIcon(
+            intent = when (intent) {
+                FluentAlertIntent.Info -> FluentMessageBarIntent.Info
+                FluentAlertIntent.Success -> FluentMessageBarIntent.Success
+                FluentAlertIntent.Warning -> FluentMessageBarIntent.Warning
+                FluentAlertIntent.Error -> FluentMessageBarIntent.Error
+            },
+            color = foreground,
+            background = background,
+        )
         Column(Modifier.weight(1f)) {
             Text(title, style = FluentTheme.typography.body1Strong, color = colors.neutralForeground1)
         }
@@ -111,23 +123,29 @@ fun ListItem(
         source.isHovered.value && enabled -> colors.neutralBackgroundHover
         else -> Color.Transparent
     }
-    Row(
-        modifier.height(44.dp).background(fill, shape)
-            .let { if (selected) it.border(1.dp, colors.neutralStroke1, shape) else it }
+    Box(
+        modifier.height(44.dp).clip(shape).background(fill, shape)
             .let { if (onClick != null) it.clickable(enabled, source, onClick = onClick) else it }
-            .hoverable(enabled, source).focusable(enabled && onClick != null, source)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.Center,
-        horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
+            .hoverable(enabled, source).focusable(enabled && onClick != null, source),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        leading?.invoke()
-        Column(Modifier.weight(1f)) {
-            Text(primaryText, style = FluentTheme.typography.body1,
-                color = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled)
-            if (secondaryText != null) Text(secondaryText, style = FluentTheme.typography.caption1,
-                color = if (enabled) colors.neutralForeground2 else colors.neutralForegroundDisabled)
+        if (selected) {
+            Box(Modifier.width(2.dp).fillMaxHeight().background(colors.brandBackground)) {}
         }
-        trailing?.invoke()
+        Row(
+            Modifier.fillMaxSize().padding(start = if (selected) 10.dp else 8.dp, end = 8.dp),
+            verticalAlignment = Alignment.Center,
+            horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
+        ) {
+            leading?.invoke()
+            Column(Modifier.weight(1f)) {
+                Text(primaryText, style = if (selected) FluentTheme.typography.body1Strong else FluentTheme.typography.body1,
+                    color = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled)
+                if (secondaryText != null) Text(secondaryText, style = FluentTheme.typography.caption1,
+                    color = if (enabled) colors.neutralForeground2 else colors.neutralForegroundDisabled)
+            }
+            trailing?.invoke()
+        }
     }
 }
 
@@ -139,13 +157,17 @@ fun Carousel(
     onSelectedIndexChange: ((Int) -> Unit)? = null,
     itemContent: @Composable (Int) -> Unit,
 ) {
-    val state = rememberLazyListState()
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceAtLeast(0))
     val colors = FluentTheme.colors
+    LaunchedEffect(selectedIndex) {
+        val target = selectedIndex.coerceIn(0, (itemCount - 1).coerceAtLeast(0))
+        if (target != state.firstVisibleItemIndex) state.scrollToItem(target)
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(8.dp)) {
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             state = state,
-            contentPadding = Insets(4.dp, 0.dp, 4.dp, 0.dp),
+            contentPadding = Insets(4.dp, 8.dp, 4.dp, 8.dp),
             horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
         ) {
             items(itemCount) { index -> itemContent(index) }
@@ -158,7 +180,12 @@ fun Carousel(
                         .background(if (index == selectedIndex) colors.brandBackground else colors.neutralStroke1,
                             RoundedCornerShape(50))
                         .clickable { state.scrollToItem(index); onSelectedIndexChange?.invoke(index) }
-                        .hoverable(interactionSource = source),
+                        .hoverable(interactionSource = source)
+                        .semantics {
+                            role = SemanticsRole.Button
+                            label = "Go to item ${index + 1}"
+                            selected = index == selectedIndex
+                        },
                 ) {}
             }
         }
@@ -170,8 +197,11 @@ fun InfoLabel(text: String, info: String, modifier: Modifier = Modifier) {
     val colors = FluentTheme.colors
     Row(modifier, verticalAlignment = Alignment.Center, horizontalArrangement = HorizontalArrangement.spacedBy(4.dp)) {
         Text(text, style = FluentTheme.typography.body1Strong, color = colors.neutralForeground1)
-        Box(Modifier.size(16.dp).semantics { contentDescription = info; role = cn.enaium.compencil.ui.SemanticsRole.Button },
-            Alignment.Center) {
+        Box(
+            Modifier.size(16.dp).border(1.dp, colors.neutralForeground3, RoundedCornerShape(50))
+                .semantics { contentDescription = info; role = cn.enaium.compencil.ui.SemanticsRole.Button },
+            Alignment.Center,
+        ) {
             Text("i", style = FluentTheme.typography.caption1, color = colors.neutralForeground3)
         }
     }

@@ -344,20 +344,25 @@ private fun TeachingPopoverBody(
 }
 
 private class PublishedOverlay {
-    var overlay: (@Composable () -> Unit)? = null
+    var published: (@Composable () -> Unit)? = null
 }
 
 @Composable
-private fun HostedOverlay(host: PopupHostState, overlay: @Composable () -> Unit) {
-    val published = remember { PublishedOverlay() }
+internal fun HostedOverlay(host: PopupHostState, overlay: @Composable () -> Unit) {
+    val slot = remember { PublishedOverlay() }
     SideEffect {
-        published.overlay = overlay
-        host.show(overlay)
+        if (slot.published == null) {
+            // Publish once. Re-publishing from every recomposition would invalidate
+            // the host, recompose the page and allocate another overlay in a loop.
+            slot.published = overlay
+            host.show(overlay)
+        }
     }
     DisposableEffect(host) {
         onDispose {
-            val current = published.overlay
+            val current = slot.published
             if (current != null && host.content === current) host.dismiss()
+            slot.published = null
         }
     }
 }

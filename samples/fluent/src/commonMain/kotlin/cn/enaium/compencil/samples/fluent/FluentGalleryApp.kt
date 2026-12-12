@@ -96,34 +96,32 @@ internal class FluentCatalogState(initialDark: Boolean) {
 @Composable
 fun FluentGalleryApp(initialDark: Boolean = false) {
     val state = remember { FluentCatalogState(initialDark) }
-    val width = remember { mutableStateOf(CatalogWidth.Wide) }
-    val viewport = remember {
-        MeasurePolicy { scope, children, constraints ->
-            val dp = with(scope.density) { constraints.maxWidth.toDp().value }
-            val next = when {
-                dp < 560 -> CatalogWidth.Phone
-                dp < 820 -> CatalogWidth.Tablet
-                dp < 1020 -> CatalogWidth.Desktop
-                dp < 1410 -> CatalogWidth.Wide
-                else -> CatalogWidth.Large
-            }
-            if (width.value != next) {
-                if (next.sidebar) state.menuOpen = false
-                width.value = next
-            }
-            val content = children.single().measure(constraints)
-            scope.layout(content.width, content.height, content::place)
-        }
+    val density = LocalDensity.current
+    val windowWidth = LocalWindowSize.current.width
+    val widthDp = with(density) { (if (windowWidth == 0) 1100 else windowWidth).toDp().value }
+    val width = when {
+        widthDp < 560 -> CatalogWidth.Phone
+        widthDp < 820 -> CatalogWidth.Tablet
+        widthDp < 1020 -> CatalogWidth.Desktop
+        widthDp < 1410 -> CatalogWidth.Wide
+        else -> CatalogWidth.Large
     }
     val scheme = remember(state.dark) { if (state.dark) darkFluentColorScheme() else lightFluentColorScheme() }
     val overlay = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     FluentTheme(colorScheme = scheme) {
         PopupHost {
             CompositionLocalProvider(LocalFluentOverlay provides overlay) {
-                Layout(Modifier.fillMaxSize(), viewport) {
-                    Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
-                        GalleryWindow(state, width.value)
-                        if (!width.value.sidebar && state.menuOpen) CatalogDrawer(state)
+                val insets = LocalWindowInsets.current
+                val safe = Modifier.padding(
+                    start = with(density) { maxOf(insets.systemBars.left, insets.displayCutout.left).toDp() },
+                    top = with(density) { maxOf(insets.systemBars.top, insets.displayCutout.top).toDp() },
+                    end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
+                    bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
+                )
+                Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
+                    Box(Modifier.fillMaxSize().then(safe)) {
+                        GalleryWindow(state, width)
+                        if (!width.sidebar && state.menuOpen) CatalogDrawer(state)
                         overlay.value?.invoke()
                     }
                 }

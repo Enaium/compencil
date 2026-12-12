@@ -1,0 +1,72 @@
+name: FluentGallery
+options:
+  bundleIdPrefix: cn.enaium.compencil.samples
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+targets:
+  FluentGalleryDemo:
+    type: application
+    platform: iOS
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Compencil Fluent
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: SDLSceneConfiguration
+                UISceneDelegateClassName: SDLUIKitSceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    sources:
+      - path: Sources
+      - path: Resources/NotoSans-Regular.ttf
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.samples.fluent.ios
+        PRODUCT_MODULE_NAME: FluentGalleryDemo
+        PRODUCT_NAME: FluentGallery
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ENABLE_BITCODE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        OTHER_LDFLAGS:
+          - -framework
+          - FluentGallery
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../fluent/build/bin/iosSimulatorArm64/debugFramework
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+    preBuildScripts:
+      - name: Build Kotlin iOS framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/../.."
+          ./gradlew --console=plain :samples:fluent:linkDebugFrameworkIosSimulatorArm64
+    dependencies:
+      - framework: ../fluent/build/bin/iosSimulatorArm64/debugFramework/FluentGallery.framework
+        embed: true
+        codeSign: true
+schemes:
+  FluentGalleryDemo:
+    build:
+      targets:
+        FluentGalleryDemo: all
+    run:
+      config: Debug
+    archive:
+      config: Release

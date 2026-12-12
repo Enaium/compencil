@@ -24,6 +24,8 @@ package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.animation.FastOutSlowInEasing
 import cn.enaium.compencil.animation.animateFloatAsState
+import cn.enaium.compencil.foundation.Icon
+import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.animation.rememberRepeatingPhase
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
@@ -40,6 +42,7 @@ import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
+import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.background
@@ -126,6 +129,7 @@ fun FilterChip(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
@@ -149,7 +153,17 @@ fun FilterChip(
             .focusable(enabled, source)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.Center,
+        horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
     ) {
+        if (leadingIcon != null || selected) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                if (leadingIcon != null) {
+                    leadingIcon()
+                } else {
+                    Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
         Text(label, style = MaterialTheme.typography.labelLarge, color = contentColor)
     }
 }

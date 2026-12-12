@@ -261,7 +261,7 @@ fun SegmentedButton(
                 horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Center,
             ) {
-                if (multiSelect && selected) SegmentedButtonDefaults.Icon(true)
+                if (selected) SegmentedButtonDefaults.Icon(true)
                 content()
             }
         }

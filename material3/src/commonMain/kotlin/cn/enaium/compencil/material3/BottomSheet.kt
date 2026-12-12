@@ -228,13 +228,20 @@ fun BottomSheetScaffold(
     scaffoldState: BottomSheetScaffoldState = rememberBottomSheetScaffoldState(),
     content: @Composable () -> Unit,
 ) {
-    Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize()) { content() }
         if (scaffoldState.sheetState.isVisible) {
-            Box(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) { sheetContent() }
+            val shape = BottomSheetDefaults.shape
+            Column(
+                Modifier.widthIn(max = BottomSheetDefaults.SheetMaxWidth)
+                    .fillMaxWidth()
+                    .shadow(1.dp, shape)
+                    .clip(shape)
+                    .background(BottomSheetDefaults.containerColor),
+            ) {
+                BottomSheetDefaults.DragHandle()
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { sheetContent() }
+            }
         }
     }
 }

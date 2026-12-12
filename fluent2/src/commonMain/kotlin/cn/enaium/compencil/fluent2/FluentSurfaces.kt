@@ -95,7 +95,7 @@ fun MessageBar(
 ) {
     val colors = FluentTheme.colors
     val (background, iconColor, border) = when (intent) {
-        FluentMessageBarIntent.Info -> Triple(colors.neutralBackground3, colors.neutralForeground3, colors.neutralStroke1)
+        FluentMessageBarIntent.Info -> Triple(colors.neutralBackground3, colors.brandForeground, colors.neutralStroke1)
         FluentMessageBarIntent.Success -> Triple(colors.statusSuccessBackground, colors.statusSuccessForeground, colors.statusSuccessBorder)
         FluentMessageBarIntent.Warning -> Triple(colors.statusWarningBackground, colors.statusWarningForeground, colors.statusWarningBorder)
         FluentMessageBarIntent.Error -> Triple(colors.statusDangerBackground, colors.statusDangerForeground, colors.statusDangerBorder)

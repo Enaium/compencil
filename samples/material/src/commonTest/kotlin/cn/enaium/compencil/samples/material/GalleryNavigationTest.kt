@@ -24,6 +24,7 @@ package cn.enaium.compencil.samples.material
 
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.ui.*
+import cn.enaium.compencil.ui.BasicTextFieldNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -100,6 +101,32 @@ class GalleryNavigationTest {
     }
 
     @Test
+    fun datePickerDayCanBeSelectedWithAPointerClick() {
+        UiComposition().use { ui ->
+            val screen = Screen(ui, 1100)
+            screen.search("DatePicker")
+            screen.click("Date pickers")
+            screen.click("15")
+            val day = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == "15" }
+            assertNotNull(day)
+            assertEquals(true, day.properties.selected)
+        }
+    }
+
+    @Test
+    fun searchBarOpensWithFocusAndClosesFromTheBackButton() {
+        UiComposition().use { ui ->
+            val screen = Screen(ui, 1100)
+            screen.search("SearchBar")
+            screen.click("Search bars")
+            screen.click("Search")
+            assertTrue(ui.focusedNode is BasicTextFieldNode, "the search editor must receive focus on open")
+            screen.click("Close search")
+            assertNull(ui.focusedNode as? BasicTextFieldNode)
+        }
+    }
+
+    @Test
     fun exposedSelectOpensAndCommitsASelection() {
         UiComposition().use { ui ->
             val screen = Screen(ui, 1100)
@@ -110,6 +137,41 @@ class GalleryNavigationTest {
             screen.click("Compact")
             assertNotNull(screen.node("Selected: Compact"))
             assertNull(screen.node("Standard"))
+        }
+    }
+
+    @Test
+    fun everyLiveExampleActionCanBeClickedWithoutBreakingThePage() {
+        UiComposition().use { ui ->
+            val screen = Screen(ui, 1100)
+            val skipped = setOf("Search components", "Back to catalog")
+            for (family in GalleryLibrary.Material.families) {
+                screen.search(family.title)
+                screen.click(family.title)
+                val example = screen.node("Live example") ?: continue
+                val labels = example.tree()
+                    .filter { it.properties.onClick != null && it.properties.disabled != true }
+                    .mapNotNull { it.properties.label }
+                    .filter { it !in skipped }
+                    .distinct()
+                    .take(32)
+                    .toList()
+                for (label in labels) {
+                    val action = ui.semanticsTree()?.tree()?.firstOrNull {
+                        it.properties.label == label && it.properties.onClick != null && it.properties.disabled != true
+                    } ?: continue
+                    screen.click(label)
+                    repeat(2) { ui.render(1100, 760) }
+                    if (ui.semanticsTree()?.tree()?.any {
+                            it.properties.role == SemanticsRole.Dialog || it.properties.role == SemanticsRole.Menu
+                        } == true
+                    ) {
+                        ui.keyEvent(KeyEvent(Key.Escape, true))
+                        repeat(2) { ui.render(1100, 760) }
+                    }
+                }
+                screen.click("Back to catalog")
+            }
         }
     }
 

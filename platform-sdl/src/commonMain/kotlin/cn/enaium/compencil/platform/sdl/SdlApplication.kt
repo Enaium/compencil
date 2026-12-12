@@ -137,6 +137,7 @@ class SdlApplication(
             var focused = window.flags and focusedMask != 0uL
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
+            var initialRaisePending = true
             while (!exitRequested) {
                 var refreshChanged = false
                 var rendererReset = false
@@ -240,6 +241,12 @@ class SdlApplication(
 
                 inputBridge.sync()
                 surface.drawFrame(displayList, output.x, output.y)
+                if (initialRaisePending) {
+                    initialRaisePending = false
+                    // macOS can finish app activation after the first show/raise pair.
+                    // Re-raise once the first frame is mapped and visible.
+                    window.raise()
+                }
                 activeRendererName = surface.renderer.name
                 lastFrame = surface.renderer
 

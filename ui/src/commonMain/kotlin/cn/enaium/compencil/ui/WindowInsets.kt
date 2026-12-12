@@ -23,6 +23,7 @@
 package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.InsetsPx
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
 
@@ -50,6 +51,9 @@ data class WindowInsets(
 
 /** The window insets most recently published by the platform host. */
 val LocalWindowInsets = staticCompositionLocalOf { WindowInsets() }
+
+/** The current surface size in physical pixels, updated before each recomposition. */
+val LocalWindowSize = staticCompositionLocalOf { IntSize.Zero }
 
 /**
  * Moves a bottom-anchored component just above the software keyboard.

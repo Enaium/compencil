@@ -470,24 +470,39 @@ private class LazyPolicy(
         val mainMax = if (horizontal) constraints.maxWidth else constraints.maxHeight
         val crossMax = if (horizontal) constraints.maxHeight else constraints.maxWidth
         val crossMin = if (horizontal) constraints.minHeight else constraints.minWidth
-        val cross = ((if (crossMax == Constraints.Infinity) crossMin else crossMax) - crossPadding).coerceAtLeast(0)
-        val distributable = (cross.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
+        val crossBounded = crossMax != Constraints.Infinity
+        // In an unbounded cross axis (for example a LazyRow inside a vertically
+        // scrolling column) items must be measured with an unbounded cross-axis
+        // maximum. The list then wraps to the tallest/widest item instead of
+        // forcing every item to a zero-sized viewport.
+        val crossContent = if (crossBounded) (crossMax - crossPadding).coerceAtLeast(0)
+        else (crossMin - crossPadding).coerceAtLeast(0)
+        val crossLimit = if (grid == null && !crossBounded) Constraints.Infinity else crossContent
+        val distributable = (crossContent.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
         fun laneStart(lane: Int): Int = (distributable * lane / lanes + lane.toLong() * crossGap).toInt()
         val sizes = IntArray(window.end - window.start)
+        var itemCross = 0
         val placeables = measurables.mapIndexed { i, measurable ->
             val cell = cells[i]
             val cellCross = (laneStart(cell.lane + cell.span) - laneStart(cell.lane) - crossGap).coerceAtLeast(0)
-            val min = if (grid == null) 0 else cellCross
-            val child = if (horizontal) Constraints(0, Constraints.Infinity, min, cellCross)
+            val child = if (grid == null) {
+                if (horizontal) Constraints(0, Constraints.Infinity, 0, crossLimit)
+                else Constraints(0, crossLimit, 0, Constraints.Infinity)
+            } else {
+                val min = cellCross
+                if (horizontal) Constraints(0, Constraints.Infinity, min, cellCross)
                 else Constraints(min, cellCross, 0, Constraints.Infinity)
+            }
             val p = measurable.measure(child)
             val line = cell.line - window.start
             sizes[line] = maxOf(sizes[line], if (horizontal) p.width else p.height)
+            itemCross = maxOf(itemCross, if (horizontal) p.height else p.width)
             p
         }
         val used = (sizes.sumOf { it.toLong() } + (sizes.size - 1).coerceAtLeast(0).toLong() * state.spacing)
             .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
         val main = if (mainMax == Constraints.Infinity) used else (mainMax - mainPadding).coerceAtLeast(0)
+        val cross = if (grid != null) crossContent else itemCross
         state.viewport = main
         state.viewportWidth = if (horizontal) main else cross
         state.viewportHeight = if (horizontal) cross else main

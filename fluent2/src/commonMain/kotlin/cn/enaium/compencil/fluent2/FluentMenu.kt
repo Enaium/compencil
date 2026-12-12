@@ -37,6 +37,8 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Layout
+import cn.enaium.compencil.ui.LocalPopupHost
+import cn.enaium.compencil.ui.PopupHostState
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.MeasurePolicy
@@ -72,6 +74,25 @@ fun Menu(
     anchor: Rect = Rect.Empty,
     modifier: Modifier = Modifier,
     offset: Dp = 4.dp,
+    content: @Composable () -> Unit,
+) {
+    val host = LocalPopupHost.current
+    if (host == null) {
+        MenuOverlay(onDismissRequest, anchor, modifier, offset, content)
+    } else {
+        val overlay: @Composable () -> Unit = remember(anchor, onDismissRequest, modifier, offset, content) {
+            { MenuOverlay(onDismissRequest, anchor, modifier, offset, content) }
+        }
+        HostedOverlay(host, overlay)
+    }
+}
+
+@Composable
+private fun MenuOverlay(
+    onDismissRequest: () -> Unit,
+    anchor: Rect,
+    modifier: Modifier,
+    offset: Dp,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().modal(onDismissRequest)) {

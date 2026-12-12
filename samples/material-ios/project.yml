@@ -1,0 +1,72 @@
+name: MaterialGallery
+options:
+  bundleIdPrefix: cn.enaium.compencil.samples
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+targets:
+  MaterialGalleryDemo:
+    type: application
+    platform: iOS
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Compencil Material
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: SDLSceneConfiguration
+                UISceneDelegateClassName: SDLUIKitSceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    sources:
+      - path: Sources
+      - path: Resources/NotoSans-Regular.ttf
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.samples.material.ios
+        PRODUCT_MODULE_NAME: MaterialGalleryDemo
+        PRODUCT_NAME: MaterialGallery
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ENABLE_BITCODE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        OTHER_LDFLAGS:
+          - -framework
+          - MaterialGallery
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../material/build/bin/iosSimulatorArm64/debugFramework
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+    preBuildScripts:
+      - name: Build Kotlin iOS framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/../.."
+          ./gradlew --console=plain :samples:material:linkDebugFrameworkIosSimulatorArm64
+    dependencies:
+      - framework: ../material/build/bin/iosSimulatorArm64/debugFramework/MaterialGallery.framework
+        embed: true
+        codeSign: true
+schemes:
+  MaterialGalleryDemo:
+    build:
+      targets:
+        MaterialGalleryDemo: all
+    run:
+      config: Debug
+    archive:
+      config: Release

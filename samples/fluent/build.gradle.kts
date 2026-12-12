@@ -25,11 +25,18 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     id("cn.enaium.compencil.compiler")
 }
 
 kotlin {
     jvmToolchain(21)
+
+    android {
+        namespace = "cn.enaium.compencil.samples.fluent"
+        compileSdk = 36
+        minSdk = 24
+    }
 
     jvm {
         compilerOptions {
@@ -66,6 +73,13 @@ kotlin {
         desktop.binaries.executable { entryPoint = "cn.enaium.compencil.samples.fluent.main" }
     }
 
+    listOf(iosArm64(), iosX64(), iosSimulatorArm64()).forEach { ios ->
+        ios.binaries.framework {
+            baseName = "FluentGallery"
+            isStatic = false
+        }
+    }
+
     applyDefaultHierarchyTemplate()
 
     sourceSets {
@@ -92,6 +106,11 @@ kotlin {
             dependencies {
                 implementation(project(":platform-sdl"))
                 implementation(project(":thorvg"))
+            }
+        }
+        val androidMain by getting {
+            dependencies {
+                implementation(project(":platform-sdl"))
             }
         }
         commonTest.dependencies {

@@ -28,6 +28,7 @@ import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
@@ -113,6 +114,27 @@ class LazyColumnTest {
                 state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0,
                 "drag did not scroll the lazy column",
             )
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun lazyRowWrapsItsCrossAxisInsideAVerticalColumn() {
+        val state = LazyListState()
+        val composition = UiComposition()
+        try {
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                Column(Modifier.fillMaxSize()) {
+                    LazyRow(Modifier.fillMaxWidth(), state = state) {
+                        items(3) { Box(Modifier.size(40.dp, 32.dp)) {} }
+                    }
+                }
+            }
+            repeat(3) { composition.render(200, 200) }
+            assertEquals(32, state.viewportHeight, "an unconstrained LazyRow must wrap to its item height")
+            assertTrue(state.layoutInfo.visibleItems.isNotEmpty())
         } finally {
             composition.close()
         }

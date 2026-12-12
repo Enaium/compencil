@@ -144,7 +144,7 @@ internal fun FluentMenuOptionsExample() {
             MenuItemRadio(chosen.value == "Compact", { chosen.value = "Compact" }, "Compact")
         })
     }
-    ExtraDetail("${if (checked.value) "Showing" else "Hiding"} completed · $chosen")
+    ExtraDetail("${if (checked.value) "Showing" else "Hiding"} completed · ${chosen.value}")
 }
 
 @Composable

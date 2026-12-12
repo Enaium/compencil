@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.foundation.Icon
+import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
@@ -48,7 +50,9 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.semantics
+import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.textFieldContainer
 import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.ui.weight
@@ -172,10 +176,18 @@ fun InteractionTag(
         Text(text, style = FluentTheme.typography.caption1,
             color = if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground1)
         if (dismissible) {
-            Box(Modifier.width(12.dp).semantics { label = "Remove $text" }
-                .clickable(!disabled) { onDismiss?.invoke() }) {
-                val color = if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground2
-                Box(Modifier.width(8.dp).heightIn(min = 8.dp).background(color)) {}
+            Box(
+                Modifier.size(12.dp)
+                    .semantics { role = SemanticsRole.Button; label = "Remove $text" }
+                    .clickable(!disabled) { onDismiss?.invoke() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Close,
+                    null,
+                    Modifier.size(12.dp),
+                    tint = if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground2,
+                )
             }
         }
     }

@@ -149,6 +149,11 @@ internal class SdlDeviceWindow private constructor(
                 var flags = SDLWindowFlags.HIDDEN or SDLWindowFlags.HIGH_PIXEL_DENSITY
                 if (config.resizable) flags = flags or SDLWindowFlags.RESIZABLE
                 if (gl) flags = flags or SDLWindowFlags.OPENGL
+                // Deliver the activation click to the newly focused window and let the
+                // first launch participate in normal window activation.
+                SDL.setHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1")
+                SDL.setHint("SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "1")
+                SDL.setHint("SDL_WINDOW_ACTIVATE_WHEN_RAISED", "1")
                 val window = try {
                     if (gl) OpenGlRenderer.configure(es)
                     resources.own(SDL.createWindow(config.title,config.width,config.height,flags))

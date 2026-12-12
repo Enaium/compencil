@@ -25,11 +25,18 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     id("cn.enaium.compencil.compiler")
 }
 
 kotlin {
     jvmToolchain(21)
+
+    android {
+        namespace = "cn.enaium.compencil.samples.material"
+        compileSdk = 36
+        minSdk = 24
+    }
 
     jvm {
         compilerOptions {
@@ -64,6 +71,13 @@ kotlin {
 
     listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { desktop ->
         desktop.binaries.executable { entryPoint = "cn.enaium.compencil.samples.material.main" }
+    }
+
+    listOf(iosArm64(), iosX64(), iosSimulatorArm64()).forEach { ios ->
+        ios.binaries.framework {
+            baseName = "MaterialGallery"
+            isStatic = false
+        }
     }
 
     applyDefaultHierarchyTemplate()
@@ -101,6 +115,11 @@ kotlin {
             dependencies { implementation(project(":renderer")) }
         }
         jvmTest.get().kotlin.srcDir("src/desktopTest/kotlin")
+        val androidMain by getting {
+            dependencies {
+                implementation(project(":platform-sdl"))
+            }
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }

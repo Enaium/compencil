@@ -23,6 +23,7 @@
 package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.graphics.DisplayList
@@ -61,6 +62,8 @@ class UiComposition(
     private val textEngineState = mutableStateOf<TextEngine>(BitmapTextEngine)
 
     private val windowInsetsState = mutableStateOf(WindowInsets())
+
+    private val windowSizeState = mutableStateOf(IntSize.Zero)
 
     var density: Density
         get() = densityState.value
@@ -123,6 +126,7 @@ class UiComposition(
                     LocalSaveableStateRegistry provides saveableStateRegistry,
                     LocalSaveableStatePath provides saveablePath,
                     LocalWindowInsets provides windowInsetsState.value,
+                    LocalWindowSize provides windowSizeState.value,
                 ) {
                     val scope = UiScope(rootNode)
                     val previous = ActiveUiScope.current
@@ -147,6 +151,8 @@ class UiComposition(
     /** Measures the tree and builds a display list for the given surface size. */
     fun render(width: Int, height: Int): DisplayList {
         if (closed || width <= 0 || height <= 0) return DisplayList.Empty
+        val size = IntSize(width, height)
+        if (windowSizeState.value != size) windowSizeState.value = size
         recomposer.performRecompose()
         val imeBottom = windowInsets.ime.bottom
         val revealEditor = focusedNode is BasicTextFieldNode &&

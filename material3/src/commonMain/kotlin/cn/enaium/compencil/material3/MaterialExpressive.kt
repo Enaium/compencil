@@ -37,6 +37,7 @@ import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
+import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
@@ -44,6 +45,7 @@ import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
+import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.width
 
@@ -68,12 +70,17 @@ fun SplitButton(
             elevation = 0.dp,
         ) { content() }
         Box(
+            Modifier.width(1.dp).height(40.dp)
+                .background(scheme.onPrimary.withAlpha(0.16f)),
+        ) {}
+        Box(
             Modifier.width(40.dp).height(40.dp)
                 .background(if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.12f),
                     RoundedCornerShape(CornerSize.Absolute(0.dp), CornerSize.Absolute(20.dp), CornerSize.Absolute(20.dp), CornerSize.Absolute(0.dp)))
                 .clickable(enabled, source, onClick = onMenuClick)
                 .hoverable(enabled, source)
-                .focusable(enabled, source),
+                .focusable(enabled, source)
+                .semantics { role = SemanticsRole.Button; label = "More actions" },
             contentAlignment = Alignment.Center,
         ) {
             CompositionLocalProvider(LocalContentColor provides if (enabled) scheme.onPrimary else scheme.onSurface.withAlpha(0.38f)) {

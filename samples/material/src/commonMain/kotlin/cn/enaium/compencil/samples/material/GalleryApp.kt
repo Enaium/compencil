@@ -55,19 +55,14 @@ private enum class GalleryWidth(val compact: Boolean, val columns: Int, val marg
 @Composable
 fun MaterialGalleryApp(initialDark: Boolean = false) {
     val nav = remember { GalleryNavigation(initialDark) }
-    val width = remember { mutableStateOf(GalleryWidth.Wide) }
-    val viewport = remember {
-        MeasurePolicy { scope, children, constraints ->
-            val widthDp = with(scope.density) { constraints.maxWidth.toDp().value }
-            width.value = when {
-                widthDp < 520 -> GalleryWidth.Phone
-                widthDp < 760 -> GalleryWidth.Tablet
-                widthDp < 960 -> GalleryWidth.Desktop
-                else -> GalleryWidth.Wide
-            }
-            val child = children.single().measure(constraints)
-            scope.layout(child.width, child.height, child::place)
-        }
+    val density = LocalDensity.current
+    val windowWidth = LocalWindowSize.current.width
+    val widthDp = with(density) { (if (windowWidth == 0) 1100 else windowWidth).toDp().value }
+    val width = when {
+        widthDp < 520 -> GalleryWidth.Phone
+        widthDp < 760 -> GalleryWidth.Tablet
+        widthDp < 960 -> GalleryWidth.Desktop
+        else -> GalleryWidth.Wide
     }
     val scheme = remember(nav.dark) {
         if (nav.dark) darkColorScheme() else lightColorScheme(background = Color(0xfffdfbffU), surface = Color.White)
@@ -75,9 +70,16 @@ fun MaterialGalleryApp(initialDark: Boolean = false) {
     MaterialTheme(colorScheme = scheme) {
         PopupHost {
             CompositionLocalProvider(LocalGalleryOverlay provides nav.overlay) {
-                Layout(Modifier.fillMaxSize(), viewport) {
-                    Box(Modifier.fillMaxSize().background(scheme.background)) {
-                        GalleryShell(nav, width.value)
+                val insets = LocalWindowInsets.current
+                val safe = Modifier.padding(
+                    start = with(density) { maxOf(insets.systemBars.left, insets.displayCutout.left).toDp() },
+                    top = with(density) { maxOf(insets.systemBars.top, insets.displayCutout.top).toDp() },
+                    end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
+                    bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
+                )
+                Box(Modifier.fillMaxSize().background(scheme.background)) {
+                    Box(Modifier.fillMaxSize().then(safe)) {
+                        GalleryShell(nav, width)
                         nav.overlay.value?.invoke()
                     }
                 }
@@ -273,7 +275,8 @@ private fun GalleryIndex(nav: GalleryNavigation, width: GalleryWidth, state: Laz
         item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.TopStart) {
                 if (width.compact) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = HorizontalArrangement.spacedBy(2.dp),
+                        verticalArrangement = VerticalArrangement.spacedBy(2.dp)) {
                         NavControl("All", Modifier, selected = category == null) { nav.filter(null) }
                         for (choice in library.categories) NavControl(choice.name, Modifier, selected = category == choice,
                             actionLabel = "Filter by ${choice.name}") { nav.filter(choice) }

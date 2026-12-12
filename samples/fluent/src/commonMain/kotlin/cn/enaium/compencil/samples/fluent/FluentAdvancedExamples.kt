@@ -76,6 +76,7 @@ import cn.enaium.compencil.fluent2.Toolbar
 import cn.enaium.compencil.fluent2.ToolbarButton
 import cn.enaium.compencil.fluent2.Tooltip
 import cn.enaium.compencil.fluent2.Tree
+import cn.enaium.compencil.fluent2.FluentTreeItemType
 import cn.enaium.compencil.fluent2.TreeItem
 import cn.enaium.compencil.fluent2.TreeItemLayout
 import cn.enaium.compencil.foundation.Icons
@@ -299,9 +300,9 @@ internal fun FluentDataTablesExample() {
     }
     AdvancedGroup("Tree") {
         Tree {
-            TreeItem("workspace", expanded.value, { expanded.value = it }) {
+            TreeItem("workspace", expanded.value, { expanded.value = it }, itemType = FluentTreeItemType.Branch) {
                 TreeItemLayout("Workspace", secondary = "Three projects")
-                TreeItem("project", true, {}, selected = true) {
+                TreeItem("project", true, {}, selected = true, itemType = FluentTreeItemType.Branch) {
                     TreeItemLayout("Design system")
                     TreeItem("file", true, {}) { TreeItemLayout("tokens.json") }
                 }

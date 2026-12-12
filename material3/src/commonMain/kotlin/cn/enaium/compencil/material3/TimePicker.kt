@@ -396,7 +396,11 @@ private fun ClockDial(
         state.minute.toString().padStart(2, '0')
     }
 
-    Box(Modifier.size(DialSize).pointerInput { change ->
+    Box(Modifier.size(DialSize).semantics {
+        role = SemanticsRole.Slider
+        label = "Time dial"
+        stateDescription = if (selectingHour) state.hour12.toString() else state.minute.toString()
+    }.pointerInput { change ->
         when (change.type) {
             PointerEventType.Press, PointerEventType.Move -> {
                 if (change.type == PointerEventType.Move && !change.pressed) return@pointerInput
