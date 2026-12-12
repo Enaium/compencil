@@ -64,6 +64,22 @@ val embedDeviceShaders by tasks.registering {
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }
+            for ((suffix, label) in listOf("vert" to "roundVertex", "frag" to "roundFragment")) {
+                val source = shaderDirectory.file("round.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("round.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("round.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
+            for ((suffix, label) in listOf("vert" to "imageVertex", "frag" to "imageFragment")) {
+                val source = shaderDirectory.file("image.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("image.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("image.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
             appendLine("}")
         })
     }
@@ -249,6 +265,9 @@ kotlin {
         jvmMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
         jvmTest.get().kotlin.srcDir("src/deviceTest/kotlin")
         androidMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+        androidMain.dependencies {
+            implementation(project(":thorvg"))
+        }
         getByName("androidDeviceTest").dependencies {
             implementation(project(":foundation"))
             implementation(project(":material3"))

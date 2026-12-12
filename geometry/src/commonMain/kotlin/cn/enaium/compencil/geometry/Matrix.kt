@@ -88,6 +88,10 @@ data class Matrix(
     val isIdentity: Boolean
         get() = a == 1f && b == 0f && c == 0f && d == 1f && tx == 0f && ty == 0f
 
+    /** True when this transform only offsets geometry, leaving axis-aligned shapes axis-aligned. */
+    val isTranslationOnly: Boolean
+        get() = a == 1f && b == 0f && c == 0f && d == 1f
+
     companion object {
         val Identity = Matrix()
 

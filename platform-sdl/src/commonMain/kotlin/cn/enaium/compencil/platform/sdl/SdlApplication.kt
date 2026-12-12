@@ -53,13 +53,25 @@ enum class SdlRendererPreference {
     Software,
 }
 
-/** Hosts a display list on an SDL window. Auto tries Vulkan first, followed by GL, GLES, Metal and CPU. */
+/** Hosts a display list on an SDL window. Auto prefers Vulkan, then Metal, GL, GLES and CPU. */
 class SdlApplication(
     private val preference: SdlRendererPreference = SdlRendererPreference.Auto,
     /** Frame rate cap used while the window is visible but does not receive input focus. */
     private val unfocusedRefreshRate: Float = 30f,
+    /**
+     * Platform density override. Mobile SDL windows expose physical pixels as
+     * their logical size, so deriving density from pixel/logical width yields 1
+     * and makes every dp-sized control too small. Desktop hosts leave this null
+     * and keep deriving density from the high-DPI surface ratio.
+     */
+    private val contentDensity: Float? = null,
+    private val contentFontScale: Float = 1f,
 ) : ApplicationHost {
-    init { require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" } }
+    init {
+        require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
+        require(contentDensity == null || contentDensity > 0f) { "contentDensity must be positive" }
+        require(contentFontScale > 0f) { "contentFontScale must be positive" }
+    }
 
     private var lastFrame: SdlDeviceRenderer? = null
     private var exitRequested = false
@@ -109,6 +121,7 @@ class SdlApplication(
         DeviceResources().use { resources ->
             val ui = UiComposition()
             resources.releaseWith(ui::close)
+            if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
             ui.windowInsets = windowInsets
             ui.setContent(content)
             var lastMouseX = 0f
@@ -239,6 +252,7 @@ class SdlApplication(
     }
 
     private fun updateDensity(ui: UiComposition, window: SDLWindow, pixelWidth: Int) {
+        if (contentDensity != null) return
         val logicalWidth = window.size.x
         if (logicalWidth <= 0) return
         val density = pixelWidth.toFloat() / logicalWidth

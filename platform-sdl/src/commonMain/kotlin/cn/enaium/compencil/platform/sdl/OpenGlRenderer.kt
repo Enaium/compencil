@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.graphics.DisplayList
+import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLGLAttribute
 import cn.enaium.sdl.SDLGLProfile
@@ -45,7 +46,13 @@ internal class OpenGlRenderer private constructor(
     private val gl: GlApi,
     private val resources: DeviceResources,
     override val name: String,
+    private val program: Int,
     private val instancesLocation: Int,
+    private val roundProgram: Int,
+    private val imageProgram: Int,
+    private val roundDataLocation: Int,
+    private val imageDataLocation: Int,
+    private val imageSamplerLocation: Int,
     private val framebuffer: Int,
     private val colorBuffer: Int,
     private val windowFramebuffer: Int,
@@ -58,6 +65,7 @@ internal class OpenGlRenderer private constructor(
 
     private val table = ParameterTable()
     private val instances = FloatArray(MAX_BATCH_DRAWS * 8)
+    private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
     private val sourceTextures = resources.own(SourceTextureCache<Texture>())
 
@@ -114,14 +122,17 @@ internal class OpenGlRenderer private constructor(
         gl.activeTexture(TEXTURE0 + 1)
         sourceTextures.beginFrame()
         var bound = 0
-        frame.forEachBatch { first, count, image, linear ->
+        fastData[0] = width.toFloat()
+        fastData[1] = height.toFloat()
+
+        fun drawGeneric(first: Int, count: Int, image: ImageBitmap?, linear: Boolean) {
             val sampling = if (linear) LINEAR else NEAREST
             val texture = if (image == null) parameters else sourceTextures.get(image) { bitmap, owner ->
                 createTexture(owner, sampling).also {
-                    bound = it.name
                     upload(bitmap.width, bitmap.height, bitmap.rgba())
                 }
             }
+            gl.useProgram(program)
             if (texture.name != bound) {
                 gl.bindTexture(TEXTURE_2D, texture.name)
                 bound = texture.name
@@ -134,6 +145,42 @@ internal class OpenGlRenderer private constructor(
             gl.uniform4fv(instancesLocation, count * 2, instances)
             gl.drawArraysInstanced(0x0005, 0, 4, count) // GL_TRIANGLE_STRIP
         }
+
+        fun drawRounded(first: Int, count: Int) {
+            frame.writeRoundVertices(first, count) { offset, value -> fastData[4 + offset] = value }
+            gl.useProgram(roundProgram)
+            gl.uniform4fv(roundDataLocation, 1 + count * 6, fastData)
+            gl.drawArraysInstanced(0x0005, 0, 4, count)
+        }
+
+        fun drawImage(first: Int, count: Int, image: ImageBitmap, linear: Boolean) {
+            val sampling = if (linear) LINEAR else NEAREST
+            val texture = sourceTextures.get(image) { bitmap, owner ->
+                createTexture(owner, sampling).also {
+                    upload(bitmap.width, bitmap.height, bitmap.rgba())
+                }
+            }
+            if (texture.name != bound) {
+                gl.bindTexture(TEXTURE_2D, texture.name)
+                bound = texture.name
+            }
+            if (texture.filter != sampling) {
+                filter(sampling)
+                texture.filter = sampling
+            }
+            frame.writeImageVertices(first, count) { offset, value -> fastData[4 + offset] = value }
+            gl.useProgram(imageProgram)
+            gl.uniform1i(imageSamplerLocation, 1)
+            gl.uniform4fv(imageDataLocation, 1 + count * 6, fastData)
+            gl.drawArraysInstanced(0x0005, 0, 4, count)
+        }
+
+        frame.forEachOrderedBatch(
+            fast = { first, count, _ -> drawGeneric(first, count, null, false) },
+            rounded = ::drawRounded,
+            fastImage = ::drawImage,
+            generic = ::drawGeneric,
+        )
         gl.checkError("display-list draw")
         sourceTextures.endFrame()
     }
@@ -184,42 +231,56 @@ internal class OpenGlRenderer private constructor(
                 SDL.glSetSwapInterval(0)
                 val gl = loadGl()
                 val prefix = if (es) "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n" else "#version 330 core\n"
-                val program = gl.createProgram()
-                check(program != 0) { "OpenGL program allocation failed" }
-                resources.releaseWith { gl.deleteProgram(program) }
-                DeviceResources().use { shaders ->
-                    fun attach(type: Int, shaderBody: String) {
-                        val shader = gl.createShader(type)
-                        check(shader != 0) { "OpenGL shader allocation failed" }
-                        shaders.releaseWith { gl.deleteShader(shader) }
-                        gl.shaderSource(shader,prefix+shaderBody)
-                        gl.compileShader(shader)
-                        val value = IntArray(1)
-                        gl.getShaderiv(shader,0x8B81,value) // GL_COMPILE_STATUS
-                        check(value[0] != 0) {
-                            gl.getShaderiv(shader,0x8B84,value)
-                            val log = ByteArray(maxOf(value[0],1))
-                            gl.getShaderInfoLog(shader,log.size,value,log)
-                            "OpenGL shader compilation: ${log.decodeToString(0,value[0])}"
+                fun compile(vertex: String, fragment: String, label: String): Int {
+                    val program = gl.createProgram()
+                    check(program != 0) { "OpenGL $label program allocation failed" }
+                    resources.releaseWith { gl.deleteProgram(program) }
+                    DeviceResources().use { shaders ->
+                        fun attach(type: Int, shaderBody: String) {
+                            val shader = gl.createShader(type)
+                            check(shader != 0) { "OpenGL $label shader allocation failed" }
+                            shaders.releaseWith { gl.deleteShader(shader) }
+                            gl.shaderSource(shader,prefix+shaderBody)
+                            gl.compileShader(shader)
+                            val value = IntArray(1)
+                            gl.getShaderiv(shader,0x8B81,value) // GL_COMPILE_STATUS
+                            check(value[0] != 0) {
+                                gl.getShaderiv(shader,0x8B84,value)
+                                val log = ByteArray(maxOf(value[0],1))
+                                gl.getShaderInfoLog(shader,log.size,value,log)
+                                "OpenGL $label shader compilation: ${log.decodeToString(0,value[0])}"
+                            }
+                            gl.attachShader(program,shader)
                         }
-                        gl.attachShader(program,shader)
+                        attach(0x8B31,vertex)
+                        attach(0x8B30,fragment)
+                        gl.linkProgram(program)
+                        val value = IntArray(1)
+                        gl.getProgramiv(program,0x8B82,value) // GL_LINK_STATUS
+                        check(value[0] != 0) {
+                            gl.getProgramiv(program,0x8B84,value)
+                            val log = ByteArray(maxOf(value[0],1))
+                            gl.getProgramInfoLog(program,log.size,value,log)
+                            "OpenGL $label program link: ${log.decodeToString(0,value[0])}"
+                        }
                     }
-                    attach(0x8B31,DeviceShaders.vertexSource)
-                    attach(0x8B30,DeviceShaders.fragmentSource)
-                    gl.linkProgram(program)
-                    val value = IntArray(1)
-                    gl.getProgramiv(program,0x8B82,value) // GL_LINK_STATUS
-                    check(value[0] != 0) {
-                        gl.getProgramiv(program,0x8B84,value)
-                        val log = ByteArray(maxOf(value[0],1))
-                        gl.getProgramInfoLog(program,log.size,value,log)
-                        "OpenGL program link: ${log.decodeToString(0,value[0])}"
-                    }
+                    return program
                 }
+                val program = compile(DeviceShaders.vertexSource, DeviceShaders.fragmentSource, "display list")
+                val roundProgram = compile(DeviceShaders.roundVertexSource, DeviceShaders.roundFragmentSource, "rounded rectangle")
+                val imageProgram = compile(DeviceShaders.imageVertexSource, DeviceShaders.imageFragmentSource, "image")
+                fun uniform(program: Int, name: String) =
+                    gl.getUniformLocation(program,name).also { check(it>=0) { "Missing GL uniform $name" } }
+                val instancesLocation = uniform(program,"instances[0]")
+                val roundDataLocation = uniform(roundProgram,"data[0]")
+                val imageDataLocation = uniform(imageProgram,"data[0]")
+                val imageSamplerLocation = uniform(imageProgram,"image")
                 gl.useProgram(program)
-                fun uniform(name: String) = gl.getUniformLocation(program,name).also { check(it>=0) { "Missing GL uniform $name" } }
-                gl.uniform1i(uniform("parameters"),0)
-                gl.uniform1i(uniform("image"),1)
+                gl.uniform1i(uniform(program,"parameters"),0)
+                gl.uniform1i(uniform(program,"image"),1)
+                gl.useProgram(imageProgram)
+                gl.uniform1i(imageSamplerLocation,1)
+                gl.useProgram(program)
                 val vao = IntArray(1)
                 gl.genVertexArrays(1,vao)
                 resources.releaseWith { gl.deleteVertexArrays(1,vao) }
@@ -241,7 +302,8 @@ internal class OpenGlRenderer private constructor(
                 val driver = checkNotNull(gl.getString(0x1F01)) { "Missing GL_RENDERER" }
                 val name = if (es) "$version ($driver)" else "OpenGL $version ($driver)"
                 return OpenGlRenderer(window, gl, resources, name,
-                    uniform("instances[0]"), framebuffer[0], colorBuffer[0], drawable[0])
+                    program, instancesLocation, roundProgram, imageProgram, roundDataLocation,
+                    imageDataLocation, imageSamplerLocation, framebuffer[0], colorBuffer[0], drawable[0])
             } catch (error: Throwable) {
                 resources.close()
                 throw error

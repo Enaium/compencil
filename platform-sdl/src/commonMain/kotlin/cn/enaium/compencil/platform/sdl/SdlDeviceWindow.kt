@@ -121,8 +121,8 @@ internal class SdlDeviceWindow private constructor(
     override fun close() = resources.close()
 
     companion object {
-        private val order = listOf(SdlRendererPreference.Vulkan, SdlRendererPreference.OpenGl,
-            SdlRendererPreference.OpenGlEs, SdlRendererPreference.Metal, SdlRendererPreference.Software)
+        private val order = listOf(SdlRendererPreference.Vulkan, SdlRendererPreference.Metal,
+            SdlRendererPreference.OpenGl, SdlRendererPreference.OpenGlEs, SdlRendererPreference.Software)
 
         fun open(config: WindowConfig, preference: SdlRendererPreference): SdlDeviceWindow {
             val candidates = when (preference) {

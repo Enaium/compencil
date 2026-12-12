@@ -38,15 +38,43 @@ private const val IMAGE = 4
 private const val TEXT_MASK = 5
 
 internal data class FastRect(val bounds: Rect, val color: Int, val opaque: Boolean)
+
+/**
+ * Solid axis-aligned rounded fills use an analytic distance field instead of the general
+ * parameter-table shader. The clip keeps its device-space rounded shape; nested or rotated
+ * clips fall back to their axis-aligned bounds.
+ */
+internal data class FastRoundRect(
+    val bounds: Rect,
+    val rect: Rect,
+    val radii: CornerRadius,
+    val color: Int,
+    val clip: Rect,
+    val clipRadii: CornerRadius,
+)
+/** Text masks and solid-colour image quads bypass the supersampled general shader. */
+internal data class FastImage(
+    val bounds: Rect,
+    val rect: Rect,
+    val uv: Rect,
+    val color: Int,
+    val clip: Rect,
+    val clipRadii: CornerRadius,
+    val image: ImageBitmap,
+    val linear: Boolean,
+)
 internal data class DeviceDraw(
     val record: Int,
     val bounds: Rect,
     val image: ImageBitmap?,
     val linear: Boolean,
     val fast: FastRect? = null,
+    val rounded: FastRoundRect? = null,
+    val imageFast: FastImage? = null,
 )
 
-// Each instance uses two vec4s in draw.vert, within the minimum ES 3 vertex uniform limit.
+// General draws use two vec4s per instance. The OpenGL round/image shaders declare
+// 1 + MAX_BATCH_DRAWS * 6 vec4 uniforms, which must stay within the GLES 3 vertex limit.
 internal const val MAX_BATCH_DRAWS = 32
 
 /** Packs scalar parameters into an RGBA8 texture, independently of host endianness. */
@@ -100,7 +128,19 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
     private val alphas = ArrayList<Float>()
     private var clip = 0
     private var visible = Rect(0f, 0f, width.toFloat(), height.toFloat())
-    private val clips = ArrayList<Pair<Int, Rect>>()
+    private class ClipState(
+        val record: Int,
+        val visible: Rect,
+        val fastRect: Rect?,
+        val fastRadii: CornerRadius?,
+        val fastDepth: Int,
+        val fastOk: Boolean,
+    )
+    private val clips = ArrayList<ClipState>()
+    private var fastClipRect: Rect? = null
+    private var fastClipRadii: CornerRadius? = null
+    private var fastClipDepth = 0
+    private var fastClipOk = true
     private val brushes = HashMap<Brush, Int>()
 
     init {
@@ -146,6 +186,76 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
         }
     }
 
+    /** Writes six vec4 attributes per fast rounded rectangle into an instance vertex buffer. */
+    inline fun writeRoundVertices(first: Int, count: Int, write: (Int, Float) -> Unit) {
+        for (i in 0 until count) {
+            val round = draws[first + i].rounded ?: continue
+            val bounds = round.bounds
+            val rect = round.rect
+            val radii = round.radii
+            val offset = i * 24
+            write(offset, bounds.left)
+            write(offset + 1, bounds.top)
+            write(offset + 2, bounds.right)
+            write(offset + 3, bounds.bottom)
+            write(offset + 4, rect.left)
+            write(offset + 5, rect.top)
+            write(offset + 6, rect.right)
+            write(offset + 7, rect.bottom)
+            write(offset + 8, radii.topLeft)
+            write(offset + 9, radii.topRight)
+            write(offset + 10, radii.bottomRight)
+            write(offset + 11, radii.bottomLeft)
+            write(offset + 12, ((round.color ushr 16) and 0xFF) / 255f)
+            write(offset + 13, ((round.color ushr 8) and 0xFF) / 255f)
+            write(offset + 14, (round.color and 0xFF) / 255f)
+            write(offset + 15, ((round.color ushr 24) and 0xFF) / 255f)
+            write(offset + 16, round.clip.left)
+            write(offset + 17, round.clip.top)
+            write(offset + 18, round.clip.right)
+            write(offset + 19, round.clip.bottom)
+            write(offset + 20, round.clipRadii.topLeft)
+            write(offset + 21, round.clipRadii.topRight)
+            write(offset + 22, round.clipRadii.bottomRight)
+            write(offset + 23, round.clipRadii.bottomLeft)
+        }
+    }
+
+    /** Writes six vec4 attributes per fast image into an instance vertex buffer. */
+    inline fun writeImageVertices(first: Int, count: Int, write: (Int, Float) -> Unit) {
+        for (i in 0 until count) {
+            val image = draws[first + i].imageFast ?: continue
+            val bounds = image.bounds
+            val rect = image.rect
+            val uv = image.uv
+            val offset = i * 24
+            write(offset, bounds.left)
+            write(offset + 1, bounds.top)
+            write(offset + 2, bounds.right)
+            write(offset + 3, bounds.bottom)
+            write(offset + 4, rect.left)
+            write(offset + 5, rect.top)
+            write(offset + 6, rect.right)
+            write(offset + 7, rect.bottom)
+            write(offset + 8, uv.left)
+            write(offset + 9, uv.top)
+            write(offset + 10, uv.right)
+            write(offset + 11, uv.bottom)
+            write(offset + 12, ((image.color ushr 16) and 0xFF) / 255f)
+            write(offset + 13, ((image.color ushr 8) and 0xFF) / 255f)
+            write(offset + 14, (image.color and 0xFF) / 255f)
+            write(offset + 15, ((image.color ushr 24) and 0xFF) / 255f)
+            write(offset + 16, image.clip.left)
+            write(offset + 17, image.clip.top)
+            write(offset + 18, image.clip.right)
+            write(offset + 19, image.clip.bottom)
+            write(offset + 20, image.clipRadii.topLeft)
+            write(offset + 21, image.clipRadii.topRight)
+            write(offset + 22, image.clipRadii.bottomRight)
+            write(offset + 23, image.clipRadii.bottomLeft)
+        }
+    }
+
     /** Writes two vec4 attributes per fast rectangle into an instance vertex buffer. */
     inline fun writeFastVertices(first: Int, count: Int, write: (Int, Float) -> Unit) {
         for (i in 0 until count) {
@@ -164,11 +274,15 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
     }
 
     /**
-     * Preserves painter order while allowing consecutive solid rectangles to use the fast
-     * rectangle pipeline and other draws to use the general parameter-table pipeline.
+     * Preserves painter order while routing consecutive solid rectangles, rounded fills and
+     * image/text quads through their specialized pipelines. Everything else uses the general
+     * parameter-table pipeline. Batches stay within [MAX_BATCH_DRAWS].
      */
     inline fun forEachOrderedBatch(
+        maxSpecialized: Int = MAX_BATCH_DRAWS,
         fast: (first: Int, count: Int, opaque: Boolean) -> Unit,
+        rounded: (first: Int, count: Int) -> Unit,
+        fastImage: (first: Int, count: Int, image: ImageBitmap, linear: Boolean) -> Unit,
         generic: (first: Int, count: Int, image: ImageBitmap?, linear: Boolean) -> Unit,
     ) {
         var index = 0
@@ -177,8 +291,29 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
             val fastDraw = draw.fast
             if (fastDraw != null) {
                 var end = index + 1
-                while (end < draws.size && draws[end].fast?.opaque == fastDraw.opaque) end++
+                val limit = if (maxSpecialized == Int.MAX_VALUE) draws.size
+                    else minOf(index + maxSpecialized, draws.size)
+                while (end < limit && draws[end].fast?.opaque == fastDraw.opaque) end++
                 fast(index, end - index, fastDraw.opaque)
+                index = end
+            } else if (draw.rounded != null) {
+                var end = index + 1
+                val limit = if (maxSpecialized == Int.MAX_VALUE) draws.size
+                    else minOf(index + maxSpecialized, draws.size)
+                while (end < limit && draws[end].rounded != null) end++
+                rounded(index, end - index)
+                index = end
+            } else if (draw.imageFast != null) {
+                val first = draw.imageFast
+                var end = index + 1
+                val limit = if (maxSpecialized == Int.MAX_VALUE) draws.size
+                    else minOf(index + maxSpecialized, draws.size)
+                while (end < limit) {
+                    val candidate = draws[end].imageFast ?: break
+                    if (candidate.image !== first.image || candidate.linear != first.linear) break
+                    end++
+                }
+                fastImage(index, end - index, first.image, first.linear)
                 index = end
             } else {
                 var end = index
@@ -187,7 +322,7 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
                 var linear = false
                 while (end < limit) {
                     val candidate = draws[end]
-                    if (candidate.fast != null) break
+                    if (candidate.fast != null || candidate.rounded != null || candidate.imageFast != null) break
                     if (candidate.image != null) {
                         if (image != null && (image !== candidate.image || linear != candidate.linear)) break
                         image = candidate.image
@@ -214,7 +349,7 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
             }
             DrawCommand.PopAlpha -> if (alphas.isNotEmpty()) alpha = alphas.removeAt(alphas.lastIndex)
             is DrawCommand.PushClip -> {
-                clips.add(clip to visible)
+                clips.add(ClipState(clip, visible, fastClipRect, fastClipRadii, fastClipDepth, fastClipOk))
                 visible = visible.intersect(bounds(c.rect))
                 val inverse = transform.inverted()
                 if (inverse == null) visible = Rect.Empty else {
@@ -225,11 +360,25 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
                     table.radii(c.cornerRadius.clampedTo(c.rect))
                     clip = next
                 }
+                val depth = fastClipDepth + 1
+                fastClipDepth = depth
+                if (fastClipOk && depth <= 1 && transform.isTranslationOnly) {
+                    fastClipRect = c.rect.translate(transform.tx, transform.ty)
+                    fastClipRadii = c.cornerRadius.clampedTo(c.rect)
+                } else {
+                    fastClipOk = false
+                    fastClipRect = null
+                    fastClipRadii = null
+                }
             }
             DrawCommand.PopClip -> if (clips.isNotEmpty()) {
                 val previous = clips.removeAt(clips.lastIndex)
-                clip = previous.first
-                visible = previous.second
+                clip = previous.record
+                visible = previous.visible
+                fastClipRect = previous.fastRect
+                fastClipRadii = previous.fastRadii
+                fastClipDepth = previous.fastDepth
+                fastClipOk = previous.fastOk
             }
             is DrawCommand.DrawRect -> shape(RECT, c.rect, c.brush, c.alpha) {}
             is DrawCommand.DrawRoundRect -> rounded(c.rect,c.cornerRadius,c.brush,c.alpha)
@@ -262,7 +411,9 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
                 val whole = Rect(0f,0f,c.image.width.toFloat(),c.image.height.toFloat())
                 val source = c.source?.intersect(whole) ?: whole
                 if (!source.isEmpty) shape(IMAGE, c.destination, Brush.Solid(Color.White), c.alpha, c.image,
-                    c.filterQuality == FilterQuality.Bilinear) {
+                    c.filterQuality == FilterQuality.Bilinear,
+                    source = Rect(source.left / whole.width, source.top / whole.height,
+                        source.right / whole.width, source.bottom / whole.height)) {
                     table.rect(Rect(source.left / whole.width, source.top / whole.height,
                         source.right / whole.width, source.bottom / whole.height))
                 }
@@ -303,7 +454,8 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
     }
 
     private inline fun shape(kind: Int, rect: Rect, brush: Brush, opacity: Float, image: ImageBitmap? = null,
-                             linear: Boolean = false, params: () -> Unit) {
+                             linear: Boolean = false, corners: CornerRadius = CornerRadius.Zero,
+                             source: Rect = Rect(0f, 0f, 1f, 1f), params: () -> Unit) {
         if (rect.isEmpty || opacity*alpha<=0f) return
         val device = bounds(rect).inflate(0.5f,0.5f).intersect(visible.inflate(0.5f,0.5f))
         if (device.isEmpty || visible.isEmpty) return
@@ -315,7 +467,34 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
             if (bounds.isEmpty || a == 0) null else FastRect(bounds,
                 (a shl 24) or (brush.color.red shl 16) or (brush.color.green shl 8) or brush.color.blue, a == 255)
         } else null
-        draws.add(DeviceDraw(table.size, device, image, linear, fast))
+        val roundedFast = if (kind == ROUNDED_RECT && transform.isTranslationOnly && brush is Brush.Solid) {
+            val a = (brush.color.alpha * opacity * alpha).roundToInt().coerceIn(0, 255)
+            if (a == 0) null else FastRoundRect(
+                bounds = device,
+                rect = rect.translate(transform.tx, transform.ty),
+                radii = corners.clampedTo(rect),
+                color = (a shl 24) or (brush.color.red shl 16) or (brush.color.green shl 8) or brush.color.blue,
+                clip = fastClipRect ?: visible,
+                clipRadii = fastClipRadii ?: CornerRadius.Zero,
+            )
+        } else null
+        val imageFast = if ((kind == IMAGE || kind == TEXT_MASK) && image != null &&
+            transform.isTranslationOnly && brush is Brush.Solid) {
+            val a = (brush.color.alpha * opacity * alpha).roundToInt().coerceIn(0, 255)
+            val destination = rect.translate(transform.tx, transform.ty)
+            val clipped = destination.intersect(visible)
+            if (a == 0 || clipped.isEmpty) null else FastImage(
+                bounds = clipped,
+                rect = destination,
+                uv = source,
+                color = (a shl 24) or (brush.color.red shl 16) or (brush.color.green shl 8) or brush.color.blue,
+                clip = fastClipRect ?: visible,
+                clipRadii = fastClipRadii ?: CornerRadius.Zero,
+                image = image,
+                linear = linear,
+            )
+        } else null
+        draws.add(DeviceDraw(table.size, device, image, linear, fast, roundedFast, imageFast))
         table.word(kind)
         table.word(clip)
         table.word(paint)
@@ -326,7 +505,7 @@ internal class DeviceFrame(list: DisplayList, private val width: Int, private va
     }
 
     private fun rounded(r: Rect, corners: CornerRadius, brush: Brush, opacity: Float) =
-        shape(ROUNDED_RECT, r, brush, opacity) { table.radii(corners.clampedTo(r)) }
+        shape(ROUNDED_RECT, r, brush, opacity, corners = corners) { table.radii(corners.clampedTo(r)) }
 
     private fun path(path: Path, rule: PathFillType, brush: Brush, opacity: Float) =
         shape(PATH, path.bounds(), brush, opacity) {

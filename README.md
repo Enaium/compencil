@@ -299,9 +299,21 @@ On an Apple M5 with 10,000 rectangles:
 
 Opaque solid rectangles are batched into an instance vertex buffer and use a
 non-blending pipeline; their fragment cost dropped enough to take focused
-system GPU utilization from about 48% to about 34-36%. Rounded, clipped, translucent
-and image-backed content still uses the general parameter-table pipeline, so it
-keeps edge filtering and blending. The GPU percentages were sampled through
+system GPU utilization from about 48% to about 34-36%. Solid rounded fills and
+text/image masks now use dedicated instance pipelines with analytic distance-field
+clipping instead of the four-sample general shader. Gradients, paths, translucent
+rounded shapes and transformed content keep the general parameter-table pipeline.
+On the Android IME shell (Snapdragon 8s Gen 2, 1220x2542, Vulkan), SurfaceFlinger
+recorded an 8.35 ms median present interval (about 120 Hz) immediately after launch
+and a 16.71 ms median once the adaptive panel settled at 60 Hz. Before the
+specialized pipelines the same screen ran at roughly 393 ms per frame (2.5 Hz).
+`AndroidFrameBenchmarkActivity` on the same device (Vulkan, 1220x2542, 600
+samples after 120 warm-up frames) recorded median frame intervals of 8.34 ms at
+100 squares, 8.29 ms at 2,000, 11.23 ms at 3,000, 17.43 ms at 5,000 and
+32.09 ms at 10,000. The 120 Hz cadence therefore holds through about 2,000
+squares; heavier counts are frame-time bound rather than throttled by the
+frame scheduler.
+The GPU percentages were sampled through
 `ioreg` `Device Utilization %`; they are system-wide (baseline was about 20-22%)
 rather than per-process counters. Metal System Trace confirmed the reduction in
 the target process's GPU interval time. Before the focus cap, Compencil stayed

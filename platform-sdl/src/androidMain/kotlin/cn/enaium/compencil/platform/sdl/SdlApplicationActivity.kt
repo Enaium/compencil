@@ -28,8 +28,12 @@ import android.os.Bundle
 import android.view.WindowInsets as AndroidWindowInsets
 import android.view.WindowManager
 import cn.enaium.compencil.geometry.InsetsPx
+import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.thorvg.loadAndroidTextEngine
+import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.ui.WindowInsets
 import org.libsdl.app.SDLActivity
 
@@ -47,6 +51,9 @@ abstract class SdlApplicationActivity : SDLActivity() {
     /** Called on the SDL thread before the application loop starts. */
     protected open fun onApplicationCreated(application: SdlApplication) {}
 
+    /** Return false to use the bitmap fallback for font diagnostics. */
+    protected open fun useSystemTextEngine(): Boolean = true
+
     @Volatile
     private var application: SdlApplication? = null
     @Volatile
@@ -55,12 +62,26 @@ abstract class SdlApplicationActivity : SDLActivity() {
     final override fun getLibraries(): Array<String> = arrayOf("sdl_jni")
 
     final override fun main() {
-        val app = SdlApplication(rendererPreference)
+        val metrics = resources.displayMetrics
+        val app = SdlApplication(
+            rendererPreference,
+            contentDensity = metrics.density,
+            contentFontScale = resources.configuration.fontScale,
+        )
         application = app
         app.onRendererReady = ::onRendererReady
         app.updateWindowInsets(latestWindowInsets)
-        onApplicationCreated(app)
-        app.run(windowConfig) { Content() }
+        val textEngine = if (useSystemTextEngine()) loadAndroidTextEngine() else null
+        try {
+            onApplicationCreated(app)
+            app.run(windowConfig) {
+                CompositionLocalProvider(LocalTextEngine provides (textEngine ?: BitmapTextEngine)) {
+                    Content()
+                }
+            }
+        } finally {
+            textEngine?.close()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
