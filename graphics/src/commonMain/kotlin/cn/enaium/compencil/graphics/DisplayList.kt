@@ -30,8 +30,16 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.text.TextLayout
 
 enum class FilterQuality {
+    None,
+    Low,
+    Medium,
+    High,
     Nearest,
     Bilinear,
+    ;
+
+    /** Renderers without mipmaps use linear sampling for every non-None tier. */
+    val isLinear: Boolean get() = this == Low || this == Medium || this == High || this == Bilinear
 }
 
 /** A single immutable drawing instruction. */

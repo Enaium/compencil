@@ -42,7 +42,15 @@ import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageVector
+import cn.enaium.compencil.graphics.Path
+import cn.enaium.compencil.graphics.PathParser
+import cn.enaium.compencil.graphics.StrokeCap
+import cn.enaium.compencil.graphics.StrokeJoin
 import cn.enaium.compencil.material3.FilledTonalButton
 import cn.enaium.compencil.material3.MaterialTheme
 import cn.enaium.compencil.runtime.Composable
@@ -58,6 +66,7 @@ import cn.enaium.compencil.ui.ContentScale
 import cn.enaium.compencil.ui.Divider
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Image
+import cn.enaium.compencil.ui.rememberVectorPainter
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
@@ -103,8 +112,8 @@ internal val foundationEntries: List<GalleryEntry> = listOf(
         "Draw a trail profile in local coordinates and change its elevation.",
         listOf("Canvas", "DrawScope", "drawLine", "drawCircle"), ::CanvasExample),
     GalleryEntry("Images and icons", GalleryCategory.Display, GalleryArt.Artwork,
-        "Compare bitmap scaling and browse tinted vector symbols.",
-        listOf("Image", "ImageBitmap", "ContentScale", "Icon", "ImageVector", "Icons"), ::ImageExample),
+        "Compare bitmap scaling with a clipped vector scene, trimmed stroke and tinted symbols.",
+        listOf("Image", "Painter", "ImageBitmap", "ContentScale", "Alignment", "ImageVector", "PathParser", "Icon", "Icons"), ::ImageExample),
     GalleryEntry("Scrollable content", GalleryCategory.Layout, GalleryArt.Scroll,
         "Explore horizontal and vertical viewports and inspect their scroll offsets.",
         listOf("horizontalScroll", "verticalScroll", "ScrollState", "rememberScrollState", "scrollTo"), ::ScrollExample),
@@ -298,10 +307,49 @@ private fun ImageExample() {
             .background(scheme.surfaceContainerHigh).clipToBounds(), contentScale = if (crop.value) ContentScale.Crop else ContentScale.Fit)
         FoundationAction(if (crop.value) "Fit image" else "Crop image") { crop.value = !crop.value }
     }
-    val icon = when (symbol.value) { 0 -> Icons.Home; 1 -> Icons.Star; else -> Icons.Favorite }
-    SampleGroup("Icon · ${icon.name}") {
-        Icon(icon, icon.name, Modifier.size(42.dp), tint = scheme.primary)
-        FoundationAction("Next symbol") { symbol.value = (symbol.value + 1) % 3 }
+    SampleGroup("Vector · clipped scene") {
+        val vector = remember(scheme) {
+            ImageVector.Builder("Trail badge", 144.dp, 104.dp, 144f, 104f).apply {
+                group(
+                    clipPathData = Path().addRoundRect(
+                        Rect(4f, 4f, 140f, 100f),
+                        CornerRadius(18f),
+                    ).pathNodes(),
+                ) {
+                    path(fill = Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer))) {
+                        addPathNodes(PathParser.parse("M0 0 H144 V104 H0 Z"))
+                    }
+                    path(fill = Brush.Solid(scheme.tertiary)) {
+                        addPath(Path().addCircle(Offset(104f, 30f), 15f))
+                    }
+                    path(fill = Brush.Solid(scheme.primary)) {
+                        addPathNodes(PathParser.parse("M0 104 L34 48 L58 74 L84 36 L112 68 L144 42 V104 Z"))
+                    }
+                    path(
+                        stroke = Brush.Solid(scheme.onPrimaryContainer),
+                        strokeLineWidth = 3f,
+                        strokeLineCap = StrokeCap.Round,
+                        strokeLineJoin = StrokeJoin.Round,
+                        trimPathStart = 0.08f,
+                        trimPathEnd = 0.82f,
+                    ) {
+                        addPathNodes(PathParser.parse("M12 84 C38 66 54 88 76 62 S112 50 134 22"))
+                    }
+                }
+            }.build()
+        }
+        Image(
+            painter = rememberVectorPainter(vector),
+            contentDescription = "Clipped trail badge with a trimmed route line",
+            modifier = Modifier.size(144.dp, 104.dp),
+            contentScale = ContentScale.FillBounds,
+        )
+        val icon = when (symbol.value) { 0 -> Icons.Home; 1 -> Icons.Star; else -> Icons.Favorite }
+        Row(horizontalArrangement = HorizontalArrangement.spacedBy(12.dp), verticalAlignment = Alignment.Center) {
+            Icon(icon, icon.name, Modifier.size(42.dp), tint = scheme.primary)
+            Icon(Icons.Search, "Search", Modifier.size(30.dp).background(scheme.surfaceContainer, MaterialTheme.shapes.small), tint = scheme.onSurfaceVariant)
+            FoundationAction("Next symbol") { symbol.value = (symbol.value + 1) % 3 }
+        }
     }
 }
 

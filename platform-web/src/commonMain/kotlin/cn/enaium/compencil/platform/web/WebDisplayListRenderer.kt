@@ -216,7 +216,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     val dst = command.destination
                     gpu.solid(Color.White.toArgb(), command.alpha * opacity)
                     gpu.image(texture(bitmap), dst.left, dst.top, dst.width, dst.height, source.left / w, source.top / h,
-                        source.right / w, source.bottom / h, command.filterQuality == FilterQuality.Bilinear, false)
+                        source.right / w, source.bottom / h, command.filterQuality.isLinear, false)
                 }
             }
         }

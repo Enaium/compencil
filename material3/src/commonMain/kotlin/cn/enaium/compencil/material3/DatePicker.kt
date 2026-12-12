@@ -296,34 +296,46 @@ private val CalendarWidth = 304.dp
 private val CellSize = 40.dp
 private val CellGap = 4.dp
 
-private val ChevronLeft = ImageVector("ChevronLeft") { scale, tint ->
-    drawLine(Offset(15f * scale, 6f * scale), Offset(9f * scale, 12f * scale), tint, (2f * scale).coerceAtLeast(1f))
-    drawLine(Offset(9f * scale, 12f * scale), Offset(15f * scale, 18f * scale), tint, (2f * scale).coerceAtLeast(1f))
+private val ChevronLeft = materialStrokeIcon("ChevronLeft") {
+    moveTo(15f, 6f)
+    lineTo(9f, 12f)
+    lineTo(15f, 18f)
 }
 
-private val ChevronRight = ImageVector("ChevronRight") { scale, tint ->
-    drawLine(Offset(9f * scale, 6f * scale), Offset(15f * scale, 12f * scale), tint, (2f * scale).coerceAtLeast(1f))
-    drawLine(Offset(15f * scale, 12f * scale), Offset(9f * scale, 18f * scale), tint, (2f * scale).coerceAtLeast(1f))
+private val ChevronRight = materialStrokeIcon("ChevronRight") {
+    moveTo(9f, 6f)
+    lineTo(15f, 12f)
+    lineTo(9f, 18f)
 }
 
-private val EditCalendar = ImageVector("EditCalendar") { scale, tint ->
-    val stroke = (2f * scale).coerceAtLeast(1f)
-    drawLine(Offset(4f * scale, 7f * scale), Offset(16f * scale, 7f * scale), tint, stroke)
-    drawLine(Offset(4f * scale, 7f * scale), Offset(4f * scale, 19f * scale), tint, stroke)
-    drawLine(Offset(4f * scale, 19f * scale), Offset(12f * scale, 19f * scale), tint, stroke)
-    drawLine(Offset(14f * scale, 17f * scale), Offset(19f * scale, 12f * scale), tint, stroke)
-    drawLine(Offset(16f * scale, 10f * scale), Offset(21f * scale, 15f * scale), tint, stroke)
+private val EditCalendar = materialStrokeIcon("EditCalendar") {
+    moveTo(4f, 7f)
+    lineTo(16f, 7f)
+    moveTo(4f, 7f)
+    lineTo(4f, 19f)
+    moveTo(4f, 19f)
+    lineTo(12f, 19f)
+    moveTo(14f, 17f)
+    lineTo(19f, 12f)
+    moveTo(16f, 10f)
+    lineTo(21f, 15f)
 }
 
-private val CalendarIcon = ImageVector("Calendar") { scale, tint ->
-    val stroke = (2f * scale).coerceAtLeast(1f)
-    drawLine(Offset(4f * scale, 6f * scale), Offset(20f * scale, 6f * scale), tint, stroke)
-    drawLine(Offset(4f * scale, 6f * scale), Offset(4f * scale, 20f * scale), tint, stroke)
-    drawLine(Offset(20f * scale, 6f * scale), Offset(20f * scale, 20f * scale), tint, stroke)
-    drawLine(Offset(4f * scale, 20f * scale), Offset(20f * scale, 20f * scale), tint, stroke)
-    drawLine(Offset(4f * scale, 11f * scale), Offset(20f * scale, 11f * scale), tint, stroke)
-    drawLine(Offset(8f * scale, 3f * scale), Offset(8f * scale, 7f * scale), tint, stroke)
-    drawLine(Offset(16f * scale, 3f * scale), Offset(16f * scale, 7f * scale), tint, stroke)
+private val CalendarIcon = materialStrokeIcon("Calendar") {
+    moveTo(4f, 6f)
+    lineTo(20f, 6f)
+    moveTo(4f, 6f)
+    lineTo(4f, 20f)
+    moveTo(20f, 6f)
+    lineTo(20f, 20f)
+    moveTo(4f, 20f)
+    lineTo(20f, 20f)
+    moveTo(4f, 11f)
+    lineTo(20f, 11f)
+    moveTo(8f, 3f)
+    lineTo(8f, 7f)
+    moveTo(16f, 3f)
+    lineTo(16f, 7f)
 }
 
 @Composable

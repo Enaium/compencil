@@ -29,6 +29,8 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
@@ -134,14 +136,17 @@ fun Canvas(
 
 @Composable
 fun Image(
-    image: ImageBitmap,
+    painter: Painter,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
     contentScale: ContentScale = ContentScale.Fit,
     alpha: Float = 1f,
+    colorFilter: ColorFilter? = null,
+    filterQuality: FilterQuality = FilterQuality.Low,
 ) {
     val node = currentUiScope.obtainImage()
-    node.update(image, contentScale, alpha, contentDescription)
+    node.update(painter, contentScale, alignment, alpha, filterQuality, colorFilter, contentDescription)
     node.modifier = if (contentDescription != null) {
         modifier.semantics {
             role = SemanticsRole.Image
@@ -151,6 +156,30 @@ fun Image(
     } else {
         modifier
     }
+}
+
+@Composable
+fun Image(
+    image: ImageBitmap,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
+    contentScale: ContentScale = ContentScale.Fit,
+    alpha: Float = 1f,
+    colorFilter: ColorFilter? = null,
+    filterQuality: FilterQuality = FilterQuality.Low,
+) {
+    val painter = remember(image) { BitmapPainter(image) }
+    Image(
+        painter = painter,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        alignment = alignment,
+        contentScale = contentScale,
+        alpha = alpha,
+        colorFilter = colorFilter,
+        filterQuality = filterQuality,
+    )
 }
 
 @Composable

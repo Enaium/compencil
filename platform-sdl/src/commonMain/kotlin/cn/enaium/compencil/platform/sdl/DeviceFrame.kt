@@ -486,7 +486,7 @@ internal class DeviceFrame(
                 val whole = Rect(0f,0f,c.image.width.toFloat(),c.image.height.toFloat())
                 val source = c.source?.intersect(whole) ?: whole
                 if (!source.isEmpty) shape(IMAGE, c.destination, Brush.Solid(Color.White), c.alpha, c.image,
-                    c.filterQuality == FilterQuality.Bilinear,
+                    c.filterQuality.isLinear,
                     source = Rect(source.left / whole.width, source.top / whole.height,
                         source.right / whole.width, source.bottom / whole.height)) {
                     table.rect(Rect(source.left / whole.width, source.top / whole.height,

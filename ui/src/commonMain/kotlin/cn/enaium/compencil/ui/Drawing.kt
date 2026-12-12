@@ -38,6 +38,7 @@ import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.Path
+import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.text.TextLayout
 
@@ -88,12 +89,34 @@ class DrawScope internal constructor(
         builder.drawCircle(Offset(origin.x + center.x, origin.y + center.y), radius, Brush.Solid(color), alpha)
     }
 
-    fun drawPath(path: Path, color: Color, alpha: Float = 1f) {
-        builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), Brush.Solid(color), alpha)
+    fun drawPath(path: Path, color: Color, alpha: Float = 1f, fillType: PathFillType = path.fillType) {
+        builder.drawPath(
+            path.transformed(Matrix.translation(origin.x, origin.y)),
+            Brush.Solid(color),
+            alpha,
+            fillType,
+        )
     }
 
-    fun drawPath(path: Path, brush: Brush, alpha: Float = 1f) {
-        builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), brush, alpha)
+    fun drawPath(
+        path: Path,
+        brush: Brush,
+        alpha: Float = 1f,
+        fillType: PathFillType = path.fillType,
+    ) {
+        builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), brush, alpha, fillType)
+    }
+
+    /** Runs [block] clipped to [rect] in this scope's local coordinates. */
+    fun clipRect(rect: Rect, block: DrawScope.() -> Unit) {
+        val device = translate(rect)
+        if (device.width <= 0f || device.height <= 0f) return
+        builder.pushClip(device)
+        try {
+            block()
+        } finally {
+            builder.popClip()
+        }
     }
 
     fun drawLine(from: Offset, to: Offset, color: Color, width: Float = 1f, alpha: Float = 1f) {

@@ -469,7 +469,7 @@ private class Rasterizer(
                 if (u < 0f || u > 1f || v < 0f || v > 1f) continue
                 val sourceX = src.left + u * src.width
                 val sourceY = src.top + v * src.height
-                val argb = if (filterQuality == FilterQuality.Nearest) {
+                val argb = if (filterQuality == FilterQuality.Nearest || filterQuality == FilterQuality.None) {
                     image.pixel(
                         sourceX.toInt().coerceIn(0, image.width - 1),
                         sourceY.toInt().coerceIn(0, image.height - 1),

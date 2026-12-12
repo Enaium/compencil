@@ -303,20 +303,10 @@ object ExposedDropdownMenuDefaults {
     }
 }
 
-private val DropdownArrowIcon = ImageVector("ArrowDropDown") { scale, tint ->
-    val width = (2f * scale).coerceAtLeast(1f)
-    drawLine(
-        Offset(7f * scale, 10f * scale),
-        Offset(12f * scale, 15f * scale),
-        tint,
-        width,
-    )
-    drawLine(
-        Offset(12f * scale, 15f * scale),
-        Offset(17f * scale, 10f * scale),
-        tint,
-        width,
-    )
+private val DropdownArrowIcon = materialStrokeIcon("ArrowDropDown") {
+    moveTo(7f, 10f)
+    lineTo(12f, 15f)
+    lineTo(17f, 10f)
 }
 
 /** Measures its content at exactly [widthPx], clamped to the parent's bounds. */

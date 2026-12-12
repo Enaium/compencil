@@ -30,6 +30,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -57,14 +58,16 @@ class FluentCompositeTest {
             }
             val display = ui.render(300, 240)
             val runs = display.commands.filterIsInstance<DrawCommand.DrawText>()
-            val stroke = display.commands.filterIsInstance<DrawCommand.DrawLine>().single { it.from.y == it.to.y }
-            val centerX = (stroke.from.x + stroke.to.x) / 2f
-            assertTrue(kotlin.math.abs(stroke.to.x - stroke.from.x - 20f * 14 / 24) < .01f)
+            val iconPath = display.commands.filterIsInstance<DrawCommand.DrawPath>().single()
+            val iconBounds = iconPath.path.bounds()
+            val centerX = (iconBounds.left + iconBounds.right) / 2f
+            assertTrue(kotlin.math.abs(iconBounds.width - iconBounds.height) < .01f)
             val label = runs.single { it.layout.lines.first().text == "Add" }
             val gap = if (direction == LayoutDirection.Ltr) label.origin.x - (centerX + 10)
                 else centerX - 10 - label.origin.x - label.layout.width
             assertEquals(if (density == FluentDensity.Compact) 4f else 6f, gap)
-            assertTrue(kotlin.math.abs(stroke.from.y - label.origin.y - label.layout.height / 2f) <= 1)
+            assertTrue(kotlin.math.abs((iconBounds.top + iconBounds.bottom) / 2f -
+                (label.origin.y + label.layout.height / 2f)) <= 1)
             val compound = ui.nodes().single { it.properties.role == SemanticsRole.Button && it.properties.disabled == true }
             for (run in runs.filter { it != label }) {
                 assertEquals(lightFluentColorScheme().neutralForegroundDisabled, run.color)
@@ -235,9 +238,9 @@ class FluentCompositeTest {
             val renderer = SoftwareRenderer(240, 100)
             renderer.render(display)
             assertEquals(colors.brandForeground.toArgb(), renderer.pixels[11 * 240 + 11])
-            val marks = display.commands.filterIsInstance<DrawCommand.DrawLine>()
-            assertEquals(listOf(colors.neutralForegroundInverted, colors.neutralForegroundInverted,
-                colors.neutralForegroundDisabled, colors.neutralForegroundDisabled), marks.map { it.color })
+            val marks = display.commands.filterIsInstance<DrawCommand.DrawPath>()
+            assertEquals(listOf(colors.neutralForegroundInverted,
+                colors.neutralForegroundDisabled), marks.map { (it.brush as Brush.Solid).color })
         }
     }
 

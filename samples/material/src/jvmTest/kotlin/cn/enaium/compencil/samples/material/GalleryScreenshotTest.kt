@@ -58,6 +58,21 @@ class GalleryScreenshotTest {
     }
 
     @Test
+    fun rendersVectorImagePage() {
+        loadDesktopTextEngine().use { font ->
+            UiComposition().use { composition ->
+                if (font != null) composition.textEngine = font
+                val screen = GalleryNavigationTest.Screen(composition, 1100)
+                screen.click("Foundation")
+                screen.search("Images and icons")
+                screen.click("Images and icons")
+                writeFrame(composition, "material-images-and-icons.png", "Vector · clipped scene")
+                assertTrue(screen.hasAction("Next symbol"))
+            }
+        }
+    }
+
+    @Test
     fun rendersCompositeDetailPages() {
         loadDesktopTextEngine().use { font ->
             UiComposition().use { composition ->

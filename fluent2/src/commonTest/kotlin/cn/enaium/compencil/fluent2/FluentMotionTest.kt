@@ -139,8 +139,8 @@ class FluentMotionTest {
                 .single { it.rect.width == 14f }.rect.left
             fun dotWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawRect>()
                 .singleOrNull { it.rect.top >= 36f }?.rect?.width ?: 0f
-            fun markWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawLine>()
-                .maxOfOrNull { it.to.x - it.from.x } ?: 0f
+            fun markWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawPath>()
+                .maxOfOrNull { it.path.bounds().width } ?: 0f
             fun click() {
                 val point = Offset(10f, 10f)
                 ui.pointerEvent(PointerEvent(PointerEventType.Press, point))

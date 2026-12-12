@@ -22,13 +22,14 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
+import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.FilterQuality
-import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
@@ -120,76 +121,132 @@ class CanvasNode internal constructor(composition: UiComposition) : UiNode("Canv
 
 enum class ContentScale {
     Fit,
-    FillBounds,
     Crop,
+    FillBounds,
+    Inside,
+    FillWidth,
+    FillHeight,
     None,
 }
 
 class ImageNode internal constructor(composition: UiComposition) : UiNode("Image", composition) {
 
-    var image: ImageBitmap? = null
+    var painter: Painter? = null
         private set
 
     var contentScale: ContentScale = ContentScale.Fit
         private set
 
+    var alignment: Alignment = Alignment.Center
+        private set
+
     var alpha: Float = 1f
+        private set
+
+    var filterQuality: FilterQuality = FilterQuality.Low
+        private set
+
+    var colorFilter: ColorFilter? = null
         private set
 
     var contentDescription: String? = null
         private set
 
     internal fun update(
-        image: ImageBitmap,
+        painter: Painter,
         contentScale: ContentScale,
+        alignment: Alignment,
         alpha: Float,
+        filterQuality: FilterQuality,
+        colorFilter: ColorFilter?,
         contentDescription: String?,
     ) {
-        this.image = image
+        this.painter = painter
         this.contentScale = contentScale
-        this.alpha = alpha
+        this.alignment = alignment
+        this.alpha = alpha.coerceIn(0f, 1f)
+        this.filterQuality = filterQuality
+        this.colorFilter = colorFilter
         this.contentDescription = contentDescription
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
-        val current = image
-        val intrinsicWidth = current?.width ?: 0
-        val intrinsicHeight = current?.height ?: 0
+        val intrinsic = painter?.intrinsicSize(scope.density) ?: Size.Zero
+        val width = intrinsic.width.roundToInt().coerceAtLeast(0)
+        val height = intrinsic.height.roundToInt().coerceAtLeast(0)
         return scope.layout(
-            constraints.constrainWidth(intrinsicWidth),
-            constraints.constrainHeight(intrinsicHeight),
+            constraints.constrainWidth(width),
+            constraints.constrainHeight(height),
         )
     }
 
     override fun drawContent(scope: DrawScope) {
-        val current = image ?: return
-        val destination = destinationRect(current, scope.size.width.toInt(), scope.size.height.toInt(), contentScale)
-        if (destination.width <= 0f || destination.height <= 0f || alpha <= 0f) return
-        scope.drawImage(current, destination, alpha = alpha, filterQuality = FilterQuality.Bilinear)
+        val current = painter ?: return
+        if (alpha <= 0f) return
+        val intrinsic = current.intrinsicSize(scope.density)
+        val destination = destinationRect(
+            intrinsic = intrinsic,
+            width = scope.size.width.toInt(),
+            height = scope.size.height.toInt(),
+            contentScale = contentScale,
+            alignment = alignment,
+            layoutDirection = scope.layoutDirection,
+        )
+        if (destination.width <= 0f || destination.height <= 0f) return
+        scope.clipRect(Rect(0f, 0f, scope.size.width, scope.size.height)) {
+            current.draw(this, destination, alpha, colorFilter, filterQuality)
+        }
     }
 }
 
 internal fun destinationRect(
-    image: ImageBitmap,
+    intrinsic: Size,
     width: Int,
     height: Int,
     contentScale: ContentScale,
+    alignment: Alignment = Alignment.Center,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
 ): Rect {
     if (width <= 0 || height <= 0) return Rect.Zero
-    return when (contentScale) {
-        ContentScale.FillBounds -> Rect(0f, 0f, width.toFloat(), height.toFloat())
-        ContentScale.None -> Rect(0f, 0f, image.width.toFloat(), image.height.toFloat())
-        ContentScale.Fit, ContentScale.Crop -> {
-            val scaleX = width.toFloat() / image.width
-            val scaleY = height.toFloat() / image.height
-            val scale = if (contentScale == ContentScale.Fit) min(scaleX, scaleY) else max(scaleX, scaleY)
-            val targetWidth = image.width * scale
-            val targetHeight = image.height * scale
-            val left = (width - targetWidth) * 0.5f
-            val top = (height - targetHeight) * 0.5f
-            Rect(left, top, left + targetWidth, top + targetHeight)
+    if (intrinsic.width <= 0f || intrinsic.height <= 0f) {
+        return if (contentScale == ContentScale.FillBounds) {
+            Rect(0f, 0f, width.toFloat(), height.toFloat())
+        } else {
+            Rect.Zero
         }
     }
+    val target = Size(width.toFloat(), height.toFloat())
+    val scaled = when (contentScale) {
+        ContentScale.FillBounds -> target
+        ContentScale.None -> intrinsic
+        ContentScale.Fit -> {
+            val scale = min(width / intrinsic.width, height / intrinsic.height)
+            Size(intrinsic.width * scale, intrinsic.height * scale)
+        }
+        ContentScale.Crop -> {
+            val scale = max(width / intrinsic.width, height / intrinsic.height)
+            Size(intrinsic.width * scale, intrinsic.height * scale)
+        }
+        ContentScale.Inside -> {
+            val scale = min(1f, min(width / intrinsic.width, height / intrinsic.height))
+            Size(intrinsic.width * scale, intrinsic.height * scale)
+        }
+        ContentScale.FillWidth -> {
+            val scale = width / intrinsic.width
+            Size(intrinsic.width * scale, intrinsic.height * scale)
+        }
+        ContentScale.FillHeight -> {
+            val scale = height / intrinsic.height
+            Size(intrinsic.width * scale, intrinsic.height * scale)
+        }
+    }
+    val offset = alignment.align(scaled, target, layoutDirection)
+    return Rect(
+        offset.x,
+        offset.y,
+        offset.x + scaled.width,
+        offset.y + scaled.height,
+    )
 }
 
 /**
