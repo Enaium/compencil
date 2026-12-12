@@ -10,7 +10,6 @@
 		30523F03254B13A194990573 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9C2AD16E6D1F3022D646DBC /* main.swift */; };
 		48EFCFC243BCB085C224478D /* MaterialGallery.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A40D5F0C91A397A75E7B01EE /* MaterialGallery.framework */; };
 		6B378ECF309B903A722775D9 /* MaterialGallery.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A40D5F0C91A397A75E7B01EE /* MaterialGallery.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		93B7D7CF31B7A1EDD96292A3 /* NotoSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F3DE97ACAF6BB7E237D286A2 /* NotoSans-Regular.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -30,7 +29,6 @@
 /* Begin PBXFileReference section */
 		0D380E6157C85D8429A3E1FA /* MaterialGalleryDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MaterialGalleryDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A40D5F0C91A397A75E7B01EE /* MaterialGallery.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MaterialGallery.framework; path = ../material/build/bin/iosSimulatorArm64/debugFramework/MaterialGallery.framework; sourceTree = "<group>"; };
-		F3DE97ACAF6BB7E237D286A2 /* NotoSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "NotoSans-Regular.ttf"; sourceTree = "<group>"; };
 		F9C2AD16E6D1F3022D646DBC /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -49,19 +47,10 @@
 		130B7FD904BCC174EB625E6D = {
 			isa = PBXGroup;
 			children = (
-				3C33DB3229EEE81804A9FB74 /* Resources */,
 				B125FDA58CFD829C01EAED82 /* Sources */,
 				E28F5ACA23DBC7D850E787E5 /* Frameworks */,
 				DC219383C3A0654BF2890CDA /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		3C33DB3229EEE81804A9FB74 /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				F3DE97ACAF6BB7E237D286A2 /* NotoSans-Regular.ttf */,
-			);
-			path = Resources;
 			sourceTree = "<group>";
 		};
 		B125FDA58CFD829C01EAED82 /* Sources */ = {
@@ -97,7 +86,6 @@
 			buildPhases = (
 				7017784786E165F5D30F9E83 /* Build Kotlin iOS framework */,
 				E069A3D41449722CAEE3BBB5 /* Sources */,
-				F1B6D870EF1AFF92B3F6C4DF /* Resources */,
 				1BD56B98726CA4F190E06B86 /* Frameworks */,
 				D3F9F6417680FBF266613EA2 /* Embed Frameworks */,
 			);
@@ -141,17 +129,6 @@
 			);
 		};
 /* End PBXProject section */
-
-/* Begin PBXResourcesBuildPhase section */
-		F1B6D870EF1AFF92B3F6C4DF /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				93B7D7CF31B7A1EDD96292A3 /* NotoSans-Regular.ttf in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		7017784786E165F5D30F9E83 /* Build Kotlin iOS framework */ = {

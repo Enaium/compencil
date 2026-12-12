@@ -34,6 +34,11 @@ import org.w3c.dom.*
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+/** Latin and CJK fallbacks used when a page does not provide its own faces. */
+private const val DEFAULT_CANVAS_FONT_FAMILY =
+    "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Noto Sans SC\", " +
+        "\"Noto Sans CJK SC\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+
 /** System-font shaping and glyph fallback for canvas-backed browser hosts. */
 class CanvasTextEngine private constructor(
     private val context: CanvasRenderingContext2D,
@@ -41,14 +46,14 @@ class CanvasTextEngine private constructor(
 ) : TextEngine {
     private val canvas = context.canvas
 
-    constructor(fontFamily: String = "system-ui, sans-serif") :
+    constructor(fontFamily: String = DEFAULT_CANVAS_FONT_FAMILY) :
         this(checkNotNull(newContext()) { "Canvas 2D font metrics are unavailable" }, fontFamily)
 
     companion object {
         private fun newContext() = (document.createElement("canvas") as HTMLCanvasElement)
             .getContext("2d") as? CanvasRenderingContext2D
 
-        internal fun platformDefault(): TextEngine = newContext()?.let { CanvasTextEngine(it, "system-ui, sans-serif") }
+        internal fun platformDefault(): TextEngine = newContext()?.let { CanvasTextEngine(it, DEFAULT_CANVAS_FONT_FAMILY) }
             ?: BitmapTextEngine
     }
 

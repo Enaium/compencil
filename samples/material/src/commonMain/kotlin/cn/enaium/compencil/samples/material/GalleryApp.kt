@@ -133,7 +133,7 @@ private fun Brand() {
     Row(verticalAlignment = Alignment.Center) {
         GalleryMark()
         Spacer(Modifier.width(9.dp))
-        Text(MaterialGalleryTitle, Modifier.width(120.dp), color = MaterialTheme.colorScheme.onSurface,
+        Text(MaterialGalleryTitle, Modifier.width(128.dp), color = MaterialTheme.colorScheme.onSurface,
             style = TextStyle(fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold))
     }
 }

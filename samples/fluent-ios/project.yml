@@ -31,8 +31,6 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     sources:
       - path: Sources
-      - path: Resources/NotoSans-Regular.ttf
-        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.samples.fluent.ios

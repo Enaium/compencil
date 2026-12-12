@@ -29,10 +29,10 @@ import android.view.WindowInsets as AndroidWindowInsets
 import android.view.WindowManager
 import cn.enaium.compencil.geometry.InsetsPx
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
+import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.thorvg.loadAndroidTextEngine
 import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.ui.WindowInsets
 import org.libsdl.app.SDLActivity
@@ -71,7 +71,7 @@ abstract class SdlApplicationActivity : SDLActivity() {
         application = app
         app.onRendererReady = ::onRendererReady
         app.updateWindowInsets(latestWindowInsets)
-        val textEngine = if (useSystemTextEngine()) loadAndroidTextEngine() else null
+        val textEngine: TextEngine? = if (useSystemTextEngine()) AndroidTextEngine() else null
         try {
             onApplicationCreated(app)
             app.run(windowConfig) {
@@ -80,7 +80,7 @@ abstract class SdlApplicationActivity : SDLActivity() {
                 }
             }
         } finally {
-            textEngine?.close()
+            (textEngine as? AutoCloseable)?.close()
         }
     }
 

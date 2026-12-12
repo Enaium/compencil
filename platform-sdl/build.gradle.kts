@@ -273,9 +273,6 @@ kotlin {
         jvmMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
         jvmTest.get().kotlin.srcDir("src/deviceTest/kotlin")
         androidMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
-        androidMain.dependencies {
-            implementation(project(":thorvg"))
-        }
         getByName("androidDeviceTest").dependencies {
             implementation(project(":foundation"))
             implementation(project(":material3"))
