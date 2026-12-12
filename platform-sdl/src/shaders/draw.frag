@@ -1,0 +1,104 @@
+#ifdef VULKAN
+layout(set=2, binding=0) uniform sampler2D parameters;
+layout(set=2, binding=1) uniform sampler2D image;
+layout(location=0) in vec2 pixel;
+layout(location=1) flat in int record;
+layout(location=0) out vec4 result;
+#else
+uniform sampler2D parameters;
+uniform sampler2D image;
+in vec2 pixel;
+flat in int record;
+out vec4 result;
+#endif
+
+// Each RGBA8 texel holds one little-endian word. The command, clip and brush
+// tables grow with the display list, independently of shader uniform limits.
+uvec4 bytesAt(int i) {
+    int width = textureSize(parameters, 0).x;
+    return uvec4(texelFetch(parameters, ivec2(i % width, i / width), 0) * 255.0 + 0.5);
+}
+uint word(int i) {
+    uvec4 b = bytesAt(i);
+    return b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u);
+}
+float scalar(int i) { return uintBitsToFloat(word(i)); }
+vec2 pairAt(int i) { return vec2(scalar(i), scalar(i+1)); }
+vec4 rectAt(int i) { return vec4(pairAt(i), pairAt(i+2)); }
+vec4 colorAt(int i) { return vec4(bytesAt(i)) / 255.0; }
+vec2 localPoint(int i, vec2 p) { return pairAt(i)*p.x + pairAt(i+2)*p.y + pairAt(i+4); }
+
+bool rounded(vec2 p, vec4 rect, vec4 radii) {
+    if (any(lessThan(p, rect.xy)) || any(greaterThanEqual(p, rect.zw))) return false;
+    vec2 halfSize = (rect.zw - rect.xy) * 0.5;
+    vec2 d = p - (rect.xy + halfSize);
+    float r = d.y < 0.0 ? (d.x < 0.0 ? radii.x : radii.y) : (d.x < 0.0 ? radii.w : radii.z);
+    vec2 q = max(abs(d) - halfSize + r, 0.0);
+    return dot(q,q) <= r*r;
+}
+
+vec4 brushAt(int i) {
+    int kind = int(word(i));
+    if (kind == 0) return colorAt(i+1);
+    vec2 d = pixel - pairAt(i+1);
+    vec2 arg = pairAt(i+3);
+    float t;
+    if (kind == 1) t = dot(d, arg);
+    else if (kind == 2) t = length(d) * arg.x;
+    else t = fract(atan(d.y, d.x) / 6.283185307 + 0.5 - arg.x);
+    int tile = int(word(i+5));
+    if (tile == 1) t = fract(t);
+    if (tile == 2) t = 1.0 - abs(mod(t, 2.0) - 1.0);
+    int n = int(word(i+6));
+    int stop = i+7;
+    if (n == 0) return vec4(0.0);
+    if (n == 1 || t <= 0.0) return colorAt(stop+1);
+    if (t >= 1.0) return colorAt(stop+2*n-1);
+    for (int j=1; j<n-1 && t>scalar(stop+2); ++j) stop+=2;
+    float a = scalar(stop), b = scalar(stop+2);
+    return mix(colorAt(stop+1), colorAt(stop+3), b>a ? clamp((t-a)/(b-a),0.0,1.0) : 0.0);
+}
+
+bool covers(vec2 samplePoint, int kind, int shape) {
+    // Clip links reference the transform active when each clip was pushed.
+    for (int clip=int(word(record+1)); clip!=0; clip=int(word(clip))) {
+        vec2 p = localPoint(clip+1,samplePoint);
+        if (!rounded(p,rectAt(clip+7),rectAt(clip+11))) return false;
+    }
+    vec2 p = localPoint(record+4, samplePoint);
+    vec4 rect = rectAt(shape);
+    if (kind == 3) {
+        int winding = 0, end = shape+6+int(word(shape+4))*4;
+        for (int edge=shape+6; edge<end; edge+=4) {
+            vec4 e = rectAt(edge);
+            if ((e.y<=p.y) != (e.w<=p.y) && e.x+(p.y-e.y)*(e.z-e.x)/(e.w-e.y)>p.x)
+                winding += e.w>e.y ? 1 : -1;
+        }
+        return word(shape+5)==0u ? winding!=0 : (winding&1)!=0;
+    }
+    if (kind == 4 || kind == 5 || kind == 0) return all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw));
+    vec4 radii = rectAt(shape+4);
+    if (!rounded(p,rect,radii)) return false;
+    if (kind != 2) return true;
+    float w = scalar(shape+8);
+    return !rounded(p,rect+vec4(w,w,-w,-w),max(radii-w,0.0));
+}
+
+void main() {
+    int kind = int(word(record)), shape = record+10;
+    // Sample in physical pixels so transformed edges retain their coverage.
+    float coverage = 0.0;
+    for (int i=0; i<4; ++i) {
+        vec2 d = vec2(i&1,i>>1)*0.5 - 0.25;
+        if (covers(pixel+d,kind,shape)) coverage += 0.25;
+    }
+    if (coverage==0.0) discard;
+    vec4 color = brushAt(int(word(record+2)));
+    if (kind==4 || kind==5) {
+        vec4 rect = rectAt(shape), uv = rectAt(shape+4);
+        vec2 t = (localPoint(record+4,pixel)-rect.xy)/(rect.zw-rect.xy);
+        vec4 texel = texture(image,mix(uv.xy,uv.zw,t));
+        if (kind==4) color *= texel; else color.a *= texel.a;
+    }
+    result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
+}

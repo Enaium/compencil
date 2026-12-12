@@ -1,0 +1,244 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.foundation
+
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.runtime.*
+import cn.enaium.compencil.ui.HorizontalArrangement
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.VerticalArrangement
+import kotlin.jvm.JvmInline
+
+/** Cross-axis lane sizing for a lazy grid. */
+sealed class GridCells {
+
+    data class Fixed(val count: Int) : GridCells() {
+        init {
+            require(count > 0) { "count must be positive: $count" }
+        }
+    }
+
+    data class Adaptive(val minSize: Dp) : GridCells() {
+        init {
+            require(minSize.value > 0f) { "minSize must be positive: $minSize" }
+        }
+    }
+}
+
+/** Number of cross-axis lanes occupied by a grid cell. */
+@JvmInline
+value class GridItemSpan(val currentLineSpan: Int) {
+    init { require(currentLineSpan > 0) { "Grid spans must be positive" } }
+}
+
+class LazyGridItemSpanScope internal constructor(val maxLineSpan: Int)
+
+interface LazyGridScope : LazyListScope {
+    fun item(key: Any? = null, span: LazyGridItemSpanScope.() -> GridItemSpan, contentType: Any? = null,
+             content: @Composable LazyItemScope.() -> Unit)
+    fun items(count: Int, key: ((Int) -> Any?)? = null, span: LazyGridItemSpanScope.(Int) -> GridItemSpan,
+              contentType: ((Int) -> Any?)? = null, itemContent: @Composable LazyItemScope.(Int) -> Unit)
+    fun <T> items(items: List<T>, key: ((T) -> Any?)? = null, span: LazyGridItemSpanScope.(T) -> GridItemSpan,
+                  contentType: ((T) -> Any?)? = null, itemContent: @Composable LazyItemScope.(T) -> Unit)
+}
+
+typealias LazyGridItemScope = LazyItemScope
+
+/** A measured cell. Offset and size describe its containing line along the scroll axis. */
+data class LazyGridItemInfo(
+    val index: Int,
+    val row: Int,
+    val column: Int,
+    val offset: Int,
+    val size: Int,
+    val span: Int = 1,
+    val key: Any? = null,
+)
+
+/** Main-axis line counts are estimates until all custom spans have been packed. */
+data class LazyGridLayoutInfo(
+    val visibleItems: List<LazyGridItemInfo> = emptyList(),
+    val totalItemsCount: Int = 0,
+    val columns: Int = 1,
+    val viewportStartOffset: Int = 0,
+    val viewportEndOffset: Int = 0,
+    val rows: Int = 1,
+) {
+    val visibleItemIndices: List<Int> get() = visibleItems.map { it.index }
+}
+
+/** Default-span runs can be skipped arithmetically, even after a full-span header. */
+internal class GridLines(val items: LazyIntervals, val lanes: Int) {
+    private class Run(val line: Int, val item: Int, val stride: Int)
+    private val runs = ArrayList<Run>()
+    private val spanScope = LazyGridItemSpanScope(lanes)
+    private var nextItem = 0
+    private var nextLine = 0
+    private val dependencies = HashSet<Any>()
+    private var dirty by mutableStateOf(false)
+
+    val estimatedCount: Int get() = if (items.hasSpans) nextLine + (items.count - nextItem)
+        else if (items.count == 0) 0 else 1 + (items.count - 1) / lanes
+
+    fun observeSpans(): ObserverHandle = Snapshot.observe(writeObserver = { state ->
+        if (state in dependencies) dirty = true
+    })
+
+    fun refresh(): Boolean {
+        if (!dirty) return false
+        dependencies.clear()
+        runs.clear()
+        nextLine = 0
+        nextItem = 0
+        dirty = false
+        return true
+    }
+
+    private fun extend(line: Int = -1, item: Int = -1) {
+        if ((line < nextLine && item < nextItem) || nextItem == items.count) return
+        // Only reads made while packing custom spans affect the line index.
+        val reads = Snapshot.observe(readObserver = { dependencies.add(it) })
+        try {
+            while ((line >= nextLine || item >= nextItem) && nextItem < items.count) advance()
+        } finally {
+            reads.close()
+        }
+    }
+
+    fun span(item: Int): Int {
+        val interval = items.at(item)
+        return interval.span?.invoke(spanScope, item - interval.start)?.currentLineSpan?.coerceAtMost(lanes) ?: 1
+    }
+
+    private fun recordRun(item: Int, stride: Int) {
+        if (runs.lastOrNull()?.stride != stride) runs.add(Run(nextLine, item, stride))
+    }
+    private fun advance() {
+        val interval = items.at(nextItem)
+        val fullLines = if (interval.span == null) (interval.end - nextItem) / lanes else 0
+        if (fullLines > 0) {
+            recordRun(nextItem, lanes)
+            nextItem += fullLines * lanes
+            nextLine += fullLines
+        } else {
+            val start = nextItem
+            var left = lanes
+            while (nextItem < items.count && left > 0) {
+                val used = span(nextItem)
+                if (used > left) break
+                left -= used
+                nextItem++
+            }
+            recordRun(start, nextItem - start)
+            nextLine++
+        }
+    }
+
+    fun start(line: Int): Int {
+        if (!items.hasSpans) return (line.toLong() * lanes).coerceAtMost(items.count.toLong()).toInt()
+        extend(line = line)
+        if (line >= nextLine) return items.count
+        val at = runs.binarySearchBy(line) { it.line }
+        val run = runs[if (at >= 0) at else -at - 2]
+        return run.item + (line - run.line) * run.stride
+    }
+
+    fun lineOf(index: Int): Int {
+        if (items.count == 0) return 0
+        val item = index.coerceIn(0, items.count - 1)
+        if (!items.hasSpans) return item / lanes
+        extend(item = item)
+        val at = runs.binarySearchBy(item) { it.item }
+        val run = runs[if (at >= 0) at else -at - 2]
+        return run.line + (item - run.item) / run.stride
+    }
+}
+
+class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset: Int = 0) {
+    internal val lineState = LazyListState(0, firstVisibleItemScrollOffset)
+    private var lines: GridLines? = null
+    private var pendingItem: Int? = firstVisibleItemIndex
+    val firstVisibleItemIndex: Int get() = lines?.start(lineState.firstVisibleItemIndex) ?: pendingItem ?: 0
+    val firstVisibleItemScrollOffset: Int get() = lineState.firstVisibleItemScrollOffset
+    val canScrollForward: Boolean get() = lineState.canScrollForward
+    val canScrollBackward: Boolean get() = lineState.canScrollBackward
+    var layoutInfo by mutableStateOf(LazyGridLayoutInfo())
+        internal set
+    val columns: Int get() = layoutInfo.columns
+    val rows: Int get() = layoutInfo.rows
+
+    internal fun attach(newLines: GridLines, previousItem: Int?) {
+        if (newLines === lines && previousItem == null) return
+        val item = pendingItem ?: previousItem ?: firstVisibleItemIndex
+        lines = newLines
+        if (newLines.items.count > 0) pendingItem = null
+        lineState.placeAt(newLines.lineOf(item), firstVisibleItemScrollOffset)
+        lineState.count = newLines.estimatedCount
+    }
+
+    fun scrollToItem(index: Int, scrollOffset: Int = 0) {
+        val current = lines
+        if (current == null || current.items.count == 0) {
+            pendingItem = index.coerceAtLeast(0)
+            lineState.placeAt(0, scrollOffset)
+        } else {
+            val line = current.lineOf(index)
+            lineState.count = current.estimatedCount
+            lineState.scrollToItem(line, scrollOffset)
+        }
+    }
+    fun scrollBy(delta: Float) = lineState.scrollBy(delta)
+    fun stopFling() = lineState.stopFling()
+}
+
+@Composable
+fun rememberLazyGridState(initialFirstVisibleItemIndex: Int = 0, initialFirstVisibleItemScrollOffset: Int = 0): LazyGridState =
+    remember { LazyGridState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset) }
+
+@Composable
+fun LazyVerticalGrid(
+    columns: GridCells = GridCells.Fixed(2),
+    modifier: Modifier = Modifier,
+    state: LazyGridState = rememberLazyGridState(),
+    contentPadding: Insets = Insets.Zero,
+    verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
+    horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
+    userScrollEnabled: Boolean = true,
+    content: LazyGridScope.() -> Unit,
+) = LazyLayout(modifier, state.lineState, contentPadding, false, Alignment.TopStart, verticalArrangement,
+    horizontalArrangement, userScrollEnabled, LazyIntervals().apply(content), columns, state)
+
+@Composable
+fun LazyHorizontalGrid(
+    rows: GridCells = GridCells.Fixed(2),
+    modifier: Modifier = Modifier,
+    state: LazyGridState = rememberLazyGridState(),
+    contentPadding: Insets = Insets.Zero,
+    horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
+    verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
+    userScrollEnabled: Boolean = true,
+    content: LazyGridScope.() -> Unit,
+) = LazyLayout(modifier, state.lineState, contentPadding, true, Alignment.TopStart, verticalArrangement,
+    horizontalArrangement, userScrollEnabled, LazyIntervals().apply(content), rows, state)

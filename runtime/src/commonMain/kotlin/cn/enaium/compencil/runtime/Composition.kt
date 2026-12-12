@@ -1,0 +1,591 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+
+package cn.enaium.compencil.runtime
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Marks a function as participating in the composition.
+ *
+ * The compiler plugin groups calls within the current restart scope. A scope
+ * re-executes when one of the snapshot states it read changes.
+ */
+@Target(
+    AnnotationTarget.FUNCTION,
+    AnnotationTarget.PROPERTY_GETTER,
+    AnnotationTarget.PROPERTY,
+    AnnotationTarget.TYPE,
+)
+@Retention(AnnotationRetention.BINARY)
+annotation class Composable
+
+internal class RememberSlot(
+    val keys: List<Any?>?,
+    var value: Any?,
+)
+
+internal class SlotTable(val address: List<Any?> = emptyList()) {
+
+    internal val slots = ArrayList<RememberSlot?>()
+
+    internal var index = 0
+
+    private var keyed: MutableMap<Any, SlotTable>? = null
+    private var usedKeys: MutableSet<Any>? = null
+    private var sites: MutableMap<String, CallSite>? = null
+
+    private class CallSite {
+        val occurrences = ArrayList<SlotTable>(1)
+        var visited = 0
+    }
+
+    internal fun reset() {
+        index = 0
+        usedKeys?.clear()
+        sites?.values?.forEach { it.visited = 0 }
+    }
+
+    // An explicit key is a list. Its source-site namespace is a string. Repeated
+    // entries at one site share that namespace so reordered keys retain their slots.
+    internal fun useKey(key: Any): SlotTable {
+        val keys = usedKeys ?: HashSet<Any>().also { usedKeys = it }
+        val firstVisit = keys.add(key)
+        val groups = keyed ?: LinkedHashMap<Any, SlotTable>().also { keyed = it }
+        val table = groups.getOrPut(key) { SlotTable(listOf(if (key is String) "site" else "key", key)) }
+        if (firstVisit) table.reset()
+        return table
+    }
+
+    fun useSite(site: String): SlotTable {
+        val groups = sites ?: LinkedHashMap<String, CallSite>().also { sites = it }
+        val group = groups.getOrPut(site) { CallSite() }
+        val position = group.visited++
+        if (position == group.occurrences.size) {
+            group.occurrences.add(SlotTable(listOf("call", site, position)))
+        }
+        return group.occurrences[position]
+    }
+
+    private fun forgetFrom(position: Int) {
+        if (position >= slots.size) return
+        // A saveable provider may own values in later slots of this same table.
+        for (i in position until slots.size) slots.set(i, null)?.forget()
+        slots.subList(position, slots.size).clear()
+    }
+
+    fun dispose() {
+        forgetFrom(0)
+        keyed?.values?.forEach { it.dispose() }
+        keyed?.clear()
+        sites?.values?.forEach { group -> group.occurrences.forEach { it.dispose() } }
+        sites?.clear()
+    }
+
+    internal fun finishPass() {
+        forgetFrom(index)
+        keyed?.entries?.removeAll { (key, table) ->
+            val stale = key !in usedKeys!!
+            if (stale) table.dispose() else table.finishPass()
+            stale
+        }
+        sites?.values?.removeAll { group ->
+            while (group.occurrences.size > group.visited) {
+                group.occurrences.removeAt(group.occurrences.lastIndex).dispose()
+            }
+            group.occurrences.forEach { it.finishPass() }
+            group.visited == 0
+        }
+    }
+}
+
+private fun RememberSlot.forget() {
+    (value as? RememberObserver)?.onForgotten()
+}
+
+/**
+ * The slot storage and execution context for one composable call.
+ *
+ * Components create a [Composer] through [RecomposeScope.execute]; user code
+ * interacts with it through [remember], [key], and the effect helpers.
+ */
+class Composer internal constructor(
+    internal val scope: RecomposeScope,
+) {
+
+    private val tables = ArrayList<SlotTable>(4)
+
+    init {
+        tables.add(scope.slots)
+    }
+
+    internal val currentTable: SlotTable get() = tables[tables.size - 1]
+
+    /**
+     * Returns the value stored at the current slot, or calculates and stores a
+     * new one. Slots are positional and reused across recompositions.
+     */
+    fun <T> remember(calculation: () -> T): T = rememberInternal(null, calculation)
+
+    /** Like [remember], but recalculates when any key changes. */
+    fun <T> remember(vararg keys: Any?, calculation: () -> T): T =
+        rememberInternal(keys.toList(), calculation)
+
+    private fun <T> rememberInternal(keys: List<Any?>?, calculation: () -> T): T {
+        val table = currentTable
+        val position = table.index
+        val existing = table.slots.getOrNull(position)
+        if (existing != null) {
+            val sameKeys = if (keys == null) existing.keys == null else existing.keys == keys
+            if (sameKeys) {
+                table.index = position + 1
+                @Suppress("UNCHECKED_CAST")
+                return existing.value as T
+            }
+        }
+        val value = calculation()
+        val slot = RememberSlot(keys, value)
+        if (position < table.slots.size) {
+            table.slots[position] = slot
+            existing?.forget()
+        } else {
+            table.slots.add(slot)
+        }
+        table.index = position + 1
+        return value
+    }
+
+    internal fun pushKey(key: List<Any?>) {
+        tables.add(currentTable.useKey(key))
+    }
+
+    internal fun popKey() {
+        tables.removeAt(tables.size - 1)
+    }
+
+    /** Opens the next occurrence of a source call site in the current group. */
+    fun startCallGroup(site: String) {
+        val child = currentTable.useSite(site)
+        child.reset()
+        tables.add(child)
+    }
+
+    /** Opens the shared source namespace containing this site's explicit keys. */
+    fun startMovableCallGroup(site: String) {
+        tables.add(currentTable.useKey(site))
+    }
+
+    /** Balances [startCallGroup], including exceptional and non-local exits. */
+    fun endCallGroup() = popKey()
+
+    /** Whether this host can retain the output of a skipped compiler group. */
+    val canRestartCalls: Boolean get() = scope.allowChildRestarts || scope.emissionTracker != null
+
+    /** Compiler entry point for a Unit body with immutable scalar parameters. */
+    fun restartCall(function: String, inputs: Array<out Any?>, body: (Composer) -> Unit) {
+        val tracker = scope.emissionTracker
+        val holder = remember(function) {
+            val child = scope.recomposer.createHeadlessScope()
+            child.parentPosition = saveablePosition()
+            child.restartParent = scope
+            RestartCall(child)
+        }
+        val child = holder.scope
+        val locals = ActiveComposition.locals
+        val unchanged = child.emissionTracker === tracker && !child.firstComposition && !child.scheduled &&
+            holder.inputs?.contentEquals(inputs) == true && child.locals.sameBindings(locals)
+        if (unchanged && (tracker == null || holder.emissions?.let(tracker::replay) == true)) return
+
+        val start = tracker?.begin() ?: 0
+        holder.emissions = null
+        child.emissionTracker = tracker
+        child.update({ body(currentComposer) }, locals)
+        child.recomposeNow()
+        holder.emissions = tracker?.finish(start)
+        holder.inputs = inputs
+    }
+
+    internal fun saveablePosition(): List<Any?> = buildList {
+        addAll(scope.parentPosition)
+        for (i in 1 until tables.size) add(tables[i].address)
+        add(currentTable.index)
+    }
+
+    internal fun finishPass() {
+        scope.slots.finishPass()
+    }
+}
+
+private class RestartCall(val scope: RecomposeScope) : RememberObserver {
+    var inputs: Array<out Any?>? = null
+    var emissions: Any? = null
+    override fun onForgotten() = scope.dispose()
+}
+
+private fun CompositionLocalContext.sameBindings(other: CompositionLocalContext): Boolean =
+    this === other || values.size == other.values.size && values.all { (key, value) ->
+        other.values.containsKey(key) && other.values[key] === value
+    }
+
+/** Captures and replays the emitted siblings of a compiler-generated restart group. */
+interface CompositionEmissionTracker {
+    fun begin(): Int
+    fun finish(start: Int): Any
+
+    /** Advances the host cursor on success. A mismatch must leave the cursor in place. */
+    fun replay(token: Any): Boolean
+}
+
+internal object ActiveComposition {
+
+    var composer: Composer? = null
+
+    var locals: CompositionLocalContext = CompositionLocalContext.Empty
+
+    val current: Composer
+        get() = composer ?: error("Composition functions can only be called while composing")
+}
+
+/** The composer for the composition currently executing. */
+val currentComposer: Composer
+    get() = ActiveComposition.current
+
+/**
+ * Remembers [calculation]'s result across recompositions of the current scope.
+ */
+@Composable
+fun <T> remember(calculation: () -> T): T = currentComposer.remember(calculation)
+
+/**
+ * Remembers [calculation]'s result and recalculates it when a key changes.
+ */
+@Composable
+fun <T> remember(key1: Any?, calculation: () -> T): T =
+    currentComposer.remember(key1, calculation = calculation)
+
+@Composable
+fun <T> remember(key1: Any?, key2: Any?, calculation: () -> T): T =
+    currentComposer.remember(key1, key2, calculation = calculation)
+
+@Composable
+fun <T> remember(key1: Any?, key2: Any?, key3: Any?, calculation: () -> T): T =
+    currentComposer.remember(key1, key2, key3, calculation = calculation)
+
+@Composable
+fun <T> remember(vararg keys: Any?, calculation: () -> T): T =
+    currentComposer.remember(*keys, calculation = calculation)
+
+/**
+ * Groups remembers and effects under [keys]. Effects with the same keys are
+ * reused; changing the keys replaces the group on the next composition.
+ */
+@Composable
+fun key(vararg keys: Any?, content: @Composable () -> Unit) {
+    val composer = currentComposer
+    composer.pushKey(keys.toList())
+    try {
+        content()
+    } finally {
+        composer.popKey()
+    }
+}
+
+/**
+ * Updates a [State] with [newValue] on every composition without restarting the
+ * composition, so long-lived effects can read the latest value.
+ */
+@Composable
+fun <T> rememberUpdatedState(newValue: T): State<T> {
+    val state = remember { mutableStateOf(newValue) }
+    state.value = newValue
+    return state
+}
+
+/**
+ * A handle to a scheduled restart of a composable scope.
+ */
+class RecomposeScope internal constructor(
+    internal val recomposer: Recomposer,
+    content: @Composable () -> Unit = {},
+) {
+
+    internal val slots = SlotTable()
+
+    internal var content: @Composable () -> Unit = content
+
+    internal var locals: CompositionLocalContext = CompositionLocalContext.Empty
+
+    internal var allowChildRestarts = false
+    internal var parentPosition: List<Any?> = emptyList()
+    internal var restartParent: RecomposeScope? = null
+
+    internal fun isInRestartGroupOf(ancestor: RecomposeScope?): Boolean {
+        var cursor: RecomposeScope? = this
+        while (cursor != null) {
+            if (cursor === ancestor) return true
+            cursor = cursor.restartParent
+        }
+        return false
+    }
+
+    /** Set by retained UI hosts on the scopes that establish an emission cursor. */
+    var emissionTracker: CompositionEmissionTracker? = null
+
+    internal val readStates = LinkedHashSet<Any>()
+
+    internal var scheduled = false
+
+    internal var disposed = false
+
+    internal var firstComposition = true
+
+    /** Invoked after this scope's content runs successfully. */
+    var onComposed: (() -> Unit)? = null
+
+    /** Invoked when this scope is permanently removed from the composition. */
+    var onDisposed: (() -> Unit)? = null
+
+    val isDisposed: Boolean get() = disposed
+
+    /** Replaces the content lambda executed by this scope. */
+    fun update(content: @Composable () -> Unit, locals: CompositionLocalContext) {
+        this.content = content
+        this.locals = locals
+    }
+
+    /** Marks the scope as needing recomposition on the next frame. */
+    fun invalidate() {
+        if (disposed || scheduled) return
+        scheduled = true
+        val parent = restartParent
+        if (emissionTracker != null && parent != null) parent.invalidate() else recomposer.schedule(this)
+    }
+
+    /** Executes the scope immediately, whether or not it was invalidated. */
+    fun recomposeNow() {
+        if (disposed) return
+        recomposer.unschedule(this)
+        execute()
+    }
+
+    internal fun execute() {
+        if (disposed) return
+        scheduled = false
+        val previousComposer = ActiveComposition.composer
+        val previousLocals = ActiveComposition.locals
+        val previousReadObserver = SnapshotObservation.readObserver
+        val composer = Composer(this)
+        slots.reset()
+        readStates.clear()
+        ActiveComposition.composer = composer
+        ActiveComposition.locals = locals
+        SnapshotObservation.readObserver = { state -> readStates.add(state) }
+        try {
+            firstComposition = true
+            content()
+            composer.finishPass()
+            onComposed?.invoke()
+            firstComposition = false
+        } finally {
+            SnapshotObservation.readObserver = previousReadObserver
+            ActiveComposition.locals = previousLocals
+            ActiveComposition.composer = previousComposer
+        }
+    }
+
+    /** Permanently disposes this scope and all effects owned by it. */
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        recomposer.unregister(this)
+        slots.dispose()
+        onDisposed?.invoke()
+        onDisposed = null
+        onComposed = null
+        content = {}
+    }
+
+    internal fun containsRead(state: Any): Boolean = readStates.contains(state)
+
+}
+
+/**
+ * Coordinates invalidations, recomposition, and frame delivery.
+ *
+ * A recomposer must be driven from a single UI thread. The platform loop calls
+ * [sendFrame] once per frame; layout and drawing then consume the resulting
+ * node tree.
+ */
+class Recomposer(
+    val frameClock: BroadcastFrameClock = BroadcastFrameClock(),
+    private val effectDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
+) : AutoCloseable {
+
+    private val rootJob = SupervisorJob()
+
+    internal val effectScope: CoroutineScope =
+        CoroutineScope(rootJob + effectDispatcher + frameClock)
+
+    private val activeScopes = LinkedHashSet<RecomposeScope>()
+
+    private val invalidScopes = LinkedHashSet<RecomposeScope>()
+
+    private val afterComposition = ArrayList<() -> Unit>()
+
+    private val writeObserver = Snapshot.addWriteObserver { state ->
+        invalidateScopesFor(state)
+    }
+
+    private var closed = false
+
+    val hasPendingWork: Boolean
+        get() = invalidScopes.isNotEmpty() || afterComposition.isNotEmpty() || frameClock.hasAwaiters()
+
+    /** Creates a restart scope owned by this recomposer. */
+    fun createScope(content: @Composable () -> Unit = {}): RecomposeScope {
+        val scope = RecomposeScope(this, content)
+        activeScopes.add(scope)
+        return scope
+    }
+
+    /**
+     * Creates a scope for a host with no positional UI emission cursor. The
+     * compiler can restart its scalar-input Unit children independently and
+     * skip them when their parameters, observed state and locals are unchanged.
+     * Retained UI hosts install a [CompositionEmissionTracker] on [createScope].
+     */
+    fun createHeadlessScope(content: @Composable () -> Unit = {}): RecomposeScope =
+        createScope(content).also { it.allowChildRestarts = true }
+
+    internal fun schedule(scope: RecomposeScope) {
+        if (closed) return
+        invalidScopes.add(scope)
+    }
+
+    internal fun unschedule(scope: RecomposeScope) {
+        invalidScopes.remove(scope)
+    }
+
+    internal fun unregister(scope: RecomposeScope) {
+        activeScopes.remove(scope)
+        invalidScopes.remove(scope)
+    }
+
+    private fun invalidateScopesFor(state: Any) {
+        if (closed) return
+        for (scope in activeScopes) {
+            if (scope.containsRead(state)) {
+                scope.invalidate()
+            }
+        }
+    }
+
+    internal fun runAfterComposition(action: () -> Unit) {
+        afterComposition.add(action)
+    }
+
+    internal fun launchEffect(block: suspend CoroutineScope.() -> Unit): Job =
+        effectScope.launch(block = block)
+
+    internal fun createCoroutineScope(): CoroutineScope {
+        val parentJob = effectScope.coroutineContext[Job] ?: rootJob
+        return CoroutineScope(SupervisorJob(parentJob) + effectDispatcher + frameClock)
+    }
+
+    /**
+     * Recomputes invalid scopes and runs queued effects.
+     * Returns true when at least one scope recomposed.
+     */
+    fun performRecompose(): Boolean {
+        if (closed) return false
+        var recomposed = false
+        var iterations = 0
+        while (invalidScopes.isNotEmpty() || afterComposition.isNotEmpty()) {
+            if (++iterations > 100) {
+                error("Recomposition did not converge after 100 iterations")
+            }
+            while (invalidScopes.isNotEmpty()) {
+                val scope = invalidScopes.first()
+                invalidScopes.remove(scope)
+                if (!scope.disposed) {
+                    scope.execute()
+                    recomposed = true
+                }
+            }
+            if (afterComposition.isNotEmpty()) {
+                val actions = afterComposition.toList()
+                afterComposition.clear()
+                actions.forEach { it() }
+            }
+        }
+        return recomposed
+    }
+
+    /** Delivers a frame to waiting coroutines and recomposes. */
+    fun sendFrame(frameTimeNanos: Long): Boolean {
+        frameClock.sendFrame(frameTimeNanos)
+        return performRecompose()
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        writeObserver.close()
+        invalidScopes.clear()
+        activeScopes.toList().forEach { it.dispose() }
+        activeScopes.clear()
+        afterComposition.clear()
+        rootJob.cancel()
+    }
+}
+
+/**
+ * The root of a composition. UI frameworks normally own this internally;
+ * tests and headless consumers can use it directly.
+ */
+class Composition(
+    val recomposer: Recomposer = Recomposer(),
+    val saveableStateRegistry: SaveableStateRegistry = SaveableStateRegistry(),
+) : AutoCloseable {
+
+    private val root = recomposer.createScope()
+
+    fun setContent(content: @Composable () -> Unit) {
+        val locals = CompositionLocalContext.Empty.withProvided(LocalSaveableStateRegistry provides saveableStateRegistry)
+        root.update(content, locals)
+        root.recomposeNow()
+        recomposer.performRecompose()
+    }
+
+    fun hasPendingChanges(): Boolean = recomposer.hasPendingWork
+
+    override fun close() {
+        root.dispose()
+        recomposer.close()
+    }
+}

@@ -1,0 +1,234 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.ui
+
+import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.graphics.DisplayList
+import cn.enaium.compencil.graphics.DisplayListBuilder
+import cn.enaium.compencil.graphics.text.BitmapTextEngine
+import cn.enaium.compencil.graphics.text.TextEngine
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.CompositionLocalContext
+import cn.enaium.compencil.runtime.LocalSaveableStatePath
+import cn.enaium.compencil.runtime.LocalSaveableStateRegistry
+import cn.enaium.compencil.runtime.Recomposer
+import cn.enaium.compencil.runtime.SaveableStateRegistry
+import cn.enaium.compencil.runtime.mutableStateOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+
+/**
+ * Owns a retained UI tree, its composition, and the display-list generation.
+ *
+ * Platform hosts drive the composition by calling [sendFrame] once per frame
+ * and [render] with the surface size. All methods must be called from the UI
+ * thread.
+ */
+class UiComposition(
+    val recomposer: Recomposer = Recomposer(),
+    val saveableStateRegistry: SaveableStateRegistry = SaveableStateRegistry(),
+) : AutoCloseable {
+
+    private val densityState = mutableStateOf(Density.Default)
+
+    private val directionState = mutableStateOf(LayoutDirection.Ltr)
+
+    private val textEngineState = mutableStateOf<TextEngine>(BitmapTextEngine)
+
+    var density: Density
+        get() = densityState.value
+        set(value) {
+            densityState.value = value
+        }
+
+    var layoutDirection: LayoutDirection
+        get() = directionState.value
+        set(value) {
+            directionState.value = value
+        }
+
+    var textEngine: TextEngine
+        get() = textEngineState.value
+        set(value) {
+            textEngineState.value = value
+        }
+
+    private val saveablePath: () -> List<Any?> = ::saveableNodePath
+
+    private var nextNodeId = 1L
+    internal fun allocateNodeId() = nextNodeId++
+    internal var emissionCounter = 0L
+    internal var layoutFrame = 0L
+        private set
+    internal val pointerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + recomposer.frameClock)
+
+    internal val rootNode: LayoutNode = LayoutNode("Root", this, RootMeasurePolicy(), isRoot = true)
+
+    private val rootScope = recomposer.createScope().also { it.emissionTracker = UiScope.Emissions }
+
+    private val displayListBuilder = DisplayListBuilder()
+
+    internal val inputDispatcher = InputDispatcher(this)
+
+    private var content: (@Composable () -> Unit)? = null
+
+    private var closed = false
+
+    val root: UiNode get() = rootNode
+
+    /** Sets or replaces the root content. */
+    fun setContent(content: @Composable () -> Unit) {
+        check(!closed) { "UiComposition is closed" }
+        this.content = content
+        rootScope.update(
+            {
+                CompositionLocalProvider(
+                    LocalDensity provides densityState.value,
+                    LocalLayoutDirection provides directionState.value,
+                    LocalTextEngine provides textEngineState.value,
+                    LocalSaveableStateRegistry provides saveableStateRegistry,
+                    LocalSaveableStatePath provides saveablePath,
+                ) {
+                    val scope = UiScope(rootNode)
+                    val previous = ActiveUiScope.current
+                    ActiveUiScope.current = scope
+                    try {
+                        content()
+                    } finally {
+                        scope.finish()
+                        ActiveUiScope.current = previous
+                    }
+                }
+            },
+            CompositionLocalContext.Empty,
+        )
+        rootScope.recomposeNow()
+        recomposer.performRecompose()
+    }
+
+    /** Delivers a frame time to waiting coroutines and recomposes dirty scopes. */
+    fun sendFrame(frameTimeNanos: Long): Boolean = recomposer.sendFrame(frameTimeNanos)
+
+    /** Measures the tree and builds a display list for the given surface size. */
+    fun render(width: Int, height: Int): DisplayList {
+        if (closed || width <= 0 || height <= 0) return DisplayList.Empty
+        recomposer.performRecompose()
+        val revealEditor = focusedNode is BasicTextFieldNode && (height < rootNode.height || width < rootNode.width)
+        val constraints = Constraints.fixed(width, height)
+        placeRoot(constraints)
+        if (revealEditor && inputDispatcher.revealFocusedEditor()) {
+            recomposer.performRecompose()
+            placeRoot(constraints)
+        }
+        inputDispatcher.finishLayout()
+        displayListBuilder.clear()
+        val viewport = rootNode.bounds
+        rootNode.children.forEach { child -> drawNode(child, displayListBuilder, viewport) }
+        return displayListBuilder.build()
+    }
+
+    private fun placeRoot(constraints: Constraints) {
+        val placeable = rootNode.measureNode(constraints)
+        layoutFrame++
+        inputDispatcher.beginLayout()
+        placeable.place(0, 0)
+    }
+
+    /** Returns the root node's semantics tree. */
+    fun semanticsTree(): SemanticsNode? = inputDispatcher.inputRoot.let { it.semanticsTree(it.visibleBounds()) }
+
+    /** Dispatches a pointer event in root coordinates. */
+    fun pointerEvent(event: PointerEvent) = inputDispatcher.pointerEvent(event)
+
+    /** Dispatches a keyboard event to the focused node. */
+    fun keyEvent(event: KeyEvent): Boolean = inputDispatcher.keyEvent(event)
+
+    /** Dispatches committed text input to the focused text field. */
+    fun textInput(text: String): Boolean = inputDispatcher.textInput(text)
+
+    val textInputState: TextInputState? get() = (focusedNode as? BasicTextFieldNode)?.inputState
+
+    /** The visible bounds of the focused input surface, including its decoration, in root pixels. */
+    val textInputBounds: Rect? get() = (focusedNode as? BasicTextFieldNode)?.editorBounds(clipped = true)
+
+    /** Bounds of the rendered selection edge in root pixels for platform input methods. */
+    val textInputCaretBounds: Rect? get() = (focusedNode as? BasicTextFieldNode)?.caretBoundsInRoot
+
+    fun editText(event: TextEditEvent): Boolean = (focusedNode as? BasicTextFieldNode)?.edit(event) ?: false
+
+    fun clearFocus() = inputDispatcher.focus(null)
+
+    /** Requests focus for a node, typically a text field. */
+    fun requestFocus(node: UiNode) = inputDispatcher.focus(node)
+
+    /** The node currently holding input focus, if any. */
+    val focusedNode: UiNode? get() = inputDispatcher.focusedNode
+    val focusedSemanticsId: Long? get() = focusedNode?.semanticsId
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        clearFocus()
+        pointerScope.cancel()
+        rootNode.children.toList().forEach { it.dispose() }
+        rootNode.children.clear()
+        rootScope.dispose()
+        recomposer.close()
+    }
+}
+
+private fun saveableNodePath(): List<Any?> {
+    var node = currentUiScope.node
+    if (node.isRoot) return emptyList()
+    return buildList {
+        while (!node.isRoot) {
+            val parent = node.parent ?: break
+            val key = node.key
+            add(if (key == null) listOf(node.tag, "index", parent.children.indexOf(node)) else listOf(node.tag, "key", key))
+            node = parent
+        }
+        reverse()
+    }
+}
+
+private class RootMeasurePolicy : MeasurePolicy {
+
+    override fun measure(
+        scope: MeasureScope,
+        measurables: List<Measurable>,
+        constraints: Constraints,
+    ): MeasureResult {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val childConstraints = Constraints(0, width, 0, height)
+        val placeables = measurables.map { it.measure(childConstraints) }
+        return scope.layout(width, height) { originX, originY ->
+            placeables.forEach { it.place(originX, originY) }
+        }
+    }
+}

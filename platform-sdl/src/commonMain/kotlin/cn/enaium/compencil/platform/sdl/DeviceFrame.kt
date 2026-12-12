@@ -1,0 +1,321 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.platform.sdl
+
+import cn.enaium.compencil.geometry.*
+import cn.enaium.compencil.graphics.*
+import cn.enaium.compencil.graphics.text.TextDecoration
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+// These tags and record offsets are consumed by draw.frag on every device backend.
+private const val RECT = 0
+private const val ROUNDED_RECT = 1
+private const val BORDER = 2
+private const val PATH = 3
+private const val IMAGE = 4
+private const val TEXT_MASK = 5
+
+internal data class DeviceDraw(val record: Int, val bounds: Rect, val image: ImageBitmap?, val linear: Boolean)
+
+// Each instance uses two vec4s in draw.vert, within the minimum ES 3 vertex uniform limit.
+internal const val MAX_BATCH_DRAWS = 32
+
+/** Packs scalar parameters into an RGBA8 texture, independently of host endianness. */
+internal class ParameterTable {
+    private var bytes = ByteArray(1024)
+    var size = 0
+        private set
+    fun clear() { size = 0 }
+    fun word(value: Int) {
+        val offset = size++ * 4
+        if (offset == bytes.size) bytes = bytes.copyOf(bytes.size * 2)
+        for (i in 0..3) bytes[offset+i] = (value ushr (8*i)).toByte()
+    }
+    fun scalar(value: Float) = word(value.toBits())
+    fun point(x: Float, y: Float) { scalar(x); scalar(y) }
+    fun rect(r: Rect) { point(r.left,r.top); point(r.right,r.bottom) }
+    fun radii(r: CornerRadius) { point(r.topLeft,r.topRight); point(r.bottomRight,r.bottomLeft) }
+    fun matrix(m: Matrix) { point(m.a,m.b); point(m.c,m.d); point(m.tx,m.ty) }
+    fun color(c: Color) = word(c.red or (c.green shl 8) or (c.blue shl 16) or (c.alpha shl 24))
+    val width get() = size.coerceIn(1, 1024)
+    val height get() = (size + width - 1) / width
+    fun pixels(): ByteArray {
+        val length = width * height * 4
+        if (bytes.size != length) bytes = bytes.copyOf(length)
+        return bytes
+    }
+}
+
+internal fun ImageBitmap.rgba(): ByteArray {
+    val bytes = ByteArray(pixels.size * 4)
+    for (i in pixels.indices) {
+        val argb = pixels[i]
+        bytes[4*i] = (argb ushr 16).toByte()
+        bytes[4*i+1] = (argb ushr 8).toByte()
+        bytes[4*i+2] = argb.toByte()
+        bytes[4*i+3] = (argb ushr 24).toByte()
+    }
+    return bytes
+}
+
+/**
+ * Each draw record contains a shape tag, clip and brush offsets, opacity, six inverse-transform
+ * coefficients, the local rectangle, and shape-specific data. Clip records form a parent-linked
+ * chain so pushing a clip preserves both its transform and its parent without copying the stack.
+ */
+internal class DeviceFrame(list: DisplayList, private val width: Int, private val height: Int, private val table: ParameterTable) {
+    val draws = ArrayList<DeviceDraw>()
+    private var transform = Matrix.Identity
+    private val transforms = ArrayList<Matrix>()
+    private var alpha = 1f
+    private val alphas = ArrayList<Float>()
+    private var clip = 0
+    private var visible = Rect(0f, 0f, width.toFloat(), height.toFloat())
+    private val clips = ArrayList<Pair<Int, Rect>>()
+    private val brushes = HashMap<Brush, Int>()
+
+    init {
+        table.clear()
+        table.word(0) // Null clip link.
+        for (command in list.commands) encode(command)
+    }
+
+    /** Adjacent shapes can share an image sampler because only images and text read from it. */
+    inline fun forEachBatch(submit: (first: Int, count: Int, image: ImageBitmap?, linear: Boolean) -> Unit) {
+        var first = 0
+        while (first < draws.size) {
+            var end = first
+            val limit = minOf(first + MAX_BATCH_DRAWS, draws.size)
+            var image: ImageBitmap? = null
+            var linear = false
+            while (end < limit) {
+                val draw = draws[end]
+                if (draw.image != null) {
+                    if (image != null && (image !== draw.image || linear != draw.linear)) break
+                    image = draw.image
+                    linear = draw.linear
+                }
+                end++
+            }
+            submit(first, end - first, image, linear)
+            first = end
+        }
+    }
+
+    inline fun writeInstances(first: Int, count: Int, scalar: (Int, Float) -> Unit) {
+        scalar(4, width.toFloat())
+        scalar(5, height.toFloat())
+        for (i in 0 until count) {
+            val draw = draws[first + i]
+            val bounds = draw.bounds
+            val offset = i * 8
+            scalar(offset, bounds.left)
+            scalar(offset + 1, bounds.top)
+            scalar(offset + 2, bounds.right)
+            scalar(offset + 3, bounds.bottom)
+            scalar(offset + 6, draw.record.toFloat())
+        }
+    }
+
+    private fun encode(c: DrawCommand) {
+        when (c) {
+            is DrawCommand.PushTransform -> {
+                transforms.add(transform)
+                transform *= c.matrix
+            }
+            DrawCommand.PopTransform -> if (transforms.isNotEmpty()) transform = transforms.removeAt(transforms.lastIndex)
+            is DrawCommand.PushAlpha -> {
+                alphas.add(alpha)
+                alpha *= c.alpha
+            }
+            DrawCommand.PopAlpha -> if (alphas.isNotEmpty()) alpha = alphas.removeAt(alphas.lastIndex)
+            is DrawCommand.PushClip -> {
+                clips.add(clip to visible)
+                visible = visible.intersect(bounds(c.rect))
+                val inverse = transform.inverted()
+                if (inverse == null) visible = Rect.Empty else {
+                    val next = table.size
+                    table.word(clip)
+                    table.matrix(inverse)
+                    table.rect(c.rect)
+                    table.radii(c.cornerRadius.clampedTo(c.rect))
+                    clip = next
+                }
+            }
+            DrawCommand.PopClip -> if (clips.isNotEmpty()) {
+                val previous = clips.removeAt(clips.lastIndex)
+                clip = previous.first
+                visible = previous.second
+            }
+            is DrawCommand.DrawRect -> shape(RECT, c.rect, c.brush, c.alpha) {}
+            is DrawCommand.DrawRoundRect -> rounded(c.rect,c.cornerRadius,c.brush,c.alpha)
+            is DrawCommand.DrawCircle -> {
+                val r = c.radius
+                rounded(Rect(c.center.x-r,c.center.y-r,c.center.x+r,c.center.y+r),CornerRadius.all(r),c.brush,c.alpha)
+            }
+            is DrawCommand.DrawBorder -> shape(BORDER, c.rect, Brush.Solid(c.color), c.alpha) {
+                table.radii(c.cornerRadius.clampedTo(c.rect))
+                table.scalar(c.width)
+            }
+            is DrawCommand.DrawPath -> path(c.path,c.fillType,c.brush,c.alpha)
+            is DrawCommand.DrawLine -> {
+                val direction = c.to - c.from
+                val length = sqrt(direction.x * direction.x + direction.y * direction.y)
+                if (length == 0f) {
+                    encode(DrawCommand.DrawCircle(c.from, c.width / 2, Brush.Solid(c.color), c.alpha))
+                } else {
+                    val normal = Offset(-direction.y, direction.x) * (c.width / (2 * length))
+                    val startLeft = c.from + normal
+                    val endLeft = c.to + normal
+                    val endRight = c.to - normal
+                    val startRight = c.from - normal
+                    val stroke = Path().moveTo(startLeft.x, startLeft.y).lineTo(endLeft.x, endLeft.y)
+                        .lineTo(endRight.x, endRight.y).lineTo(startRight.x, startRight.y).close()
+                    path(stroke, PathFillType.NonZero, Brush.Solid(c.color), c.alpha)
+                }
+            }
+            is DrawCommand.DrawImage -> {
+                val whole = Rect(0f,0f,c.image.width.toFloat(),c.image.height.toFloat())
+                val source = c.source?.intersect(whole) ?: whole
+                if (!source.isEmpty) shape(IMAGE, c.destination, Brush.Solid(Color.White), c.alpha, c.image,
+                    c.filterQuality == FilterQuality.Bilinear) {
+                    table.rect(Rect(source.left / whole.width, source.top / whole.height,
+                        source.right / whole.width, source.bottom / whole.height))
+                }
+            }
+            is DrawCommand.DrawText -> {
+                val mask = c.layout.mask
+                val brush = Brush.Solid(c.color)
+                val maskBounds = Rect.fromLTWH(c.origin.x, c.origin.y, mask.width.toFloat(), mask.height.toFloat())
+                shape(TEXT_MASK, maskBounds, brush, c.alpha, mask, true) {
+                    table.rect(Rect(0f, 0f, 1f, 1f))
+                }
+                for (line in c.layout.lines) {
+                    val y = c.origin.y + line.baseline + when (c.layout.decoration) {
+                        TextDecoration.Underline -> 2f
+                        TextDecoration.LineThrough -> -c.layout.lineHeight/3f
+                        TextDecoration.None -> break
+                    }
+                    val decoration = Rect.fromLTWH(c.origin.x + line.left, y, line.width.toFloat(), maxOf(1f, c.layout.lineHeight / 14f))
+                    shape(RECT, decoration, brush, c.alpha) {}
+                }
+            }
+            is DrawCommand.DrawShadow -> for (layer in 5 downTo 1) {
+                val fraction = layer/6f
+                val s = c.spread + c.blurRadius*fraction
+                val r = c.cornerRadius
+                rounded(c.rect.inflate(s,s).translate(c.offsetX,c.offsetY),
+                    CornerRadius(r.topLeft+s,r.topRight+s,r.bottomRight+s,r.bottomLeft+s),
+                    Brush.Solid(c.color),c.alpha*(1f-fraction)*0.35f)
+            }
+        }
+    }
+
+    private fun bounds(r: Rect): Rect {
+        val c = transform.map(r.center)
+        val w = (abs(transform.a)*r.width + abs(transform.c)*r.height)/2
+        val h = (abs(transform.b)*r.width + abs(transform.d)*r.height)/2
+        return Rect(c.x-w,c.y-h,c.x+w,c.y+h)
+    }
+
+    private inline fun shape(kind: Int, rect: Rect, brush: Brush, opacity: Float, image: ImageBitmap? = null,
+                             linear: Boolean = false, params: () -> Unit) {
+        if (rect.isEmpty || opacity*alpha<=0f) return
+        val device = bounds(rect).inflate(0.5f,0.5f).intersect(visible.inflate(0.5f,0.5f))
+        if (device.isEmpty || visible.isEmpty) return
+        val inverse = transform.inverted() ?: return
+        val paint = brushes.getOrPut(brush) { writeBrush(brush) }
+        draws.add(DeviceDraw(table.size, device, image, linear))
+        table.word(kind)
+        table.word(clip)
+        table.word(paint)
+        table.scalar(opacity * alpha)
+        table.matrix(inverse)
+        table.rect(rect)
+        params()
+    }
+
+    private fun rounded(r: Rect, corners: CornerRadius, brush: Brush, opacity: Float) =
+        shape(ROUNDED_RECT, r, brush, opacity) { table.radii(corners.clampedTo(r)) }
+
+    private fun path(path: Path, rule: PathFillType, brush: Brush, opacity: Float) =
+        shape(PATH, path.bounds(), brush, opacity) {
+            val scale = maxOf(abs(transform.a)+abs(transform.c),abs(transform.b)+abs(transform.d))
+            val contours = path.flatten(0.25f/scale).filter { it.size >= 6 }
+            table.word(contours.sumOf { it.size / 2 })
+            table.word(if (rule == PathFillType.EvenOdd) 1 else 0)
+            for (contour in contours) {
+                var previous = contour.size-2
+                for (i in contour.indices step 2) {
+                    table.point(contour[previous], contour[previous + 1])
+                    table.point(contour[i], contour[i + 1])
+                    previous = i
+                }
+            }
+        }
+
+    private fun writeBrush(brush: Brush): Int {
+        val start = table.size
+        when (brush) {
+            is Brush.Solid -> {
+                table.word(0)
+                table.color(brush.color)
+            }
+            is Brush.Linear -> {
+                val d = brush.end-brush.start
+                val lengthSquared = d.x*d.x+d.y*d.y
+                table.word(1)
+                table.point(brush.start.x, brush.start.y)
+                if (lengthSquared == 0f) table.point(0f, 0f) else table.point(d.x / lengthSquared, d.y / lengthSquared)
+                stops(brush.colors,brush.stops,brush.tileMode)
+            }
+            is Brush.Radial -> {
+                table.word(2)
+                table.point(brush.center.x, brush.center.y)
+                table.point(if (brush.radius > 0f) 1f / brush.radius else 0f, 0f)
+                stops(brush.colors,brush.stops,brush.tileMode)
+            }
+            is Brush.Sweep -> {
+                table.word(3)
+                table.point(brush.center.x, brush.center.y)
+                table.point(brush.startAngleDegrees / 360f, 0f)
+                stops(brush.colors,brush.stops,brush.tileMode)
+            }
+        }
+        return start
+    }
+    private fun stops(colors: List<Color>, stops: List<Float>, tile: TileMode) {
+        table.word(when (tile) {
+            TileMode.Repeat -> 1
+            TileMode.Mirror -> 2
+            TileMode.Clamp, TileMode.Decal -> 0
+        })
+        table.word(colors.size)
+        for (i in colors.indices) {
+            val position = if (stops.size == colors.size) stops[i] else i.toFloat() / maxOf(1, colors.lastIndex)
+            table.scalar(position)
+            table.color(colors[i])
+        }
+    }
+}

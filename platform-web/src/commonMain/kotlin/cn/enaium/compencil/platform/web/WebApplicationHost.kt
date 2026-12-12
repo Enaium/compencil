@@ -1,0 +1,179 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.platform.web
+
+import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.platform.ApplicationHost
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.PointerButton
+import cn.enaium.compencil.ui.PointerEvent
+import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.UiComposition
+import kotlinx.browser.document
+import kotlinx.browser.window
+import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.MouseEvent
+import org.w3c.dom.events.WheelEvent
+import org.w3c.dom.pointerevents.PointerEvent as DomPointerEvent
+import kotlin.math.max
+import kotlin.math.min
+
+/** Browser host for Kotlin/JS and Kotlin/Wasm. */
+class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBackend.WebGPU) : ApplicationHost {
+
+    override fun run(config: WindowConfig, content: @Composable () -> Unit) {
+        val canvas = document.createElement("canvas") as HTMLCanvasElement
+        canvas.style.display = "block"
+        canvas.style.setProperty("touch-action", "none")
+        document.body?.style?.margin = "0"
+        val surface = document.createElement("div") as HTMLElement
+        surface.style.position = "relative"
+        surface.style.display = "table"
+        surface.appendChild(canvas)
+        document.body?.appendChild(surface)
+
+        val renderer = WebDisplayListRenderer(canvas, backend)
+        val ui = UiComposition()
+        ui.textEngine = CanvasTextEngine.platformDefault()
+        val inputBridge = WebInputBridge(canvas, ui)
+
+        var pixelWidth = 1
+        var pixelHeight = 1
+
+        fun applyViewport(logicalWidth: Int, logicalHeight: Int) {
+            val dpr = min(window.devicePixelRatio.takeIf { it > 0.0 } ?: 1.0, 2.0)
+            val nextWidth = max(1, (logicalWidth * dpr).toInt())
+            val nextHeight = max(1, (logicalHeight * dpr).toInt())
+            if (nextWidth == pixelWidth && nextHeight == pixelHeight &&
+                canvas.style.width == "${logicalWidth}px" &&
+                canvas.style.height == "${logicalHeight}px"
+            ) {
+                return
+            }
+            pixelWidth = nextWidth
+            pixelHeight = nextHeight
+            canvas.width = pixelWidth
+            canvas.height = pixelHeight
+            canvas.style.width = "${logicalWidth}px"
+            canvas.style.height = "${logicalHeight}px"
+            ui.density = Density(dpr.toFloat(), 1f)
+        }
+
+        fun resizeToWindow() {
+            val logicalWidth = min(config.width, max(320, window.innerWidth.toInt()))
+            val logicalHeight = min(config.height, max(240, window.innerHeight.toInt()))
+            applyViewport(logicalWidth, logicalHeight)
+        }
+
+        resizeToWindow()
+        ui.setContent(content)
+        val resize: (org.w3c.dom.events.Event) -> Unit = { resizeToWindow() }
+        window.addEventListener("resize", resize)
+
+        fun close() {
+            window.removeEventListener("resize", resize)
+            renderer.close()
+            inputBridge.close()
+            ui.close()
+        }
+
+        fun localPoint(event: MouseEvent): Offset {
+            val rect = canvas.getBoundingClientRect()
+            val scaleX = if (rect.width > 0.0) canvas.width / rect.width else 1.0
+            val scaleY = if (rect.height > 0.0) canvas.height / rect.height else 1.0
+            return Offset(
+                ((event.clientX - rect.left) * scaleX).toFloat(),
+                ((event.clientY - rect.top) * scaleY).toFloat(),
+            )
+        }
+
+        canvas.onpointerdown = { event: DomPointerEvent ->
+            val button = if (event.button.toInt() == 2) PointerButton.Secondary else PointerButton.Primary
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Press,
+                    localPoint(event),
+                    button = button,
+                ),
+            )
+            inputBridge.sync()
+            event.preventDefault()
+        }
+        canvas.onpointermove = { event: DomPointerEvent ->
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Move,
+                    localPoint(event),
+                ),
+            )
+        }
+        canvas.onpointerup = { event: DomPointerEvent ->
+            val button = if (event.button.toInt() == 2) PointerButton.Secondary else PointerButton.Primary
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Release,
+                    localPoint(event),
+                    button = button,
+                ),
+            )
+            event.preventDefault()
+        }
+        canvas.onwheel = { event: WheelEvent ->
+            val mode = event.deltaMode
+            val scale = ui.density.density * if (mode == WheelEvent.DOM_DELTA_LINE) 16f else 1f
+            val page = mode == WheelEvent.DOM_DELTA_PAGE
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    localPoint(event),
+                    scrollDelta = event.deltaY.toFloat() * (if (page) pixelHeight.toFloat() else scale),
+                    scrollDeltaX = event.deltaX.toFloat() * (if (page) pixelWidth.toFloat() else scale),
+                ),
+            )
+            event.preventDefault()
+        }
+
+        fun render(timeMillis: Double) {
+            if (!canvas.isConnected) {
+                close()
+                return
+            }
+            try {
+                ui.sendFrame((timeMillis * 1_000_000.0).toLong())
+                val displayList = ui.render(pixelWidth, pixelHeight)
+                inputBridge.sync()
+                renderer.render(displayList)
+            } catch (error: Throwable) {
+                println("Compencil web: render failed: ${error.message}")
+                error.printStackTrace()
+                close()
+                return
+            }
+            window.requestAnimationFrame { next -> render(next) }
+        }
+        window.requestAnimationFrame { time -> render(time) }
+    }
+}

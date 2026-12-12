@@ -1,0 +1,124 @@
+// Copyright (c) 2026 Enaium. MIT license.
+
+// Both devices consume the same six vertices per quad and indexed vec4 records.
+// Positions are in clip space; local and device coordinates stay in display-list pixels.
+class FloatStream {
+    constructor() { this.data = new Float32Array(1024); this.length = 0; }
+    append(...values) {
+        const end = this.length + values.length;
+        if (end > this.data.length) {
+            const grown = new Float32Array(Math.max(end, this.data.length * 2));
+            grown.set(this.data);
+            this.data = grown;
+        }
+        this.data.set(values, this.length);
+        this.length = end;
+    }
+    get view() { return this.data.subarray(0, this.length); }
+}
+
+const identity = [1, 0, 0, 1, 0, 0];
+function color(argb) {
+    return [(argb >>> 16 & 255) / 255, (argb >>> 8 & 255) / 255, (argb & 255) / 255, (argb >>> 24) / 255];
+}
+
+class Scene {
+    constructor() {
+        this.vertices = new FloatStream();
+        this.records = new FloatStream();
+        this.batches = [];
+        this.clipStack = [];
+        this.temporary = [];
+    }
+    reset(width, height, device) {
+        this.width = width; this.height = height; this.device = device;
+        this.vertices.length = this.records.length = this.batches.length = this.clipStack.length = 0;
+        this.clipIndex = -1;
+        this.matrix = identity;
+        this.valid = true;
+    }
+    transform(a, b, c, d, tx, ty) { this.matrix = [a, b, c, d, tx, ty]; }
+    clip(x, y, w, h, tl, tr, br, bl) {
+        const previous = this.clipIndex;
+        this.clipStack.push(previous);
+        this.clipIndex = this.records.length / 4;
+        // Clips in the reference display list use device coordinates.
+        this.records.append(x, y, w, h, tl, tr, br, bl, previous, 0, 0, 0);
+    }
+    popClip() { this.clipIndex = this.clipStack.pop(); }
+    solid(argb, alpha) {
+        this.tint = color(argb); this.tint[3] *= alpha;
+        this.brush = [0, 0, 0, 0]; this.coords = [0, 0, 0, 0];
+    }
+    gradient(kind, x, y, dx, dy, tile, alpha) {
+        this.tint = [1, 1, 1, alpha]; this.coords = [x, y, dx, dy];
+        this.brush = [kind, this.records.length / 4, 0, tile];
+    }
+    stop(position, argb) {
+        this.records.append(position, 0, 0, 0, ...color(argb));
+        this.brush[2]++;
+    }
+    rect(x, y, w, h, tl, tr, br, bl, border) {
+        this.quad(x, y, w, h, [tl, tr, br, bl], border, 0, 0, 0, 0, 1, 1, false);
+    }
+    image(id, x, y, w, h, u, v, uEnd, vEnd, linear, mask) {
+        this.quad(x, y, w, h, [0, 0, 0, 0], 0, mask ? 2 : 1, id, u, v, uEnd, vEnd, linear);
+    }
+    quad(x, y, w, h, radii, border, mode, id, u, v, uEnd, vEnd, linear) {
+        if (w <= 0 || h <= 0) return;
+        const record = this.records.length / 4;
+        this.records.append(w, h, border, mode, ...radii, ...this.tint, ...this.brush, ...this.coords, this.clipIndex, 0, 0, 0);
+        const first = this.vertices.length / 9;
+        const [a, b, c, d, tx, ty] = this.matrix;
+        const vertex = (lx, ly, s, t) => {
+            const px = a * (x + lx) + c * (y + ly) + tx, py = b * (x + lx) + d * (y + ly) + ty;
+            this.vertices.append(px * 2 / this.width - 1, 1 - py * 2 / this.height, lx, ly, px, py, s, t, record);
+        };
+        vertex(0, 0, u, v); vertex(w, 0, uEnd, v); vertex(0, h, u, vEnd);
+        vertex(0, h, u, vEnd); vertex(w, 0, uEnd, v); vertex(w, h, uEnd, vEnd);
+        const previous = this.batches[this.batches.length - 1];
+        if (previous && previous.id === id && previous.linear === linear) previous.count += 6;
+        else this.batches.push({ first, count: 6, id, linear });
+    }
+    beginPath() {
+        this.path = new Path2D(); this.left = this.top = Infinity; this.right = this.bottom = -Infinity;
+    }
+    point(x, y, move) {
+        const [a, b, c, d, tx, ty] = this.matrix;
+        const px = a * x + c * y + tx, py = b * x + d * y + ty;
+        if (move) this.path.moveTo(px, py); else this.path.lineTo(px, py);
+        this.left = Math.min(this.left, px); this.top = Math.min(this.top, py);
+        this.right = Math.max(this.right, px); this.bottom = Math.max(this.bottom, py);
+    }
+    fillPath(evenOdd) {
+        // Canvas 2D produces only coverage for a bounded path. The device applies
+        // its brush, clip stack, alpha, and source-over ordering in the render pass.
+        const x = Math.max(0, Math.floor(this.left)), y = Math.max(0, Math.floor(this.top));
+        const w = Math.min(this.width, Math.ceil(this.right)) - x, h = Math.min(this.height, Math.ceil(this.bottom)) - y;
+        if (w <= 0 || h <= 0) return;
+        if (w > this.device.limit || h > this.device.limit) { this.valid = false; return; }
+        const canvas = this.maskCanvas || (this.maskCanvas = document.createElement('canvas'));
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        if (!ctx) { this.valid = false; return; }
+        ctx.translate(-x, -y); ctx.fill(this.path, evenOdd ? 'evenodd' : 'nonzero');
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const id = -1 - this.temporary.length;
+        this.temporary.push(id);
+        this.upload(id, w, h, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+        const matrix = this.matrix;
+        this.matrix = identity;
+        this.image(id, x, y, w, h, 0, 0, 1, 1, false, true);
+        this.matrix = matrix;
+    }
+    upload(id, width, height, rgba) {
+        if (width > this.device.limit || height > this.device.limit) { this.valid = false; return false; }
+        this.device.upload(id, width, height, rgba);
+        return true;
+    }
+    release(id) { this.device.release(id); }
+    endFrame() {
+        for (const id of this.temporary) this.device.release(id);
+        this.temporary.length = 0;
+    }
+}

@@ -1,0 +1,325 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.foundation
+
+import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.runtime.*
+import cn.enaium.compencil.ui.VerticalArrangement
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.PointerEvent
+import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.size
+import cn.enaium.compencil.ui.height
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class LazyColumnTest {
+
+    @Test
+    fun composesOnlyTheVisibleWindowAndScrolls() {
+        val state = LazyListState()
+        val composed = HashSet<Int>()
+        val composition = UiComposition()
+        try {
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state = state) {
+                    items(count = 500, key = { it }) { index ->
+                        composed += index
+                        Box(Modifier.fillMaxWidth().height(50.dp)) {}
+                    }
+                }
+            }
+            composition.render(300, 400)
+            composition.render(300, 400)
+
+            val window = state.layoutInfo.visibleItems
+            assertTrue(window.isNotEmpty(), "lazy list must lay out visible items")
+            assertEquals(0, window.first().index)
+            assertTrue(window.size < 20, "enough items must be virtualized")
+            assertTrue(composed.size < 50, "composed ${composed.size} of 500 items")
+
+            composition.pointerEvent(
+                PointerEvent(
+                    type = PointerEventType.Scroll,
+                    position = Offset(150f, 200f),
+                    scrollDelta = 120f,
+                ),
+            )
+            composition.render(300, 400)
+            composition.render(300, 400)
+
+            assertTrue(
+                state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0,
+                "scroll state did not advance",
+            )
+            val scrolled = state.layoutInfo.visibleItems
+            assertTrue(scrolled.isNotEmpty())
+            assertTrue(scrolled.first().index >= state.firstVisibleItemIndex)
+            assertTrue(scrolled.first().index > 0, "visible window did not move")
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun dragScrollsLazyColumn() {
+        val state = LazyListState()
+        val composition = UiComposition()
+        try {
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state = state) {
+                    items(100) { index ->
+                        Box(Modifier.fillMaxWidth().height(50.dp)) {}
+                    }
+                }
+            }
+            composition.render(300, 400)
+            composition.render(300, 400)
+            composition.pointerEvent(PointerEvent(PointerEventType.Press, Offset(150f, 250f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Move, Offset(150f, 100f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Release, Offset(150f, 100f)))
+            composition.render(300, 400)
+            composition.render(300, 400)
+            assertTrue(
+                state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0,
+                "drag did not scroll the lazy column",
+            )
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun lazyRowScrollsAcrossTheMainAxis() {
+        val state = LazyListState()
+        val composition = UiComposition()
+        try {
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                LazyRow(Modifier.size(300.dp, 100.dp), state = state) {
+                    items(100) { index ->
+                        Box(Modifier.size(80.dp, 50.dp)) {}
+                    }
+                }
+            }
+            composition.render(300, 100)
+            composition.render(300, 100)
+            assertTrue(state.layoutInfo.visibleItems.isNotEmpty())
+            assertTrue(state.layoutInfo.visibleItems.size < 15)
+            composition.pointerEvent(
+                PointerEvent(
+                    type = PointerEventType.Scroll,
+                    position = Offset(150f, 50f),
+                    scrollDelta = 100f,
+                ),
+            )
+            composition.render(300, 100)
+            composition.render(300, 100)
+            assertTrue(
+                state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0,
+                "lazy row scroll did not advance",
+            )
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun scrollToItemPositionsAnIndex() {
+        val state = LazyListState()
+        val composition = UiComposition()
+        try {
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state = state) {
+                    items(100) { index ->
+                        Box(Modifier.fillMaxWidth().height(40.dp)) {}
+                    }
+                }
+            }
+            composition.render(300, 300)
+            composition.render(300, 300)
+            state.scrollToItem(20, 0)
+            composition.render(300, 300)
+            composition.render(300, 300)
+            val first = state.layoutInfo.visibleItems.firstOrNull()
+            assertTrue(first != null)
+            assertEquals(20, first.index)
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun billionItemJumpUsesLocalIntervalIndicesAndOnlyKeysTheViewport() {
+        val state = LazyListState()
+        val composed = mutableSetOf<Int>()
+        var keys = 0
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state) {
+                    item { Box(Modifier.height(20.dp)) {} }
+                    items(listOf("a", "b"), key = { it }) { Box(Modifier.height(20.dp)) {} }
+                    items(1_000_000_000, key = {
+                        check(++keys < 200) { "Key enumeration reached index $it" }
+                        it
+                    }) { local ->
+                        composed.add(local)
+                        Box(Modifier.height(20.dp)) {}
+                    }
+                }
+            }
+            repeat(3) { ui.render(80, 100) }
+            composed.clear()
+            state.scrollToItem(900_000_003)
+            repeat(3) { ui.render(80, 100) }
+            assertEquals((900_000_000..900_000_004).toList(), state.layoutInfo.visibleItems.map { it.key })
+            assertTrue(900_000_000 in composed)
+            assertTrue(composed.max() in 900_000_005..900_000_007, "prefetched $composed")
+            composed.clear()
+            repeat(3) { ui.render(80, 400) }
+            assertEquals(20, state.layoutInfo.visibleItems.size)
+            assertTrue(composed.max() in 900_000_020..900_000_027)
+        } finally { ui.close() }
+    }
+
+    @Test
+    fun endUsesMeasuredSpacingAndShrinkingDataClampsBothDirections() {
+        val state = LazyListState()
+        var count by mutableStateOf(10)
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state, verticalArrangement = VerticalArrangement.spacedBy(5.dp)) {
+                    items(count) { Box(Modifier.height(20.dp)) {} }
+                }
+            }
+            repeat(3) { ui.render(80, 52) }
+            state.scrollToItem(9, 1000)
+            repeat(3) { ui.render(80, 52) }
+            assertEquals(7, state.firstVisibleItemIndex)
+            assertEquals(18, state.firstVisibleItemScrollOffset)
+            assertEquals(32, state.layoutInfo.visibleItems.last().offset)
+            assertEquals(0f, state.scrollByConsuming(500f))
+            assertTrue(!state.canScrollForward)
+            assertEquals(-193f, state.scrollByConsuming(-500f))
+            state.scrollToItem(8)
+            count = 2
+            repeat(3) { ui.render(80, 52) }
+            assertEquals(listOf(0, 25), state.layoutInfo.visibleItems.map { it.offset })
+            assertTrue(!state.canScrollForward && !state.canScrollBackward)
+            count = 0
+            repeat(2) { ui.render(80, 52) }
+            assertEquals(0, state.firstVisibleItemIndex)
+            assertTrue(state.layoutInfo.visibleItems.isEmpty())
+        } finally { ui.close() }
+    }
+
+    @Test
+    fun reorderedKeysRetainEditsAcrossEvictionAndUseNewMeasuredSizes() {
+        var data by mutableStateOf((0 until 30).toList())
+        var tall by mutableStateOf(false)
+        val state = LazyListState()
+        val edits = mutableMapOf<Int, MutableState<String>>()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state) {
+                    items(data, key = { it }) { id ->
+                        edits[id] = rememberSaveable { mutableStateOf("") }
+                        Box(Modifier.height(if (id == 3 && tall) 50.dp else 20.dp)) {}
+                    }
+                }
+            }
+            repeat(3) { ui.render(80, 60) }
+            state.scrollToItem(3)
+            repeat(3) { ui.render(80, 60) }
+            edits.getValue(3).value = "edited"
+            data = listOf(5, 4, 3, 2, 1, 0) + (6 until 30)
+            tall = true
+            repeat(3) { ui.render(80, 60) }
+            assertEquals(3, state.layoutInfo.visibleItems.first().key)
+            assertEquals(50, state.layoutInfo.visibleItems.first().size)
+            assertEquals(2, state.firstVisibleItemIndex)
+            state.scrollToItem(24)
+            repeat(3) { ui.render(80, 60) }
+            edits.clear()
+            state.scrollToItem(2)
+            repeat(3) { ui.render(80, 60) }
+            assertEquals("edited", edits.getValue(3).value)
+            assertEquals("", edits.getValue(2).value)
+        } finally { ui.close() }
+    }
+
+    @Test
+    fun lazyFlingAdvancesOnFramesAndIndexJumpCancelsIt() {
+        val state = LazyListState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state) { items(200) { Box(Modifier.height(20.dp)) {} } }
+            }
+            repeat(3) { ui.render(100, 100) }
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 90f), uptimeMillis = 10))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(50f, 30f), uptimeMillis = 40))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(50f, 30f), uptimeMillis = 40))
+            assertEquals(3, state.firstVisibleItemIndex)
+            ui.sendFrame(50_000_000)
+            ui.sendFrame(70_000_000)
+            assertTrue(state.firstVisibleItemIndex > 3)
+            state.scrollToItem(80)
+            ui.sendFrame(90_000_000)
+            assertEquals(80, state.firstVisibleItemIndex)
+            assertEquals(0, state.firstVisibleItemScrollOffset)
+        } finally { ui.close() }
+    }
+
+    @Test
+    fun indexJumpMeasuresTheTargetBeforeInterpretingItsPixelOffset() {
+        val state = LazyListState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state) {
+                    items(100) { Box(Modifier.height(if (it == 80) 200.dp else 10.dp)) {} }
+                }
+            }
+            repeat(3) { ui.render(100, 100) }
+            state.scrollToItem(80, 90)
+            repeat(3) { ui.render(100, 100) }
+            assertEquals(80, state.firstVisibleItemIndex)
+            assertEquals(90, state.firstVisibleItemScrollOffset)
+            assertEquals(-90, state.layoutInfo.visibleItems.single().offset)
+        } finally { ui.close() }
+    }
+}

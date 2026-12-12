@@ -1,0 +1,463 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+
+package cn.enaium.compencil.runtime
+
+import kotlin.reflect.KProperty
+
+/**
+ * A read-only observable value.
+ *
+ * Reads made inside a [CompositionScope] are recorded as dependencies of that
+ * scope. Writing the corresponding [MutableState] schedules the scope for
+ * recomposition.
+ */
+interface State<out T> {
+
+    val value: T
+
+    /** Read-only delegation: `val current by state`. */
+    operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
+}
+
+/**
+ * A mutable [State].
+ *
+ * Writes made in the global snapshot are visible immediately. Writes made while
+ * a [MutableSnapshot] is active are isolated until that snapshot is applied.
+ */
+interface MutableState<T> : State<T> {
+
+    override var value: T
+
+    operator fun component1(): T = value
+
+    operator fun component2(): (T) -> Unit = { value = it }
+
+    /** Mutable delegation: `var current by state`. */
+    override operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
+
+    operator fun setValue(thisRef: Any?, property: KProperty<*>, newValue: T) {
+        value = newValue
+    }
+}
+
+/** A [MutableState] specialized for [Int] values. */
+interface MutableIntState : MutableState<Int> {
+
+    var intValue: Int
+}
+
+/** A [MutableState] specialized for [Long] values. */
+interface MutableLongState : MutableState<Long> {
+
+    var longValue: Long
+}
+
+/** A [MutableState] specialized for [Float] values. */
+interface MutableFloatState : MutableState<Float> {
+
+    var floatValue: Float
+}
+
+/** A [MutableState] specialized for [Double] values. */
+interface MutableDoubleState : MutableState<Double> {
+
+    var doubleValue: Double
+}
+
+/** Policy that decides whether two values of a state are equivalent. */
+fun interface SnapshotMutationPolicy<T> {
+
+    fun equivalent(previous: T, next: T): Boolean
+}
+
+private object StructuralPolicy : SnapshotMutationPolicy<Any?> {
+    override fun equivalent(previous: Any?, next: Any?) = previous == next
+}
+
+private object ReferentialPolicy : SnapshotMutationPolicy<Any?> {
+    override fun equivalent(previous: Any?, next: Any?) = previous === next
+}
+
+private object NeverEqualPolicy : SnapshotMutationPolicy<Any?> {
+    override fun equivalent(previous: Any?, next: Any?) = false
+}
+
+@Suppress("UNCHECKED_CAST")
+fun <T> structuralEqualityPolicy(): SnapshotMutationPolicy<T> = StructuralPolicy as SnapshotMutationPolicy<T>
+
+@Suppress("UNCHECKED_CAST")
+fun <T> referentialEqualityPolicy(): SnapshotMutationPolicy<T> = ReferentialPolicy as SnapshotMutationPolicy<T>
+
+@Suppress("UNCHECKED_CAST")
+fun <T> neverEqualPolicy(): SnapshotMutationPolicy<T> = NeverEqualPolicy as SnapshotMutationPolicy<T>
+
+internal fun savedMutationPolicy(state: MutableState<*>): String {
+    val policy = (state as? SnapshotMutableStateImpl<*>)?.policy
+    return when {
+        policy === StructuralPolicy -> "structural"
+        policy === ReferentialPolicy -> "referential"
+        policy === NeverEqualPolicy -> "neverEqual"
+        else -> throw IllegalArgumentException("Supply a Saver for this MutableState implementation or mutation policy")
+    }
+}
+
+internal fun restoredMutationPolicy(name: String): SnapshotMutationPolicy<Any?> = when (name) {
+    "structural" -> StructuralPolicy
+    "referential" -> ReferentialPolicy
+    "neverEqual" -> NeverEqualPolicy
+    else -> throw IllegalArgumentException("Unknown saved mutation policy $name")
+}
+
+fun <T> mutableStateOf(
+    value: T,
+    policy: SnapshotMutationPolicy<T> = structuralEqualityPolicy(),
+): MutableState<T> = SnapshotMutableStateImpl(value, policy)
+
+fun mutableIntStateOf(value: Int): MutableIntState =
+    SnapshotMutableIntStateImpl(value, structuralEqualityPolicy())
+
+fun mutableLongStateOf(value: Long): MutableLongState =
+    SnapshotMutableLongStateImpl(value, structuralEqualityPolicy())
+
+fun mutableFloatStateOf(value: Float): MutableFloatState =
+    SnapshotMutableFloatStateImpl(value, structuralEqualityPolicy())
+
+fun mutableDoubleStateOf(value: Double): MutableDoubleState =
+    SnapshotMutableDoubleStateImpl(value, structuralEqualityPolicy())
+
+/**
+ * A versioned state record stored by the snapshot system.
+ *
+ * Records are intentionally internal: user code observes state through
+ * [State] and [Snapshot].
+ */
+internal interface SnapshotStateRecord {
+
+    var version: Int
+
+    /** Reads the value visible in [snapshot], or the committed value. */
+    fun readValue(snapshot: Snapshot): Any?
+
+    /** Writes a value in [snapshot]. */
+    fun writeValue(snapshot: Snapshot, newValue: Any?)
+
+    /** Commits a value from an applied snapshot. */
+    fun commitValue(newValue: Any?)
+
+    /** The mutation policy used for conflict detection. */
+    fun equivalent(previous: Any?, next: Any?): Boolean
+
+    /** The committed value, ignoring any snapshot. */
+    val committedValue: Any?
+}
+
+private open class SnapshotMutableStateImpl<T>(
+    initialValue: T,
+    val policy: SnapshotMutationPolicy<T>,
+) : MutableState<T>, SnapshotStateRecord {
+
+    private var committed: T = initialValue
+
+    override var version: Int = 0
+
+    override val committedValue: Any? get() = committed
+
+    override var value: T
+        get() {
+            notifyStateRead(this)
+            val snapshot = Snapshot.current
+            if (snapshot is MutableSnapshot) {
+                snapshot.changes[this]?.let { return it.value as T }
+            }
+            return committed
+        }
+        set(newValue) {
+            val snapshot = Snapshot.current
+            if (snapshot is MutableSnapshot) {
+                val current = readValue(snapshot)
+                if (policy.equivalent(current as T, newValue)) return
+                val record = snapshot.changes.getOrPut(this) { StateRecord(committed, version) }
+                record.value = newValue
+                snapshot.notifyWrite(this)
+            } else {
+                if (policy.equivalent(committed, newValue)) return
+                committed = newValue
+                version++
+                notifyStateWrite(this)
+            }
+        }
+
+    override fun readValue(snapshot: Snapshot): Any? {
+        if (snapshot is MutableSnapshot) {
+            snapshot.changes[this]?.let { return it.value }
+        }
+        return committed
+    }
+
+    override fun writeValue(snapshot: Snapshot, newValue: Any?) {
+        @Suppress("UNCHECKED_CAST")
+        value = newValue as T
+    }
+
+    override fun commitValue(newValue: Any?) {
+        @Suppress("UNCHECKED_CAST")
+        committed = newValue as T
+        version++
+    }
+
+    override fun equivalent(previous: Any?, next: Any?): Boolean {
+        @Suppress("UNCHECKED_CAST")
+        return policy.equivalent(previous as T, next as T)
+    }
+
+    override fun toString(): String = "MutableState(${value})"
+}
+
+private class SnapshotMutableIntStateImpl(
+    initialValue: Int,
+    policy: SnapshotMutationPolicy<Int>,
+) : SnapshotMutableStateImpl<Int>(initialValue, policy), MutableIntState {
+
+    override var intValue: Int
+        get() = value
+        set(value) {
+            this.value = value
+        }
+}
+
+private class SnapshotMutableLongStateImpl(
+    initialValue: Long,
+    policy: SnapshotMutationPolicy<Long>,
+) : SnapshotMutableStateImpl<Long>(initialValue, policy), MutableLongState {
+
+    override var longValue: Long
+        get() = value
+        set(value) {
+            this.value = value
+        }
+}
+
+private class SnapshotMutableFloatStateImpl(
+    initialValue: Float,
+    policy: SnapshotMutationPolicy<Float>,
+) : SnapshotMutableStateImpl<Float>(initialValue, policy), MutableFloatState {
+
+    override var floatValue: Float
+        get() = value
+        set(value) {
+            this.value = value
+        }
+}
+
+private class SnapshotMutableDoubleStateImpl(
+    initialValue: Double,
+    policy: SnapshotMutationPolicy<Double>,
+) : SnapshotMutableStateImpl<Double>(initialValue, policy), MutableDoubleState {
+
+    override var doubleValue: Double
+        get() = value
+        set(value) {
+            this.value = value
+        }
+}
+
+internal class StateRecord(
+    var value: Any?,
+    val initialVersion: Int,
+) {
+    val initialValue: Any? = value
+}
+
+/**
+ * A snapshot of the observable state.
+ *
+ * Compencil currently supports one level of nested mutable snapshots on a
+ * single UI thread. Snapshot isolation exists so that state mutations can be
+ * grouped and applied atomically; multi-threaded snapshot merging is not yet
+ * supported.
+ */
+abstract class Snapshot internal constructor() {
+
+    internal open fun notifyRead(state: Any) = Unit
+
+    internal open fun notifyWrite(state: Any) = Unit
+
+    companion object {
+
+        /** The snapshot visible to the current thread. */
+        var current: Snapshot = GlobalSnapshot
+            private set
+
+        /** Takes an isolated snapshot whose writes are visible only inside it. */
+        fun takeMutableSnapshot(
+            readObserver: ((Any) -> Unit)? = null,
+            writeObserver: ((Any) -> Unit)? = null,
+        ): MutableSnapshot = MutableSnapshot(readObserver, writeObserver)
+
+        /**
+         * Registers observers for all state reads and writes.
+         * [ObserverHandle.dispose] removes them.
+         */
+        fun observe(
+            readObserver: ((Any) -> Unit)? = null,
+            writeObserver: ((Any) -> Unit)? = null,
+        ): ObserverHandle {
+            if (readObserver != null) SnapshotObservation.readObservers.add(readObserver)
+            if (writeObserver != null) SnapshotObservation.writeObservers.add(writeObserver)
+            return ObserverHandle(readObserver, writeObserver)
+        }
+
+        /** Applies pending global notifications. Currently a no-op. */
+        fun sendApplyNotifications() = Unit
+
+        internal fun enter(snapshot: Snapshot): Snapshot {
+            val previous = current
+            current = snapshot
+            return previous
+        }
+
+        internal fun exit(previous: Snapshot) {
+            current = previous
+        }
+
+        internal fun addWriteObserver(observer: (Any) -> Unit): ObserverHandle {
+            SnapshotObservation.writeObservers.add(observer)
+            return ObserverHandle(null, observer)
+        }
+    }
+}
+
+class ObserverHandle internal constructor(
+    private val readObserver: ((Any) -> Unit)?,
+    private val writeObserver: ((Any) -> Unit)?,
+) : AutoCloseable {
+
+    private var closed = false
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        readObserver?.let { SnapshotObservation.readObservers.remove(it) }
+        writeObserver?.let { SnapshotObservation.writeObservers.remove(it) }
+    }
+}
+
+internal object GlobalSnapshot : Snapshot() {
+    override fun toString(): String = "GlobalSnapshot"
+}
+
+/**
+ * A mutable snapshot. Changes are isolated until [apply] commits them.
+ */
+class MutableSnapshot internal constructor(
+    private val readObserver: ((Any) -> Unit)?,
+    private val writeObserver: ((Any) -> Unit)?,
+) : Snapshot(), AutoCloseable {
+
+    internal val changes = LinkedHashMap<SnapshotStateRecord, StateRecord>()
+
+    private var disposed = false
+
+    internal override fun notifyRead(state: Any) {
+        readObserver?.invoke(state)
+    }
+
+    internal override fun notifyWrite(state: Any) {
+        writeObserver?.invoke(state)
+    }
+
+    fun <T> enter(block: () -> T): T {
+        check(!disposed) { "Snapshot has been disposed" }
+        val previous = Snapshot.enter(this)
+        try {
+            return block()
+        } finally {
+            Snapshot.exit(previous)
+        }
+    }
+
+    /**
+     * Commits all writes atomically. Returns [SnapshotApplyResult.Failure]
+     * without applying anything if any state was concurrently modified.
+     */
+    fun apply(): SnapshotApplyResult {
+        check(!disposed) { "Snapshot has been disposed" }
+        val conflicts = changes.filter { (state, record) ->
+            state.version != record.initialVersion && !state.equivalent(state.committedValue, record.initialValue)
+        }
+        if (conflicts.isNotEmpty()) {
+            return SnapshotApplyResult.Failure(conflicts.keys.toList())
+        }
+        val applied = changes.keys.toList()
+        changes.forEach { (state, record) ->
+            state.commitValue(record.value)
+        }
+        changes.clear()
+        applied.forEach { notifyStateWrite(it) }
+        return SnapshotApplyResult.Success
+    }
+
+    override fun close() {
+        disposed = true
+        changes.clear()
+    }
+}
+
+sealed interface SnapshotApplyResult {
+
+    data object Success : SnapshotApplyResult
+
+    data class Failure(val conflictingStates: List<Any>) : SnapshotApplyResult
+}
+
+internal object SnapshotObservation {
+
+    var readObserver: ((Any) -> Unit)? = null
+
+    val readObservers = ArrayList<(Any) -> Unit>()
+
+    val writeObservers = ArrayList<(Any) -> Unit>()
+
+    fun notifyRead(state: Any) {
+        readObserver?.invoke(state)
+        for (index in readObservers.indices) readObservers[index](state)
+        Snapshot.current.notifyRead(state)
+    }
+
+    fun notifyWrite(state: Any) {
+        for (index in writeObservers.indices) writeObservers[index](state)
+        Snapshot.current.notifyWrite(state)
+    }
+}
+
+internal fun notifyStateRead(state: Any) {
+    if (SnapshotObservation.readObserver != null || SnapshotObservation.readObservers.isNotEmpty()) {
+        SnapshotObservation.notifyRead(state)
+    }
+}
+
+internal fun notifyStateWrite(state: Any) {
+    SnapshotObservation.notifyWrite(state)
+}

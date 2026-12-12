@@ -1,0 +1,516 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.ui
+
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.Size
+import cn.enaium.compencil.graphics.FilterQuality
+import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.text.BitmapTextEngine
+import cn.enaium.compencil.graphics.text.TextEngine
+import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextMeasurer
+import cn.enaium.compencil.graphics.text.TextStyle
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.mutableStateOf
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+class TextNode internal constructor(composition: UiComposition) : UiNode("Text", composition) {
+
+    var text: String = ""
+        private set
+
+    var style: TextStyle = TextStyle()
+        private set
+
+    var color: Color = Color.Black
+        private set
+
+    var engine: TextEngine = BitmapTextEngine
+        private set
+
+    private var layout: TextLayout? = null
+
+    private var layoutKey: LayoutKey? = null
+
+    internal fun update(text: String, style: TextStyle, color: Color, engine: TextEngine) {
+        if (this.text != text || this.style != style || this.engine !== engine) {
+            this.text = text
+            this.style = style
+            this.engine = engine
+            layout = null
+            layoutKey = null
+        }
+        this.color = color
+    }
+
+    override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
+        val key = LayoutKey(text, style, constraints.maxWidth, constraints.maxHeight, scope.density, scope.layoutDirection, engine)
+        val measured = if (layout == null || layoutKey != key) {
+            TextMeasurer(engine, scope.density, scope.layoutDirection)
+                .measure(text, style, constraints.maxWidth, constraints.maxHeight)
+                .also {
+                    layout = it
+                    layoutKey = key
+                }
+        } else {
+            layout!!
+        }
+        return scope.layout(
+            constraints.constrainWidth(measured.width),
+            constraints.constrainHeight(measured.height),
+        )
+    }
+
+    override fun drawContent(scope: DrawScope) {
+        val measured = layout ?: return
+        if (!measured.isEmpty) scope.drawText(measured, color)
+    }
+
+    private data class LayoutKey(
+        val text: String,
+        val style: TextStyle,
+        val maxWidth: Int,
+        val maxHeight: Int,
+        val density: Density,
+        val direction: LayoutDirection,
+        val engine: TextEngine,
+    )
+}
+
+class CanvasNode internal constructor(composition: UiComposition) : UiNode("Canvas", composition) {
+
+    var onDraw: ((DrawScope) -> Unit)? = null
+
+    override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult =
+        scope.layout(
+            constraints.constrainWidth(constraints.minWidth),
+            constraints.constrainHeight(constraints.minHeight),
+        )
+
+    override fun drawContent(scope: DrawScope) {
+        onDraw?.invoke(scope)
+    }
+}
+
+enum class ContentScale {
+    Fit,
+    FillBounds,
+    Crop,
+    None,
+}
+
+class ImageNode internal constructor(composition: UiComposition) : UiNode("Image", composition) {
+
+    var image: ImageBitmap? = null
+        private set
+
+    var contentScale: ContentScale = ContentScale.Fit
+        private set
+
+    var alpha: Float = 1f
+        private set
+
+    var contentDescription: String? = null
+        private set
+
+    internal fun update(
+        image: ImageBitmap,
+        contentScale: ContentScale,
+        alpha: Float,
+        contentDescription: String?,
+    ) {
+        this.image = image
+        this.contentScale = contentScale
+        this.alpha = alpha
+        this.contentDescription = contentDescription
+    }
+
+    override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
+        val current = image
+        val intrinsicWidth = current?.width ?: 0
+        val intrinsicHeight = current?.height ?: 0
+        return scope.layout(
+            constraints.constrainWidth(intrinsicWidth),
+            constraints.constrainHeight(intrinsicHeight),
+        )
+    }
+
+    override fun drawContent(scope: DrawScope) {
+        val current = image ?: return
+        val destination = destinationRect(current, scope.size.width.toInt(), scope.size.height.toInt(), contentScale)
+        if (destination.width <= 0f || destination.height <= 0f || alpha <= 0f) return
+        scope.drawImage(current, destination, alpha = alpha, filterQuality = FilterQuality.Bilinear)
+    }
+}
+
+internal fun destinationRect(
+    image: ImageBitmap,
+    width: Int,
+    height: Int,
+    contentScale: ContentScale,
+): Rect {
+    if (width <= 0 || height <= 0) return Rect.Zero
+    return when (contentScale) {
+        ContentScale.FillBounds -> Rect(0f, 0f, width.toFloat(), height.toFloat())
+        ContentScale.None -> Rect(0f, 0f, image.width.toFloat(), image.height.toFloat())
+        ContentScale.Fit, ContentScale.Crop -> {
+            val scaleX = width.toFloat() / image.width
+            val scaleY = height.toFloat() / image.height
+            val scale = if (contentScale == ContentScale.Fit) min(scaleX, scaleY) else max(scaleX, scaleY)
+            val targetWidth = image.width * scale
+            val targetHeight = image.height * scale
+            val left = (width - targetWidth) * 0.5f
+            val top = (height - targetHeight) * 0.5f
+            Rect(left, top, left + targetWidth, top + targetHeight)
+        }
+    }
+}
+
+/**
+ * An editable text node with a committed value, directed selection and provisional IME text.
+ */
+class BasicTextFieldNode internal constructor(composition: UiComposition) :
+    UiNode("BasicTextField", composition) {
+
+    var value: String = ""
+        private set
+
+    var onValueChange: (String) -> Unit = {}
+        private set
+
+    var textStyle: TextStyle = TextStyle()
+        private set
+
+    var enabled: Boolean = true
+        private set
+
+    var singleLine: Boolean = false
+        private set
+
+    var interactionSource: MutableInteractionSource = MutableInteractionSource()
+        private set
+
+    var cursorColor: Color = Color.Black
+        private set
+
+    var textColor: Color = Color.Black
+        private set
+
+    var engine: TextEngine = BitmapTextEngine
+        private set
+
+    var placeholder: String? = null
+        private set
+
+    var inputState = TextInputState("", TextRange(0))
+        private set
+
+    val cursorIndex: Int get() = inputState.selection.end
+    private var originalSelection: TextRange? = null
+
+    internal var isFocused: Boolean = false
+
+    private var layout: TextLayout? = null
+
+    private var layoutKey: LayoutKey? = null
+
+    private var caret = Rect.Zero
+
+    /** Measured caret in composition-root pixels, available after the focused selection is laid out. */
+    val caretBoundsInRoot: Rect?
+        get() = if (isFocused && decoratedLayout === layout && decoratedState == inputState && !caret.isEmpty) {
+            caret.translate(contentX.toFloat(), contentY.toFloat())
+        } else null
+    private val highlights = ArrayList<Rect>()
+    private val underlines = ArrayList<Rect>()
+    private var decoratedState: TextInputState? = null
+    private var decoratedLayout: TextLayout? = null
+    private var hintKey: LayoutKey? = null
+    private var hintLayout: TextLayout? = null
+
+    val semanticsProperties: SemanticsProperties
+        get() = SemanticsProperties(
+            role = SemanticsRole.TextField,
+            label = placeholder,
+            disabled = !enabled,
+        )
+
+    internal fun update(
+        value: String,
+        onValueChange: (String) -> Unit,
+        textStyle: TextStyle,
+        enabled: Boolean,
+        singleLine: Boolean,
+        interactionSource: MutableInteractionSource,
+        cursorColor: Color,
+        textColor: Color,
+        placeholder: String?,
+        engine: TextEngine,
+    ) {
+        if (this.value != value) {
+            inputState = TextInputState(value, (originalSelection ?: inputState.selection).inText(value))
+            originalSelection = null
+            layout = null
+            layoutKey = null
+        }
+        this.value = value
+        this.onValueChange = onValueChange
+        this.textStyle = textStyle
+        this.enabled = enabled
+        this.singleLine = singleLine
+        this.interactionSource = interactionSource
+        this.cursorColor = cursorColor
+        this.textColor = textColor
+        this.placeholder = placeholder
+        this.engine = engine
+        if (!enabled && isFocused) composition.inputDispatcher.invalidateFocus(this)
+    }
+
+    internal fun applyFocus(focused: Boolean) {
+        if (!focused) cancelComposition()
+        isFocused = focused
+        interactionSource.setFocused(focused)
+    }
+
+    override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
+        val value = inputState.text
+        val key = LayoutKey(
+            value,
+            textStyle,
+            if (singleLine) Int.MAX_VALUE else constraints.maxWidth,
+            scope.density,
+            scope.layoutDirection,
+            engine,
+        )
+        val measured = if (layout == null || layoutKey != key) {
+            TextMeasurer(engine, scope.density, scope.layoutDirection).measure(
+                if (value.isEmpty()) " " else value,
+                textStyle,
+                if (singleLine) Int.MAX_VALUE else constraints.maxWidth,
+            ).also {
+                layout = it
+                layoutKey = key
+            }
+        } else {
+            layout!!
+        }
+        val hint = placeholder?.takeIf { value.isEmpty() }
+        if (hint == null) {
+            hintKey = null
+            hintLayout = null
+        } else {
+            val hintStyle = textStyle.copy(fontWeight = cn.enaium.compencil.graphics.text.FontWeight.Normal)
+            val newKey = key.copy(value = hint, style = hintStyle)
+            if (hintKey != newKey) {
+                hintLayout = TextMeasurer(engine, scope.density, scope.layoutDirection).measure(hint, hintStyle, newKey.maxWidth)
+                hintKey = newKey
+            }
+        }
+        if (isFocused && (decoratedLayout !== measured || decoratedState != inputState)) {
+            measureDecorations(measured, value, scope)
+            decoratedLayout = measured
+            decoratedState = inputState
+        }
+        return scope.layout(constraints.constrainWidth(max(measured.width, 1)), constraints.constrainHeight(max(measured.height, 1)))
+    }
+
+    override fun drawContent(scope: DrawScope) {
+        val measured = layout ?: return
+        val value = inputState.text
+        if (isFocused) highlights.forEach { scope.drawRect(it, cursorColor.withAlpha(0.25f)) }
+        if (value.isEmpty()) {
+            hintLayout?.let { scope.drawText(it, textColor.withAlpha(0.5f)) }
+        } else {
+            scope.drawText(measured, textColor)
+        }
+        if (isFocused && enabled) {
+            underlines.forEach { scope.drawRect(it, cursorColor) }
+            scope.drawRect(caret, cursorColor)
+        }
+    }
+
+    private fun measureDecorations(measured: TextLayout, text: String, scope: MeasureScope) {
+        highlights.clear()
+        underlines.clear()
+        var offset = 0
+        val measurer = TextMeasurer(engine, scope.density, scope.layoutDirection)
+        for (line in measured.lines) {
+            val start = if (line.sourceStart >= 0) line.sourceStart.coerceAtMost(text.length)
+                else text.indexOf(line.text, offset).takeIf { it >= 0 } ?: offset
+            val end = (if (line.sourceEnd >= 0) line.sourceEnd else start + line.text.length).coerceIn(start, text.length)
+            fun x(index: Int): Float = line.left + when (index) {
+                start -> 0f
+                end -> line.width.toFloat()
+                else -> measurer.measureAdvance(text.substring(start, index), textStyle)
+            }
+            val top = line.top.toFloat()
+            val bottom = top + measured.lineHeight
+            if (cursorIndex in start..end) {
+                val left = x(cursorIndex)
+                caret = Rect(left, top, left + 1, bottom)
+            }
+            fun mark(range: TextRange, list: MutableList<Rect>, y: Float) {
+                val from = maxOf(range.min, start)
+                val to = minOf(range.max, end)
+                if (from < to) list.add(Rect(x(from), y, x(to), bottom))
+            }
+            mark(inputState.selection, highlights, top)
+            inputState.composing?.let { mark(it, underlines, bottom - 1) }
+            offset = end
+            if (text.getOrNull(offset) == '\n') offset++
+        }
+    }
+
+    internal fun selectAt(position: cn.enaium.compencil.geometry.Offset, extend: Boolean) {
+        if (!enabled || !isFocused) return
+        if (originalSelection != null) {
+            cancelComposition()
+            return
+        }
+        val measured = layout ?: return
+        if (measured.lines.isEmpty()) return
+        val text = inputState.text
+        val lineIndex = ((position.y.toInt() - contentY) / measured.lineHeight.coerceAtLeast(1)).coerceIn(measured.lines.indices)
+        var start = 0
+        for (i in 0..lineIndex) {
+            val line = measured.lines[i]
+            start = if (line.sourceStart >= 0) line.sourceStart.coerceAtMost(text.length)
+                else text.indexOf(line.text, start).takeIf { it >= 0 } ?: start
+            val end = (if (line.sourceEnd >= 0) line.sourceEnd else start + line.text.length).coerceIn(start, text.length)
+            if (i == lineIndex) {
+                val x = position.x - contentX - line.left
+                val measurer = TextMeasurer(engine, density, layoutDirection)
+                fun advance(index: Int): Float = when (index) {
+                    start -> 0f
+                    end -> line.width.toFloat()
+                    else -> measurer.measureAdvance(text.substring(start, index), textStyle)
+                }
+                var low = start
+                var high = end
+                while (low < high) {
+                    val middle = text.boundary(low + (high - low) / 2).coerceAtLeast(low)
+                    val next = text.nextBoundary(middle).coerceAtMost(high)
+                    if (x < (advance(middle) + advance(next)) / 2f) high = middle else low = next
+                }
+                val offset = text.boundary(low)
+                edit(TextEditEvent.Select(TextRange(if (extend) inputState.selection.start else offset, offset)))
+                return
+            }
+            start = end
+            if (text.getOrNull(start) == '\n') start++
+        }
+    }
+
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (!enabled || !isFocused || !event.isPressed) return false
+        if (originalSelection != null) {
+            if (event.key == Key.Escape) cancelComposition()
+            return event.key in listOf(Key.Escape, Key.Enter, Key.Backspace, Key.Delete, Key.ArrowLeft, Key.ArrowRight)
+        }
+        val selection = inputState.selection
+        val edge = selection.end
+        val previous = value.boundary(edge - 1)
+        val next = value.nextBoundary(edge)
+        val destination = when (event.key) {
+            Key.ArrowLeft -> if (!event.isShiftPressed && !selection.collapsed) selection.min else previous
+            Key.ArrowRight -> if (!event.isShiftPressed && !selection.collapsed) selection.max else next
+            Key.Home -> 0
+            Key.End -> value.length
+            Key.A -> {
+                if (!event.isCtrlPressed && !event.isMetaPressed) return false
+                return edit(TextEditEvent.Select(TextRange(0, value.length)))
+            }
+            Key.Backspace, Key.Delete -> {
+                if (selection.collapsed) {
+                    val target = if (event.key == Key.Backspace) previous else next
+                    inputState = inputState.copy(selection = TextRange(edge, target))
+                }
+                return edit(TextEditEvent.Commit(""))
+            }
+            Key.Enter -> {
+                if (!singleLine) edit(TextEditEvent.Commit("\n"))
+                return true
+            }
+            else -> return false
+        }
+        return edit(TextEditEvent.Select(TextRange(if (event.isShiftPressed) selection.start else destination, destination)))
+    }
+
+    override fun onTextInput(text: String): Boolean = edit(TextEditEvent.Commit(text))
+
+    internal fun edit(event: TextEditEvent): Boolean {
+        if (!enabled || !isFocused) return false
+        val state = inputState
+        val range = state.composing ?: state.selection
+        when (event) {
+            TextEditEvent.Cancel -> cancelComposition()
+            is TextEditEvent.Select -> inputState = state.copy(selection = event.range.inText(state.text))
+            is TextEditEvent.Compose -> {
+                if (originalSelection == null) originalSelection = state.selection
+                val replacement = filterInput(event.text)
+                val text = state.text.replaceRange(range.min, range.max, replacement)
+                val selection = event.selection.inText(event.text)
+                fun offset(i: Int) = range.min + if (replacement.length == event.text.length) i else filterInput(event.text.take(i)).length
+                inputState = TextInputState(text, TextRange(offset(selection.start), offset(selection.end)), TextRange(range.min, range.min + replacement.length))
+            }
+            is TextEditEvent.Commit -> {
+                val replacement = filterInput(event.text)
+                val text = state.text.replaceRange(range.min, range.max, replacement)
+                originalSelection = null
+                inputState = TextInputState(text, TextRange(range.min + replacement.length).inText(text))
+                if (text != value) {
+                    value = text
+                    onValueChange(text)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun filterInput(text: String) = if (singleLine) text.replace("\n", "").replace("\r", "") else text
+
+    private fun cancelComposition() {
+        val selection = originalSelection ?: return
+        inputState = TextInputState(value, selection)
+        originalSelection = null
+    }
+
+    private data class LayoutKey(
+        val value: String,
+        val style: TextStyle,
+        val maxWidth: Int,
+        val density: Density,
+        val direction: LayoutDirection,
+        val engine: TextEngine,
+    )
+}
+
+@Composable
+fun rememberInteractionSource(): MutableInteractionSource =
+    cn.enaium.compencil.runtime.remember { MutableInteractionSource() }

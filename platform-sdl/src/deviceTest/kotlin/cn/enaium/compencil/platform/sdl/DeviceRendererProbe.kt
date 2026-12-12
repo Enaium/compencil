@@ -1,0 +1,134 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.platform.sdl
+
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.*
+import cn.enaium.compencil.graphics.text.TextDecoration
+import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLine
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.sdl.SDL
+import cn.enaium.sdl.SDLInitFlags
+import cn.enaium.sdl.SDLPoint
+import kotlin.test.assertEquals
+
+/** Exercises the selected driver in a process that owns the platform's main thread. */
+fun main(args: Array<String>) {
+    val backend = SdlRendererPreference.valueOf(args.single())
+    SDL.setMainReady()
+    gpuCheck(SDL.init(SDLInitFlags.VIDEO), "SDL video initialization")
+    try {
+        SdlDeviceWindow.openExact(WindowConfig("Compencil device readback",64,48),backend).use { surface ->
+            val windowId = surface.window.id
+            val image = ImageBitmap.filled(1,1,0xFF00FF00.toInt())
+            val ramp = ImageBitmap(2, 1, intArrayOf(0xff000000.toInt(), -1))
+            val glyph = TextLayout(3, 3, listOf(TextLine("I", 0, 0, 3, 3)),
+                ImageBitmap.filled(3, 3, -1), 6, TextDecoration.Underline, 3)
+            for (frame in 0..3) {
+                if (frame == 1) {
+                    surface.window.size = SDLPoint(80,60)
+                    SDL.pumpEvents()
+                    image.pixels[0] = 0xFF0000FF.toInt()
+                }
+                if (frame == 3) {
+                    val before = surface.renderer
+                    surface.recover(SdlDeviceLost("Injected device reset"))
+                    check(surface.renderer !== before && surface.renderer.name == before.name)
+                    assertEquals(windowId, surface.window.id, "Recovery must preserve the host window")
+                }
+                val size = surface.window.sizeInPixels
+                val renderer = surface.renderer
+                val list = DisplayListBuilder().apply {
+                    drawRect(Rect(0f,0f,64f,48f),Brush.Solid(Color.Black))
+                    drawRect(Rect(2f,2f,14f,14f),Brush.Solid(Color(0xFFFF0000UL)))
+                    pushTransform(Matrix.translation(18f,2f))
+                    pushClip(Rect(0f,0f,16f,16f),CornerRadius.all(8f))
+                    drawImage(image,Rect(0f,0f,16f,16f))
+                    popClip(); popTransform()
+                    drawPath(Path().addRect(Rect(38f,2f,56f,18f)).addRect(Rect(42f,6f,52f,14f)),
+                        Brush.Solid(Color.White),fillType=PathFillType.EvenOdd)
+                    pushAlpha(0.5f)
+                    drawRect(Rect(2f,22f,22f,34f), Brush.Linear(Offset(2f,0f),Offset(22f,0f),listOf(Color.Black,Color.White)))
+                    popAlpha()
+                    drawBorder(Rect(28f,22f,40f,34f),CornerRadius.all(3f),Color.White,8f)
+                    drawText(Offset(2f, 38f), glyph, Color(0xFFFF00FFUL))
+                    drawLine(Offset(12f, 39f), Offset(20f, 39f), Color.White, 3f)
+                    drawCircle(Offset(32f, 40f), 4f, Brush.Radial(Offset(32f, 40f), 4f, listOf(Color.White, Color.Black)))
+                    drawShadow(Rect(42f, 36f, 46f, 40f), CornerRadius.Zero, Color.White,
+                        blurRadius = 2f, offsetX = 4f, offsetY = 3f)
+                    // Sample one bitmap with alternating filters, including across intervening geometry.
+                    drawImage(ramp, Rect(54f, 20f, 62f, 24f), filterQuality = FilterQuality.Nearest)
+                    drawRect(Rect(52f, 28f, 54f, 32f), Brush.Solid(Color.White))
+                    drawImage(ramp, Rect(54f, 24f, 62f, 28f), filterQuality = FilterQuality.Bilinear)
+                    drawImage(ramp, Rect(54f, 28f, 62f, 32f), filterQuality = FilterQuality.Nearest)
+                    val overlap = Rect(54f, 36f, 62f, 44f)
+                    repeat(35) { drawRect(overlap, Brush.Solid(Color(0xffff0000UL))) }
+                    drawRect(overlap, Brush.Solid(Color(0xff0000ffUL)), alpha = 0.5f)
+                }
+                surface.drawFrame(list.build(), size.x, size.y)
+                val snapshot = renderer.readPixels()
+                val bytes = snapshot.rgba
+                fun rgb(x: Int,y: Int) : Int {
+                    val at = (y * snapshot.width + x) * 4
+                    return ((bytes[at].toInt() and 255) shl 16) or ((bytes[at+1].toInt() and 255) shl 8) or (bytes[at+2].toInt() and 255)
+                }
+                assertEquals(0xff0000,rgb(8,8),"solid")
+                assertEquals(if (frame==0) 0x00ff00 else 0x0000ff,rgb(25,9),"transformed mutable image")
+                assertEquals(0,rgb(18,2),"rounded clip corner")
+                assertEquals(0xffffff,rgb(39,9),"outer path")
+                assertEquals(0,rgb(46,9),"path hole")
+                check((rgb(12,26) and 255) in 64..70) { "gradient with alpha: ${rgb(12,26)}" }
+                assertEquals(0xffffff,rgb(34,28),"wide rounded border")
+                assertEquals(0xff00ff, rgb(3, 39), "tinted text mask")
+                assertEquals(0xff00ff, rgb(3, 43), "text decoration")
+                assertEquals(0xffffff, rgb(16, 39), "line stroke")
+                check((rgb(32, 40) and 255) > (rgb(34, 40) and 255)) { "radial brush" }
+                check((rgb(48, 41) and 255) > 80 && rgb(42, 36) == 0) { "offset shadow" }
+                assertEquals(0, rgb(57, 22), "nearest sampling before a filter change")
+                check((rgb(57, 26) and 255) in 92..100) { "bilinear ramp: ${rgb(57, 26)}" }
+                assertEquals(0, rgb(57, 30), "nearest sampling after a filter change")
+                val blended = rgb(58, 38)
+                check((blended shr 16) in 126..129 && (blended and 0xff00) == 0 && (blended and 255) in 126..129) {
+                    "Painter's order across batches: $blended"
+                }
+                println("${renderer.name} ${renderer.width}x${renderer.height} frame $frame: pixel readback and presentation passed")
+            }
+            val previous = surface.renderer.name
+            surface.recover(SdlDeviceLost("Injected repeated device loss"))
+            check(surface.renderer.name != previous) { "A repeatedly lost driver should be retired" }
+            assertEquals(windowId, surface.window.id)
+            val rect = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 4f, 4f), Brush.Solid(Color.White))
+            }
+            surface.drawFrame(rect.build(), surface.renderer.width, surface.renderer.height)
+            val rgba = surface.renderer.readPixels().rgba
+            check((0..3).all { rgba[it].toInt() and 255 == 255 }) { "Fallback framebuffer pixel" }
+            println("Repeated device loss: $previous -> ${surface.renderer.name}, fallback pixel passed")
+        }
+    } finally { SDL.quit() }
+}

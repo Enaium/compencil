@@ -1,0 +1,111 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.benchmarks
+
+import cn.enaium.compencil.foundation.ScrollState
+import cn.enaium.compencil.foundation.verticalScroll
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.platform.sdl.SdlApplication
+import cn.enaium.compencil.platform.sdl.SdlRendererPreference
+import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.withFrameNanos
+import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Row
+import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.currentUiScope
+import cn.enaium.compencil.ui.size
+import java.io.File
+
+private const val Width = 384
+private const val Height = 240
+private const val Rows = 32
+private const val RowHeight = 20
+
+private fun offset(frame: Int) = frame * 2 % (Rows * RowHeight - Height)
+
+fun main(args: Array<String>) {
+    require(args.size == 3 || (args.size == 4 && args[3] == "--verify-only"))
+    val verifyOnly = args.size == 4
+    val warmup = args[0].toInt()
+    val samples = args[1].toInt()
+    val captureDir = File(args[2])
+    val end = warmup + samples
+    val durations = LongArray(if (verifyOnly) 0 else samples)
+    val scroll = ScrollState()
+    val host = SdlApplication(SdlRendererPreference.Metal)
+    val colors = listOf(Color.fromArgb(0xFFE04030.toInt()), Color.fromArgb(0xFF2060C0.toInt()))
+    var complete = false
+    var failure: Throwable? = null
+    host.run(WindowConfig("Compencil scroll benchmark", Width, Height, resizable = false)) {
+        val ui = currentUiScope.composition
+        Column(Modifier.size(Width.dp, Height.dp).verticalScroll(scroll)) {
+            repeat(Rows) { row ->
+                Row(Modifier.size(Width.dp, RowHeight.dp)) {
+                    repeat(16) { col ->
+                        val width = if (col % 2 == 0) 23 else 25
+                        Box(Modifier.size(width.dp, RowHeight.dp).background(colors[(row + col) % 2])) {}
+                    }
+                }
+            }
+        }
+        LaunchedEffect(Unit) {
+            try {
+                check(host.activeRendererName.startsWith("metal", ignoreCase = true)) {
+                    "Expected Metal, selected ${host.activeRendererName}"
+                }
+                var previous = 0L
+                if (verifyOnly) withFrameNanos { /* Let the host measure the initial content before scrolling. */ }
+                val first = if (verifyOnly) end else 0
+                for (frame in first..end + 2) {
+                    withFrameNanos {
+                        val now = System.nanoTime()
+                        if (!verifyOnly && frame > warmup && frame <= end) durations[frame - warmup - 1] = now - previous
+                        previous = now
+                        if (frame > end) {
+                            val index = frame - end - 1
+                            val pixels = checkNotNull(host.readPixels()) { "No completed frame available for verification" }
+                            File(captureDir, "capture$index.rgba").writeBytes(pixels.rgba)
+                            println("capture $index ${pixels.width} ${pixels.height} ${offset(frame - 1)}")
+                        }
+                        if (frame <= end + 1) {
+                            scroll.scrollTo(with(ui.density) { offset(frame).dp.roundToPx() })
+                        }
+                    }
+                }
+                complete = true
+            } catch (error: Throwable) {
+                failure = error
+            } finally {
+                host.requestExit()
+            }
+        }
+    }
+    failure?.let { throw it }
+    check(complete) { "Window closed before the benchmark completed" }
+    println("renderer ${host.activeRendererName}")
+    for (ns in durations) println("sample_ns $ns")
+}

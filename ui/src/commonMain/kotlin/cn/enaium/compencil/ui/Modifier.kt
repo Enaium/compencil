@@ -1,0 +1,326 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.ui
+
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.RectangleShape
+import cn.enaium.compencil.graphics.Shape
+
+/**
+ * An ordered, immutable description of layout, drawing, input, and semantics
+ * behavior applied to a node.
+ */
+interface Modifier {
+
+    fun then(other: Modifier): Modifier
+
+    companion object : Modifier {
+        override fun then(other: Modifier): Modifier = other
+    }
+}
+
+/** Base type for concrete modifiers. */
+interface ModifierElement : Modifier {
+
+    override fun then(other: Modifier): Modifier = when (other) {
+        Modifier -> this
+        is ChainModifier -> ChainModifier(listOf(this) + other.elements)
+        is ModifierElement -> ChainModifier(listOf(this, other))
+        else -> ChainModifier(listOf(this) + other.elements())
+    }
+}
+
+class ChainModifier internal constructor(
+    val elements: List<ModifierElement>,
+) : Modifier {
+
+    override fun then(other: Modifier): Modifier = when (other) {
+        Modifier -> this
+        is ChainModifier -> ChainModifier(elements + other.elements)
+        is ModifierElement -> ChainModifier(elements + other)
+        else -> ChainModifier(elements + other.elements())
+    }
+}
+
+fun Modifier.then(element: ModifierElement): Modifier = then(ChainModifier(listOf(element)))
+
+fun Modifier.elements(): List<ModifierElement> = when (this) {
+    Modifier -> emptyList()
+    is ChainModifier -> elements
+    is ModifierElement -> listOf(this)
+    else -> emptyList()
+}
+
+fun Modifier.layoutModifiers(): List<LayoutModifier> = elements().filterIsInstance<LayoutModifier>()
+
+/** A modifier that wraps the measurement of a node's content. */
+interface LayoutModifier : ModifierElement {
+
+    fun measure(
+        scope: MeasureScope,
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult
+}
+
+private fun Dp.toPxInt(scope: MeasureScope): Int = with(scope.density) { toPx().roundToIntCompat() }
+
+class PaddingElement(val insets: Insets) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val left = insets.left.toPxInt(scope)
+        val top = insets.top.toPxInt(scope)
+        val right = insets.right.toPxInt(scope)
+        val bottom = insets.bottom.toPxInt(scope)
+        val innerConstraints = constraints.shrink(left + right, top + bottom)
+        val placeable = measurable.measure(innerConstraints)
+        val width = (placeable.width + left + right).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (placeable.height + top + bottom).coerceIn(constraints.minHeight, constraints.maxHeight)
+        return scope.layout(width, height) { originX, originY ->
+            placeable.place(originX + left, originY + top)
+        }
+    }
+}
+
+class SizeElement(val width: Dp?, val height: Dp?) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val targetWidth = width?.toPxInt(scope)
+        val targetHeight = height?.toPxInt(scope)
+        val innerConstraints = Constraints(
+            minWidth = targetWidth ?: constraints.minWidth,
+            maxWidth = targetWidth ?: constraints.maxWidth,
+            minHeight = targetHeight ?: constraints.minHeight,
+            maxHeight = targetHeight ?: constraints.maxHeight,
+        )
+        val placeable = measurable.measure(innerConstraints)
+        val resultWidth = (targetWidth ?: placeable.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val resultHeight = (targetHeight ?: placeable.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+        return scope.layout(resultWidth, resultHeight) { originX, originY ->
+            placeable.place(originX, originY)
+        }
+    }
+}
+
+class FillElement(
+    val fraction: Float,
+    val horizontal: Boolean,
+    val vertical: Boolean,
+) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val minWidth = if (horizontal && constraints.hasBoundedWidth) {
+            (constraints.maxWidth * fraction).roundToIntCompat().coerceIn(constraints.minWidth, constraints.maxWidth)
+        } else {
+            constraints.minWidth
+        }
+        val minHeight = if (vertical && constraints.hasBoundedHeight) {
+            (constraints.maxHeight * fraction).roundToIntCompat().coerceIn(constraints.minHeight, constraints.maxHeight)
+        } else {
+            constraints.minHeight
+        }
+        val innerConstraints = constraints.copy(minWidth = minWidth, minHeight = minHeight)
+        val placeable = measurable.measure(innerConstraints)
+        return scope.layout(placeable.width, placeable.height) { originX, originY ->
+            placeable.place(originX, originY)
+        }
+    }
+}
+
+class OffsetElement(val x: Dp, val y: Dp) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        val dx = x.toPxInt(scope)
+        val dy = y.toPxInt(scope)
+        return scope.layout(placeable.width, placeable.height) { originX, originY ->
+            placeable.place(originX + dx, originY + dy)
+        }
+    }
+}
+
+class BackgroundElement(
+    val brush: Brush,
+    val shape: Shape,
+) : ModifierElement
+
+class BorderElement(
+    val width: Dp,
+    val color: Color,
+    val shape: Shape,
+) : ModifierElement
+
+class ClipElement(val shape: Shape) : ModifierElement
+
+class AlphaElement(val alpha: Float) : ModifierElement
+
+class ShadowElement(
+    val elevation: Dp,
+    val shape: Shape,
+    val color: Color,
+) : ModifierElement
+
+class ClickableElement(
+    val onClick: () -> Unit,
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+    val indication: Indication?,
+) : ModifierElement
+
+class HoverableElement(
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+) : ModifierElement
+
+class FocusableElement(
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+) : ModifierElement
+
+class PointerInputElement(
+    val handler: (PointerInputChange) -> Unit,
+) : ModifierElement
+
+interface ScrollElement : ModifierElement {
+
+    val isHorizontal: Boolean get() = false
+
+    /** Scrolls by [delta]; positive values move toward the end of the content. */
+    fun scrollBy(delta: Float)
+
+    /**
+     * Scrolls and returns how much of [delta] was consumed. Nested scroll
+     * containers use the remainder to continue propagating outward.
+     */
+    fun scrollByConsuming(delta: Float): Float {
+        scrollBy(delta)
+        return delta
+    }
+}
+
+class ClipToBoundsElement : ModifierElement
+
+class SemanticsElement(val properties: SemanticsProperties) : ModifierElement
+
+/** Parent data consumed by Row/Column. */
+class WeightElement(val weight: Float, val fill: Boolean) : ModifierElement
+
+/** Parent data consumed by Box, Row, and Column. */
+class AlignElement(val alignment: Alignment) : ModifierElement
+
+val Modifier.background: BackgroundElement?
+    get() = elements().filterIsInstance<BackgroundElement>().firstOrNull()
+
+fun Modifier.padding(all: Dp): Modifier = then(PaddingElement(Insets(all, all, all, all)))
+
+fun Modifier.padding(horizontal: Dp = Dp.Zero, vertical: Dp = Dp.Zero): Modifier =
+    then(PaddingElement(Insets(horizontal, vertical, horizontal, vertical)))
+
+fun Modifier.padding(start: Dp = Dp.Zero, top: Dp = Dp.Zero, end: Dp = Dp.Zero, bottom: Dp = Dp.Zero): Modifier =
+    then(PaddingElement(Insets(start, top, end, bottom)))
+
+fun Modifier.size(size: Dp): Modifier = then(SizeElement(size, size))
+
+fun Modifier.size(width: Dp, height: Dp): Modifier = then(SizeElement(width, height))
+
+fun Modifier.width(width: Dp): Modifier = then(SizeElement(width, null))
+
+fun Modifier.height(height: Dp): Modifier = then(SizeElement(null, height))
+
+fun Modifier.fillMaxWidth(fraction: Float = 1f): Modifier = then(FillElement(fraction, horizontal = true, vertical = false))
+
+fun Modifier.fillMaxHeight(fraction: Float = 1f): Modifier =
+    then(FillElement(fraction, horizontal = false, vertical = true))
+
+fun Modifier.fillMaxSize(fraction: Float = 1f): Modifier =
+    then(FillElement(fraction, horizontal = true, vertical = true))
+
+fun Modifier.offset(x: Dp = Dp.Zero, y: Dp = Dp.Zero): Modifier = then(OffsetElement(x, y))
+
+internal object TextFieldContainerElement : ModifierElement
+
+/** Marks the decorated input surface that should stay visible when its editor is focused. */
+fun Modifier.textFieldContainer(): Modifier = then(TextFieldContainerElement)
+
+fun Modifier.background(color: Color, shape: Shape = RectangleShape): Modifier =
+    then(BackgroundElement(Brush.Solid(color), shape))
+
+fun Modifier.background(brush: Brush, shape: Shape = RectangleShape): Modifier =
+    then(BackgroundElement(brush, shape))
+
+fun Modifier.border(width: Dp, color: Color, shape: Shape = RectangleShape): Modifier =
+    then(BorderElement(width, color, shape))
+
+fun Modifier.clip(shape: Shape): Modifier = then(ClipElement(shape))
+
+fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f, 1f)))
+
+fun Modifier.shadow(
+    elevation: Dp,
+    shape: Shape = RectangleShape,
+    color: Color = Color.Black,
+): Modifier = then(ShadowElement(elevation, shape, color))
+
+fun Modifier.clickable(
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    indication: Indication? = null,
+    onClick: () -> Unit,
+): Modifier = then(ClickableElement(onClick, enabled, interactionSource, indication))
+
+fun Modifier.hoverable(
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+): Modifier = then(HoverableElement(enabled, interactionSource))
+
+fun Modifier.focusable(
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+): Modifier = then(FocusableElement(enabled, interactionSource))
+
+fun Modifier.pointerInput(handler: (PointerInputChange) -> Unit): Modifier =
+    then(PointerInputElement(handler))
+
+fun Modifier.semantics(properties: SemanticsProperties): Modifier = then(SemanticsElement(properties))
+
+fun Modifier.semantics(builder: SemanticsConfiguration.() -> Unit): Modifier =
+    then(SemanticsElement(SemanticsConfiguration().apply(builder).build()))
+
+fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier =
+    then(WeightElement(weight, fill))
+
+fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
+
+val Modifier.weightValue: WeightElement?
+    get() = elements().filterIsInstance<WeightElement>().firstOrNull()
+
+val Modifier.alignmentValue: Alignment?
+    get() = elements().filterIsInstance<AlignElement>().firstOrNull()?.alignment
+
+fun Modifier.clipToBounds(): Modifier = then(ClipToBoundsElement())

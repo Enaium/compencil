@@ -1,0 +1,440 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.ui
+
+import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionEmissionTracker
+import cn.enaium.compencil.runtime.RecomposeScope
+import cn.enaium.compencil.runtime.currentCompositionLocalContext
+import cn.enaium.compencil.runtime.key as compositionKey
+
+/** Base type of every retained UI node. */
+open class UiNode internal constructor(
+    val tag: String,
+    internal val composition: UiComposition,
+    internal val isRoot: Boolean = false,
+) {
+
+    internal var parent: UiNode? = null
+    internal val semanticsId = composition.allocateNodeId()
+    internal var placedFrame = -1L
+    internal var emissionVersion = 0L
+
+    internal val children = ArrayList<UiNode>(4)
+
+    var modifier: Modifier = Modifier
+        set(value) {
+            if (field === value) return
+            field = value
+            modifierElements = value.elements()
+            clipsContent = modifierElements.any { it is ClipElement || it is ClipToBoundsElement }
+        }
+
+    internal var modifierElements: List<ModifierElement> = emptyList()
+        private set
+    internal var clipsContent = false
+        private set
+
+    // The inner rectangle of a layout modifier can move or resize independently of its node.
+    private class LayerBounds(var frame: Long, var rect: Rect)
+    private var layers: Array<LayerBounds?> = emptyArray()
+
+    internal fun innerBounds(index: Int): Rect? {
+        val layer = layers.getOrNull(index) ?: return null
+        return if (layer.frame == composition.layoutFrame) layer.rect else null
+    }
+
+    internal fun placeInner(index: Int, x: Int, y: Int, width: Int, height: Int) {
+        if (index >= layers.size) layers = layers.copyOf(modifierElements.size)
+        val layer = layers[index]
+        val left = x.toFloat()
+        val top = y.toFloat()
+        val right = left + width
+        val bottom = top + height
+        if (layer == null) {
+            layers[index] = LayerBounds(composition.layoutFrame, Rect(left, top, right, bottom))
+        } else {
+            layer.frame = composition.layoutFrame
+            val rect = layer.rect
+            if (rect.left != left || rect.top != top || rect.right != right || rect.bottom != bottom) {
+                layer.rect = Rect(left, top, right, bottom)
+            }
+        }
+    }
+
+    internal var key: Any? = null
+
+    internal var x: Int = 0
+    internal var y: Int = 0
+
+    internal var absoluteX: Int = 0
+    internal var absoluteY: Int = 0
+
+    internal var contentX: Int = 0
+    internal var contentY: Int = 0
+
+    var width: Int = 0
+        internal set
+
+    var height: Int = 0
+        internal set
+
+    internal var contentScope: RecomposeScope? = null
+
+    internal var measurePolicy: MeasurePolicy? = null
+
+    open val density: Density get() = composition.density
+
+    open val layoutDirection: LayoutDirection get() = composition.layoutDirection
+
+    val bounds: Rect
+        get() = Rect(absoluteX.toFloat(), absoluteY.toFloat(), (absoluteX + width).toFloat(), (absoluteY + height).toFloat())
+
+    val size: IntSize get() = IntSize(width, height)
+
+    /** Measures this node and all its descendants. Framework API. */
+    fun measureNode(constraints: Constraints): Placeable {
+        val scope = MeasureScopeImpl(density, layoutDirection)
+        val placeable = measureChain(0, scope, constraints)
+        width = placeable.width
+        height = placeable.height
+        return placeable
+    }
+
+    private fun measureChain(
+        start: Int,
+        scope: MeasureScope,
+        constraints: Constraints,
+    ): Placeable {
+        var index = start
+        while (index < modifierElements.size && modifierElements[index] !is LayoutModifier) index++
+        if (index == modifierElements.size) {
+            return LayerPlaceable(this, start - 1, measureContent(scope, constraints), content = true)
+        }
+        val layoutIndex = index
+        val modifier = modifierElements[layoutIndex] as LayoutModifier
+        val inner = object : Measurable {
+            override fun measure(constraints: Constraints): Placeable =
+                measureChain(layoutIndex + 1, scope, constraints)
+
+            override fun minIntrinsicWidth(height: Int): Int = 0
+
+            override fun maxIntrinsicWidth(height: Int): Int = 0
+
+            override fun minIntrinsicHeight(width: Int): Int = 0
+
+            override fun maxIntrinsicHeight(width: Int): Int = 0
+        }
+        return LayerPlaceable(this, start - 1, modifier.measure(scope, inner, constraints), content = false)
+    }
+
+    /** Measures the content (children or leaf renderer) inside the modifier chain. */
+    protected open fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
+        val policy = measurePolicy ?: return scope.layout(
+            constraints.constrainWidth(constraints.minWidth),
+            constraints.constrainHeight(constraints.minHeight),
+        )
+        val measurables = children.map { ChildMeasurable(it) }
+        return policy.measure(scope, measurables, constraints)
+    }
+
+    /** Draws leaf content at this node's absolute origin. */
+    open fun drawContent(scope: DrawScope) = Unit
+
+    /** Handles a key event while this node or a descendant has focus. */
+    open fun onKeyEvent(event: KeyEvent): Boolean = false
+
+    /** Handles committed text input for a focused text field. */
+    open fun onTextInput(text: String): Boolean = false
+
+    /** Compose API for tests and custom layouts: whether the node is interactive. */
+    internal fun isInteractive(): Boolean = modifierElements.any {
+        it is ClickableElement || it is PointerInputElement || it is FocusableElement ||
+            it is HoverableElement || it is ScrollElement || it is ModalElement
+    }
+
+    /**
+     * Composes the content owned by this node into a restart scope and executes
+     * it immediately. Called by components when they accept a content lambda.
+     */
+    fun composeChildren(content: @Composable () -> Unit) {
+        val scope = contentScope ?: composition.recomposer.createScope().also { scope ->
+            scope.emissionTracker = UiScope.Emissions
+            scope.onDisposed = { contentScope = null }
+            contentScope = scope
+        }
+        val wrapped: @Composable () -> Unit = {
+            val uiScope = UiScope(this)
+            val previous = ActiveUiScope.current
+            ActiveUiScope.current = uiScope
+            try {
+                content()
+            } finally {
+                uiScope.finish()
+                ActiveUiScope.current = previous
+            }
+        }
+        scope.update(wrapped, currentCompositionLocalContext)
+        scope.recomposeNow()
+    }
+
+    /** Releases this node, its content scope, and all descendants. */
+    fun dispose() {
+        if (isRoot) return
+        composition.inputDispatcher.invalidateFocus(this)
+        contentScope?.dispose()
+        contentScope = null
+        val snapshot = children.toList()
+        children.clear()
+        snapshot.forEach { it.dispose() }
+        parent = null
+    }
+
+    override fun toString(): String = "$tag#${absoluteX},${absoluteY} ${width}x${height}"
+}
+
+/** A generic layout node driven by a [MeasurePolicy]. */
+class LayoutNode internal constructor(
+    tag: String,
+    composition: UiComposition,
+    policy: MeasurePolicy? = null,
+    isRoot: Boolean = false,
+) : UiNode(tag, composition, isRoot) {
+
+    init {
+        measurePolicy = policy
+    }
+}
+
+internal class ChildMeasurable(
+    internal val node: UiNode,
+) : Measurable {
+
+    override fun measure(constraints: Constraints): Placeable = node.measureNode(constraints)
+
+    override fun minIntrinsicWidth(height: Int): Int = 0
+
+    override fun maxIntrinsicWidth(height: Int): Int = 0
+
+    override fun minIntrinsicHeight(width: Int): Int = 0
+
+    override fun maxIntrinsicHeight(width: Int): Int = 0
+}
+
+private class LayerPlaceable(
+    private val node: UiNode,
+    private val afterModifier: Int,
+    private val result: MeasureResult,
+    private val content: Boolean,
+) : Placeable {
+
+    override val width: Int get() = result.width
+
+    override val height: Int get() = result.height
+
+    override fun place(x: Int, y: Int) {
+        if (afterModifier < 0) {
+            node.placedFrame = node.composition.layoutFrame
+            node.absoluteX = x
+            node.absoluteY = y
+            node.width = width
+            node.height = height
+            if (node.modifierElements.any { it is ModalElement }) node.composition.inputDispatcher.placeModal(node)
+        } else {
+            node.placeInner(afterModifier, x, y, width, height)
+        }
+        if (content) {
+            node.contentX = x
+            node.contentY = y
+        }
+        result.placement.place(x, y)
+    }
+}
+
+internal object ActiveUiScope {
+
+    var current: UiScope? = null
+}
+
+/** The composition scope currently emitting nodes. */
+val currentUiScope: UiScope
+    get() = ActiveUiScope.current ?: error("UI components can only be called while composing")
+
+/**
+ * Collects the children emitted by one content lambda.
+ *
+ * Nodes are reconciled positionally; an explicit key (via [key]) moves an
+ * existing node to its new position instead of recreating it.
+ */
+class UiScope internal constructor(
+    val node: UiNode,
+) {
+
+    val composition: UiComposition get() = node.composition
+
+    private var index = 0
+
+    private var nextKey: Any? = null
+
+    private var hasNextKey = false
+
+    private class Span(val parent: UiNode, val versions: LongArray)
+
+    internal companion object Emissions : CompositionEmissionTracker {
+        override fun begin(): Int {
+            val scope = ActiveUiScope.current ?: return -1
+            return if (scope.hasNextKey) -1 else scope.index
+        }
+
+        override fun finish(start: Int): Any {
+            val scope = ActiveUiScope.current ?: return Unit
+            if (start < 0 || scope.hasNextKey) return Unit
+            return Span(scope.node, LongArray(scope.index - start) { offset ->
+                scope.node.children[start + offset].emissionVersion
+            })
+        }
+
+        override fun replay(token: Any): Boolean {
+            val span = token as? Span ?: return false
+            val scope = ActiveUiScope.current ?: return false
+            val children = scope.node.children
+            if (scope.hasNextKey || span.parent !== scope.node || span.versions.size > children.size - scope.index) return false
+            // A preceding conditional may have reused a same-tag node for different content.
+            for (offset in span.versions.indices) {
+                if (children[scope.index + offset].emissionVersion != span.versions[offset]) return false
+            }
+            scope.index += span.versions.size
+            return true
+        }
+    }
+
+    fun setNextKey(key: Any?) {
+        nextKey = key
+        hasNextKey = true
+    }
+
+    fun clearNextKey() {
+        nextKey = null
+        hasNextKey = false
+    }
+
+    fun <T : UiNode> obtain(tag: String, factory: () -> T): T {
+        val requestedKey = if (hasNextKey) nextKey else null
+        hasNextKey = false
+        var result: T? = null
+
+        if (requestedKey != null) {
+            val found = node.children.subList(index, node.children.size).firstOrNull {
+                it.key == requestedKey && it.tag == tag
+            }
+            if (found != null) {
+                node.children.remove(found)
+                node.children.add(index, found)
+                @Suppress("UNCHECKED_CAST")
+                result = found as T
+            }
+        } else if (index < node.children.size) {
+            val existing = node.children[index]
+            if (existing.tag == tag && existing.key == null) {
+                @Suppress("UNCHECKED_CAST")
+                result = existing as T
+            } else {
+                val removed = node.children.removeAt(index)
+                removed.dispose()
+            }
+        }
+
+        if (result == null) {
+            result = factory()
+            result.key = requestedKey
+            result.parent = node
+            node.children.add(index, result)
+        } else {
+            result.key = requestedKey
+        }
+        result.emissionVersion = ++composition.emissionCounter
+        index++
+        return result
+    }
+
+    fun obtainLayout(tag: String, policy: MeasurePolicy?): LayoutNode {
+        val node = obtain(tag) { LayoutNode(tag, composition, policy) }
+        node.measurePolicy = policy
+        return node
+    }
+
+    fun obtainText(): TextNode = obtain("Text") { TextNode(composition) }
+
+    fun obtainCanvas(): CanvasNode = obtain("Canvas") { CanvasNode(composition) }
+
+    fun obtainImage(): ImageNode = obtain("Image") { ImageNode(composition) }
+
+    fun obtainBasicTextField(): BasicTextFieldNode =
+        obtain("BasicTextField") { BasicTextFieldNode(composition) }
+
+    internal fun finish() {
+        while (node.children.size > index) {
+            val removed = node.children.removeAt(index)
+            removed.dispose()
+        }
+        clearNextKey()
+    }
+}
+
+/**
+ * Groups descendants under a key. The key is also applied to the next emitted
+ * node so list items can be reordered without losing state.
+ */
+@Composable
+fun key(vararg keys: Any?, content: @Composable () -> Unit) {
+    val scope = currentUiScope
+    scope.setNextKey(keys.toList())
+    compositionKey(*keys) {
+        content()
+    }
+    scope.clearNextKey()
+}
+
+private fun LayoutNode.attachPolicy(policy: MeasurePolicy?) {
+    measurePolicy = policy
+}
+
+internal fun UiScope.updateLayoutNode(node: LayoutNode, policy: MeasurePolicy?) {
+    node.attachPolicy(policy)
+}
+
+internal fun UiScope.updateNodeModifier(node: UiNode, modifier: Modifier) {
+    node.modifier = modifier
+}
+
+internal fun UiScope.composeNodeChildren(node: UiNode, content: @Composable () -> Unit) {
+    node.composeChildren(content)
+}
+
+internal fun UiScope.disposeIfNeeded(node: UiNode) {
+    if (node.parent == null && !node.isRoot) node.dispose()
+}

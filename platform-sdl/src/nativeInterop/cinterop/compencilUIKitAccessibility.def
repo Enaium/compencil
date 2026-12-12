@@ -1,0 +1,13 @@
+language = Objective-C
+package = cn.enaium.compencil.platform.sdl.uikit
+# The pinned SDL UIKit archive references CoreMedia in its camera implementation.
+linkerOpts = -framework CoreMedia
+---
+#import <objc/objc.h>
+
+// UIKit declares these methods on NSObject categories. A protocol makes the
+// same selectors overridable from a Kotlin/Native UIAccessibilityElement.
+@protocol CompencilUIKitAccessibilityActions
+- (BOOL)accessibilityActivate;
+- (void)accessibilityElementDidBecomeFocused;
+@end

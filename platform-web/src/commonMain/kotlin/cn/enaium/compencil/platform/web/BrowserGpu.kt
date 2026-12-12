@@ -1,0 +1,50 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.platform.web
+
+import org.khronos.webgl.Uint8Array
+import org.w3c.dom.HTMLCanvasElement
+
+internal expect fun openBrowserGpu(canvas: HTMLCanvasElement, preference: String): BrowserGpu
+
+internal external interface BrowserGpu {
+    val generation: Int
+    fun begin(width: Int, height: Int): Boolean
+    fun finish(): Boolean
+    fun abandon()
+    fun fallback(name: String)
+    fun close()
+    fun transform(a: Float, b: Float, c: Float, d: Float, tx: Float, ty: Float)
+    fun clip(x: Float, y: Float, width: Float, height: Float, tl: Float, tr: Float, br: Float, bl: Float)
+    fun popClip()
+    fun solid(argb: Int, alpha: Float)
+    fun gradient(kind: Int, x: Float, y: Float, dx: Float, dy: Float, tile: Int, alpha: Float)
+    fun stop(position: Float, argb: Int)
+    fun rect(x: Float, y: Float, width: Float, height: Float, tl: Float, tr: Float, br: Float, bl: Float, border: Float)
+    fun upload(id: Int, width: Int, height: Int, rgba: Uint8Array): Boolean
+    fun release(id: Int)
+    fun image(id: Int, x: Float, y: Float, width: Float, height: Float, u: Float, v: Float, uEnd: Float, vEnd: Float, linear: Boolean, mask: Boolean)
+    fun beginPath()
+    fun point(x: Float, y: Float, move: Boolean)
+    fun fillPath(evenOdd: Boolean)
+}

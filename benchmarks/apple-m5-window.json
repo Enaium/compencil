@@ -1,0 +1,138 @@
+{
+  "timestamp_utc": "2026-12-11T10:28:58.054138+00:00",
+  "status": "callback_intervals_measured",
+  "display_state": {
+    "console_locked": false,
+    "main_display_asleep": false
+  },
+  "metric": "Monotonic wall-clock interval between entries to consecutive application animation callbacks",
+  "scope": {
+    "compencil": "System.nanoTime at withFrameNanos callback entry, dispatched by the SDL loop before layout, render and present. The host schedules deadlines from the window display's current refresh rate, with a 60 Hz fallback when SDL has no mode.",
+    "gpui": "Instant::now at Window::on_next_frame callback entry in the macOS display-driven frame loop, before the dirty window draws. The callback changes the actual scroll offset and requests the next redraw.",
+    "limitations": "Callbacks can run independently of drawable display. Neither probe timestamps actual scanout or photon emission, counts dropped presents, or measures input latency. Scroll distance is per callback, not per wall-clock second.",
+    "verification": "Two scroll offsets are checked pixel-for-pixel outside timing. Compencil reads its completed Metal render target. GPUI re-renders its window scene into a drawable-sized Metal texture. Pixel-only mode explicitly redraws the GPUI window without awaiting its display link."
+  },
+  "workload": {
+    "viewport_logical": [
+      384,
+      240
+    ],
+    "columns": 16,
+    "content_rows": 32,
+    "tile_widths": [
+      23,
+      25
+    ],
+    "tile_height": 20,
+    "logical_scroll_per_callback": 2,
+    "wrap_at": 400,
+    "checkerboard_rgb": [
+      "e04030",
+      "2060c0"
+    ],
+    "scroll_controls": [
+      "Compencil verticalScroll / ScrollState",
+      "GPUI overflow_y_scroll / ScrollHandle"
+    ]
+  },
+  "sampling": {
+    "configured_warmup": 8,
+    "configured_samples": 11,
+    "recorded_intervals_per_host": 11,
+    "p95": "nearest rank",
+    "order": [
+      "compencil",
+      "gpui"
+    ],
+    "processes_per_host": 1
+  },
+  "environment": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "java": "openjdk 21.0.11 2026-04-21 LTS\nOpenJDK Runtime Environment (build 21.0.11+11-LTS)\nOpenJDK 64-Bit Server VM (build 21.0.11+11-LTS, mixed mode, sharing)",
+    "jvm_options": [
+      "-XstartOnFirstThread",
+      "-Xms256m",
+      "-Xmx256m",
+      "-XX:+UseSerialGC"
+    ],
+    "gpui": "0.3.0",
+    "rust_profile": "release",
+    "gradle": "9.9.3",
+    "kotlin": "2.4.21",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: aarch64-apple-darwin\nrelease: 1.100.1\nLLVM version: 23.1.5",
+    "cargo_lock_sha256": "2627cd08d4843412284ab0dff2556b43a9fc871342a1002dfcd215fe048ec589",
+    "gpui_binary_sha256": "b18a72f3095b32d49f289ccaf10fcc8748dc047a159d97f5c0350c3ebe285397",
+    "platform_sdl_sha256": "3ba5acbef63ccc9451463faf6ad822296d1637457f57ff747a4c84dc0d6f5493"
+  },
+  "compencil": {
+    "renderer": "Metal (SDL_GPU)",
+    "captures": [
+      {
+        "width": 768,
+        "height": 480,
+        "offset": 38,
+        "rgba_sha256": "c40383bf5717817646acad09342c9953e2262a80e50ca75347ecf036dab5442d"
+      },
+      {
+        "width": 768,
+        "height": 480,
+        "offset": 40,
+        "rgba_sha256": "257dbba8eeb6b68269d2eb799eac05c46ca013279fca5597fb9d36068c0920e6"
+      }
+    ],
+    "median_ns": 16692542,
+    "p95_ns": 30558125,
+    "max_ns": 30558125,
+    "intervals_over_25_ms": 1,
+    "samples_ns": [
+      16699875,
+      16621541,
+      16692542,
+      16634542,
+      30558125,
+      3038791,
+      16407375,
+      16636750,
+      16782959,
+      16859083,
+      16692583
+    ]
+  },
+  "gpui": {
+    "renderer": "GPUI macOS Metal",
+    "active": "true",
+    "refresh_ns": "16666667",
+    "captures": [
+      {
+        "width": 768,
+        "height": 480,
+        "offset": 38,
+        "rgba_sha256": "c40383bf5717817646acad09342c9953e2262a80e50ca75347ecf036dab5442d"
+      },
+      {
+        "width": 768,
+        "height": 480,
+        "offset": 40,
+        "rgba_sha256": "257dbba8eeb6b68269d2eb799eac05c46ca013279fca5597fb9d36068c0920e6"
+      }
+    ],
+    "median_ns": 16637541,
+    "p95_ns": 17167708,
+    "max_ns": 17167708,
+    "intervals_over_25_ms": 0,
+    "samples_ns": [
+      15355791,
+      16631250,
+      16611500,
+      16676334,
+      16808833,
+      16925458,
+      16355709,
+      17167708,
+      16108333,
+      16655084,
+      16637541
+    ]
+  }
+}

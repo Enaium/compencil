@@ -1,0 +1,21 @@
+package = cn.enaium.compencil.thorvg.atomicabi
+excludedFunctions = __aarch64_ldadd2_acq_rel __aarch64_ldadd4_relax
+---
+// The Linux AArch64 ThorVG archive uses outlined atomic fetch-add for its
+// reference counts and scheduler. The pinned Kotlin/Native sysroot predates
+// these libgcc entry points. Baseline Armv8-A exclusives also work without LSE.
+// The outlined ABI preserves all registers except x0, x15-x17 and NZCV.
+#define TVG_FETCH_ADD(name, type, load, store)                              \
+    __attribute__((naked, used, retain, weak, visibility("hidden")))         \
+    type name(type addend, type *address) {                                 \
+        __asm__ volatile (                                                  \
+            "mov w16, w0\n"                                                 \
+            "1: " load " w0, [x1]\n"                                        \
+            "add w17, w0, w16\n"                                            \
+            store " w15, w17, [x1]\n"                                       \
+            "cbnz w15, 1b\n"                                                \
+            "ret\n");                                                       \
+    }
+
+TVG_FETCH_ADD(__aarch64_ldadd2_acq_rel, unsigned short, "ldaxrh", "stlxrh")
+TVG_FETCH_ADD(__aarch64_ldadd4_relax, unsigned int, "ldxr", "stxr")

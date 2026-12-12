@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+
+package cn.enaium.compencil.runtime
+
+/**
+ * An immutable set of values provided to a subtree.
+ */
+class CompositionLocalContext internal constructor(
+    internal val values: Map<CompositionLocal<*>, Any?>,
+) {
+
+    internal fun <T> read(local: CompositionLocal<T>): T? {
+        if (!values.containsKey(local)) return null
+        @Suppress("UNCHECKED_CAST")
+        return values[local] as T
+    }
+
+    internal fun withProvided(vararg provided: ProvidedValue<*>): CompositionLocalContext {
+        val next = LinkedHashMap<CompositionLocal<*>, Any?>(values)
+        provided.forEach { next[it.local] = it.value }
+        return CompositionLocalContext(next)
+    }
+
+    companion object {
+        val Empty = CompositionLocalContext(emptyMap())
+    }
+}
+
+/**
+ * A value that is implicitly passed down the UI tree.
+ *
+ * Reading [current] outside a provider returns the default value.
+ */
+abstract class CompositionLocal<T> internal constructor(
+    private val defaultFactory: () -> T,
+) {
+
+    val defaultValue: T get() = defaultFactory()
+
+    val current: T
+        get() {
+            val provided = ActiveComposition.locals.read(this)
+            return if (provided != null) provided else defaultFactory()
+        }
+}
+
+/** A [CompositionLocal] whose value can be provided with [provides]. */
+class ProvidableCompositionLocal<T> internal constructor(
+    defaultFactory: () -> T,
+) : CompositionLocal<T>(defaultFactory) {
+
+    infix fun provides(value: T): ProvidedValue<T> = ProvidedValue(this, value)
+}
+
+/** A value passed to [CompositionLocalProvider]. */
+class ProvidedValue<T> internal constructor(
+    internal val local: CompositionLocal<T>,
+    internal val value: T,
+)
+
+fun <T> compositionLocalOf(defaultFactory: () -> T): ProvidableCompositionLocal<T> =
+    ProvidableCompositionLocal(defaultFactory)
+
+fun <T> staticCompositionLocalOf(defaultFactory: () -> T): ProvidableCompositionLocal<T> =
+    ProvidableCompositionLocal(defaultFactory)
+
+/** The locals visible to the composition currently executing. */
+val currentCompositionLocalContext: CompositionLocalContext
+    get() = ActiveComposition.locals
+
+/**
+ * Provides values to [content] and everything composed inside it.
+ */
+@Composable
+fun CompositionLocalProvider(
+    vararg values: ProvidedValue<*>,
+    content: @Composable () -> Unit,
+) {
+    val previous = ActiveComposition.locals
+    ActiveComposition.locals = previous.withProvided(*values)
+    try {
+        content()
+    } finally {
+        ActiveComposition.locals = previous
+    }
+}

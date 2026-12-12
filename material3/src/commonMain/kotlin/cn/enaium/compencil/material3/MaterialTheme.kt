@@ -1,0 +1,227 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.material3
+
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.graphics.text.FontWeight
+import cn.enaium.compencil.graphics.text.TextStyle
+import cn.enaium.compencil.graphics.text.sp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.staticCompositionLocalOf
+import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalTextStyle
+
+/**
+ * Material 3 color roles.
+ */
+data class ColorScheme(
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val secondary: Color,
+    val onSecondary: Color,
+    val secondaryContainer: Color,
+    val onSecondaryContainer: Color,
+    val tertiary: Color,
+    val onTertiary: Color,
+    val tertiaryContainer: Color,
+    val onTertiaryContainer: Color,
+    val error: Color,
+    val onError: Color,
+    val errorContainer: Color,
+    val onErrorContainer: Color,
+    val background: Color,
+    val onBackground: Color,
+    val surface: Color,
+    val onSurface: Color,
+    val surfaceVariant: Color,
+    val onSurfaceVariant: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val outline: Color,
+    val outlineVariant: Color,
+    val surfaceTint: Color,
+    val inverseSurface: Color,
+    val inverseOnSurface: Color,
+    val inversePrimary: Color,
+    val scrim: Color,
+    val isLight: Boolean,
+    val surfaceContainerHighest: Color = surfaceVariant,
+)
+
+fun lightColorScheme(
+    primary: Color = Color.parse("#6750A4"),
+    onPrimary: Color = Color.White,
+    primaryContainer: Color = Color.parse("#EADDFF"),
+    onPrimaryContainer: Color = Color.parse("#21005D"),
+    secondary: Color = Color.parse("#625B71"),
+    onSecondary: Color = Color.White,
+    secondaryContainer: Color = Color.parse("#E8DEF8"),
+    onSecondaryContainer: Color = Color.parse("#1D192B"),
+    tertiary: Color = Color.parse("#7D5260"),
+    onTertiary: Color = Color.White,
+    tertiaryContainer: Color = Color.parse("#FFD8E4"),
+    onTertiaryContainer: Color = Color.parse("#31111D"),
+    error: Color = Color.parse("#B3261E"),
+    onError: Color = Color.White,
+    errorContainer: Color = Color.parse("#F9DEDC"),
+    onErrorContainer: Color = Color.parse("#410E0B"),
+    background: Color = Color.parse("#FEF7FF"),
+    onBackground: Color = Color.parse("#1D1B20"),
+    surface: Color = Color.parse("#FEF7FF"),
+    onSurface: Color = Color.parse("#1D1B20"),
+    surfaceVariant: Color = Color.parse("#E7E0EC"),
+    onSurfaceVariant: Color = Color.parse("#49454F"),
+    surfaceContainer: Color = Color.parse("#F3EDF7"),
+    surfaceContainerHigh: Color = Color.parse("#ECE6F0"),
+    outline: Color = Color.parse("#79747E"),
+    outlineVariant: Color = Color.parse("#CAC4D0"),
+    surfaceTint: Color = primary,
+    inverseSurface: Color = Color.parse("#313033"),
+    inverseOnSurface: Color = Color.parse("#F4EFF4"),
+    inversePrimary: Color = Color.parse("#D0BCFF"),
+    scrim: Color = Color.Black,
+    surfaceContainerHighest: Color = Color.parse("#E6E0E9"),
+): ColorScheme = ColorScheme(
+    primary, onPrimary, primaryContainer, onPrimaryContainer,
+    secondary, onSecondary, secondaryContainer, onSecondaryContainer,
+    tertiary, onTertiary, tertiaryContainer, onTertiaryContainer,
+    error, onError, errorContainer, onErrorContainer,
+    background, onBackground, surface, onSurface, surfaceVariant, onSurfaceVariant,
+    surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
+    inverseSurface, inverseOnSurface, inversePrimary, scrim, true, surfaceContainerHighest,
+)
+
+fun darkColorScheme(
+    primary: Color = Color.parse("#D0BCFF"),
+    onPrimary: Color = Color.parse("#381E72"),
+    primaryContainer: Color = Color.parse("#4F378B"),
+    onPrimaryContainer: Color = Color.parse("#EADDFF"),
+    secondary: Color = Color.parse("#CCC2DC"),
+    onSecondary: Color = Color.parse("#332D41"),
+    secondaryContainer: Color = Color.parse("#4A4458"),
+    onSecondaryContainer: Color = Color.parse("#E8DEF8"),
+    tertiary: Color = Color.parse("#EFB8C8"),
+    onTertiary: Color = Color.parse("#492532"),
+    tertiaryContainer: Color = Color.parse("#633B48"),
+    onTertiaryContainer: Color = Color.parse("#FFD8E4"),
+    error: Color = Color.parse("#F2B8B5"),
+    onError: Color = Color.parse("#601410"),
+    errorContainer: Color = Color.parse("#8C1D18"),
+    onErrorContainer: Color = Color.parse("#F9DEDC"),
+    background: Color = Color.parse("#141218"),
+    onBackground: Color = Color.parse("#E6E0E9"),
+    surface: Color = Color.parse("#141218"),
+    onSurface: Color = Color.parse("#E6E0E9"),
+    surfaceVariant: Color = Color.parse("#49454F"),
+    onSurfaceVariant: Color = Color.parse("#CAC4D0"),
+    surfaceContainer: Color = Color.parse("#211F26"),
+    surfaceContainerHigh: Color = Color.parse("#2B2930"),
+    outline: Color = Color.parse("#938F99"),
+    outlineVariant: Color = Color.parse("#49454F"),
+    surfaceTint: Color = primary,
+    inverseSurface: Color = Color.parse("#E6E0E9"),
+    inverseOnSurface: Color = Color.parse("#313033"),
+    inversePrimary: Color = Color.parse("#6750A4"),
+    scrim: Color = Color.Black,
+    surfaceContainerHighest: Color = Color.parse("#36343B"),
+): ColorScheme = ColorScheme(
+    primary, onPrimary, primaryContainer, onPrimaryContainer,
+    secondary, onSecondary, secondaryContainer, onSecondaryContainer,
+    tertiary, onTertiary, tertiaryContainer, onTertiaryContainer,
+    error, onError, errorContainer, onErrorContainer,
+    background, onBackground, surface, onSurface, surfaceVariant, onSurfaceVariant,
+    surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
+    inverseSurface, inverseOnSurface, inversePrimary, scrim, false, surfaceContainerHighest,
+)
+
+private fun textStyle(size: Int, lineHeight: Int, weight: FontWeight): TextStyle = TextStyle(
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    fontWeight = weight,
+)
+
+data class Typography(
+    val displayLarge: TextStyle = textStyle(57, 64, FontWeight.Normal),
+    val displayMedium: TextStyle = textStyle(45, 52, FontWeight.Normal),
+    val displaySmall: TextStyle = textStyle(36, 44, FontWeight.Normal),
+    val headlineLarge: TextStyle = textStyle(32, 40, FontWeight.Normal),
+    val headlineMedium: TextStyle = textStyle(28, 36, FontWeight.Normal),
+    val headlineSmall: TextStyle = textStyle(24, 32, FontWeight.Normal),
+    val titleLarge: TextStyle = textStyle(22, 28, FontWeight.Normal),
+    val titleMedium: TextStyle = textStyle(16, 24, FontWeight.SemiBold),
+    val titleSmall: TextStyle = textStyle(14, 20, FontWeight.SemiBold),
+    val bodyLarge: TextStyle = textStyle(16, 24, FontWeight.Normal),
+    val bodyMedium: TextStyle = textStyle(14, 20, FontWeight.Normal),
+    val bodySmall: TextStyle = textStyle(12, 16, FontWeight.Normal),
+    val labelLarge: TextStyle = textStyle(14, 20, FontWeight.SemiBold),
+    val labelMedium: TextStyle = textStyle(12, 16, FontWeight.SemiBold),
+    val labelSmall: TextStyle = textStyle(11, 16, FontWeight.SemiBold),
+)
+
+data class Shapes(
+    val extraSmall: Shape = RoundedCornerShape(4.dp),
+    val small: Shape = RoundedCornerShape(8.dp),
+    val medium: Shape = RoundedCornerShape(12.dp),
+    val large: Shape = RoundedCornerShape(16.dp),
+    val extraLarge: Shape = RoundedCornerShape(28.dp),
+)
+
+val LocalColorScheme = staticCompositionLocalOf { lightColorScheme() }
+val LocalTypography = staticCompositionLocalOf { Typography() }
+val LocalShapes = staticCompositionLocalOf { Shapes() }
+
+object MaterialTheme {
+
+    val colorScheme: ColorScheme
+        @Composable get() = LocalColorScheme.current
+
+    val typography: Typography
+        @Composable get() = LocalTypography.current
+
+    val shapes: Shapes
+        @Composable get() = LocalShapes.current
+
+    @Composable
+    operator fun invoke(
+        colorScheme: ColorScheme = lightColorScheme(),
+        typography: Typography = Typography(),
+        shapes: Shapes = Shapes(),
+        content: @Composable () -> Unit,
+    ) {
+        CompositionLocalProvider(
+            LocalColorScheme provides colorScheme,
+            LocalTypography provides typography,
+            LocalShapes provides shapes,
+            LocalTextStyle provides typography.bodyLarge,
+            LocalContentColor provides colorScheme.onBackground,
+        ) {
+            content()
+        }
+    }
+}

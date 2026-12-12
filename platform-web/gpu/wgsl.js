@@ -1,0 +1,69 @@
+// Copyright (c) 2026 Enaium. MIT license.
+const shader = `
+struct Vertex {
+    @builtin(position) position: vec4f,
+    @location(0) local: vec2f,
+    @location(1) device: vec2f,
+    @location(2) uv: vec2f,
+    @location(3) @interpolate(flat) index: u32,
+};
+@vertex fn vs(@location(0) pos: vec2f, @location(1) local: vec2f, @location(2) deviceXY: vec2f,
+              @location(3) uv: vec2f, @location(4) record: f32) -> Vertex {
+    return Vertex(vec4f(pos, 0, 1), local, deviceXY, uv, u32(record));
+}
+@group(0) @binding(0) var<storage, read> records: array<vec4f>;
+@group(1) @binding(0) var image: texture_2d<f32>;
+@group(1) @binding(1) var imageSampler: sampler;
+fn coverage(point: vec2f, size: vec2f, r: vec4f) -> f32 {
+    if (min(size.x, size.y) <= 0.0) { return 0.0; }
+    let centered = point - size * 0.5;
+    let radius = select(select(r.z, r.w, centered.x < 0.0), select(r.y, r.x, centered.x < 0.0), centered.y < 0.0);
+    let q = abs(centered) - size * 0.5 + radius;
+    let distance = length(max(q, vec2f(0))) + min(max(q.x, q.y), 0.0) - radius;
+    return clamp(0.5 - distance, 0.0, 1.0);
+}
+fn paint(xy: vec2f, brush: vec4f, axes: vec4f) -> vec4f {
+    if (brush.x == 0.0) { return vec4f(1); }
+    let first = u32(brush.y); let count = u32(brush.z);
+    if (count == 0u) { return vec4f(0); }
+    let delta = xy - axes.xy;
+    var t = 0.0;
+    if (brush.x == 1.0) {
+        let len2 = dot(axes.zw, axes.zw);
+        if (len2 > 0.0) { t = dot(delta, axes.zw) / len2; }
+    } else if (brush.x == 2.0) {
+        if (axes.z > 0.0) { t = length(delta) / axes.z; }
+    } else { t = fract(atan2(delta.y, delta.x) / 6.283185307 + 0.5 - axes.z / 360.0); }
+    if (brush.w == 1.0) { t = fract(t); }
+    if (brush.w == 2.0) { t = 1.0 - abs((t - 2.0 * floor(t / 2.0)) - 1.0); }
+    if (count == 1u || t <= 0.0) { return records[first + 1u]; }
+    if (t >= 1.0) { return records[first + count * 2u - 1u]; }
+    for (var i = 1u; i < count; i++) {
+        let j = first + i * 2u; let right = records[j].x;
+        if (t <= right || i + 1u == count) {
+            let left = records[j - 2u].x;
+            var f = 0.0;
+            if (right > left) { f = clamp((t - left) / (right - left), 0.0, 1.0); }
+            return mix(records[j - 1u], records[j + 1u], f);
+        }
+    }
+    return vec4f(0);
+}
+@fragment fn fs(v: Vertex) -> @location(0) vec4f {
+    let i = v.index; let shape = records[i]; let radii = records[i + 1u];
+    var alpha = coverage(v.local, shape.xy, radii);
+    if (shape.z > 0.0) {
+        alpha = max(0.0, alpha - coverage(v.local - shape.z, shape.xy - 2.0 * shape.z, max(radii - shape.z, vec4f(0))));
+    }
+    for (var clip = i32(records[i + 5u].x); clip >= 0; clip = i32(records[clip + 2].x)) {
+        let bounds = records[clip];
+        alpha *= coverage(v.device - bounds.xy, bounds.zw, records[clip + 1]);
+    }
+    var color = records[i + 2u] * paint(v.device, records[i + 3u], records[i + 4u]);
+    if (shape.w != 0.0) {
+        let sampleColor = textureSampleLevel(image, imageSampler, v.uv, 0.0);
+        if (shape.w == 1.0) { color *= sampleColor; } else { alpha *= sampleColor.a; }
+    }
+    color.a *= alpha;
+    return vec4f(color.rgb * color.a, color.a);
+}`;

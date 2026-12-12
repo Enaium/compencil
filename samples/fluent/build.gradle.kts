@@ -1,0 +1,102 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("cn.enaium.compencil.compiler")
+}
+
+kotlin {
+    jvmToolchain(21)
+
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_21)
+        }
+
+        @OptIn(ExperimentalKotlinGradlePluginApi::class)
+        binaries {
+            executable {
+                mainClass.set("cn.enaium.compencil.samples.fluent.MainKt")
+                if (System.getProperty("os.name").startsWith("Mac")) {
+                    applicationDefaultJvmArgs.add("-XstartOnFirstThread")
+                }
+            }
+        }
+    }
+
+    js {
+        browser()
+        binaries.executable()
+    }
+
+    wasmJs {
+        browser()
+        binaries.executable()
+    }
+
+    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { desktop ->
+        desktop.binaries.executable { entryPoint = "cn.enaium.compencil.samples.fluent.main" }
+    }
+
+    applyDefaultHierarchyTemplate()
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":fluent2"))
+            implementation(project(":animation"))
+        }
+        jvmMain.get().kotlin.srcDir("src/desktopMain/kotlin")
+        jvmMain.dependencies {
+            implementation(project(":platform-sdl"))
+            implementation(project(":thorvg"))
+        }
+        listOf(jsMain, wasmJsMain).forEach { sourceSet ->
+            sourceSet.configure {
+                kotlin.srcDir("src/browserMain/kotlin")
+                resources.srcDir("src/browserMain/resources")
+                dependencies {
+                    implementation(project(":platform-web"))
+                }
+            }
+        }
+        val nativeMain by getting {
+            kotlin.srcDir("src/desktopMain/kotlin")
+            dependencies {
+                implementation(project(":platform-sdl"))
+                implementation(project(":thorvg"))
+            }
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+        jvmTest.dependencies {
+            implementation(project(":renderer"))
+            implementation(libs.kotlin.test.junit5)
+            runtimeOnly(libs.junit.jupiter.engine)
+            runtimeOnly(libs.junit.platform.launcher)
+        }
+    }
+}

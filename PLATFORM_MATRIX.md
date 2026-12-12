@@ -1,0 +1,119 @@
+# Platform Matrix
+
+Compencil separates four levels of support so that a compiling target is never
+mistaken for a working application target:
+
+| Level | Meaning |
+| --- | --- |
+| **Compile** | Common sources compile for the target. |
+| **Runtime** | The retained UI runtime, layout, and display-list generation run on the target. |
+| **Window** | A host creates a window/surface and delivers input. |
+| **GPU** | An accelerated renderer has been exercised on the target. |
+
+## Verified on the development machine
+
+The following were compiled or executed with Kotlin `2.4.21`, Gradle `9.9.3`, and
+the pinned SDL-kmp/ThorVG-kmp artifacts. They are not published guarantees for
+other machines.
+
+| Target | Compile | Runtime | Window | GPU | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `jvm` (macOS arm64) | Yes | Yes | Yes | Yes | Vulkan via MoltenVK, desktop OpenGL, GLES 3 via ANGLE, and Metal passed device readback and swap after resize. |
+| `macosArm64` | Yes | Yes | Yes | Yes | Native device probes exercised the same four backends. AppKit exposed retained elements on an SDL Cocoa window. |
+| `macosX64` | Yes | Rosetta | Rosetta | Metal, OpenGL | The x86-64 executables ran on Apple silicon. Cocoa accessibility, IME placement, GPU readback, resize and device recovery passed. Intel hardware remains untested. |
+| `js` | Yes | Yes | Yes | Yes | The production gallery used WebGPU in Chromium. Pointer and text input updated the controls. |
+| `wasmJs` | Yes | Yes | Yes | Yes | The packaged Wasm gallery used WebGPU in Chromium and shared the DOM input and accessibility bridges. |
+| `wasmWasi` | Yes | Yes | Headless | CPU | Node executed the state restoration and software-renderer tests. |
+| `android` | Yes | Yes | Yes | Untested | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. GPU presentation remains unverified. |
+| `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Untested | Untested | Untested | The SDL host and its core dependencies compiled for all four Android ABIs. |
+| `linuxX64` | Yes | Untested | Untested | Untested | The SDL gallery links on the cross-compilation host. |
+| `linuxArm64` | Yes | Untested | Untested | Untested | The SDL gallery links as an AArch64 ELF executable. Runtime and presentation require a Linux host. |
+| `mingwX64` | Yes | Untested | Untested | Untested | The SDL gallery links as a Windows executable. |
+| `linuxArm32Hfp` | Partial | Untested | Unavailable | CPU library | Geometry, graphics, and the software renderer compile. The pinned coroutines and SDL artifacts omit this target. |
+| `tvosX64`, `watchosArm32` | Core | Untested | Unavailable | CPU library | Material 3 and its core dependencies compile. The pinned SDL bindings omit these targets. |
+| `iosSimulatorArm64` | Yes | Yes | Yes | Untested | A real SDL UIWindow on the iOS 27.2 simulator exposed UIKit accessibility elements, bounds, focus and activation. The Pinyin keyboard kept a focused bottom field fully visible above it; marked text and its commit reached the editor. |
+| `iosArm64`, `iosX64` | Libraries | Untested | Untested | Untested | The SDL host and UIKit accessibility bridge compile for both targets. |
+| `tvosArm64`, `tvosSimulatorArm64` | Libraries | Untested | Untested | Untested | UIKit accessibility compiles. The pinned SDL simulator binary requests CoreMotion, which the tvOS SDK omits at link time. |
+| Other `watchos*` | Configured | Untested | Per host | Untested | Core target coverage depends on the artifacts available for each architecture. |
+
+## Renderer support
+
+| Renderer | Targets | Status |
+| --- | --- | --- |
+| `SoftwareRenderer` | All core targets | JVM screenshot tests and WASI runtime tests exercise the reference pixels. |
+| `SdlDisplayListRenderer` | SDL | Existing SDL_Renderer adapter for callers supplying their own renderer. |
+| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. |
+| Vulkan and Metal command buffers | SDL JVM and Native | The Apple M5 probes verified draw, RGBA8 readback, resize and presentation through SDL_GPU. macOS Vulkan requires MoltenVK. |
+| Desktop OpenGL and GLES 3 | SDL JVM and Native | The same probes ran against desktop OpenGL and ANGLE GLES on macOS. GLES requires an available implementation. |
+
+Auto tries Vulkan, desktop OpenGL, GLES, Metal, then the CPU renderer. Set
+`SdlRendererPreference.Software` to request the reference pixels. The device
+probe opens an exact backend so a successful fallback cannot satisfy that test.
+The desktop probes also inject renderer loss, recreate the device on the same
+window, and verify readback again. The injected reset preserves UI focus and
+composition effects. Real hardware failure was outside this test.
+
+## Text support
+
+| Engine | Targets | Status |
+| --- | --- | --- |
+| `BitmapTextEngine` | all | Deterministic default; supports Latin glyphs from the bundled 8×8 table. |
+| `ThorVgTextEngine` | JVM, Native, Wasm (ThorVG-kmp coverage) | Desktop JVM and Native use the same system font selection and text engine. Applications can also provide font bytes. |
+| HarfBuzz/FreeType backend | — | Not implemented. ThorVG performs shaping for its engine. |
+| Browser system fonts | JS, browser Wasm | Canvas 2D shapes whole runs using the browser font stack and supplies glyph masks to all browser renderers. |
+| IME composition | DOM, SDL Native, SDL JVM, iOS, Android | DOM composition events preserve provisional text until commit. Native and JVM SDL copy text from the raw event while it is valid. iOS forwards UIKit marked text and cancellation; Android LatinIME provisional and committed edits matched Compose. The SDL-Wasm binding only exposes committed text. |
+| IME candidate placement | DOM, SDL Native, SDL JVM, iOS, Android | The browser anchors the editor to the laid-out caret. Native SDL and the bundled macOS JVM library passed candidate rectangle and cursor-offset readbacks. Mobile hosts place the whole decorated field inside the candidate rect when it fits, otherwise the caret. iOS and Android emulators kept fixed and scrollable bottom fields above the software keyboard. |
+
+## Accessibility
+
+DOM controls expose stable names, roles, checked state, focus and actions in
+both browser targets. Native macOS uses AppKit and native iOS/tvOS use UIKit.
+AppKit automation and an iOS simulator exercised actual native elements. VoiceOver
+interaction, physical Apple mobile hardware, JVM desktop accessibility, Windows
+UI Automation, Linux AT-SPI, and Android TalkBack remain unverified or unimplemented.
+
+## Verification commands
+
+```bash
+./gradlew jvmTest
+./gradlew :platform-sdl:jvmTest --tests '*SdlDisplayListRendererTest*'
+./gradlew :thorvg:jvmTest --tests '*ThorVgTextEngineTest*'
+./gradlew :samples:material:compileKotlinJs :samples:fluent:compileKotlinJs
+./gradlew :samples:material:compileKotlinWasmJs :samples:fluent:compileKotlinWasmJs
+./gradlew :samples:material:jsBrowserDevelopmentRun
+./gradlew :samples:fluent:wasmJsBrowserDevelopmentRun
+./gradlew :platform-sdl:compileKotlinMacosArm64
+./gradlew :platform-sdl:compileKotlinMacosX64
+./gradlew :platform-sdl:compileKotlinLinuxX64
+./gradlew :platform-sdl:compileKotlinMingwX64
+./gradlew :platform-sdl:compileKotlinIosSimulatorArm64
+./gradlew :material3:compileAndroidMain
+./gradlew :samples:material:linkDebugExecutableMacosArm64 :samples:fluent:linkDebugExecutableMacosArm64
+./gradlew :samples:material:linkDebugExecutableMacosX64 :samples:fluent:linkDebugExecutableMacosX64
+./gradlew :samples:material:linkDebugExecutableLinuxX64 :samples:fluent:linkDebugExecutableLinuxX64
+./gradlew :samples:material:linkDebugExecutableLinuxArm64 :samples:fluent:linkDebugExecutableLinuxArm64
+./gradlew :samples:material:linkDebugExecutableMingwX64 :samples:fluent:linkDebugExecutableMingwX64
+./gradlew :platform-sdl:deviceRendererProbe -PcompencilGpu=Vulkan
+./gradlew :platform-sdl:linkDeviceRendererProbeDebugExecutableMacosX64
+./platform-sdl/build/bin/macosX64/deviceRendererProbeDebugExecutable/deviceRendererProbe.kexe Metal
+./gradlew :runtime:wasmWasiNodeTest --tests '*SaveableStateTest*'
+./gradlew :renderer:wasmWasiNodeTest --tests '*SoftwareRendererTest*'
+```
+
+## Platform capability notes
+
+- SDL3 owns desktop windows and input. The gallery links for macOS arm64/x64,
+  Linux arm64/x64 and Windows x64. Browser hosts use `requestAnimationFrame`
+  and DOM input events.
+- Desktop density comes from the framebuffer-to-window size ratio. Web density
+  follows `devicePixelRatio` up to 2.
+- **High DPI**. The SDL host maps logical pointer coordinates into framebuffer
+  pixels. The web host resizes its backing buffer to the CSS viewport and DPR.
+  Chromium checks exercised desktop size and a 420×700 viewport at DPR 2.
+- SDL and the browser deliver horizontal and vertical wheel input in framebuffer
+  pixels. Each component bubbles along its own scroll axis. A standalone
+  horizontal list also accepts a vertical mouse wheel.
+- **Threading**: hosts run composition and input on the UI thread. SDL requires
+  `-XstartOnFirstThread` on macOS for the JVM host.
+- The desktop galleries try the same installed TrueType faces on each OS and
+  fall back to the bundled bitmap engine when no face can be loaded.

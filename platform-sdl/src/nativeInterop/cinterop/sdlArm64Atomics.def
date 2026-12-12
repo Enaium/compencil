@@ -1,0 +1,55 @@
+package = cn.enaium.compencil.platform.sdl.atomicabi
+excludedFunctions = __aarch64_cas4_sync __aarch64_cas8_sync __aarch64_swp4_sync __aarch64_swp4_acq_rel __aarch64_swp8_acq_rel __aarch64_ldadd4_sync
+---
+// The pinned SDL archive uses GCC's outlined-atomics ABI. Kotlin/Native's
+// Linux arm64 sysroot predates those libgcc exports. Use baseline Armv8-A
+// exclusives, including on CPUs without LSE. Weak, hidden definitions also
+// allow the object to coexist with a newer compiler runtime.
+//
+// These leaf entry points have a stricter register contract than ordinary C
+// calls: only x0, x15-x17 and NZCV may change. Plain C atomic builtins can
+// allocate additional caller-saved registers or call the same helper again.
+#define SDL_ATOMIC_ABI __attribute__((naked, used, retain, weak, visibility("hidden")))
+
+#define SDL_CAS_SYNC(name, type, reg)                                      \
+    SDL_ATOMIC_ABI type name(type expected, type desired, type *address) {  \
+        __asm__ volatile (                                                  \
+            "mov " reg "16, " reg "0\n"                                    \
+            "1: ldaxr " reg "0, [x2]\n"                                    \
+            "cmp " reg "0, " reg "16\n"                                    \
+            "b.ne 2f\n"                                                    \
+            "stlxr w17, " reg "1, [x2]\n"                                  \
+            "cbnz w17, 1b\n"                                               \
+            "b 3f\n"                                                       \
+            "2: clrex\n"                                                   \
+            "3: dmb ish\n"                                                 \
+            "ret\n");                                                      \
+    }
+
+#define SDL_EXCHANGE(name, type, reg, barrier)                             \
+    SDL_ATOMIC_ABI type name(type value, type *address) {                   \
+        __asm__ volatile (                                                  \
+            "mov " reg "16, " reg "0\n"                                    \
+            "1: ldaxr " reg "0, [x1]\n"                                    \
+            "stlxr w17, " reg "16, [x1]\n"                                 \
+            "cbnz w17, 1b\n"                                               \
+            barrier                                                        \
+            "ret\n");                                                      \
+    }
+
+SDL_CAS_SYNC(__aarch64_cas4_sync, unsigned int, "w")
+SDL_CAS_SYNC(__aarch64_cas8_sync, unsigned long long, "x")
+SDL_EXCHANGE(__aarch64_swp4_sync, unsigned int, "w", "dmb ish\n")
+SDL_EXCHANGE(__aarch64_swp4_acq_rel, unsigned int, "w", "")
+SDL_EXCHANGE(__aarch64_swp8_acq_rel, unsigned long long, "x", "")
+
+SDL_ATOMIC_ABI unsigned int __aarch64_ldadd4_sync(unsigned int value, unsigned int *address) {
+    __asm__ volatile (
+        "mov w16, w0\n"
+        "1: ldaxr w0, [x1]\n"
+        "add w17, w0, w16\n"
+        "stlxr w15, w17, [x1]\n"
+        "cbnz w15, 1b\n"
+        "dmb ish\n"
+        "ret\n");
+}

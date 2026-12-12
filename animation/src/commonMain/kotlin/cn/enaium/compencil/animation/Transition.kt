@@ -1,0 +1,197 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.animation
+
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.lerp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.DisposableEffect
+import cn.enaium.compencil.runtime.SideEffect
+import cn.enaium.compencil.runtime.State
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberCoroutineScope
+import cn.enaium.compencil.runtime.withFrameNanos
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** Remembers a transition whose child properties share a frame clock and settle together. */
+@Composable
+fun <S> updateTransition(targetState: S): Transition<S> {
+    val scope = rememberCoroutineScope()
+    val transition = remember { Transition(targetState, scope) }
+    DisposableEffect(transition) { onDispose { transition.dispose() } }
+    transition.update(targetState)
+    return transition
+}
+
+class Transition<S> internal constructor(initialState: S, private val scope: CoroutineScope) {
+    /** The last state reached by all participating properties. */
+    var currentState: S by mutableStateOf(initialState)
+        private set
+
+    var targetState: S by mutableStateOf(initialState)
+        private set
+
+    var isRunning: Boolean by mutableStateOf(false)
+        private set
+
+    private val children = mutableListOf<PropertyAnimation<*>>()
+    private var job: Job? = null
+    private var updatingTarget = false
+    private var disposed = false
+
+    @Composable
+    internal fun update(target: S) {
+        if (targetState != target) {
+            updatingTarget = true
+            targetState = target
+            // All child calls, including those in independently observing scopes, update before effects run.
+            SideEffect {
+                updatingTarget = false
+                reconcile()
+            }
+        }
+    }
+
+    @Composable
+    fun animateFloat(animationSpec: AnimationSpec = tween(), targetValue: (S) -> Float): State<Float> =
+        animate(animationSpec, targetValue) { start, end, fraction -> start + (end - start) * fraction }
+
+    @Composable
+    fun animateInt(animationSpec: AnimationSpec = tween(), targetValue: (S) -> Int): State<Int> =
+        animate(animationSpec, targetValue, ::interpolateInt)
+
+    @Composable
+    fun animateDp(animationSpec: AnimationSpec = tween(), targetValue: (S) -> Dp): State<Dp> =
+        animate(animationSpec, targetValue) { start, end, fraction -> start + (end - start) * fraction }
+
+    @Composable
+    fun animateColor(animationSpec: AnimationSpec = tween(), targetValue: (S) -> Color): State<Color> =
+        animate(animationSpec, targetValue, ::lerp)
+
+    @Composable
+    private fun <T : Any> animate(
+        spec: AnimationSpec,
+        targetValue: (S) -> T,
+        interpolate: (T, T, Float) -> T,
+    ): State<T> {
+        val child = remember(this) { PropertyAnimation(targetValue(currentState), spec, interpolate) }
+        DisposableEffect(child) {
+            children.add(child)
+            onDispose {
+                children.remove(child)
+                if (!updatingTarget) reconcile()
+            }
+        }
+        if (child.retarget(targetValue(targetState), spec) && !updatingTarget) {
+            SideEffect { reconcile() }
+        }
+        return child
+    }
+
+    private fun reconcile() {
+        if (disposed) return
+        if (children.none { it.running }) {
+            job?.cancel()
+            job = null
+            isRunning = false
+            currentState = targetState
+        } else if (job == null) {
+            isRunning = true
+            job = scope.launch {
+                do {
+                    val now = withFrameNanos { it }
+                    var running = false
+                    for (child in children) {
+                        child.advance(now)
+                        if (child.running) running = true
+                    }
+                } while (running)
+                job = null
+                isRunning = false
+                currentState = targetState
+            }
+        }
+    }
+
+    internal fun dispose() {
+        disposed = true
+        job?.cancel()
+        job = null
+        isRunning = false
+        children.clear()
+    }
+}
+
+/** A sampled property. Retargeting starts a new timeline at the last displayed value. */
+internal class PropertyAnimation<T : Any>(
+    initial: T,
+    initialSpec: AnimationSpec,
+    private val interpolate: (T, T, Float) -> T,
+) : State<T> {
+    override var value: T by mutableStateOf(initial)
+        private set
+    var spec = initialSpec
+        private set
+    var target: T = initial
+        private set
+    var running = false
+        private set
+    private var start = initial
+    private var startTime: Long? = null
+
+    fun retarget(end: T, animationSpec: AnimationSpec, constrainedStart: T? = null): Boolean {
+        if (end == target && animationSpec == spec && constrainedStart == null) return false
+        target = end
+        spec = animationSpec
+        start = constrainedStart ?: value
+        startTime = null
+        running = start != end && spec.durationMillis > 0
+        value = if (running) start else end
+        return true
+    }
+
+    fun advance(now: Long) {
+        if (!running) return
+        val first = startTime
+        if (first == null) {
+            startTime = now
+            return
+        }
+        val elapsed = now - first
+        val duration = spec.durationNanos
+        if (elapsed >= duration) {
+            value = target
+            running = false
+        } else {
+            value = interpolate(start, target, spec.ease(elapsed / duration.toFloat()))
+        }
+    }
+}
+
+internal fun interpolateInt(start: Int, end: Int, fraction: Float): Int =
+    (start + (end.toDouble() - start) * fraction).roundToInt()

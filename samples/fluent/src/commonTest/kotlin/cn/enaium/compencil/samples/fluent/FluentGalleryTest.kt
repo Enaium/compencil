@@ -1,0 +1,130 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.samples.fluent
+
+import cn.enaium.compencil.ui.Key
+import cn.enaium.compencil.ui.KeyEvent
+import cn.enaium.compencil.ui.SemanticsNode
+import cn.enaium.compencil.ui.SemanticsRole
+import cn.enaium.compencil.ui.UiComposition
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class FluentGalleryTest {
+    @Test
+    fun eachComponentFamilyIsSearchableAndHasALivePreviewAndReference() {
+        for (width in listOf(360, 1160)) UiComposition().use { ui ->
+            val page = Page(ui, width)
+            for (family in FluentFamily.entries) {
+                val query = family.apis.first().name
+                page.search(query)
+                page.click(family.title)
+                val example = assertNotNull(page.find("Live example"), family.title)
+                assertTrue(example.children.any { child -> child.tree().any { it.properties.label != null || it.properties.role != null } }, family.title)
+                page.click("API reference")
+                assertNull(page.find("Live example"))
+                assertNotNull(page.find("cn.enaium.compencil.fluent2"))
+                assertNotNull(page.find(query), query)
+                page.click("Back to components")
+                assertEquals(query, page.find("Search components")?.editor?.text)
+            }
+        }
+    }
+
+    @Test
+    fun editedExampleSurvivesReferenceThemeAndWindowChanges() {
+        UiComposition().use { ui ->
+            val page = Page(ui, 1160)
+            page.search("counterBadge")
+            page.click("Badges")
+            page.click("Add message")
+            assertNotNull(page.find("Unread messages: 10"))
+            page.click("API reference")
+            page.click("Example")
+            assertNotNull(page.find("Unread messages: 10"))
+            page.width = 320
+            page.draw()
+            page.click("Use dark theme")
+            assertNotNull(page.find("Unread messages: 10"))
+            page.click("Back to components")
+            assertEquals("counterBadge", page.find("Search components")?.editor?.text)
+            page.click("Browse components")
+            assertEquals(SemanticsRole.Dialog, ui.semanticsTree()?.properties?.role)
+            assertNull(page.find("Search components"))
+            assertTrue(ui.keyEvent(KeyEvent(Key.Escape, true)))
+            page.draw()
+            page.click("Browse components")
+            page.click("Browse Inputs")
+            assertEquals("", page.find("Search components")?.editor?.text)
+            page.click("List view")
+            assertEquals(true, page.find("List view")?.properties?.selected)
+            page.search("not in this catalog")
+            assertNotNull(page.find("No components found"))
+            page.click("Show all components")
+            page.click("Explore buttons")
+            assertNotNull(page.find("Compact density"))
+        }
+    }
+
+    @Test
+    fun styleSamplesReadTheCurrentThemeTokens() {
+        UiComposition().use { ui ->
+            val page = Page(ui, 360)
+            page.click("Styles")
+            assertNotNull(page.find("#0F6CBD"))
+            page.click("Use dark theme")
+            assertNotNull(page.find("#115EA3"))
+            page.click("Typography")
+            assertNotNull(page.find("32 sp · 40 sp line height · 600 weight"))
+            page.click("Spacing")
+            assertNotNull(page.find("32 dp"))
+            page.click("Components")
+            assertNotNull(page.find("Component gallery"))
+        }
+    }
+
+    private class Page(private val ui: UiComposition, var width: Int) {
+        init { ui.setContent { FluentGalleryApp() }; draw() }
+        fun draw() { repeat(3) { ui.render(width, 800) } }
+        fun find(label: String) = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == label }
+        fun click(label: String) {
+            val action = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == label && it.properties.onClick != null }
+            assertNotNull(action?.properties?.onClick, "No visible action '$label' at $width").invoke()
+            draw()
+        }
+        fun search(value: String) {
+            assertNotNull(find("Search components")?.requestFocus).invoke()
+            ui.keyEvent(KeyEvent(Key.A, true, isCtrlPressed = true))
+            assertTrue(ui.textInput(value))
+            draw()
+        }
+    }
+}
+
+private fun SemanticsNode.tree(): Sequence<SemanticsNode> = sequence {
+    yield(this@tree)
+    for (child in children) yieldAll(child.tree())
+}

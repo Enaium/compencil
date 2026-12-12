@@ -1,0 +1,157 @@
+# Architecture Decision Records
+
+Each record captures a decision that constrains the rest of the framework. New
+records are appended; superseded records are marked as such rather than deleted.
+
+## ADR-001: Build an independent runtime instead of embedding Compose
+
+**Status:** accepted (2026-12)
+
+**Context.** The goal is a Compose-style framework with its own compiler,
+runtime, renderer, and design systems, free of Skia and AndroidX ABI
+dependencies.
+
+**Decision.** Compencil owns snapshot state, composition, slot reconciliation,
+UI nodes, layout, input, and display lists. `@Composable` is a Compencil
+annotation. Public APIs use Compose's declarative *semantics* but not its package
+names or internal ABI.
+
+**Consequences.** The framework can evolve independently and run on targets
+without AndroidX. It must implement and test its own recomposition and
+compiler tooling; parity with Compose internals is not assumed.
+
+## ADR-002: Keep SDL3 and ThorVG below the UI layer
+
+**Status:** accepted
+
+**Context.** Window/input and vector/text infrastructure could otherwise leak
+into runtime and component APIs.
+
+**Decision.** SDL-kmp is imported only by `platform-sdl`; ThorVG-kmp only by
+`thorvg`. UI code talks to `ApplicationHost`, `Renderer`, and `TextEngine`
+contracts.
+
+**Consequences.** A native Vulkan backend, a different window system, or a
+different text engine can be added without changing components. Platform hosts
+must map input and present frames themselves.
+
+## ADR-003: Display lists are the renderer boundary
+
+**Status:** accepted
+
+**Context.** Retained UI nodes cannot be shared with renderer threads or native
+backends without a deep, unstable ABI.
+
+**Decision.** Every frame produces an immutable `DisplayList` of resolved draw
+commands. Renderers consume commands only. Text is delivered as an alpha mask;
+images as immutable pixel buffers; paths as immutable recorded geometry.
+
+**Consequences.** Renderers are replaceable and can run on another thread later.
+Display-list commands must remain renderer-expressible; no renderer-specific
+objects appear in commands.
+
+## ADR-004: Ship a deterministic CPU renderer as the reference
+
+**Status:** accepted
+
+**Context.** GPU paths are unavailable in most CI environments, and screenshot
+tests need stable pixels.
+
+**Decision.** `SoftwareRenderer` is a first-class backend on every target, not a
+test mock. It implements the display-list contract (path fills, gradients,
+clipping, alpha, masks, image scaling).
+
+**Consequences.** Layout/draw bugs can be distinguished from GPU bugs. The CPU
+renderer's performance is not the product target, but its output is a golden
+reference.
+
+## ADR-005: Use SDL's accelerated renderer before native command backends
+
+**Status:** superseded for the default host by the device backends described in ARCHITECTURE.md
+
+**Context.** The roadmap requires Vulkan by default, plus OpenGL/GLES, while the
+display-list API and UI must be usable immediately.
+
+**Decision.** `SdlDisplayListRenderer` submits meshes and textures to SDL's
+accelerated renderer, which selects Vulkan, Metal, or OpenGL/GLES. The
+`renderer` contract remains the long-term boundary for dedicated Vulkan/GL
+backends.
+
+**Consequences.** The framework has a real GPU path early. Some advanced
+features are approximations until native backends exist: rounded clipping is
+rectangular in SDL, transforms are applied to geometry but not text rotation,
+and path fills are triangulated via a star-shaped fan.
+
+## ADR-006: Make text a pluggable engine with a deterministic default
+
+**Status:** accepted
+
+**Context.** Without Skia, glyph shaping and rasterization are separate problems;
+shipping a font and a full shaper on every target from day one would block the
+rest of the framework.
+
+**Decision.** `TextEngine` returns `TextLayout` with lines and an ARGB coverage
+mask. The default `BitmapTextEngine` is deterministic and font-free.
+`ThorVgTextEngine` supplies real fonts through ThorVG. Applications inject an
+engine via `LocalTextEngine`.
+
+**Consequences.** Components are text-engine agnostic. The default font does not
+cover CJK or complex scripts; production apps should supply a font and engine.
+Caret/line metadata for real-font engines is approximate until a fuller shaper
+backend lands.
+
+## ADR-007: Use explicit composition scopes in 0.1.x
+
+**Status:** superseded for plugin-enabled compilations by the K2 lowering described in ARCHITECTURE.md
+
+**Context.** A full Compose compiler plugin (FIR signature changes, hidden
+composer parameters, groups, skip logic, and cross-module metadata) is a large
+independent project. The runtime needs to be exercised end-to-end first.
+
+**Decision.** `@Composable` is a declaration marker in `0.1.x`. Components that
+own content compose it into a restart scope attached to their UI node. State
+reads invalidate that scope. Recomposition reconciles nodes by position, tag,
+and explicit keys.
+
+**Consequences.** The API, tree, layout, and renderers are testable now, and
+there is a working end-to-end vertical slice. Recomposition granularity is
+coarser than Compose's, composable calls outside scopes are not rejected by the
+compiler, and code that depends on skip behavior will not get it yet. ADR-001's
+compiler work must add groups and restartable calls without changing the
+component API.
+
+## ADR-008: Virtualize lazy layouts through a measured composition window
+
+**Status:** accepted (2026-12)
+
+**Context.** Compose-style lazy layouts need to compose only visible items, but
+the 0.1.x runtime has no subcomposition API and no compiler-generated groups.
+
+**Decision.** A lazy composable reads the first visible index, scroll offset,
+measured viewport, and an item-height cache, then composes a window plus
+overscan into its node's content scope. The measure policy records actual sizes,
+publishes visible-item information, and increments a version state when the
+window or measurements need another pass. Rows of a grid are composed through
+the same lazy column, with cells grouped by a row.
+
+**Consequences.** Lists and grids dispose off-screen subtrees and retain their
+saveable fields by item key. The current policy supports horizontal and vertical
+grids, custom spans, bounded directional prefetch, and frame-driven fling.
+Measured extents determine the end bound. Seeking through a run of custom spans
+may require evaluating the spans before the requested item.
+
+## ADR-009: Implement dialogs and snackbars as retained-tree overlays
+
+**Status:** accepted
+
+**Context.** The host layer has no native popup-window abstraction, but Material
+dialogs, menus, and snackbars must be usable now.
+
+**Decision.** `Dialog`, `AlertDialog`, and `SnackbarHost` compose full-size
+overlays in the retained tree. The caller places them after page content in a
+root-sized box. A scrim consumes pointer input; snackbars animate in and out
+with `AnimatedVisibility`.
+
+**Consequences.** Overlays are bounded by their parent. The topmost modal owns
+focus, pointer input, and accessibility actions. The invoking control regains
+focus after dismissal when it still belongs to the tree.
