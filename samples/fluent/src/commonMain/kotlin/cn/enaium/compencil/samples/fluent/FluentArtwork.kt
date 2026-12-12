@@ -209,10 +209,14 @@ internal fun FluentThumbnail(family: FluentFamily, modifier: Modifier, dark: Boo
     val c = if (dark) nightColors else dayColors
     val ground = when (family) {
         FluentFamily.Buttons, FluentFamily.CompoundButtons, FluentFamily.SplitButtons, FluentFamily.ToggleButtons,
-        FluentFamily.IconButtons, FluentFamily.Badges, FluentFamily.ProgressIndicators -> c.periwinkle
-        FluentFamily.Cards, FluentFamily.AvatarsAndPersonas, FluentFamily.Dividers -> c.lavender
+        FluentFamily.IconButtons, FluentFamily.Badges, FluentFamily.ProgressIndicators,
+        FluentFamily.Menus, FluentFamily.MenuOptions, FluentFamily.NavigationAndDisclosure -> c.periwinkle
+        FluentFamily.Cards, FluentFamily.CardSections, FluentFamily.AvatarsAndPersonas, FluentFamily.Dividers,
+        FluentFamily.Dialogs, FluentFamily.Lists, FluentFamily.Carousels, FluentFamily.OverlaysAndMedia,
+        FluentFamily.DataTables -> c.lavender
         FluentFamily.Checkboxes, FluentFamily.RadioButtons, FluentFamily.Switches, FluentFamily.Sliders,
-        FluentFamily.TextFields, FluentFamily.SearchBoxes, FluentFamily.MessageBars -> c.ice
+        FluentFamily.TextFields, FluentFamily.Textareas, FluentFamily.SearchBoxes, FluentFamily.MessageBars,
+        FluentFamily.Alerts, FluentFamily.FieldSelection, FluentFamily.DropdownsAndTags, FluentFamily.AdvancedInputs -> c.ice
     }
     Canvas(modifier.background(ground).clipToBounds()) {
         Artboard(this, 160, 88).specimen(family, c)
@@ -287,7 +291,7 @@ private fun Artboard.specimen(family: FluentFamily, c: MiniatureColors) {
             dot(91, 43, 11, c.surface)
             dot(91, 43, 7, c.blue)
         }
-        FluentFamily.TextFields, FluentFamily.SearchBoxes -> {
+        FluentFamily.TextFields, FluentFamily.Textareas, FluentFamily.SearchBoxes -> {
             panel(21, 27, 118, 34, 5, c)
             box(24, 58, 112, 3, 1, c.blue)
             if (family == FluentFamily.SearchBoxes) {
@@ -353,6 +357,132 @@ private fun Artboard.specimen(family: FluentFamily, c: MiniatureColors) {
             dot(89, 34, 3, c.surface)
             box(44, 57, 38, 4, 2, c.ink)
             box(44, 65, 26, 3, 1, c.muted)
+        }
+        FluentFamily.Menus -> {
+            panel(35, 14, 90, 62, 6, c)
+            box(43, 25, 44, 4, 2, c.ink)
+            box(43, 35, 58, 6, 2, c.tint)
+            box(43, 47, 38, 4, 2, c.muted)
+            box(43, 57, 50, 4, 2, c.muted)
+        }
+        FluentFamily.Dialogs -> {
+            panel(24, 16, 112, 58, 7, c)
+            box(36, 27, 58, 5, 2, c.ink)
+            box(36, 38, 86, 3, 1, c.muted)
+            box(36, 46, 62, 3, 1, c.muted)
+            panel(76, 54, 46, 14, 4, c, filled = true)
+            box(88, 60, 22, 3, 1, Color.White)
+        }
+        FluentFamily.Textareas -> {
+            panel(24, 20, 112, 50, 5, c)
+            box(34, 31, 54, 4, 2, c.ink)
+            box(34, 41, 86, 3, 1, c.muted)
+            box(34, 49, 66, 3, 1, c.muted)
+            box(34, 57, 42, 3, 1, c.muted)
+        }
+        FluentFamily.Lists -> {
+            panel(24, 16, 112, 56, 5, c)
+            for (row in 0..2) {
+                val y = 27 + row * 17
+                box(32, y, 8, 8, 2, c.tint)
+                box(46, y + 1, 46, 3, 1, c.ink)
+                box(46, y + 6, 30, 2, 1, c.muted)
+            }
+        }
+        FluentFamily.Alerts -> {
+            panel(18, 24, 124, 40, 5, c)
+            box(19, 28, 3, 32, 1, c.green)
+            dot(38, 44, 9, c.green)
+            box(55, 37, 46, 4, 2, c.ink)
+            box(55, 47, 66, 3, 1, c.muted)
+        }
+        FluentFamily.Carousels -> {
+            panel(22, 22, 70, 44, 5, c)
+            panel(48, 17, 70, 44, 5, c, filled = true)
+            panel(74, 22, 64, 44, 5, c)
+            box(84, 32, 42, 4, 2, Color.White)
+            box(84, 42, 28, 3, 1, Color.White)
+            for (i in 0..2) dot(66 + i * 14, 77, 5, if (i == 1) c.blue else c.border)
+        }
+        FluentFamily.MenuOptions -> {
+            panel(31, 16, 98, 56, 6, c)
+            box(40, 27, 14, 8, 2, c.tint)
+            check(47, 31, c.blue)
+            box(60, 29, 38, 4, 2, c.ink)
+            box(40, 43, 14, 8, 2, c.tint)
+            box(60, 45, 30, 4, 2, c.muted)
+            box(40, 59, 14, 8, 2, c.tint)
+            box(60, 61, 34, 4, 2, c.muted)
+        }
+        FluentFamily.CardSections -> {
+            panel(24, 14, 112, 60, 5, c)
+            box(34, 25, 46, 5, 2, c.ink)
+            box(34, 35, 32, 3, 1, c.muted)
+            box(34, 46, 92, 1, 1, c.border)
+            box(34, 56, 40, 4, 2, c.muted)
+            panel(92, 53, 34, 12, 3, c, filled = true)
+        }
+        FluentFamily.FieldSelection -> {
+            for (row in 0..2) {
+                val y = 19 + row * 20
+                box(26, y, 52, 4, 2, if (row == 0) c.ink else c.muted)
+                panel(26, y + 7, 108, 10, 3, c)
+                if (row == 0) box(28, y + 16, 70, 1, 1, c.blue)
+            }
+        }
+        FluentFamily.DropdownsAndTags -> {
+            panel(22, 20, 116, 20, 4, c)
+            box(31, 28, 52, 4, 2, c.ink)
+            line(124, 27, 128, 32, 2, c.muted)
+            line(128, 32, 124, 37, 2, c.muted)
+            panel(22, 48, 54, 17, 8, c)
+            box(32, 54, 28, 4, 2, c.blue)
+            panel(80, 48, 58, 17, 8, c)
+            box(90, 54, 34, 4, 2, c.ink)
+        }
+        FluentFamily.NavigationAndDisclosure -> {
+            panel(22, 15, 116, 18, 4, c)
+            box(32, 22, 38, 4, 2, c.ink)
+            box(108, 23, 12, 2, 1, c.muted)
+            panel(22, 37, 116, 18, 4, c)
+            box(32, 44, 50, 4, 2, c.ink)
+            box(108, 45, 12, 2, 1, c.muted)
+            box(22, 61, 44, 3, 1, c.blue)
+            box(74, 61, 32, 3, 1, c.border)
+            box(114, 61, 24, 3, 1, c.border)
+        }
+        FluentFamily.OverlaysAndMedia -> {
+            panel(30, 26, 100, 42, 7, c)
+            panel(38, 32, 84, 46, 7, c, filled = true)
+            box(50, 44, 54, 4, 2, Color.White)
+            box(50, 53, 38, 3, 1, Color.White)
+            panel(60, 58, 38, 11, 4, c)
+        }
+        FluentFamily.AdvancedInputs -> {
+            panel(22, 24, 116, 20, 4, c)
+            panel(28, 30, 28, 10, 5, c, filled = true)
+            panel(60, 30, 26, 10, 5, c)
+            box(92, 35, 22, 3, 1, c.muted)
+            dot(126, 34, 2, c.ink)
+            dot(126, 39, 2, c.ink)
+            panel(22, 55, 54, 18, 4, c)
+            box(32, 61, 30, 4, 2, c.ink)
+            panel(84, 55, 54, 18, 4, c)
+            box(94, 61, 22, 4, 2, c.blue)
+        }
+        FluentFamily.DataTables -> {
+            panel(20, 16, 120, 62, 5, c)
+            box(20, 16, 120, 15, 5, c.tint)
+            box(29, 24, 26, 3, 1, c.ink)
+            box(72, 24, 22, 3, 1, c.ink)
+            box(108, 24, 18, 3, 1, c.ink)
+            for (row in 0..2) {
+                val y = 38 + row * 13
+                box(29, y, 30, 3, 1, c.muted)
+                box(72, y, 22, 3, 1, c.muted)
+                box(108, y, 14, 3, 1, c.muted)
+                box(20, y + 9, 120, 1, 0, c.border)
+            }
         }
     }
 }

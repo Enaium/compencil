@@ -260,31 +260,60 @@ fun Slider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val density = cn.enaium.compencil.ui.LocalDensity.current
     val range = valueRange.endInclusive - valueRange.start
     val fraction = if (range == 0f) 0f else ((value - valueRange.start) / range).coerceIn(0f, 1f)
+    val source = remember { MutableInteractionSource() }
+    val handleWidth = with(density) { 4.dp.toPx() }
+    val gap = with(density) { 6.dp.toPx() }
+    val sideInset = handleWidth / 2f
+    val trackHeight = with(density) { 16.dp.toPx() }
+    val handleHalfHeight = with(density) { 22.dp.toPx() }
+    val handleCorner = with(density) { 2.dp.toPx() }
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
-            if (change.type == PointerEventType.Press || change.type == PointerEventType.Move) {
-                val width = change.size.width
-                if (width > 0) {
-                    val updated = (change.localPosition.x / width).coerceIn(0f, 1f)
+            if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
+                val width = change.size.width.toFloat()
+                if (width > sideInset * 2) {
+                    val updated = ((change.localPosition.x - sideInset) / (width - sideInset * 2)).coerceIn(0f, 1f)
                     onValueChange(valueRange.start + updated * range)
                     change.consume()
                 }
             }
-        }
-    } else {
-        Modifier
-    }
-    Canvas(modifier.fillMaxWidth().height(40.dp).then(interaction)) {
-        val centerY = size.height / 2f
-        val thumbX = size.width * fraction
+        }.hoverable(enabled, source).focusable(enabled, source)
+    } else Modifier
+    Box(
+        modifier.fillMaxWidth().height(44.dp).then(interaction).semantics {
+            role = SemanticsRole.Slider
+            stateDescription = "${(fraction * 100).toInt()}%"
+            disabled = !enabled
+        },
+    ) {
         val activeColor = if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.38f)
-        val inactiveColor = if (enabled) scheme.surfaceVariant else scheme.onSurface.withAlpha(0.12f)
-        drawRoundRect(Rect(0f, centerY - 2f, size.width, centerY + 2f), 2f, inactiveColor)
-        if (thumbX > 0f) {
-            drawRoundRect(Rect(0f, centerY - 2f, thumbX, centerY + 2f), 2f, activeColor)
+        val inactiveColor = if (enabled) scheme.surfaceContainerHighest else scheme.onSurface.withAlpha(0.12f)
+        Canvas(Modifier.fillMaxSize()) {
+            val centerY = size.height / 2f
+            val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+            val activeEnd = (thumbX - gap - handleWidth / 2f).coerceAtLeast(0f)
+            val inactiveStart = (thumbX + gap + handleWidth / 2f).coerceAtMost(size.width)
+            if (activeEnd > 0f) {
+                drawRoundRect(Rect(0f, centerY - trackHeight / 2f, activeEnd, centerY + trackHeight / 2f),
+                    trackHeight / 2f, activeColor)
+            }
+            if (inactiveStart < size.width) {
+                drawRoundRect(Rect(inactiveStart, centerY - trackHeight / 2f, size.width, centerY + trackHeight / 2f),
+                    trackHeight / 2f, inactiveColor)
+            }
         }
-        drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), 10f, activeColor)
+        // Material 3 Expressive uses a 4x44dp vertical bar handle, not a circular thumb.
+        Canvas(Modifier.fillMaxSize()) {
+            val centerY = size.height / 2f
+            val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+            drawRoundRect(
+                Rect(thumbX - handleWidth / 2f, centerY - handleHalfHeight, thumbX + handleWidth / 2f, centerY + handleHalfHeight),
+                handleCorner,
+                activeColor,
+            )
+        }
     }
 }

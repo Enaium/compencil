@@ -219,6 +219,9 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
     var cursorColor: Color = Color.Black
         private set
 
+    var cursorVisible: Boolean = true
+        private set
+
     var textColor: Color = Color.Black
         private set
 
@@ -272,6 +275,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         textColor: Color,
         placeholder: String?,
         engine: TextEngine,
+        cursorVisible: Boolean = true,
     ) {
         if (this.value != value) {
             inputState = TextInputState(value, (originalSelection ?: inputState.selection).inText(value))
@@ -286,6 +290,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         this.singleLine = singleLine
         this.interactionSource = interactionSource
         this.cursorColor = cursorColor
+        this.cursorVisible = cursorVisible
         this.textColor = textColor
         this.placeholder = placeholder
         this.engine = engine
@@ -351,7 +356,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         }
         if (isFocused && enabled) {
             underlines.forEach { scope.drawRect(it, cursorColor) }
-            scope.drawRect(caret, cursorColor)
+            if (cursorVisible) scope.drawRect(caret, cursorColor)
         }
     }
 

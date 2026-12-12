@@ -35,8 +35,11 @@ import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.compositionLocalOf
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import kotlinx.coroutines.delay
 import kotlin.math.max
 
 /** The color used by text and icons that do not specify an explicit color. */
@@ -209,6 +212,15 @@ fun BasicTextField(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val engine = LocalTextEngine.current
     val resolvedTextColor = textColor ?: LocalContentColor.current
+    val focused = source.isFocused.value
+    val cursorVisible = remember { mutableStateOf(true) }
+    LaunchedEffect(focused, value) {
+        cursorVisible.value = focused
+        while (focused) {
+            delay(500)
+            cursorVisible.value = !cursorVisible.value
+        }
+    }
     val node = currentUiScope.obtainBasicTextField()
     node.update(
         value = value,
@@ -221,6 +233,7 @@ fun BasicTextField(
         textColor = resolvedTextColor,
         placeholder = placeholder,
         engine = engine,
+        cursorVisible = cursorVisible.value,
     )
     node.modifier = modifier.then(FocusableElement(enabled, source))
 }

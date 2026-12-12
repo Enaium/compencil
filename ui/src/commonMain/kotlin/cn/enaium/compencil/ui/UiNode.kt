@@ -52,7 +52,15 @@ open class UiNode internal constructor(
             field = value
             modifierElements = value.elements()
             clipsContent = modifierElements.any { it is ClipElement || it is ClipToBoundsElement }
+            val next = modifierElements.filterIsInstance<FocusRequesterElement>().firstOrNull()?.requester
+            if (attachedFocusRequester !== next) {
+                attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
+                next?.node = this
+                attachedFocusRequester = next
+            }
         }
+
+    private var attachedFocusRequester: FocusRequester? = null
 
     internal var modifierElements: List<ModifierElement> = emptyList()
         private set
@@ -166,7 +174,8 @@ open class UiNode internal constructor(
     open fun drawContent(scope: DrawScope) = Unit
 
     /** Handles a key event while this node or a descendant has focus. */
-    open fun onKeyEvent(event: KeyEvent): Boolean = false
+    open fun onKeyEvent(event: KeyEvent): Boolean =
+        modifierElements.filterIsInstance<KeyInputElement>().firstOrNull()?.handler?.invoke(event) ?: false
 
     /** Handles committed text input for a focused text field. */
     open fun onTextInput(text: String): Boolean = false
@@ -174,7 +183,7 @@ open class UiNode internal constructor(
     /** Compose API for tests and custom layouts: whether the node is interactive. */
     internal fun isInteractive(): Boolean = modifierElements.any {
         it is ClickableElement || it is PointerInputElement || it is FocusableElement ||
-            it is HoverableElement || it is ScrollElement || it is ModalElement
+            it is HoverableElement || it is ScrollElement || it is ModalElement || it is KeyInputElement
     }
 
     /**
@@ -205,6 +214,8 @@ open class UiNode internal constructor(
     /** Releases this node, its content scope, and all descendants. */
     fun dispose() {
         if (isRoot) return
+        attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
+        attachedFocusRequester = null
         composition.inputDispatcher.invalidateFocus(this)
         contentScope?.dispose()
         contentScope = null

@@ -90,6 +90,48 @@ class FluentGalleryTest {
     }
 
     @Test
+    fun menusAndDialogsOpenCommitAndDismiss() {
+        UiComposition().use { ui ->
+            val page = Page(ui, 1160)
+            page.search("Menu")
+            page.click("Menus")
+            page.click("View")
+            assertNotNull(page.find("All files"))
+            page.click("Recent files")
+            assertNotNull(page.find("Showing: Recent files"))
+            page.click("Back to components")
+            page.search("Dialog")
+            page.click("Dialogs")
+            page.click("Open dialog")
+            assertEquals(SemanticsRole.Dialog, ui.semanticsTree()?.properties?.role)
+            assertNotNull(page.find("Delete workspace?"))
+            page.click("Delete")
+            assertNotNull(page.find("Workspace deleted"))
+        }
+    }
+
+    @Test
+    fun advancedInputPopupsAreBoundedAndDismissAfterSelection() {
+        UiComposition().use { ui ->
+            val page = Page(ui, 1160)
+            page.search("TagPicker")
+            page.click("Advanced inputs")
+            page.click("Labels")
+            assertNotNull(page.find("Research"))
+            val menu = assertNotNull(page.menu(), "TagPicker must publish a menu surface")
+            assertTrue(menu.bounds.width <= 360f, "TagPicker popup width ${menu.bounds.width} must be capped")
+            page.click("Research")
+            assertNull(page.menu(), "TagPicker menu must dismiss after a selection")
+            assertNull(page.find("Marketing"), "options must no longer be composed after dismissal")
+            page.click("Density")
+            assertNotNull(page.find("Compact"))
+            page.click("Compact")
+            assertNull(page.menu(), "Select menu must dismiss after a selection")
+            assertNull(page.find("Standard"))
+        }
+    }
+
+    @Test
     fun styleSamplesReadTheCurrentThemeTokens() {
         UiComposition().use { ui ->
             val page = Page(ui, 360)
@@ -110,6 +152,7 @@ class FluentGalleryTest {
         init { ui.setContent { FluentGalleryApp() }; draw() }
         fun draw() { repeat(3) { ui.render(width, 800) } }
         fun find(label: String) = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == label }
+        fun menu(): SemanticsNode? = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.role == SemanticsRole.Menu }
         fun click(label: String) {
             val action = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == label && it.properties.onClick != null }
             assertNotNull(action?.properties?.onClick, "No visible action '$label' at $width").invoke()

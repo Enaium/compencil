@@ -1,0 +1,240 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.material3
+
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.CornerSize
+import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.Constraints
+import cn.enaium.compencil.ui.Layout
+import cn.enaium.compencil.ui.MeasurePolicy
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.pointerInput
+import cn.enaium.compencil.ui.shadow
+import cn.enaium.compencil.ui.size
+import cn.enaium.compencil.ui.widthIn
+import cn.enaium.compencil.ui.weight
+import kotlin.math.roundToInt
+
+/** Whether a sheet is collapsed out of the tree or resting at its expanded height. */
+enum class SheetValue {
+    Hidden,
+    Expanded,
+}
+
+/**
+ * The retained visibility of a [ModalBottomSheet].
+ *
+ * The core animation layer has no height or sheet motion primitive, so [show]
+ * and [hide] snap to the requested value instead of animating. Visibility is
+ * the only state the sheet needs to produce its final layout.
+ */
+class SheetState(initialValue: SheetValue = SheetValue.Expanded) {
+
+    var currentValue: SheetValue by mutableStateOf(initialValue)
+        private set
+
+    val isVisible: Boolean get() = currentValue == SheetValue.Expanded
+
+    fun snapTo(value: SheetValue) {
+        currentValue = value
+    }
+
+    suspend fun show() {
+        snapTo(SheetValue.Expanded)
+    }
+
+    suspend fun hide() {
+        snapTo(SheetValue.Hidden)
+    }
+}
+
+/** Remembers a [SheetState] that starts expanded. */
+@Composable
+fun rememberModalBottomSheetState(): SheetState = remember { SheetState() }
+
+/**
+ * A Material 3 modal bottom sheet.
+ *
+ * The sheet rests on the bottom edge, is centered horizontally, uses the
+ * `surfaceContainer` role (the closest role to `surfaceContainerLow` exposed by
+ * [ColorScheme]), and is at most 640dp wide and 90% of the viewport tall. Its
+ * top corners are rounded by 28dp. Tapping the 32% scrim or pressing Escape
+ * invokes [onDismissRequest]. The sheet is part of the retained tree, so place
+ * it after the page content in a full-size root container.
+ *
+ * The sheet renders only while [sheetState] is visible; call [SheetState.hide]
+ * or [SheetState.snapTo] to collapse it. No height animation is applied, so the
+ * expanded layout is correct on the first frame.
+ */
+@Composable
+fun ModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(),
+    content: @Composable () -> Unit,
+) {
+    if (!sheetState.isVisible) return
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxSize().background(scheme.scrim.withAlpha(0.32f)).modal(onDismissRequest),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(
+            Modifier.pointerInput {
+                if (it.type == PointerEventType.Press) it.consume()
+            },
+        ) {
+            val shape = BottomSheetDefaults.shape
+            Layout(
+                modifier
+                    .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
+                    .fillMaxWidth()
+                    .shadow(1.dp, shape)
+                    .clip(shape)
+                    .background(BottomSheetDefaults.containerColor),
+                BottomSheetHeightPolicy,
+            ) {
+                Column {
+                    BottomSheetDefaults.DragHandle()
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/** Default metrics, shape and colors for [ModalBottomSheet]. */
+object BottomSheetDefaults {
+
+    val SheetMaxWidth = 640.dp
+
+    val DragHandleWidth = 32.dp
+
+    val DragHandleHeight = 4.dp
+
+    val DragHandleTopPadding = 22.dp
+
+    val MaximumHeightFraction = 0.9f
+
+    val shape: Shape
+        @Composable get() = RoundedCornerShape(
+            topStart = CornerSize.Absolute(28.dp),
+            topEnd = CornerSize.Absolute(28.dp),
+            bottomEnd = CornerSize.Absolute(0.dp),
+            bottomStart = CornerSize.Absolute(0.dp),
+        )
+
+    val containerColor: Color
+        @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
+
+    val dragHandleColor: Color
+        @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+
+    /**
+     * The centered 32x4 drag handle with 22dp of space above it.
+     *
+     * The sheet's content is placed directly below the handle, matching a host
+     * that supplies its own content padding.
+     */
+    @Composable
+    fun DragHandle(modifier: Modifier = Modifier) {
+        Box(
+            modifier.fillMaxWidth().padding(top = DragHandleTopPadding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                Modifier
+                    .size(DragHandleWidth, DragHandleHeight)
+                    .background(dragHandleColor, RoundedCornerShape(2.dp)),
+            ) {}
+        }
+    }
+}
+
+/**
+ * Reserves at most 90% of the incoming height for the sheet while leaving the
+ * width fixed by the caller's constraints.
+ */
+private val BottomSheetHeightPolicy = MeasurePolicy { scope, children, constraints ->
+    val maximumHeight = if (constraints.hasBoundedHeight) {
+        (constraints.maxHeight * BottomSheetDefaults.MaximumHeightFraction).roundToInt()
+    } else {
+        constraints.maxHeight
+    }.coerceIn(constraints.minHeight, constraints.maxHeight)
+    val child = children.single().measure(
+        Constraints(
+            minWidth = constraints.minWidth,
+            maxWidth = constraints.maxWidth,
+            minHeight = 0,
+            maxHeight = maximumHeight,
+        ),
+    )
+    scope.layout(child.width, child.height, child::place)
+}
+
+/** State for a [BottomSheetScaffold]. */
+class BottomSheetScaffoldState(
+    val sheetState: SheetState = SheetState(SheetValue.Hidden),
+)
+
+@Composable
+fun rememberBottomSheetScaffoldState(): BottomSheetScaffoldState =
+    remember { BottomSheetScaffoldState() }
+
+/**
+ * A non-modal scaffold with a persistent bottom sheet. The sheet occupies the
+ * bottom of the layout while [BottomSheetScaffoldState.sheetState] is visible.
+ */
+@Composable
+fun BottomSheetScaffold(
+    sheetContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    scaffoldState: BottomSheetScaffoldState = rememberBottomSheetScaffoldState(),
+    content: @Composable () -> Unit,
+) {
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        if (scaffoldState.sheetState.isVisible) {
+            Box(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) { sheetContent() }
+        }
+    }
+}

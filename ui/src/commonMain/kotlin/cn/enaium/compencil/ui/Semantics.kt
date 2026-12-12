@@ -35,6 +35,12 @@ enum class SemanticsRole {
     Image,
     Link,
     Dialog,
+    Menu,
+    MenuItem,
+    Table,
+    Row,
+    Cell,
+    ColumnHeader,
 }
 
 /**

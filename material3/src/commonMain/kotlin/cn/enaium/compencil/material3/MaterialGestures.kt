@@ -1,0 +1,208 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.material3
+
+import cn.enaium.compencil.animation.animateFloatAsState
+import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.PointerInputChange
+import cn.enaium.compencil.ui.align
+import cn.enaium.compencil.ui.clipToBounds
+import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.offset
+import cn.enaium.compencil.ui.onPlaced
+import cn.enaium.compencil.ui.pointerInput
+import kotlin.math.abs
+
+/** The resting or dismissed position of a [SwipeToDismissBox]. */
+enum class SwipeToDismissBoxValue { StartToEnd, EndToStart, Settled }
+
+/**
+ * State for [SwipeToDismissBox].
+ *
+ * Dragging updates [offset]; releasing past 40% of the row width calls
+ * [confirmValueChange] and settles to the corresponding value. [dismiss] snaps
+ * in a direction without requiring a gesture.
+ */
+class SwipeToDismissBoxState(
+    initialValue: SwipeToDismissBoxValue = SwipeToDismissBoxValue.Settled,
+    val confirmValueChange: (SwipeToDismissBoxValue) -> Boolean = { true },
+) {
+    var currentValue by mutableStateOf(initialValue)
+        internal set
+    var targetValue by mutableStateOf(initialValue)
+        internal set
+    var offset by mutableStateOf(0f)
+        internal set
+    internal var containerWidth by mutableStateOf(0f)
+
+    fun dismiss(direction: SwipeToDismissBoxValue) {
+        if (direction == SwipeToDismissBoxValue.Settled) {
+            settle(0f)
+            return
+        }
+        if (!confirmValueChange(direction)) return
+        currentValue = direction
+        targetValue = direction
+        offset = if (direction == SwipeToDismissBoxValue.StartToEnd) containerWidth.toFloat() else -containerWidth.toFloat()
+    }
+
+    fun reset() {
+        currentValue = SwipeToDismissBoxValue.Settled
+        targetValue = SwipeToDismissBoxValue.Settled
+        offset = 0f
+    }
+
+    internal fun settle(newOffset: Float) {
+        offset = newOffset
+    }
+}
+
+@Composable
+fun rememberSwipeToDismissBoxState(
+    initialValue: SwipeToDismissBoxValue = SwipeToDismissBoxValue.Settled,
+    confirmValueChange: (SwipeToDismissBoxValue) -> Boolean = { true },
+): SwipeToDismissBoxState = remember(initialValue, confirmValueChange) {
+    SwipeToDismissBoxState(initialValue, confirmValueChange)
+}
+
+/**
+ * A Material 3 swipe-to-dismiss container. The foreground content follows the
+ * pointer horizontally and settles at a 40% threshold. The background slot is
+ * shown behind the foreground.
+ */
+@Composable
+fun SwipeToDismissBox(
+    state: SwipeToDismissBoxState,
+    backgroundContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enableDismissFromStartToEnd: Boolean = true,
+    enableDismissFromEndToStart: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val widthDp = with(density) { state.offset.toDp() }
+    Box(modifier.clipToBounds().onPlaced { state.containerWidth = it.width }) {
+        Box(Modifier.fillMaxSize()) { backgroundContent() }
+        Box(
+            Modifier.offset(x = widthDp).pointerInput { change ->
+                when (change.type) {
+                    PointerEventType.Press -> Unit
+                    PointerEventType.Move -> if (change.pressed) {
+                        val delta = change.position.x - change.previousPosition.x
+                        val next = state.offset + delta
+                        val startLimit = if (enableDismissFromStartToEnd) state.containerWidth else 0f
+                        val endLimit = if (enableDismissFromEndToStart) -state.containerWidth else 0f
+                        state.offset = next.coerceIn(endLimit, startLimit)
+                        change.consume()
+                    }
+                    PointerEventType.Release -> {
+                        val threshold = state.containerWidth * 0.4f
+                        val value = when {
+                            state.offset > threshold && enableDismissFromStartToEnd -> SwipeToDismissBoxValue.StartToEnd
+                            state.offset < -threshold && enableDismissFromEndToStart -> SwipeToDismissBoxValue.EndToStart
+                            else -> SwipeToDismissBoxValue.Settled
+                        }
+                        if (value == SwipeToDismissBoxValue.Settled) {
+                            state.offset = 0f
+                        } else if (state.confirmValueChange(value)) {
+                            state.currentValue = value
+                            state.targetValue = value
+                            state.offset = if (value == SwipeToDismissBoxValue.StartToEnd) {
+                                state.containerWidth
+                            } else -state.containerWidth
+                        } else {
+                            state.offset = 0f
+                        }
+                        change.consume()
+                    }
+                    else -> Unit
+                }
+            },
+        ) { content() }
+    }
+}
+
+/** State of the pull distance for [PullToRefreshBox]. */
+class PullToRefreshState {
+    var distance by mutableStateOf(0f)
+        internal set
+    internal var startY: Float? = null
+}
+
+/**
+ * A Material 3 pull-to-refresh container. Dragging down accumulates distance;
+ * releasing beyond 80dp invokes [onRefresh]. The content translates with the
+ * gesture and a small progress indicator is revealed above it.
+ */
+@Composable
+fun PullToRefreshBox(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val state = remember { PullToRefreshState() }
+    val threshold = with(density) { 80.dp.toPx() }
+    val animated = animateFloatAsState(if (isRefreshing) threshold.coerceAtLeast(1f) else state.distance,
+        tween(220)).value
+    val offsetDp = with(density) { animated.toDp() }
+    Box(modifier.pointerInput { change ->
+        when (change.type) {
+            PointerEventType.Press -> state.startY = change.position.y
+            PointerEventType.Move -> if (change.pressed) {
+                val start = state.startY ?: change.position.y
+                val pull = change.position.y - start
+                state.distance = (if (pull > 0f) pull else 0f) * 0.55f
+                if (state.distance > 0f) change.consume()
+            }
+            PointerEventType.Release -> {
+                if (state.distance >= threshold) onRefresh()
+                state.distance = 0f
+                state.startY = null
+            }
+            else -> Unit
+        }
+    }) {
+        Box(
+            Modifier.fillMaxSize().offset(y = offsetDp),
+        ) { content() }
+        if (animated > 0.5f) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.TopCenter).offset(y = (offsetDp - 44.dp).coerceAtLeast(0.dp)),
+            )
+        }
+    }
+}
+
+private fun Float.coerceAtLeast(minimum: Float): Float = if (this < minimum) minimum else this

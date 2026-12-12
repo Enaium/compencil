@@ -72,6 +72,9 @@ data class ColorScheme(
     val scrim: Color,
     val isLight: Boolean,
     val surfaceContainerHighest: Color = surfaceVariant,
+    val surfaceContainerLow: Color = surfaceContainer,
+    val surfaceDim: Color = surface,
+    val surfaceBright: Color = surface,
 )
 
 fun lightColorScheme(
@@ -107,6 +110,9 @@ fun lightColorScheme(
     inversePrimary: Color = Color.parse("#D0BCFF"),
     scrim: Color = Color.Black,
     surfaceContainerHighest: Color = Color.parse("#E6E0E9"),
+    surfaceContainerLow: Color = Color.parse("#F7F2FA"),
+    surfaceDim: Color = Color.parse("#DED8E1"),
+    surfaceBright: Color = Color.parse("#FEF7FF"),
 ): ColorScheme = ColorScheme(
     primary, onPrimary, primaryContainer, onPrimaryContainer,
     secondary, onSecondary, secondaryContainer, onSecondaryContainer,
@@ -115,6 +121,7 @@ fun lightColorScheme(
     background, onBackground, surface, onSurface, surfaceVariant, onSurfaceVariant,
     surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
     inverseSurface, inverseOnSurface, inversePrimary, scrim, true, surfaceContainerHighest,
+    surfaceContainerLow, surfaceDim, surfaceBright,
 )
 
 fun darkColorScheme(
@@ -150,6 +157,9 @@ fun darkColorScheme(
     inversePrimary: Color = Color.parse("#6750A4"),
     scrim: Color = Color.Black,
     surfaceContainerHighest: Color = Color.parse("#36343B"),
+    surfaceContainerLow: Color = Color.parse("#1D1B20"),
+    surfaceDim: Color = Color.parse("#141218"),
+    surfaceBright: Color = Color.parse("#3B383E"),
 ): ColorScheme = ColorScheme(
     primary, onPrimary, primaryContainer, onPrimaryContainer,
     secondary, onSecondary, secondaryContainer, onSecondaryContainer,
@@ -158,6 +168,7 @@ fun darkColorScheme(
     background, onBackground, surface, onSurface, surfaceVariant, onSurfaceVariant,
     surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
     inverseSurface, inverseOnSurface, inversePrimary, scrim, false, surfaceContainerHighest,
+    surfaceContainerLow, surfaceDim, surfaceBright,
 )
 
 private fun textStyle(size: Int, lineHeight: Int, weight: FontWeight): TextStyle = TextStyle(
@@ -174,14 +185,14 @@ data class Typography(
     val headlineMedium: TextStyle = textStyle(28, 36, FontWeight.Normal),
     val headlineSmall: TextStyle = textStyle(24, 32, FontWeight.Normal),
     val titleLarge: TextStyle = textStyle(22, 28, FontWeight.Normal),
-    val titleMedium: TextStyle = textStyle(16, 24, FontWeight.SemiBold),
-    val titleSmall: TextStyle = textStyle(14, 20, FontWeight.SemiBold),
+    val titleMedium: TextStyle = textStyle(16, 24, FontWeight.Medium),
+    val titleSmall: TextStyle = textStyle(14, 20, FontWeight.Medium),
     val bodyLarge: TextStyle = textStyle(16, 24, FontWeight.Normal),
     val bodyMedium: TextStyle = textStyle(14, 20, FontWeight.Normal),
     val bodySmall: TextStyle = textStyle(12, 16, FontWeight.Normal),
-    val labelLarge: TextStyle = textStyle(14, 20, FontWeight.SemiBold),
-    val labelMedium: TextStyle = textStyle(12, 16, FontWeight.SemiBold),
-    val labelSmall: TextStyle = textStyle(11, 16, FontWeight.SemiBold),
+    val labelLarge: TextStyle = textStyle(14, 20, FontWeight.Medium),
+    val labelMedium: TextStyle = textStyle(12, 16, FontWeight.Medium),
+    val labelSmall: TextStyle = textStyle(11, 16, FontWeight.Medium),
 )
 
 data class Shapes(

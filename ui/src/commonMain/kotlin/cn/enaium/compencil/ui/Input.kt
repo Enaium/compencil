@@ -79,6 +79,16 @@ class PointerInputChange(
     }
 }
 
+/** Programmatic focus handle bound to the node carrying [Modifier.focusRequester]. */
+class FocusRequester {
+    internal var node: UiNode? = null
+
+    fun requestFocus() {
+        val target = node ?: return
+        target.composition.requestFocus(target)
+    }
+}
+
 enum class Key {
     Tab,
     Enter,

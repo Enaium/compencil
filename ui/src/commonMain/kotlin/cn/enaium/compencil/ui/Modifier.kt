@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.Brush
@@ -165,6 +166,45 @@ class OffsetElement(val x: Dp, val y: Dp) : LayoutModifier {
     }
 }
 
+class SizeConstraintElement(
+    val minWidth: Dp,
+    val maxWidth: Dp,
+    val minHeight: Dp,
+    val maxHeight: Dp,
+) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val parentMinWidth = constraints.minWidth
+        val parentMinHeight = constraints.minHeight
+        val minimumWidth = if (minWidth.isSpecified) {
+            minWidth.toPxInt(scope).coerceIn(parentMinWidth, constraints.maxWidth)
+        } else {
+            parentMinWidth
+        }
+        val minimumHeight = if (minHeight.isSpecified) {
+            minHeight.toPxInt(scope).coerceIn(parentMinHeight, constraints.maxHeight)
+        } else {
+            parentMinHeight
+        }
+        val maximumWidth = if (maxWidth.isSpecified) {
+            maxWidth.toPxInt(scope).coerceIn(minimumWidth, constraints.maxWidth)
+        } else {
+            constraints.maxWidth
+        }
+        val maximumHeight = if (maxHeight.isSpecified) {
+            maxHeight.toPxInt(scope).coerceIn(minimumHeight, constraints.maxHeight)
+        } else {
+            constraints.maxHeight
+        }
+        val placeable = measurable.measure(
+            Constraints(minimumWidth, maximumWidth, minimumHeight, maximumHeight),
+        )
+        return scope.layout(placeable.width, placeable.height, placeable::place)
+    }
+}
+
+class OnPlacedElement(val callback: (Rect) -> Unit) : ModifierElement
+
 class BackgroundElement(
     val brush: Brush,
     val shape: Shape,
@@ -205,6 +245,14 @@ class FocusableElement(
 
 class PointerInputElement(
     val handler: (PointerInputChange) -> Unit,
+) : ModifierElement
+
+class KeyInputElement(
+    val handler: (KeyEvent) -> Boolean,
+) : ModifierElement
+
+class FocusRequesterElement(
+    val requester: FocusRequester,
 ) : ModifierElement
 
 interface ScrollElement : ModifierElement {
@@ -263,6 +311,15 @@ fun Modifier.fillMaxSize(fraction: Float = 1f): Modifier =
 
 fun Modifier.offset(x: Dp = Dp.Zero, y: Dp = Dp.Zero): Modifier = then(OffsetElement(x, y))
 
+fun Modifier.widthIn(min: Dp = Dp.Unspecified, max: Dp = Dp.Unspecified): Modifier =
+    then(SizeConstraintElement(min, max, Dp.Unspecified, Dp.Unspecified))
+
+fun Modifier.heightIn(min: Dp = Dp.Unspecified, max: Dp = Dp.Unspecified): Modifier =
+    then(SizeConstraintElement(Dp.Unspecified, Dp.Unspecified, min, max))
+
+/** Reports this node's placed root-relative bounds after layout. */
+fun Modifier.onPlaced(callback: (Rect) -> Unit): Modifier = then(OnPlacedElement(callback))
+
 internal object TextFieldContainerElement : ModifierElement
 
 /** Marks the decorated input surface that should stay visible when its editor is focused. */
@@ -306,6 +363,12 @@ fun Modifier.focusable(
 
 fun Modifier.pointerInput(handler: (PointerInputChange) -> Unit): Modifier =
     then(PointerInputElement(handler))
+
+fun Modifier.onKeyEvent(handler: (KeyEvent) -> Boolean): Modifier =
+    then(KeyInputElement(handler))
+
+fun Modifier.focusRequester(requester: FocusRequester): Modifier =
+    then(FocusRequesterElement(requester))
 
 fun Modifier.semantics(properties: SemanticsProperties): Modifier = then(SemanticsElement(properties))
 

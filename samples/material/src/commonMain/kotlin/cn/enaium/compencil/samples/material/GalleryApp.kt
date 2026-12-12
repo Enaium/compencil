@@ -73,11 +73,13 @@ fun MaterialGalleryApp(initialDark: Boolean = false) {
         if (nav.dark) darkColorScheme() else lightColorScheme(background = Color(0xfffdfbffU), surface = Color.White)
     }
     MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalGalleryOverlay provides nav.overlay) {
-            Layout(Modifier.fillMaxSize(), viewport) {
-                Box(Modifier.fillMaxSize().background(scheme.background)) {
-                    GalleryShell(nav, width.value)
-                    nav.overlay.value?.invoke()
+        PopupHost {
+            CompositionLocalProvider(LocalGalleryOverlay provides nav.overlay) {
+                Layout(Modifier.fillMaxSize(), viewport) {
+                    Box(Modifier.fillMaxSize().background(scheme.background)) {
+                        GalleryShell(nav, width.value)
+                        nav.overlay.value?.invoke()
+                    }
                 }
             }
         }

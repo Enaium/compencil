@@ -88,6 +88,94 @@ class UiLayoutTest {
     }
 
     @Test
+    fun sizeRangesClampAndPlacementCallbacksUseRootPixels() {
+        UiComposition().use { ui ->
+            var placed = Rect.Empty
+            ui.setContent {
+                Box(Modifier.padding(start = 10.dp, top = 5.dp)) {
+                    Box(
+                        Modifier.widthIn(min = 30.dp, max = 40.dp)
+                            .heightIn(max = 20.dp)
+                            .size(80.dp)
+                            .onPlaced { placed = it },
+                    ) {}
+                }
+            }
+            ui.render(100, 50)
+            val node = ui.root.children.single().children.single()
+            assertEquals(40, node.width)
+            assertEquals(20, node.height)
+            assertEquals(Rect(10f, 5f, 50f, 25f), placed)
+        }
+    }
+
+    @Test
+    fun popupFlipsAndShiftsInsideTheViewport() {
+        UiComposition().use { ui ->
+            ui.setContent {
+                PopupLayout(anchor = Rect(80f, 40f, 90f, 50f), gap = 4.dp, margin = 4.dp) {
+                    Box(Modifier.size(30.dp)) {}
+                }
+            }
+            ui.render(100, 60)
+            val popup = ui.root.children.single().children.single()
+            assertEquals(Rect(66f, 6f, 96f, 36f), popup.bounds)
+        }
+    }
+
+    @Test
+    fun focusRequesterAndKeyHandlerReceiveKeyboardInput() {
+        UiComposition().use { ui ->
+            val requester = FocusRequester()
+            var keys = 0
+            ui.setContent {
+                Box(
+                    Modifier.size(10.dp)
+                        .focusRequester(requester)
+                        .focusable()
+                        .onKeyEvent { event ->
+                            if (event.key == Key.ArrowDown) {
+                                keys++
+                                true
+                            } else false
+                        },
+                ) {}
+            }
+            ui.render(20, 20)
+            requester.requestFocus()
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowDown, true)))
+            assertEquals(1, keys)
+        }
+    }
+
+    @Test
+    fun popupHostPublishesAndDismissesAFullSizeOverlay() {
+        UiComposition().use { ui ->
+            var host: PopupHostState? = null
+            ui.setContent {
+                PopupHost {
+                    host = LocalPopupHost.current
+                    Box(Modifier.fillMaxSize().background(Color.White)) {}
+                }
+            }
+            val renderer = SoftwareRenderer(20, 20, Color.White)
+            fun draw() = renderer.render(ui.render(20, 20))
+            fun colorAt(x: Int, y: Int): Color = Color.fromArgb(renderer.pixels[y * renderer.width + x])
+            try {
+                draw()
+                assertEquals(Color.White, colorAt(10, 10))
+                val target = requireNotNull(host)
+                target.show { Box(Modifier.fillMaxSize().background(Color.Red)) {} }
+                draw()
+                assertEquals(Color.Red, colorAt(10, 10))
+                target.dismiss()
+                draw()
+                assertEquals(Color.White, colorAt(10, 10))
+            } finally { renderer.close() }
+        }
+    }
+
+    @Test
     fun arrangedGapsContributeToTheSizeReportedToSiblings() {
         UiComposition().use { ui ->
             ui.setContent {

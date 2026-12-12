@@ -1,0 +1,197 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.material3
+
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Constraints
+import cn.enaium.compencil.ui.HorizontalArrangement
+import cn.enaium.compencil.ui.Layout
+import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalTextStyle
+import cn.enaium.compencil.ui.MeasurePolicy
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.MutableInteractionSource
+import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Row
+import cn.enaium.compencil.ui.SemanticsRole
+import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.align
+import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.clickable
+import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.heightIn
+import cn.enaium.compencil.ui.hoverable
+import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.semantics
+import cn.enaium.compencil.ui.size
+
+/**
+ * A Material 3 dropdown menu.
+ *
+ * The menu is a retained-tree modal overlay, so place it after the page content
+ * in a full-size root container. Pass the trigger's root bounds as [anchor];
+ * [Modifier.onPlaced] can capture them. A zero anchor places the menu at the
+ * top-left corner.
+ */
+@Composable
+fun DropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    anchor: Rect = Rect.Empty,
+    modifier: Modifier = Modifier,
+    offset: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    if (!expanded) return
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
+        PopupLayout(anchor = anchor, gap = offset) {
+            Surface(
+                modifier = modifier.semantics { role = SemanticsRole.Menu },
+                shape = MaterialTheme.shapes.extraSmall,
+                color = scheme.surfaceContainer,
+                contentColor = scheme.onSurface,
+                shadowElevation = 3.dp,
+            ) {
+                Layout(Modifier.padding(vertical = 8.dp), MenuColumnPolicy) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A single Material 3 dropdown menu row.
+ *
+ * The menu stretches consecutive rows to the widest item, so the item itself
+ * does not request a width. Icon slots are 24dp and the label starts at the
+ * menu's 12dp horizontal inset.
+ */
+@Composable
+fun DropdownMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val pressed = source.isPressed.value
+    val hovered = source.isHovered.value
+    val focused = source.isFocused.value
+    val stateAlpha = when {
+        !enabled -> 0f
+        pressed -> 0.12f
+        hovered || focused -> 0.08f
+        else -> 0f
+    }
+    val contentColor = if (enabled) scheme.onSurface else scheme.onSurface.withAlpha(0.38f)
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .background(scheme.onSurface.withAlpha(stateAlpha))
+            .clickable(enabled, source, onClick = onClick)
+            .hoverable(enabled, source)
+            .focusable(enabled, source)
+            .padding(horizontal = 12.dp)
+            .semantics {
+                role = SemanticsRole.MenuItem
+                disabled = !enabled
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            Modifier.padding(end = if (trailingIcon == null) 0.dp else 36.dp),
+            horizontalArrangement = HorizontalArrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Center,
+        ) {
+            leadingIcon?.let {
+                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    CompositionLocalProvider(LocalContentColor provides contentColor) { it() }
+                }
+            }
+            CompositionLocalProvider(
+                LocalContentColor provides contentColor,
+                LocalTextStyle provides MaterialTheme.typography.labelLarge,
+                content = text,
+            )
+        }
+        trailingIcon?.let {
+            Box(Modifier.align(Alignment.CenterEnd).size(24.dp), contentAlignment = Alignment.Center) {
+                CompositionLocalProvider(LocalContentColor provides contentColor) { it() }
+            }
+        }
+    }
+}
+
+@Composable
+fun DropdownMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    DropdownMenuItem({ Text(text) }, onClick, modifier, leadingIcon, trailingIcon, enabled)
+}
+
+/** A full-bleed divider for dropdown menu groups. */
+@Composable
+fun DropdownMenuDivider(modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.outlineVariant
+    Box(modifier.padding(vertical = 8.dp).height(1.dp).background(color)) {}
+}
+
+private val MenuColumnPolicy = MeasurePolicy { scope, children, constraints ->
+    val minWidth = with(scope.density) { 112.dp.roundToPx() }.coerceAtMost(constraints.maxWidth)
+    val maxWidth = with(scope.density) { 280.dp.roundToPx() }.coerceAtMost(constraints.maxWidth)
+    val first = children.map { child ->
+        child.measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
+    }
+    val width = first.maxOfOrNull { it.width }?.coerceAtLeast(minWidth)?.coerceAtMost(maxWidth) ?: minWidth
+    val measured = children.map { child ->
+        child.measure(Constraints(width, width, 0, constraints.maxHeight))
+    }
+    val measuredHeight = measured.sumOf { it.height }
+    scope.layout(width, measuredHeight.coerceAtMost(constraints.maxHeight)) { originX, originY ->
+        var y = originY
+        for (child in measured) {
+            child.place(originX, y)
+            y += child.height
+        }
+    }
+}

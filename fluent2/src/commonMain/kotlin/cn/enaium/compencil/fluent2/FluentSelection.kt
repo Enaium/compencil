@@ -49,6 +49,7 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
@@ -238,33 +239,59 @@ fun Slider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
 ) {
     val colors = FluentTheme.colors
+    val compact = FluentTheme.density == FluentDensity.Compact
+    val railHeight = if (compact) 2f else 4f
+    val thumbRadius = if (compact) 8f else 10f
+    val innerRadius = if (compact) 5f else 6f
+    val density = cn.enaium.compencil.ui.LocalDensity.current
+    val inset = with(density) { thumbRadius.dp.toPx() }
     val range = valueRange.endInclusive - valueRange.start
     val fraction = if (range == 0f) 0f else ((value - valueRange.start) / range).coerceIn(0f, 1f)
+    val source = remember { MutableInteractionSource() }
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
-            if (change.type == PointerEventType.Press || change.type == PointerEventType.Move) {
-                val width = change.size.width
-                if (width > 0) {
-                    val updated = (change.localPosition.x / width).coerceIn(0f, 1f)
+            if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
+                val width = change.size.width.toFloat()
+                if (width > inset * 2) {
+                    val updated = ((change.localPosition.x - inset) / (width - inset * 2)).coerceIn(0f, 1f)
                     onValueChange(valueRange.start + updated * range)
                     change.consume()
                 }
             }
-        }
-    } else {
-        Modifier
-    }
-    Canvas(modifier.fillMaxWidth().height(32.dp).then(interaction)) {
-        val centerY = size.height / 2f
+        }.hoverable(enabled, source).focusable(enabled, source)
+    } else Modifier
+    Box(
+        modifier.fillMaxWidth().height(32.dp).then(interaction).semantics {
+            role = SemanticsRole.Slider
+            stateDescription = "${(fraction * 100).toInt()}%"
+            disabled = !enabled
+        },
+    ) {
         val trackColor = if (enabled) colors.neutralStroke1 else colors.neutralBackgroundDisabled
-        val activeColor = if (enabled) colors.brandBackground else colors.neutralForegroundDisabled
-        drawRoundRect(Rect(0f, centerY - 2f, size.width, centerY + 2f), CornerRadius.all(2f), cn.enaium.compencil.graphics.Brush.Solid(trackColor))
-        drawRoundRect(
-            Rect(0f, centerY - 2f, size.width * fraction, centerY + 2f),
-            CornerRadius.all(2f),
-            cn.enaium.compencil.graphics.Brush.Solid(activeColor),
-        )
-        drawCircle(cn.enaium.compencil.geometry.Offset(size.width * fraction, centerY), 8f, activeColor)
-        drawCircle(cn.enaium.compencil.geometry.Offset(size.width * fraction, centerY), 6f, colors.neutralBackground1)
+        val activeColor = when {
+            !enabled -> colors.neutralForegroundDisabled
+            source.isPressed.value -> colors.compoundBrandPressed
+            source.isHovered.value || source.isFocused.value -> colors.compoundBrandHover
+            else -> colors.brandBackground
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val centerY = size.height / 2f
+            val thumbX = inset + (size.width - inset * 2) * fraction
+            drawRoundRect(Rect(0f, centerY - railHeight / 2f, size.width, centerY + railHeight / 2f),
+                CornerRadius.all(railHeight / 2f), cn.enaium.compencil.graphics.Brush.Solid(trackColor))
+            drawRoundRect(
+                Rect(0f, centerY - railHeight / 2f, thumbX, centerY + railHeight / 2f),
+                CornerRadius.all(railHeight / 2f),
+                cn.enaium.compencil.graphics.Brush.Solid(activeColor),
+            )
+        }
+        // A separate overlay node keeps the thumb above the rail. Fluent's thumb has
+        // a 4px inset neutral ring and a brand-colored center.
+        Canvas(Modifier.fillMaxSize()) {
+            val centerY = size.height / 2f
+            val thumbX = inset + (size.width - inset * 2) * fraction
+            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), thumbRadius, colors.neutralBackground1)
+            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), innerRadius, activeColor)
+        }
     }
 }

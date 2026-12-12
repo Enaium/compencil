@@ -29,9 +29,16 @@ import cn.enaium.compencil.foundation.LazyGridState
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.MutableState
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import cn.enaium.compencil.ui.*
+
+internal val LocalFluentOverlay = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>> {
+    error("A Fluent gallery overlay requires FluentGalleryApp")
+}
 
 internal enum class CatalogWidth(val sidebar: Boolean, val columns: Int, val inset: Dp) {
     Phone(false, 1, 16.dp), Tablet(false, 2, 22.dp), Desktop(true, 2, 26.dp), Wide(true, 3, 32.dp), Large(true, 4, 40.dp);
@@ -109,11 +116,17 @@ fun FluentGalleryApp(initialDark: Boolean = false) {
         }
     }
     val scheme = remember(state.dark) { if (state.dark) darkFluentColorScheme() else lightFluentColorScheme() }
+    val overlay = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     FluentTheme(colorScheme = scheme) {
-        Layout(Modifier.fillMaxSize(), viewport) {
-            Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
-                GalleryWindow(state, width.value)
-                if (!width.value.sidebar && state.menuOpen) CatalogDrawer(state)
+        PopupHost {
+            CompositionLocalProvider(LocalFluentOverlay provides overlay) {
+                Layout(Modifier.fillMaxSize(), viewport) {
+                    Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
+                        GalleryWindow(state, width.value)
+                        if (!width.value.sidebar && state.menuOpen) CatalogDrawer(state)
+                        overlay.value?.invoke()
+                    }
+                }
             }
         }
     }

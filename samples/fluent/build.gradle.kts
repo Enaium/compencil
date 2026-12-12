@@ -45,6 +45,11 @@ kotlin {
                 }
             }
         }
+
+        @OptIn(ExperimentalKotlinGradlePluginApi::class)
+        mainRun {
+            mainClass.set("cn.enaium.compencil.samples.fluent.MainKt")
+        }
     }
 
     js {
@@ -98,5 +103,11 @@ kotlin {
             runtimeOnly(libs.junit.jupiter.engine)
             runtimeOnly(libs.junit.platform.launcher)
         }
+    }
+}
+
+tasks.withType(org.gradle.api.tasks.JavaExec::class.java).configureEach {
+    if (name == "jvmRun" && System.getProperty("os.name").startsWith("Mac")) {
+        jvmArgs("-XstartOnFirstThread")
     }
 }

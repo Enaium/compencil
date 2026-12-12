@@ -133,6 +133,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
     for (index in start until elements.size) {
         when (val element = elements[index]) {
             is LayoutModifier -> bounds = node.innerBounds(index) ?: return
+            is OnPlacedElement -> element.callback(node.bounds)
             is BackgroundElement -> if (!bounds.isEmpty) drawBackground(node, builder, element, bounds)
             is ShadowElement -> if (!bounds.isEmpty) drawShadow(node, builder, element, bounds)
             is ClipToBoundsElement, is ClipElement -> {

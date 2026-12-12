@@ -25,13 +25,18 @@ package cn.enaium.compencil.samples.material
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.material3.Card
 import cn.enaium.compencil.material3.Checkbox
+import cn.enaium.compencil.material3.DropdownMenu
+import cn.enaium.compencil.material3.DropdownMenuDivider
+import cn.enaium.compencil.material3.DropdownMenuItem
 import cn.enaium.compencil.material3.ElevatedCard
 import cn.enaium.compencil.material3.HorizontalDivider
 import cn.enaium.compencil.material3.ListItem
 import cn.enaium.compencil.material3.MaterialTheme
+import cn.enaium.compencil.material3.OutlinedButton
 import cn.enaium.compencil.material3.OutlinedCard
 import cn.enaium.compencil.material3.Surface
 import cn.enaium.compencil.material3.Switch
@@ -45,6 +50,7 @@ import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.width
@@ -52,7 +58,7 @@ import cn.enaium.compencil.ui.width
 internal val materialSurfaceEntries = listOf(
     GalleryEntry("Cards", GalleryCategory.Surfaces, GalleryArt.Card,
         "Expand a field note on filled, elevated and outlined cards.",
-        listOf("Card", "ElevatedCard", "OutlinedCard")) { FieldCards() },
+        listOf("Card", "ElevatedCard", "OutlinedCard", "CardColors", "CardDefaults")) { FieldCards() },
     GalleryEntry("Surfaces", GalleryCategory.Surfaces, GalleryArt.Card,
         "Compare a flat surface with the same panel raised above the page.", listOf("Surface")) { ElevationSurface() },
     GalleryEntry("List items", GalleryCategory.Display, GalleryArt.List,
@@ -60,6 +66,9 @@ internal val materialSurfaceEntries = listOf(
         listOf("ListItem")) { ItineraryList() },
     GalleryEntry("Dividers", GalleryCategory.Layout, GalleryArt.Divider,
         "Separate the days of an itinerary with horizontal dividers.", listOf("HorizontalDivider")) { DayDividers() },
+    GalleryEntry("Menus", GalleryCategory.Surfaces, GalleryArt.List,
+        "Open an anchored route filter with menu items and a grouped divider.",
+        listOf("DropdownMenu", "DropdownMenuItem", "DropdownMenuDivider")) { RouteMenu() },
 )
 
 @Composable
@@ -150,5 +159,42 @@ private fun DayDividers() {
             if (show.value) HorizontalDivider()
             Text("Sunday · Return by train", modifier = Modifier.padding(vertical = 12.dp))
         }
+    }
+}
+
+
+@Composable
+private fun RouteMenu() {
+    val overlay = LocalGalleryOverlay.current
+    val selected = remember { mutableStateOf("All routes") }
+    val anchor = remember { mutableStateOf(Rect.Empty) }
+    val close = { overlay.value = null }
+    val menu: @Composable () -> Unit = {
+        DropdownMenu(expanded = true, onDismissRequest = close, anchor = anchor.value) {
+            DropdownMenuItem("All routes", onClick = {
+                selected.value = "All routes"
+                close()
+            })
+            DropdownMenuItem("Coastal paths", onClick = {
+                selected.value = "Coastal paths"
+                close()
+            })
+            DropdownMenuDivider()
+            DropdownMenuItem("Saved places", onClick = {
+                selected.value = "Saved places"
+                close()
+            })
+        }
+    }
+    SampleGroup("Route filter") {
+        OutlinedButton(
+            onClick = { overlay.value = menu },
+            modifier = Modifier.onPlaced {
+                if (anchor.value != it) anchor.value = it
+            }.semantics { label = "Open route menu" },
+        ) {
+            Text("Filter routes")
+        }
+        SampleNote("Showing ${selected.value}")
     }
 }

@@ -28,16 +28,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GalleryNavigationTest {
     @Test
     fun everyFamilyOpensFromItsCatalogAndShowsAnExample() {
-        assertEquals(22, GalleryLibrary.Material.families.size)
+        assertEquals(42, GalleryLibrary.Material.families.size)
         assertEquals(17, GalleryLibrary.Foundation.families.size)
         val components = setOf(
             "AlertDialog", "AssistChip", "Badge", "Button", "Card", "Checkbox", "CircularProgressIndicator",
-            "Dialog", "ElevatedCard", "ExtendedFloatingActionButton", "FilledTonalButton", "FilterChip",
+            "Dialog", "DropdownMenu", "DropdownMenuItem", "ElevatedCard", "ExtendedFloatingActionButton",
+            "FilledTonalButton", "FilterChip",
             "FloatingActionButton", "HorizontalDivider", "IconButton", "LinearProgressIndicator", "ListItem",
             "NavigationBar", "NavigationBarItem", "NavigationRail", "NavigationRailItem", "OutlinedButton",
             "OutlinedCard", "OutlinedTextField", "RadioButton", "Scaffold", "Slider", "Snackbar", "SnackbarHost",
@@ -94,6 +96,35 @@ class GalleryNavigationTest {
             screen.search("LazyHorizontalGrid")
             screen.click("Lazy grids")
             assertNotNull(screen.node("LazyHorizontalGrid"))
+        }
+    }
+
+    @Test
+    fun exposedSelectOpensAndCommitsASelection() {
+        UiComposition().use { ui ->
+            val screen = Screen(ui, 1100)
+            screen.search("SelectField")
+            screen.click("Selects")
+            screen.click("Density")
+            assertNotNull(screen.node("Standard"))
+            screen.click("Compact")
+            assertNotNull(screen.node("Selected: Compact"))
+            assertNull(screen.node("Standard"))
+        }
+    }
+
+    @Test
+    fun anchoredMenuCommitsASelectionAndDismisses() {
+        UiComposition().use { ui ->
+            val screen = Screen(ui, 1100)
+            screen.search("DropdownMenu")
+            screen.click("Menus")
+            screen.click("Open route menu")
+            assertNotNull(ui.semanticsTree()?.tree()?.firstOrNull { it.properties.role == SemanticsRole.Menu })
+            assertNotNull(screen.node("All routes"))
+            screen.click("Coastal paths")
+            assertNotNull(screen.node("Showing Coastal paths"))
+            assertEquals(null, ui.semanticsTree()?.let { tree -> tree.tree().firstOrNull { it.properties.role == SemanticsRole.Menu } })
         }
     }
 

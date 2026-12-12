@@ -175,6 +175,9 @@ private class UIKitElement(container: UIView, private var bridge: UIKitAccessibi
             SemanticsRole.TextField -> textFieldTraits
             SemanticsRole.Slider -> UIAccessibilityTraitAdjustable
             SemanticsRole.Dialog -> UIAccessibilityTraitNone
+            SemanticsRole.Menu, SemanticsRole.MenuItem -> UIAccessibilityTraitButton
+            SemanticsRole.ColumnHeader -> UIAccessibilityTraitHeader
+            SemanticsRole.Table, SemanticsRole.Row, SemanticsRole.Cell -> UIAccessibilityTraitNone
             null -> if (p.onClick != null) UIAccessibilityTraitButton else UIAccessibilityTraitStaticText
         }
         if (p.disabled == true) traits = traits or UIAccessibilityTraitNotEnabled

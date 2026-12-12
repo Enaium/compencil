@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 internal val materialEntries: List<GalleryEntry> = listOf(
     GalleryEntry("Buttons", GalleryCategory.Actions, GalleryArt.Buttons,
         "Adjust a basket with filled, tonal, outlined and text buttons.",
-        listOf("Button", "FilledTonalButton", "OutlinedButton", "TextButton")) { BasketButtons() },
+        listOf("Button", "FilledTonalButton", "OutlinedButton", "TextButton", "ButtonColors", "ButtonDefaults")) { BasketButtons() },
     GalleryEntry("Icon buttons", GalleryCategory.Actions, GalleryArt.Buttons,
         "Save a place to favorites with a single icon action.", listOf("IconButton")) { FavoriteButton() },
     GalleryEntry("Floating action buttons", GalleryCategory.Actions, GalleryArt.Fab,
@@ -70,9 +70,9 @@ internal val materialEntries: List<GalleryEntry> = listOf(
         "Filter nearby places and ask for a suggestion from the matching results.",
         listOf("AssistChip", "FilterChip")) { PlaceChips() },
     GalleryEntry("Checkboxes", GalleryCategory.Inputs, GalleryArt.Selection,
-        "Check off individual items on a packing list.", listOf("Checkbox")) { PackingChecklist() },
+        "Check off individual items on a packing list.", listOf("Checkbox", "CheckboxColors", "CheckboxDefaults")) { PackingChecklist() },
     GalleryEntry("Radio buttons", GalleryCategory.Inputs, GalleryArt.Selection,
-        "Choose one travel pace from a group of alternatives.", listOf("RadioButton")) { TravelPace() },
+        "Choose one travel pace from a group of alternatives.", listOf("RadioButton", "RadioButtonColors", "RadioButtonDefaults")) { TravelPace() },
     GalleryEntry("Switches", GalleryCategory.Inputs, GalleryArt.Switch,
         "Turn trip reminders on or off.", listOf("Switch")) { ReminderSwitch() },
     GalleryEntry("Sliders", GalleryCategory.Inputs, GalleryArt.Slider,
@@ -80,7 +80,7 @@ internal val materialEntries: List<GalleryEntry> = listOf(
     GalleryEntry("Text fields", GalleryCategory.Inputs, GalleryArt.Field,
         "Edit a place name and a short description with filled and outlined fields.",
         listOf("TextField", "OutlinedTextField")) { PlaceFields() },
-) + materialSurfaceEntries + materialNavigationEntries + materialFeedbackEntries
+) + materialSurfaceEntries + materialNavigationEntries + materialFeedbackEntries + materialExtraEntries + materialAdvancedEntries
 
 internal fun Modifier.materialAction(name: String): Modifier = semantics {
     role = SemanticsRole.Button

@@ -29,12 +29,23 @@ import cn.enaium.compencil.fluent2.Card
 import cn.enaium.compencil.fluent2.Checkbox
 import cn.enaium.compencil.fluent2.CompoundButton
 import cn.enaium.compencil.fluent2.CounterBadge
+import cn.enaium.compencil.fluent2.Dialog
+import cn.enaium.compencil.fluent2.DialogActions
+import cn.enaium.compencil.fluent2.DialogBody
+import cn.enaium.compencil.fluent2.DialogContent
+import cn.enaium.compencil.fluent2.DialogSurface
+import cn.enaium.compencil.fluent2.DialogTitle
 import cn.enaium.compencil.fluent2.Divider
 import cn.enaium.compencil.fluent2.FluentButtonAppearance
 import cn.enaium.compencil.fluent2.FluentDensity
 import cn.enaium.compencil.fluent2.FluentMessageBarIntent
 import cn.enaium.compencil.fluent2.FluentTheme
 import cn.enaium.compencil.fluent2.IconButton
+import cn.enaium.compencil.fluent2.Menu
+import cn.enaium.compencil.fluent2.MenuDivider
+import cn.enaium.compencil.fluent2.MenuItem
+import cn.enaium.compencil.fluent2.MenuList
+import cn.enaium.compencil.fluent2.MenuPopover
 import cn.enaium.compencil.fluent2.MessageBar
 import cn.enaium.compencil.fluent2.Persona
 import cn.enaium.compencil.fluent2.ProgressBar
@@ -48,6 +59,8 @@ import cn.enaium.compencil.fluent2.TextField
 import cn.enaium.compencil.fluent2.ToggleButton
 import cn.enaium.compencil.foundation.FlowRow
 import cn.enaium.compencil.foundation.Icons
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.runtime.Composable
@@ -61,6 +74,7 @@ import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.semantics
 import kotlin.math.abs
@@ -168,6 +182,18 @@ internal enum class FluentFamily(
         ),
         { FluentSearchBoxesExample() },
     ),
+    Menus(
+        "Menus", FluentCategory.Actions,
+        "Open a filter menu from an action and choose an item from its popover.",
+        listOf(
+            FluentApi("Menu", "Open a menu at the trigger bounds and dismiss it from the scrim or Escape."),
+            FluentApi("MenuPopover", "Render the elevated menu surface."),
+            FluentApi("MenuList", "Lay out menu rows with the Fluent 4dp inset and 128dp minimum width."),
+            FluentApi("MenuItem", "Run one action with a 32dp row, 6dp inset and hover state."),
+            FluentApi("MenuDivider", "Separate groups inside a menu list."),
+        ),
+        { FluentMenusExample() },
+    ),
     Cards(
         "Cards", FluentCategory.Surfaces,
         "Keep a project summary and its expandable details together on one surface.",
@@ -175,6 +201,19 @@ internal enum class FluentFamily(
             FluentApi("Card", "Group one subject and its related actions in a single surface."),
         ),
         { FluentCardsExample() },
+    ),
+    Dialogs(
+        "Dialogs", FluentCategory.Surfaces,
+        "Confirm a destructive workspace action in a centered modal dialog.",
+        listOf(
+            FluentApi("Dialog", "Show a modal scrim and place the dialog surface in the center."),
+            FluentApi("DialogSurface", "Use the 8dp-rounded, 600dp-capped Fluent dialog surface."),
+            FluentApi("DialogBody", "Add the 24dp content inset and 8dp vertical gap."),
+            FluentApi("DialogTitle", "Use the 20sp semibold dialog title."),
+            FluentApi("DialogContent", "Explain the result before the actions."),
+            FluentApi("DialogActions", "Right-align the action buttons with an 8dp gap."),
+        ),
+        { FluentDialogsExample() },
     ),
     AvatarsAndPersonas(
         "Avatars and personas", FluentCategory.Display,
@@ -219,6 +258,180 @@ internal enum class FluentFamily(
             FluentApi("Divider", "Visually separate related groups without adding another container."),
         ),
         { FluentDividersExample() },
+    ),
+    Textareas(
+        "Textareas", FluentCategory.Inputs,
+        "Edit multiline notes with labels, tags, field hints and inline information.",
+        listOf(
+            FluentApi("Textarea", "Edit multiline text with a 1dp Fluent outline and optional validation message."),
+            FluentApi("Label", "Pair a control with a 14sp semibold label and optional required marker."),
+            FluentApi("InfoLabel", "Expose a short explanatory hint next to a label."),
+            FluentApi("InteractionTag", "Represent an applied filter with an optional dismiss action."),
+            FluentApi("MessageBarGroup", "Stack related status messages with an 8dp gap."),
+        ),
+        { FluentTextareaExample() },
+    ),
+    Lists(
+        "Lists", FluentCategory.Display,
+        "Present selectable project rows with primary and secondary text.",
+        listOf(
+            FluentApi("List", "Lay out related Fluent list rows with a 2dp gap."),
+            FluentApi("ListItem", "Render a 44dp row with selection, hover and optional leading/trailing slots."),
+        ),
+        { FluentListExample() },
+    ),
+    Alerts(
+        "Alerts", FluentCategory.Feedback,
+        "Compare informational, success, warning and error alert surfaces.",
+        listOf(
+            FluentApi("Alert", "Show an inline intent surface with a title and optional action."),
+            FluentApi("FluentAlertIntent", "Choose Info, Success, Warning or Error."),
+        ),
+        { FluentAlertExample() },
+    ),
+    Carousels(
+        "Carousels", FluentCategory.Display,
+        "Browse featured projects in a horizontal Fluent carousel.",
+        listOf(
+            FluentApi("Carousel", "Page through horizontally arranged content with navigation dots."),
+        ),
+        { FluentCarouselExample() },
+    ),
+    MenuOptions(
+        "Menu options", FluentCategory.Actions,
+        "Toggle a setting and choose one option from a checkable menu.",
+        listOf(
+            FluentApi("MenuButton", "Open a Fluent menu at the bounds of a custom trigger."),
+            FluentApi("MenuItemCheckbox", "Toggle a boolean with a leading check indicator."),
+            FluentApi("MenuItemRadio", "Choose one option within a group."),
+            FluentApi("MenuGroup", "Label a group of related menu rows."),
+            FluentApi("MenuItemWithDescription", "Pair a menu command with supporting text."),
+        ),
+        { FluentMenuOptionsExample() },
+    ),
+    CardSections(
+        "Card sections", FluentCategory.Surfaces,
+        "Compose a card from header, preview, body and footer sections.",
+        listOf(
+            FluentApi("CardHeader", "Place a title, description and action at the top of a card."),
+            FluentApi("CardPreview", "Reserve the media or preview area of a card."),
+            FluentApi("CardFooter", "Place card actions in a consistent footer."),
+        ),
+        { FluentCardLayoutExample() },
+    ),
+    FieldSelection(
+        "Field and selection", FluentCategory.Inputs,
+        "Compose labelled fields, radio groups, steppers, ratings and color swatches.",
+        listOf(
+            FluentApi("Field", "Pair a label, hint and validation state with a control."),
+            FluentApi("RadioGroup", "Coordinate a set of Radio options under one value."),
+            FluentApi("SpinButton", "Step a bounded numeric value with up/down controls."),
+            FluentApi("Rating", "Collect a star rating from one to max."),
+            FluentApi("SwatchPicker", "Choose a color from a row of accessible swatches."),
+            FluentApi("FluentValidationState", "Choose None, Error, Warning or Success for field validation."),
+        ),
+        { FluentFieldSelectionExample() },
+    ),
+    DropdownsAndTags(
+        "Dropdowns and tags", FluentCategory.Inputs,
+        "Select options, filter a combobox and collect dismissible tags.",
+        listOf(
+            FluentApi("Dropdown", "Select one or more options from an anchored popup."),
+            FluentApi("Combobox", "Edit a value while filtering a popup option list."),
+            FluentApi("Tag", "Represent an applied value with an optional dismiss action."),
+            FluentApi("TagGroup", "Wrap related tags with 4dp gaps."),
+            FluentApi("AvatarGroup", "Overlap avatars and summarize the remainder."),
+            FluentApi("Skeleton", "Place animated neutral placeholders while content loads."),
+            FluentApi("SkeletonItem", "Render one circle, rectangle or line placeholder."),
+            FluentApi("SkeletonShape", "Choose Rectangle, Circle or Line."),
+            FluentApi("SkeletonAnimation", "Choose Wave, Pulse or None."),
+            FluentApi("Link", "Run a brand-colored inline action."),
+            FluentApi("Option", "Render a 32dp row inside dropdown and picker surfaces."),
+        ),
+        { FluentDropdownsAndTagsExample() },
+    ),
+    NavigationAndDisclosure(
+        "Navigation and disclosure", FluentCategory.Layout,
+        "Disclose content, orient the user and browse destinations.",
+        listOf(
+            FluentApi("Accordion", "Expand and collapse related sections in place."),
+            FluentApi("Breadcrumb", "Show the current location within a hierarchy."),
+            FluentApi("TabList", "Switch between peer views with a brand indicator."),
+            FluentApi("Toolbar", "Group compact actions with 4dp gaps."),
+            FluentApi("InlineDrawer", "Keep navigation visible beside the page content."),
+            FluentApi("Nav", "Lay out navigation destinations in a pane."),
+            FluentApi("NavItem", "Select one destination in a navigation pane."),
+            FluentApi("NavCategory", "Disclose a nested group of destinations."),
+            FluentApi("AccordionHeader", "Toggle an accordion section from a 44dp header."),
+            FluentApi("AccordionItem", "Place a header and panel inside an accordion item."),
+            FluentApi("AccordionPanel", "Reveal related content below an accordion header."),
+            FluentApi("BreadcrumbItem", "Group one breadcrumb link and its divider."),
+            FluentApi("BreadcrumbButton", "Render a breadcrumb destination or the current item."),
+            FluentApi("BreadcrumbDivider", "Separate two breadcrumb destinations with a chevron."),
+            FluentApi("Tab", "Switch one view with a 2dp selected indicator."),
+            FluentApi("ToolbarButton", "Run a compact toolbar action."),
+            FluentApi("ToolbarToggleButton", "Keep a toolbar action selected."),
+            FluentApi("ToolbarDivider", "Separate toolbar action groups."),
+            FluentApi("OverlayDrawer", "Reveal navigation over a scrim from the leading edge."),
+            FluentApi("DrawerHeader", "Place a title at the top of a navigation drawer."),
+            FluentApi("DrawerBody", "Fill the remaining drawer height with navigation content."),
+        ),
+        { FluentNavigationAndDisclosureExample() },
+    ),
+    OverlaysAndMedia(
+        "Overlays and media", FluentCategory.Surfaces,
+        "Explain, confirm and present media with anchored Fluent surfaces.",
+        listOf(
+            FluentApi("Popover", "Anchor a lightweight surface to a trigger."),
+            FluentApi("Tooltip", "Explain a control after a short hover or focus delay."),
+            FluentApi("TeachingPopover", "Teach a feature with a title, body and actions."),
+            FluentApi("Toast", "Confirm an action in a transient 292dp surface."),
+            FluentApi("Image", "Present media with a Fluent fit and clip."),
+            FluentApi("FluentImageFit", "Choose Cover, Contain, Fill or None."),
+            FluentApi("PopoverSurface", "Render the elevated 8dp-rounded popover surface."),
+            FluentApi("TeachingPopoverSurface", "Render the 8dp-rounded teaching popover surface."),
+            FluentApi("TooltipSurface", "Render the inverted 4dp-rounded tooltip bubble."),
+            FluentApi("ToastHost", "Stack transient toasts at the bottom end."),
+            FluentApi("ToastHostState", "Push and dismiss toasts programmatically."),
+            FluentApi("FluentToastIntent", "Choose the toast status icon color."),
+        ),
+        { FluentOverlaysAndMediaExample() },
+    ),
+    DataTables(
+        "Data tables", FluentCategory.Display,
+        "Present sorted tables, hierarchical trees and selectable data grids.",
+        listOf(
+            FluentApi("Table", "Lay out Fluent header and body rows."),
+            FluentApi("TableHeaderCell", "Expose sortable column headers."),
+            FluentApi("Tree", "Disclose hierarchical content with indentation."),
+            FluentApi("DataGrid", "Sort and select typed rows with column descriptors."),
+            FluentApi("DataGridColumn", "Describe a column, comparator and cell renderer."),
+            FluentApi("DataGridEmptyState", "Render a centered empty-table message."),
+            FluentApi("TableHeader", "Group table header rows."),
+            FluentApi("TableBody", "Group table data rows."),
+            FluentApi("TableRow", "Render a 44dp row with selection and hover states."),
+            FluentApi("TableCell", "Render an 8dp/16dp padded data cell."),
+            FluentApi("TableSelectionCell", "Add a checkbox selection column."),
+            FluentApi("FluentTableSortDirection", "Choose Ascending or Descending sort state."),
+            FluentApi("TreeItem", "Nest a branch or leaf with expanded state."),
+            FluentApi("TreeItemLayout", "Render the indented 32dp tree row."),
+            FluentApi("FluentTreeItemType", "Choose a Leaf or Branch tree item."),
+        ),
+        { FluentDataTablesExample() },
+    ),
+    AdvancedInputs(
+        "Advanced inputs", FluentCategory.Inputs,
+        "Collect tags, choose one value and disclose explanatory help.",
+        listOf(
+            FluentApi("TagPicker", "Select multiple values rendered as dismissible tags."),
+            FluentApi("Select", "Choose one value from a dropdown-style select."),
+            FluentApi("InfoButton", "Reveal a short explanation from an information trigger."),
+            FluentApi("Overflow", "Show the first items and put the rest in a menu."),
+            FluentApi("OverflowItem", "Describe one overflow child by key and content."),
+            FluentApi("OverflowScope", "Register overflow items inside the Overflow slot."),
+            FluentApi("ColorPicker", "Choose a color from the Fluent swatch grid."),
+        ),
+        { FluentAdvancedInputsExample() },
     );
 
     fun matches(query: String): Boolean =
@@ -531,5 +744,61 @@ private fun FluentProgressExample() {
         Button(onClick = { connecting.value = !connecting.value }) {
             Text(if (connecting.value) "Cancel connection" else "Connect again")
         }
+    }
+}
+
+
+@Composable
+private fun FluentMenusExample() {
+    val overlay = LocalFluentOverlay.current
+    val selected = remember { mutableStateOf("All files") }
+    val anchor = remember { mutableStateOf(Rect.Empty) }
+    val close = { overlay.value = null }
+    val menu: @Composable () -> Unit = {
+        Menu(onDismissRequest = close, anchor = anchor.value) {
+            MenuPopover {
+                MenuList {
+                    MenuItem("All files", onClick = { selected.value = "All files"; close() })
+                    MenuItem("Recent files", onClick = { selected.value = "Recent files"; close() })
+                    MenuDivider()
+                    MenuItem("Shared with me", onClick = { selected.value = "Shared with me"; close() })
+                }
+            }
+        }
+    }
+    FluentSampleGroup("Filter documents") {
+        Row(horizontalArrangement = HorizontalArrangement.spacedBy(8.dp), verticalAlignment = Alignment.Center) {
+            Button(onClick = { overlay.value = menu }, modifier = Modifier.onPlaced {
+                if (anchor.value != it) anchor.value = it
+            }) { Text("View") }
+            FluentDetail("Showing: ${selected.value}")
+        }
+    }
+}
+
+@Composable
+private fun FluentDialogsExample() {
+    val overlay = LocalFluentOverlay.current
+    val deleted = remember { mutableStateOf(false) }
+    val close = { overlay.value = null }
+    val dialog: @Composable () -> Unit = {
+        Dialog(onDismissRequest = close) {
+            DialogSurface {
+                DialogBody {
+                    DialogTitle("Delete workspace?")
+                    DialogContent("This permanently removes the workspace, its files, and its member access.")
+                    DialogActions {
+                        Button(onClick = close, appearance = FluentButtonAppearance.Secondary) { Text("Cancel") }
+                        Button(onClick = { deleted.value = true; close() }, appearance = FluentButtonAppearance.Primary) {
+                            Text("Delete")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    FluentSampleGroup("Remove a workspace") {
+        Button(onClick = { overlay.value = dialog }) { Text("Open dialog") }
+        FluentDetail(if (deleted.value) "Workspace deleted" else "Deletion is permanent")
     }
 }

@@ -181,6 +181,10 @@ private class CocoaElement(private var bridge: CocoaAccessibilityBridge?) : NSAc
         SemanticsRole.Image -> NSAccessibilityImageRole
         SemanticsRole.Link -> NSAccessibilityLinkRole
         SemanticsRole.Dialog -> NSAccessibilityGroupRole
+        SemanticsRole.Menu -> NSAccessibilityMenuRole
+        SemanticsRole.MenuItem -> NSAccessibilityMenuItemRole
+        SemanticsRole.Table, SemanticsRole.Row, SemanticsRole.Cell -> NSAccessibilityGroupRole
+        SemanticsRole.ColumnHeader -> NSAccessibilityButtonRole
         null -> if (children.isEmpty() && accessibilityLabel() != null) NSAccessibilityStaticTextRole else NSAccessibilityGroupRole
     }
     override fun accessibilitySubrole() = when (node?.properties?.role) {

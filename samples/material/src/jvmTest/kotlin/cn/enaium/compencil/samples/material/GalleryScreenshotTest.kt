@@ -67,6 +67,15 @@ class GalleryScreenshotTest {
                 for ((family, visibleText) in listOf(
                     "List items" to "Market square", "Navigation bars" to "Explore",
                     "Navigation rails" to "Profile", "Chips" to "Suggest a place", "Text fields" to "Place name",
+                    "Navigation drawers" to "Selected: Inbox", "Bottom sheets" to "Modal sheet",
+                    "Bottom app bars" to "Bottom app bar", "Tooltips" to "Plain tooltip",
+                    "Search bars" to "Search bar", "Selects" to "Selected: Comfortable",
+                    "Segmented buttons" to "Single choice", "Date pickers" to "Date pickers",
+                    "Time pickers" to "Clock dial", "Carousels" to "Slide 1",
+                    "Button groups" to "Spaced group", "Swipe to dismiss" to "Swipe this notification",
+                    "Pull to refresh" to "Refreshes: 0", "Expressive actions" to "Split button",
+                    "Button variants" to "Elevated", "Theme" to "Color roles",
+                    "Sliders" to "Reading size",
                 )) {
                     screen.search(family)
                     screen.click(family)
@@ -85,6 +94,13 @@ class GalleryScreenshotTest {
                 screen.click("Dialogs")
                 screen.click("Clear route")
                 writeFrame(composition, "material-alert-dialog.png", "Clear route?")
+                screen.click("Keep")
+                screen.search("DropdownMenu")
+                screen.click("Menus")
+                screen.click("Open route menu")
+                writeFrame(composition, "material-menu.png", "All routes")
+                screen.click("Coastal paths")
+                assertTrue(screen.node("Showing Coastal paths") != null)
             }
         }
     }
