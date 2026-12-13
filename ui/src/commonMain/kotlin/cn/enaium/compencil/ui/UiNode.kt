@@ -288,7 +288,11 @@ private class LayerPlaceable(
 
 internal object ActiveUiScope {
 
-    var current: UiScope? = null
+    var current: UiScope?
+        get() = uiThreadContext().scope
+        set(value) {
+            uiThreadContext().scope = value
+        }
 }
 
 /** The composition scope currently emitting nodes. */

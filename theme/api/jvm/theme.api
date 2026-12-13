@@ -1,0 +1,20 @@
+public final class cn/enaium/compencil/theme/app/AppThemeKt {
+	public static final fun AppTheme (Lcn/enaium/compencil/theme/app/DesignSystem;Lcn/enaium/compencil/theme/ThemeMode;ZLkotlin/jvm/functions/Function0;)V
+	public static final fun AppTheme (Lcn/enaium/compencil/theme/app/DesignSystem;Lcn/enaium/compencil/theme/ThemeState;ZLcn/enaium/compencil/material3/ColorScheme;Lcn/enaium/compencil/material3/Typography;Lcn/enaium/compencil/material3/Shapes;Lcn/enaium/compencil/fluent2/FluentColorScheme;Lcn/enaium/compencil/fluent2/FluentTypography;Lcn/enaium/compencil/fluent2/FluentSpacing;Lcn/enaium/compencil/fluent2/FluentRadii;Lcn/enaium/compencil/fluent2/FluentDensity;ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun AppTheme$default (Lcn/enaium/compencil/theme/app/DesignSystem;Lcn/enaium/compencil/theme/ThemeMode;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun AppTheme$default (Lcn/enaium/compencil/theme/app/DesignSystem;Lcn/enaium/compencil/theme/ThemeState;ZLcn/enaium/compencil/material3/ColorScheme;Lcn/enaium/compencil/material3/Typography;Lcn/enaium/compencil/material3/Shapes;Lcn/enaium/compencil/fluent2/FluentColorScheme;Lcn/enaium/compencil/fluent2/FluentTypography;Lcn/enaium/compencil/fluent2/FluentSpacing;Lcn/enaium/compencil/fluent2/FluentRadii;Lcn/enaium/compencil/fluent2/FluentDensity;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/theme/app/DesignSystem : java/lang/Enum {
+	public static final field Fluent2 Lcn/enaium/compencil/theme/app/DesignSystem;
+	public static final field Material3 Lcn/enaium/compencil/theme/app/DesignSystem;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/theme/app/DesignSystem;
+	public static fun values ()[Lcn/enaium/compencil/theme/app/DesignSystem;
+}
+
+public final class cn/enaium/compencil/theme/app/DesignSystemKt {
+	public static final fun getLocalDesignSystem ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+}
+

@@ -29,6 +29,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.atomicfu.locks.reentrantLock
+import kotlinx.atomicfu.locks.withLock
+import kotlin.concurrent.Volatile
 
 /**
  * Marks a function as participating in the composition.
@@ -263,9 +266,17 @@ interface CompositionEmissionTracker {
 
 internal object ActiveComposition {
 
-    var composer: Composer? = null
+    var composer: Composer?
+        get() = runtimeThreadContext().composer
+        set(value) {
+            runtimeThreadContext().composer = value
+        }
 
-    var locals: CompositionLocalContext = CompositionLocalContext.Empty
+    var locals: CompositionLocalContext
+        get() = runtimeThreadContext().locals
+        set(value) {
+            runtimeThreadContext().locals = value
+        }
 
     val current: Composer
         get() = composer ?: error("Composition functions can only be called while composing")
@@ -356,10 +367,13 @@ class RecomposeScope internal constructor(
     /** Set by retained UI hosts on the scopes that establish an emission cursor. */
     var emissionTracker: CompositionEmissionTracker? = null
 
-    internal val readStates = LinkedHashSet<Any>()
+    @Volatile
+    internal var readStates: Set<Any> = emptySet()
 
+    @Volatile
     internal var scheduled = false
 
+    @Volatile
     internal var disposed = false
 
     internal var firstComposition = true
@@ -380,10 +394,16 @@ class RecomposeScope internal constructor(
 
     /** Marks the scope as needing recomposition on the next frame. */
     fun invalidate() {
-        if (disposed || scheduled) return
-        scheduled = true
+        if (disposed) return
         val parent = restartParent
-        if (emissionTracker != null && parent != null) parent.invalidate() else recomposer.schedule(this)
+        if (emissionTracker != null && parent != null) {
+            if (!scheduled) {
+                scheduled = true
+                parent.invalidate()
+            }
+        } else {
+            recomposer.schedule(this)
+        }
     }
 
     /** Executes the scope immediately, whether or not it was invalidated. */
@@ -400,18 +420,27 @@ class RecomposeScope internal constructor(
         val previousLocals = ActiveComposition.locals
         val previousReadObserver = SnapshotObservation.readObserver
         val composer = Composer(this)
+        val reads = LinkedHashSet<Any>()
+        val written = LinkedHashSet<Any>()
+        val writtenLock = reentrantLock()
+        val writeHandle = Snapshot.observe(writeObserver = { state ->
+            writtenLock.withLock { written.add(state) }
+        })
         slots.reset()
-        readStates.clear()
         ActiveComposition.composer = composer
         ActiveComposition.locals = locals
-        SnapshotObservation.readObserver = { state -> readStates.add(state) }
+        SnapshotObservation.readObserver = { state -> reads.add(state) }
         try {
             firstComposition = true
             content()
             composer.finishPass()
+            readStates = reads.toSet()
+            val unstable = writtenLock.withLock { written.any { it in reads } }
             onComposed?.invoke()
             firstComposition = false
+            if (unstable) invalidate()
         } finally {
+            writeHandle.close()
             SnapshotObservation.readObserver = previousReadObserver
             ActiveComposition.locals = previousLocals
             ActiveComposition.composer = previousComposer
@@ -451,6 +480,8 @@ class Recomposer(
     internal val effectScope: CoroutineScope =
         CoroutineScope(rootJob + effectDispatcher + frameClock)
 
+    private val lock = reentrantLock()
+
     private val activeScopes = LinkedHashSet<RecomposeScope>()
 
     private val invalidScopes = LinkedHashSet<RecomposeScope>()
@@ -461,15 +492,18 @@ class Recomposer(
         invalidateScopesFor(state)
     }
 
+    @Volatile
     private var closed = false
 
     val hasPendingWork: Boolean
-        get() = invalidScopes.isNotEmpty() || afterComposition.isNotEmpty() || frameClock.hasAwaiters()
+        get() = lock.withLock {
+            invalidScopes.isNotEmpty() || afterComposition.isNotEmpty()
+        } || frameClock.hasAwaiters()
 
     /** Creates a restart scope owned by this recomposer. */
     fun createScope(content: @Composable () -> Unit = {}): RecomposeScope {
         val scope = RecomposeScope(this, content)
-        activeScopes.add(scope)
+        lock.withLock { activeScopes.add(scope) }
         return scope
     }
 
@@ -483,22 +517,34 @@ class Recomposer(
         createScope(content).also { it.allowChildRestarts = true }
 
     internal fun schedule(scope: RecomposeScope) {
-        if (closed) return
-        invalidScopes.add(scope)
+        if (closed || scope.disposed) return
+        lock.withLock {
+            if (!scope.scheduled) {
+                scope.scheduled = true
+                invalidScopes.add(scope)
+            }
+        }
     }
 
     internal fun unschedule(scope: RecomposeScope) {
-        invalidScopes.remove(scope)
+        lock.withLock {
+            invalidScopes.remove(scope)
+            scope.scheduled = false
+        }
     }
 
     internal fun unregister(scope: RecomposeScope) {
-        activeScopes.remove(scope)
-        invalidScopes.remove(scope)
+        lock.withLock {
+            activeScopes.remove(scope)
+            invalidScopes.remove(scope)
+            scope.scheduled = false
+        }
     }
 
     private fun invalidateScopesFor(state: Any) {
         if (closed) return
-        for (scope in activeScopes) {
+        val scopes = lock.withLock { activeScopes.toList() }
+        for (scope in scopes) {
             if (scope.containsRead(state)) {
                 scope.invalidate()
             }
@@ -506,7 +552,7 @@ class Recomposer(
     }
 
     internal fun runAfterComposition(action: () -> Unit) {
-        afterComposition.add(action)
+        lock.withLock { afterComposition.add(action) }
     }
 
     internal fun launchEffect(block: suspend CoroutineScope.() -> Unit): Job =
@@ -525,23 +571,37 @@ class Recomposer(
         if (closed) return false
         var recomposed = false
         var iterations = 0
-        while (invalidScopes.isNotEmpty() || afterComposition.isNotEmpty()) {
-            if (++iterations > 100) {
-                error("Recomposition did not converge after 100 iterations")
-            }
-            while (invalidScopes.isNotEmpty()) {
-                val scope = invalidScopes.first()
-                invalidScopes.remove(scope)
+        while (true) {
+            var ranScope = false
+            while (true) {
+                val scope = lock.withLock {
+                    val first = invalidScopes.firstOrNull()
+                    if (first == null) {
+                        null
+                    } else {
+                        invalidScopes.remove(first)
+                        first.scheduled = false
+                        first
+                    }
+                } ?: break
+                ranScope = true
                 if (!scope.disposed) {
                     scope.execute()
                     recomposed = true
                 }
             }
-            if (afterComposition.isNotEmpty()) {
-                val actions = afterComposition.toList()
-                afterComposition.clear()
+            val actions = lock.withLock {
+                if (afterComposition.isEmpty()) {
+                    null
+                } else {
+                    afterComposition.toList().also { afterComposition.clear() }
+                }
+            }
+            if (actions != null) {
+                if (++iterations > 100) error("Recomposition did not converge after 100 iterations")
                 actions.forEach { it() }
             }
+            if (!ranScope && actions == null) break
         }
         return recomposed
     }
@@ -554,12 +614,17 @@ class Recomposer(
 
     override fun close() {
         if (closed) return
-        closed = true
+        val scopes = lock.withLock {
+            if (closed) return
+            closed = true
+            val snapshot = activeScopes.toList()
+            invalidScopes.clear()
+            afterComposition.clear()
+            activeScopes.clear()
+            snapshot
+        }
         writeObserver.close()
-        invalidScopes.clear()
-        activeScopes.toList().forEach { it.dispose() }
-        activeScopes.clear()
-        afterComposition.clear()
+        scopes.forEach { it.dispose() }
         rootJob.cancel()
     }
 }

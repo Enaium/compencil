@@ -20,12 +20,72 @@
  * SOFTWARE.
  */
 
-plugins { alias(libs.plugins.kotlin.jvm) }
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.vanniktech.maven.publish)
+}
 
 group = "cn.enaium.compencil"
 version = "0.1.0"
 
 kotlin { jvmToolchain(21) }
+
+val signingKey = providers.gradleProperty("signingInMemoryKey")
+    .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY"))
+val signingKeyId = providers.gradleProperty("signingInMemoryKeyId")
+    .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY_ID"))
+val signingPassword = providers.gradleProperty("signingInMemoryKeyPassword")
+    .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY_PASSWORD"))
+val hasSigningKey = signingKey.isPresent
+
+extensions.configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
+    configure(com.vanniktech.maven.publish.KotlinJvm(
+        javadocJar = com.vanniktech.maven.publish.JavadocJar.Empty(),
+        sourcesJar = com.vanniktech.maven.publish.SourcesJar.Sources(),
+    ))
+    coordinates("cn.enaium.compencil", "compencil-compiler", project.version.toString())
+    pom {
+        name.set("Compencil Compiler Plugin")
+        description.set("The Compencil K2 compiler plugin and grouping contract.")
+        url.set("https://github.com/Enaium/compencil")
+        licenses {
+            license {
+                name.set("MIT")
+                url.set("https://opensource.org/license/mit")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("Enaium")
+                name.set("Enaium")
+            }
+        }
+        scm {
+            url.set("https://github.com/Enaium/compencil")
+            connection.set("scm:git:git@github.com:Enaium/compencil.git")
+            developerConnection.set("scm:git:git@github.com:Enaium/compencil.git")
+        }
+    }
+    publishToMavenCentral(automaticRelease = false)
+    if (hasSigningKey) {
+        signAllPublications()
+    }
+}
+if (hasSigningKey) {
+    extensions.configure<org.gradle.plugins.signing.SigningExtension> {
+        useInMemoryPgpKeys(signingKeyId.orNull, signingKey.get(), signingPassword.orNull)
+    }
+}
+
+extensions.configure<org.gradle.api.publish.PublishingExtension> {
+    repositories {
+        maven {
+            name = "staging"
+            url = rootProject.projectDir.parentFile.resolve("build/staging-repo").toURI()
+        }
+    }
+}
 
 dependencies {
     compileOnly("org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlin.get()}")

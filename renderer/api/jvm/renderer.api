@@ -1,0 +1,32 @@
+public abstract interface class cn/enaium/compencil/renderer/Renderer : java/lang/AutoCloseable {
+	public fun close ()V
+	public abstract fun getHeight ()I
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun getWidth ()I
+	public abstract fun present ()V
+	public abstract fun render (Lcn/enaium/compencil/graphics/DisplayList;)V
+	public abstract fun resize (II)V
+}
+
+public final class cn/enaium/compencil/renderer/Renderer$DefaultImpls {
+	public static fun close (Lcn/enaium/compencil/renderer/Renderer;)V
+}
+
+public final class cn/enaium/compencil/renderer/SoftwareRenderer : cn/enaium/compencil/renderer/Renderer {
+	public synthetic fun <init> (IIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun copyPixels ()[I
+	public final fun getClearColor-2rdLzZ0 ()J
+	public fun getHeight ()I
+	public fun getName ()Ljava/lang/String;
+	public final fun getPixels ()[I
+	public final fun getSize ()Lcn/enaium/compencil/geometry/IntSize;
+	public fun getWidth ()I
+	public fun present ()V
+	public fun render (Lcn/enaium/compencil/graphics/DisplayList;)V
+	public fun resize (II)V
+	public final fun screenshot ()Lcn/enaium/compencil/graphics/ImageBitmap;
+	public final fun setClearColor-zEESP0E (J)V
+}
+

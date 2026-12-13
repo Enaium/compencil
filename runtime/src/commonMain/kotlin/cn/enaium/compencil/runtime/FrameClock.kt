@@ -25,6 +25,8 @@ package cn.enaium.compencil.runtime
 
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.atomicfu.locks.reentrantLock
+import kotlinx.atomicfu.locks.withLock
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -62,11 +64,13 @@ class BroadcastFrameClock : MonotonicFrameClock {
 
     private val awaiters = ArrayList<CancellableContinuation<Any?>>()
 
+    private val lock = reentrantLock()
+
     override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R =
         suspendCancellableCoroutine { continuation ->
-            awaiters.add(continuation)
+            lock.withLock { awaiters.add(continuation) }
             continuation.invokeOnCancellation {
-                awaiters.remove(continuation)
+                lock.withLock { awaiters.remove(continuation) }
             }
         }.let { time ->
             @Suppress("UNCHECKED_CAST")
@@ -74,9 +78,10 @@ class BroadcastFrameClock : MonotonicFrameClock {
         }
 
     fun sendFrame(timeNanos: Long) {
-        if (awaiters.isEmpty()) return
-        val current = awaiters.toList()
-        awaiters.clear()
+        val current = lock.withLock {
+            if (awaiters.isEmpty()) return
+            awaiters.toList().also { awaiters.clear() }
+        }
         for (awaiter in current) {
             if (awaiter.isActive) {
                 awaiter.resumeWith(Result.success(timeNanos))
@@ -84,5 +89,5 @@ class BroadcastFrameClock : MonotonicFrameClock {
         }
     }
 
-    fun hasAwaiters(): Boolean = awaiters.isNotEmpty()
+    fun hasAwaiters(): Boolean = lock.withLock { awaiters.isNotEmpty() }
 }

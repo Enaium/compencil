@@ -71,6 +71,10 @@ version `0.1.0`:
 - Platform services and native driver tests vary by host. The platform matrix
   records device readbacks, executable links, and platform accessibility coverage.
 
+The `0.1.0` release verdict, remaining gates, and benchmark evidence are in
+[`docs/RELEASE_QUALIFICATION.md`](docs/RELEASE_QUALIFICATION.md). Staging and
+signing steps are in [`docs/RELEASING.md`](docs/RELEASING.md).
+
 ## Modules
 
 | Module | Responsibility |

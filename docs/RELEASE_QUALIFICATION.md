@@ -20,14 +20,14 @@ architecture and release-engineering work, not isolated regressions.
 
 | Gate | Result | Reason |
 | --- | --- | --- |
-| A. Architecture & API | CONDITIONAL | Layers are separated, but no binary-compatibility gate or published artifacts exist. |
-| B. Runtime | CONDITIONAL | Snapshot/recomposition defects fixed; snapshot state remains single-UI-thread only. |
+| A. Architecture & API | PASS | Public JVM API dumps are committed and checked; publications use com.vanniktech.maven.publish with staged signing and Central tasks. |
+| B. Runtime | CONDITIONAL | Snapshots, read observers, composers and recomposer queues are thread-isolated; one driver per recomposer remains the contract. |
 | C. UI & Layout | CONDITIONAL | Fixed six layout/RTL defects; not every Lazy/scroll API is implemented. |
-| D. Graphics & Rendering | CONDITIONAL | Vector/image fixes verified; arbitrary vector clips still use a CPU fallback. |
+| D. Graphics & Rendering | CONDITIONAL | Vector/image fixes, PathMeasure, PathOperation, BlendMode and bitmap filters are verified; arbitrary vector clips still use a CPU fallback and ImageFilter is not a GPU layer. |
 | E. Platform & KMP | CONDITIONAL | JVM, Android, iOS simulator, web, and native targets compile; Windows/Linux runtime is not exercised on this machine. |
 | F. Text & IME | CONDITIONAL | Android system text and IME are verified; desktop shaping still depends on ThorVG/system font behavior. |
 | G. Components & Design Systems | CONDITIONAL | Galleries cover the implemented surface; this is not an exhaustive Material/Fluent conformance suite. |
-| H. Stability & Release | FAIL | No publishing/signing, no API-freeze gate, no long-running soak or complete benchmark lab. |
+| H. Stability & Release | CONDITIONAL | API check, Vanniktech staging publication, signing hooks, Central upload tasks, and Android CI builds exist; no signed Central upload or long-soak evidence yet. |
 
 ## Fixed Release Blockers
 
@@ -103,13 +103,39 @@ architecture and release-engineering work, not isolated regressions.
 CI also builds both Android galleries in the JVM job; previously CI only ran
 JVM tests and compiled web/native sources.
 
+### Post-review release work
+
+21. `Snapshot.current`, active composer/locals, and the composition read
+    observer are now thread-local. State commits are serialized, observer sets
+    are copy-on-write, and recomposer queues/frame-clock awaiters are lock
+    protected. Composition scopes subscribe to writes during their pass and
+    re-run if a dependency is written before its new read set is published.
+22. Added `PathMeasure` with contour length, position, tangent, segment
+    extraction, and `nextContour`.
+23. SDL_GPU now batches all consecutive specialized draws into one submission
+    and grows reusable vertex buffers to the encoded size. The 5k-rectangle
+    offscreen Metal case dropped from 0.978 ms to 0.471 ms median.
+24. Added `com.vanniktech.maven.publish` staging, source/javadoc artifacts,
+    optional in-memory signing, Central upload tasks, and a shared root staging
+    repository. The standalone compiler plugin publishes `compencil-compiler`
+    into the same repository. Release instructions live in `docs/RELEASING.md`.
+25. Added committed binary API dumps for every library module and wired
+    `apiCheck` into CI. Samples, benchmarks, and the compiler contract are
+    intentionally excluded.
+26. Expanded `BlendMode` from five values to the full Compose-style enum with
+    Porter-Duff, separable and non-separable blending, and added ImageBitmap
+    blur/color `ImageFilter` primitives.
+27. Added `PathOperation` and `Path.op` for Difference, Intersect, Union, Xor
+    and ReverseDifference. The implementation flattens curves and emits a
+    NonZero trapezoid decomposition, preserving overlapping edges and holes.
+
 ## Verification Evidence
 
 ### Tests
 
 `./gradlew jvmTest :compiler-contract:test :platform-web:wasmJsBrowserTest
 :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest` passed after the final
-edits: 81 suites, 345 tests, 0 failures, 0 errors.
+edits: 86 suites, 360 tests, 0 failures, 0 errors.
 
 The new regression coverage includes:
 
@@ -121,7 +147,14 @@ The new regression coverage includes:
 - `Column` remaining-height measurement, `SizeElement` drawing bounds, RTL
   start padding, RTL horizontal scrolling;
 - LazyColumn end alignment and RTL LazyRow placement;
-- zero-intrinsic painters and gradient path coordinates.
+- zero-intrinsic painters and gradient path coordinates;
+- thread-local mutable snapshots and read observers, with a second thread
+  verifying isolation;
+- `PathMeasure` length, position, tangent, segment extraction, and contour
+  advance;
+- full BlendMode enum values, blend math, and ImageBitmap blur/color filters;
+- PathOperation union/intersection/difference/xor geometry and even-odd holes;
+- staged publications for every library target plus the compiler plugin.
 
 ### Builds
 
@@ -135,6 +168,9 @@ The following passed in this qualification:
 - Kotlin/Native: macOS x64, Linux x64, MinGW x64, and Android Native arm64
   compilation for the SDL host and UI modules
 - WASI node tests for runtime and software renderer
+- `publishAllPublicationsToStagingRepository` for all library modules and the
+  compiler plugin staging publication through `com.vanniktech.maven.publish`
+- `./gradlew apiDump` followed by `./gradlew apiCheck`
 
 ### Manual surfaces
 
@@ -148,32 +184,34 @@ The following passed in this qualification:
 ## Performance Baseline
 
 These numbers are from the recorded Apple M5 benchmark artifacts in
-`benchmarks/`. They were not re-run after the review fixes; treat them as a
-baseline, not a fresh qualification of the final commit.
+`benchmarks/`. The 5k offscreen case was re-run after specialized SDL_GPU
+batching; the other rows are the pre-review baseline and have not been re-run.
+The new 5k run is stored in `benchmarks/apple-m5-bouncing-batched.json`.
 
 | Workload | Compencil | GPUI | Result |
 | --- | --- | --- | --- |
 | 192-rect layout, median | 127.0 us | 120.0 us | Comparable; Compencil p95 193.7 us vs 175.6 us |
-| 5k bouncing offscreen, Metal | 0.978 ms | 0.189 ms | Compencil slower; not qualified as equivalent |
+| 5k bouncing offscreen, Metal | 0.471 ms median / 0.557 ms p95 | 0.189 ms / 0.198 ms | 2.1x better than the previous 0.978 ms; still slower than GPUI |
 | 10k bouncing real window, Metal | 16.666 ms median / 16.825 ms p95 | 16.666 ms / 16.808 ms | Both vsync-bound; comparable frame cadence |
 | 10k bouncing real window, Vulkan | 16.666 ms / 16.851 ms | 16.666 ms / 16.735 ms | Comparable frame cadence; Compencil slightly higher p95 |
 | 10k native macOS, Metal | 16.666 ms / 16.924 ms | 16.667 ms / 16.903 ms | Comparable frame cadence |
 
-The 5k offscreen gap is a real optimization target. The real-window numbers
-are dominated by the 60 Hz presentation cadence and do not prove equivalent
-render cost.
+The remaining 5k offscreen gap is a real optimization target. The real-window
+numbers are dominated by the 60 Hz presentation cadence and do not prove
+equivalent render cost.
 
 ## Known Limitations
 
 These are explicitly outside the 0.1.0 release gate:
 
-- **Snapshot threading:** `Snapshot.current` and committed state are not
-  thread-isolated. Compose-style multi-threaded snapshots and conflict merging
-  are not supported. Background mutation is documented as unsupported.
+- **Snapshot concurrency:** snapshots are thread-confined and background state
+  writes invalidate the owning recomposer, but a recomposer still has one
+  driver thread. Full Compose multi-version merge semantics and conflict
+  retries under concurrent writers are not implemented.
 - **Compose API coverage:** this is not a drop-in Compose compatibility layer.
-  Missing areas include full `BlendMode`, `ImageFilter`, `PathOperation`,
-  `PathMeasure`, animated vectors, shared-element transitions, and the complete
-  Material/Fluent component set.
+  `BlendMode` and bitmap `ImageFilter` primitives exist, but ImageFilter is not
+  yet a GraphicsLayer/GPU effect. Animated vectors, shared-element transitions,
+  and the complete Material/Fluent component set remain missing.
 - **Lazy layout:** visible-window composition and keyed state retention work,
   but there is no full item recycling/prefetch policy or staggered grid.
 - **Vector clips:** arbitrary group clip paths use a CPU-rasterized fallback
@@ -183,8 +221,9 @@ These are explicitly outside the 0.1.0 release gate:
   not qualified.
 - **Platforms:** Android and macOS have real-window evidence; Windows, Linux,
   iOS device, tvOS, watchOS, and Android Native are compile-level only.
-- **Release engineering:** no Maven Central publication, signing, provenance,
-  binary-compatibility validator, API baseline, or release notes process.
+- **Release engineering:** staged publication, signing hooks, and an API
+  baseline exist, but no signed Central upload, provenance attestation, or
+  release-notes process has been exercised.
 - **Benchmark lab:** the repository has focused layout/window benchmarks, not
   the full P50/P95/P99, input-latency, memory, GC, and soak matrix in the review
   plan.
@@ -193,10 +232,9 @@ These are explicitly outside the 0.1.0 release gate:
 
 Ship `0.1.0` only as a developer preview. Promote it to production only after:
 
-1. publishing and signing are configured and a staged Maven repository is
-   verified;
-2. snapshot state is thread-isolated or the public API explicitly prevents
-   cross-thread mutation;
+1. a signed Central upload is verified from a separate consuming build;
+2. cross-thread state mutation is qualified against the remaining multi-writer
+   snapshot semantics and long-running stress tests;
 3. the 5k offscreen render gap and long-running allocation/GPU-resource behavior
    are measured against the release gate;
 4. Windows/Linux/iOS device window and input paths are exercised on hardware;

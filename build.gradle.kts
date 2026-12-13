@@ -27,6 +27,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.android.kmp.library) apply false
     alias(libs.plugins.android.application) apply false
+    id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2"
 }
 
 allprojects {
@@ -38,4 +39,8 @@ subprojects {
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
     }
+}
+
+apiValidation {
+    ignoredProjects.addAll(listOf("material", "fluent", "compencil", "compiler-contract"))
 }

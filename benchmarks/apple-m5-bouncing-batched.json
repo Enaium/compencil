@@ -1,0 +1,65 @@
+{
+  "timestamp_utc": "2026-12-13T02:03:17.649749+00:00",
+  "status": "offscreen_scene_submission",
+  "metric": "Per-frame update, display-list build and SDL_GPU submission without presentation or vsync.",
+  "scope": {
+    "workload": "5000 rectangles with deterministic random size, position, color and velocity; edge bounce in a 1280x800 logical viewport at seed 42.",
+    "compencil": "Squares update + UiComposition.render display-list build + SDL_GPU Metal drawOffscreen submission.",
+    "command": "BouncingSquaresKt 60 200 headless 5000 --backend=Metal",
+    "notes": "Direct JVM measurement after specialized SDL_GPU batching; one readback after all measured frames forces GPU completion."
+  },
+  "sampling": {
+    "warmup": 60,
+    "samples": 200,
+    "p95": "nearest rank"
+  },
+  "environment": {
+    "os": "macOS-27.2.1-arm64",
+    "cpu": "Apple M5",
+    "arch": "arm64",
+    "framebuffer": "2560 1600",
+    "renderer": "Metal (SDL_GPU)"
+  },
+  "compencil": {
+    "frame_ns": {
+      "median_ns": 471459.0,
+      "p95_ns": 557000,
+      "p99_ns": 1597709,
+      "max_ns": 1910041,
+      "median_ms": 0.471459,
+      "p95_ms": 0.557,
+      "p99_ms": 1.597709,
+      "max_ms": 1.910041
+    },
+    "update_ns": {
+      "median_ns": 5584.0,
+      "p95_ns": 6250,
+      "p99_ns": 8709,
+      "max_ns": 10334,
+      "median_ms": 0.005584,
+      "p95_ms": 0.00625,
+      "p99_ms": 0.008709,
+      "max_ms": 0.010334
+    },
+    "build_ns": {
+      "median_ns": 59750.0,
+      "p95_ns": 86750,
+      "p99_ns": 106916,
+      "max_ns": 126542,
+      "median_ms": 0.05975,
+      "p95_ms": 0.08675,
+      "p99_ms": 0.106916,
+      "max_ms": 0.126542
+    },
+    "draw_ns": {
+      "median_ns": 404104.0,
+      "p95_ns": 462875,
+      "p99_ns": 571833,
+      "max_ns": 1775250,
+      "median_ms": 0.404104,
+      "p95_ms": 0.462875,
+      "p99_ms": 0.571833,
+      "max_ms": 1.77525
+    }
+  }
+}

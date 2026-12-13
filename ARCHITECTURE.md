@@ -228,12 +228,19 @@ tinted by the renderer; the engine never needs to know the final text color.
 
 ## 8. Threading
 
-The current implementation is single-threaded: composition, measure, layout,
-draw, and event dispatch run on the host's UI thread. SDL calls are made on that
-thread. The display list is immutable, so a dedicated render thread can be added
-without sharing mutable Kotlin UI objects. The snapshot state system already
-tracks writes; it is not yet exposed for background mutation by application
-code.
+The implementation has one UI driver per recomposer: composition, measure,
+layout, draw, and event dispatch run on the host's UI thread. SDL calls are made
+on that thread. The display list is immutable, so a dedicated render thread can
+consume it without sharing mutable Kotlin UI objects.
+
+Snapshot state is safe to read and mutate from a background thread. The current
+snapshot, active composer/locals, and composition read observer are
+thread-local; global state commits are serialized; observer registration and
+recomposer invalidation queues are thread-safe. A background write invalidates
+the owning UI scopes and the next frame recomposes them. Nested snapshots are
+thread-confined and merge into their parent; applying a top-level snapshot
+returns a conflict when a state changed concurrently. Full Compose multi-version
+merge/retry semantics for multiple writers remain future work.
 
 ## 9. Extension points
 

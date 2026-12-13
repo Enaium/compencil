@@ -1,0 +1,65 @@
+public final class cn/enaium/compencil/theme/SystemAppearance {
+	public static final field Companion Lcn/enaium/compencil/theme/SystemAppearance$Companion;
+	public synthetic fun <init> (ZLcn/enaium/compencil/geometry/Color;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZLcn/enaium/compencil/geometry/Color;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2-RKzZmrw ()Lcn/enaium/compencil/geometry/Color;
+	public final fun copy-fp6k8x4 (ZLcn/enaium/compencil/geometry/Color;)Lcn/enaium/compencil/theme/SystemAppearance;
+	public static synthetic fun copy-fp6k8x4$default (Lcn/enaium/compencil/theme/SystemAppearance;ZLcn/enaium/compencil/geometry/Color;ILjava/lang/Object;)Lcn/enaium/compencil/theme/SystemAppearance;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccentColor-RKzZmrw ()Lcn/enaium/compencil/geometry/Color;
+	public fun hashCode ()I
+	public final fun isDark ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/theme/SystemAppearance$Companion {
+	public final fun getDark ()Lcn/enaium/compencil/theme/SystemAppearance;
+	public final fun getLight ()Lcn/enaium/compencil/theme/SystemAppearance;
+}
+
+public abstract interface class cn/enaium/compencil/theme/SystemAppearanceObserver {
+	public abstract fun close ()V
+}
+
+public abstract interface class cn/enaium/compencil/theme/SystemAppearanceProvider {
+	public abstract fun current ()Lcn/enaium/compencil/theme/SystemAppearance;
+	public abstract fun observe (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/theme/SystemAppearanceObserver;
+}
+
+public final class cn/enaium/compencil/theme/ThemeLocalsKt {
+	public static final fun ThemeProvider (Lcn/enaium/compencil/theme/ThemeState;Lkotlin/jvm/functions/Function0;)V
+	public static final fun getLocalSystemAppearance ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalThemeMode ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalThemeState ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun rememberThemeState (Lcn/enaium/compencil/theme/ThemeMode;)Lcn/enaium/compencil/theme/ThemeState;
+	public static final fun rememberThemeState (Lcn/enaium/compencil/theme/ThemeMode;Lcn/enaium/compencil/theme/SystemAppearanceProvider;)Lcn/enaium/compencil/theme/ThemeState;
+	public static synthetic fun rememberThemeState$default (Lcn/enaium/compencil/theme/ThemeMode;ILjava/lang/Object;)Lcn/enaium/compencil/theme/ThemeState;
+	public static synthetic fun rememberThemeState$default (Lcn/enaium/compencil/theme/ThemeMode;Lcn/enaium/compencil/theme/SystemAppearanceProvider;ILjava/lang/Object;)Lcn/enaium/compencil/theme/ThemeState;
+}
+
+public final class cn/enaium/compencil/theme/ThemeMode : java/lang/Enum {
+	public static final field Dark Lcn/enaium/compencil/theme/ThemeMode;
+	public static final field Light Lcn/enaium/compencil/theme/ThemeMode;
+	public static final field System Lcn/enaium/compencil/theme/ThemeMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun isDark (Lcn/enaium/compencil/theme/SystemAppearance;)Z
+	public final fun next ()Lcn/enaium/compencil/theme/ThemeMode;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/theme/ThemeMode;
+	public static fun values ()[Lcn/enaium/compencil/theme/ThemeMode;
+}
+
+public final class cn/enaium/compencil/theme/ThemeState {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/theme/ThemeMode;Lcn/enaium/compencil/theme/SystemAppearance;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/theme/ThemeMode;Lcn/enaium/compencil/theme/SystemAppearance;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun applyMode (Lcn/enaium/compencil/theme/ThemeMode;)V
+	public final fun cycle ()V
+	public final fun getMode ()Lcn/enaium/compencil/theme/ThemeMode;
+	public final fun getSystemAppearance ()Lcn/enaium/compencil/theme/SystemAppearance;
+	public final fun isDark ()Z
+	public final fun setMode (Lcn/enaium/compencil/theme/ThemeMode;)V
+	public final fun setSystemAppearance (Lcn/enaium/compencil/theme/SystemAppearance;)V
+}
+

@@ -1,0 +1,488 @@
+public final class cn/enaium/compencil/geometry/Alignment {
+	public static final field Companion Lcn/enaium/compencil/geometry/Alignment$Companion;
+	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun align (Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/LayoutDirection;)Lcn/enaium/compencil/geometry/IntOffset;
+	public final fun align (Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/LayoutDirection;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun getHorizontalBias ()F
+	public final fun getVerticalBias ()F
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/Alignment$Companion {
+	public final fun getBottomCenter ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getBottomEnd ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getBottomStart ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getCenter ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getCenterEnd ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getCenterStart ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getTopCenter ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getTopEnd ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun getTopStart ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun horizontal (F)Lcn/enaium/compencil/geometry/Alignment;
+	public final fun vertical (F)Lcn/enaium/compencil/geometry/Alignment;
+}
+
+public final class cn/enaium/compencil/geometry/Color {
+	public static final field Companion Lcn/enaium/compencil/geometry/Color$Companion;
+	public static final synthetic fun box-impl (J)Lcn/enaium/compencil/geometry/Color;
+	public static final fun compositeOver-fWkQ2q8 (JJ)J
+	public static fun constructor-impl (J)J
+	public static final fun copy-OI9DYE8 (JIIII)J
+	public static synthetic fun copy-OI9DYE8$default (JIIIIILjava/lang/Object;)J
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (JLjava/lang/Object;)Z
+	public static final fun equals-impl0 (JJ)Z
+	public static final fun getAlpha-impl (J)I
+	public static final fun getAlphaFloat-impl (J)F
+	public static final fun getBlue-impl (J)I
+	public static final fun getBlueFloat-impl (J)F
+	public static final fun getGreen-impl (J)I
+	public static final fun getGreenFloat-impl (J)F
+	public static final fun getRed-impl (J)I
+	public static final fun getRedFloat-impl (J)F
+	public final fun getValue-s-VKNKU ()J
+	public fun hashCode ()I
+	public static fun hashCode-impl (J)I
+	public static final fun isOpaque-impl (J)Z
+	public static final fun isTransparent-impl (J)Z
+	public static final fun toArgb-impl (J)I
+	public static final fun toArgbLong-impl (J)J
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (J)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()J
+	public static final fun withAlpha-CdjStWg (JF)J
+	public static final fun withAlpha-CdjStWg (JI)J
+}
+
+public final class cn/enaium/compencil/geometry/Color$Companion {
+	public final fun fromArgb-CdjStWg (I)J
+	public final fun fromArgb-OI9DYE8 (IIII)J
+	public final fun getBlack-2rdLzZ0 ()J
+	public final fun getBlue-2rdLzZ0 ()J
+	public final fun getCyan-2rdLzZ0 ()J
+	public final fun getDarkGray-2rdLzZ0 ()J
+	public final fun getGray-2rdLzZ0 ()J
+	public final fun getGreen-2rdLzZ0 ()J
+	public final fun getLightGray-2rdLzZ0 ()J
+	public final fun getMagenta-2rdLzZ0 ()J
+	public final fun getRed-2rdLzZ0 ()J
+	public final fun getTransparent-2rdLzZ0 ()J
+	public final fun getWhite-2rdLzZ0 ()J
+	public final fun getYellow-2rdLzZ0 ()J
+	public final fun parse-CdjStWg (Ljava/lang/String;)J
+}
+
+public final class cn/enaium/compencil/geometry/ColorKt {
+	public static final fun lerp-1ao-qHI (JJF)J
+}
+
+public final class cn/enaium/compencil/geometry/CornerRadius {
+	public static final field Companion Lcn/enaium/compencil/geometry/CornerRadius$Companion;
+	public fun <init> ()V
+	public fun <init> (FFFF)V
+	public synthetic fun <init> (FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clampedTo (Lcn/enaium/compencil/geometry/Rect;)Lcn/enaium/compencil/geometry/CornerRadius;
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (FFFF)Lcn/enaium/compencil/geometry/CornerRadius;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/CornerRadius;FFFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/CornerRadius;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottomLeft ()F
+	public final fun getBottomRight ()F
+	public final fun getTopLeft ()F
+	public final fun getTopRight ()F
+	public fun hashCode ()I
+	public final fun isZero ()Z
+	public final fun scaled (F)Lcn/enaium/compencil/geometry/CornerRadius;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/CornerRadius$Companion {
+	public final fun all (F)Lcn/enaium/compencil/geometry/CornerRadius;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/CornerRadius;
+}
+
+public abstract interface class cn/enaium/compencil/geometry/Density {
+	public static final field Companion Lcn/enaium/compencil/geometry/Density$Companion;
+	public abstract fun getDensity ()F
+	public abstract fun getFontScale ()F
+	public fun roundToPx-mr8zSZs (F)I
+	public fun toDp-mwSWeNw (F)F
+	public fun toDp-mwSWeNw (I)F
+	public fun toDp-ovhYmMY (F)F
+	public fun toPx-mr8zSZs (F)F
+	public fun toPx-vXZxBdE (F)F
+	public fun toSp-gSbCxRI (F)F
+}
+
+public final class cn/enaium/compencil/geometry/Density$Companion {
+	public final fun getDefault ()Lcn/enaium/compencil/geometry/Density;
+}
+
+public final class cn/enaium/compencil/geometry/Density$DefaultImpls {
+	public static fun roundToPx-mr8zSZs (Lcn/enaium/compencil/geometry/Density;F)I
+	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/geometry/Density;F)F
+	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/geometry/Density;I)F
+	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/geometry/Density;F)F
+	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/geometry/Density;F)F
+	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/geometry/Density;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/geometry/Density;F)F
+}
+
+public final class cn/enaium/compencil/geometry/Dp : java/lang/Comparable {
+	public static final field Companion Lcn/enaium/compencil/geometry/Dp$Companion;
+	public static final synthetic fun box-impl (F)Lcn/enaium/compencil/geometry/Dp;
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public fun compareTo-mr8zSZs (F)I
+	public static fun compareTo-mr8zSZs (FF)I
+	public static fun constructor-impl (F)F
+	public static final fun div-mwSWeNw (FF)F
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (FLjava/lang/Object;)Z
+	public static final fun equals-impl0 (FF)Z
+	public final fun getValue ()F
+	public fun hashCode ()I
+	public static fun hashCode-impl (F)I
+	public static final fun isSpecified-impl (F)Z
+	public static final fun minus-3HVl4lk (FF)F
+	public static final fun plus-3HVl4lk (FF)F
+	public static final fun times-mwSWeNw (FF)F
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (F)Ljava/lang/String;
+	public static final fun unaryMinus-bmd1Vgg (F)F
+	public final synthetic fun unbox-impl ()F
+}
+
+public final class cn/enaium/compencil/geometry/Dp$Companion {
+	public final fun getUnspecified-bmd1Vgg ()F
+	public final fun getZero-bmd1Vgg ()F
+	public final fun max-rN8CtgA (FF)F
+	public final fun min-rN8CtgA (FF)F
+}
+
+public final class cn/enaium/compencil/geometry/DpKt {
+	public static final fun Density (FF)Lcn/enaium/compencil/geometry/Density;
+	public static synthetic fun Density$default (FFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Density;
+	public static final fun getDp (D)F
+	public static final fun getDp (F)F
+	public static final fun getDp (I)F
+	public static final fun roundToIntCompat (F)I
+	public static final fun times-94K3F4E (FF)F
+}
+
+public final class cn/enaium/compencil/geometry/GeometryKt {
+	public static final fun lerp (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;F)Lcn/enaium/compencil/geometry/Rect;
+}
+
+public final class cn/enaium/compencil/geometry/Insets {
+	public static final field Companion Lcn/enaium/compencil/geometry/Insets$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (FFFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun component2-bmd1Vgg ()F
+	public final fun component3-bmd1Vgg ()F
+	public final fun component4-bmd1Vgg ()F
+	public final fun copy-Q4H6VU4 (FFFF)Lcn/enaium/compencil/geometry/Insets;
+	public static synthetic fun copy-Q4H6VU4$default (Lcn/enaium/compencil/geometry/Insets;FFFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Insets;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottom-bmd1Vgg ()F
+	public final fun getEnd-bmd1Vgg ()F
+	public final fun getHorizontal-bmd1Vgg ()F
+	public final fun getLeft-bmd1Vgg ()F
+	public final fun getRight-bmd1Vgg ()F
+	public final fun getStart-bmd1Vgg ()F
+	public final fun getTop-bmd1Vgg ()F
+	public final fun getVertical-bmd1Vgg ()F
+	public fun hashCode ()I
+	public final fun plus (Lcn/enaium/compencil/geometry/Insets;)Lcn/enaium/compencil/geometry/Insets;
+	public final fun toPx (Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/geometry/InsetsPx;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/Insets$Companion {
+	public final fun getZero ()Lcn/enaium/compencil/geometry/Insets;
+}
+
+public final class cn/enaium/compencil/geometry/InsetsPx {
+	public static final field Companion Lcn/enaium/compencil/geometry/InsetsPx$Companion;
+	public fun <init> ()V
+	public fun <init> (FFFF)V
+	public synthetic fun <init> (FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (FFFF)Lcn/enaium/compencil/geometry/InsetsPx;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/InsetsPx;FFFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/InsetsPx;
+	public final fun deflate (Lcn/enaium/compencil/geometry/Rect;)Lcn/enaium/compencil/geometry/Rect;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottom ()F
+	public final fun getHorizontal ()F
+	public final fun getLeft ()F
+	public final fun getRight ()F
+	public final fun getTop ()F
+	public final fun getVertical ()F
+	public fun hashCode ()I
+	public final fun inflate (Lcn/enaium/compencil/geometry/Rect;)Lcn/enaium/compencil/geometry/Rect;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/InsetsPx$Companion {
+	public final fun getZero ()Lcn/enaium/compencil/geometry/InsetsPx;
+}
+
+public final class cn/enaium/compencil/geometry/IntOffset {
+	public static final field Companion Lcn/enaium/compencil/geometry/IntOffset$Companion;
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lcn/enaium/compencil/geometry/IntOffset;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/IntOffset;IIILjava/lang/Object;)Lcn/enaium/compencil/geometry/IntOffset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()I
+	public final fun getY ()I
+	public fun hashCode ()I
+	public final fun minus (Lcn/enaium/compencil/geometry/IntOffset;)Lcn/enaium/compencil/geometry/IntOffset;
+	public final fun plus (Lcn/enaium/compencil/geometry/IntOffset;)Lcn/enaium/compencil/geometry/IntOffset;
+	public final fun times (I)Lcn/enaium/compencil/geometry/IntOffset;
+	public fun toString ()Ljava/lang/String;
+	public final fun unaryMinus ()Lcn/enaium/compencil/geometry/IntOffset;
+}
+
+public final class cn/enaium/compencil/geometry/IntOffset$Companion {
+	public final fun getUnspecified ()Lcn/enaium/compencil/geometry/IntOffset;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/IntOffset;
+}
+
+public final class cn/enaium/compencil/geometry/IntRect {
+	public static final field Companion Lcn/enaium/compencil/geometry/IntRect$Companion;
+	public fun <init> (IIII)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun contains (II)Z
+	public final fun contains (Lcn/enaium/compencil/geometry/IntOffset;)Z
+	public final fun copy (IIII)Lcn/enaium/compencil/geometry/IntRect;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/IntRect;IIIIILjava/lang/Object;)Lcn/enaium/compencil/geometry/IntRect;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottom ()I
+	public final fun getHeight ()I
+	public final fun getLeft ()I
+	public final fun getRight ()I
+	public final fun getTop ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public final fun intersect (Lcn/enaium/compencil/geometry/IntRect;)Lcn/enaium/compencil/geometry/IntRect;
+	public final fun isEmpty ()Z
+	public final fun toRect ()Lcn/enaium/compencil/geometry/Rect;
+	public fun toString ()Ljava/lang/String;
+	public final fun translate (II)Lcn/enaium/compencil/geometry/IntRect;
+}
+
+public final class cn/enaium/compencil/geometry/IntRect$Companion {
+	public final fun fromLTWH (IIII)Lcn/enaium/compencil/geometry/IntRect;
+	public final fun getUnspecified ()Lcn/enaium/compencil/geometry/IntRect;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/IntRect;
+}
+
+public final class cn/enaium/compencil/geometry/IntSize {
+	public static final field Companion Lcn/enaium/compencil/geometry/IntSize$Companion;
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lcn/enaium/compencil/geometry/IntSize;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/IntSize;IIILjava/lang/Object;)Lcn/enaium/compencil/geometry/IntSize;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+	public final fun minus (Lcn/enaium/compencil/geometry/IntSize;)Lcn/enaium/compencil/geometry/IntSize;
+	public final fun plus (Lcn/enaium/compencil/geometry/IntSize;)Lcn/enaium/compencil/geometry/IntSize;
+	public final fun times (I)Lcn/enaium/compencil/geometry/IntSize;
+	public final fun toSize ()Lcn/enaium/compencil/geometry/Size;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/IntSize$Companion {
+	public final fun getUnspecified ()Lcn/enaium/compencil/geometry/IntSize;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/IntSize;
+}
+
+public final class cn/enaium/compencil/geometry/LayoutDirection : java/lang/Enum {
+	public static final field Ltr Lcn/enaium/compencil/geometry/LayoutDirection;
+	public static final field Rtl Lcn/enaium/compencil/geometry/LayoutDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isRtl ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/geometry/LayoutDirection;
+	public static fun values ()[Lcn/enaium/compencil/geometry/LayoutDirection;
+}
+
+public final class cn/enaium/compencil/geometry/Matrix {
+	public static final field Companion Lcn/enaium/compencil/geometry/Matrix$Companion;
+	public fun <init> ()V
+	public fun <init> (FFFFFF)V
+	public synthetic fun <init> (FFFFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun component5 ()F
+	public final fun component6 ()F
+	public final fun copy (FFFFFF)Lcn/enaium/compencil/geometry/Matrix;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/Matrix;FFFFFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Matrix;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getA ()F
+	public final fun getB ()F
+	public final fun getC ()F
+	public final fun getD ()F
+	public final fun getTx ()F
+	public final fun getTy ()F
+	public fun hashCode ()I
+	public final fun inverted ()Lcn/enaium/compencil/geometry/Matrix;
+	public final fun isIdentity ()Z
+	public final fun isTranslationOnly ()Z
+	public final fun map (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun mapVector (FF)Lcn/enaium/compencil/geometry/Offset;
+	public final fun rotated (F)Lcn/enaium/compencil/geometry/Matrix;
+	public final fun scaled (FF)Lcn/enaium/compencil/geometry/Matrix;
+	public final fun times (Lcn/enaium/compencil/geometry/Matrix;)Lcn/enaium/compencil/geometry/Matrix;
+	public fun toString ()Ljava/lang/String;
+	public final fun translated (FF)Lcn/enaium/compencil/geometry/Matrix;
+}
+
+public final class cn/enaium/compencil/geometry/Matrix$Companion {
+	public final fun getIdentity ()Lcn/enaium/compencil/geometry/Matrix;
+	public final fun rotation (F)Lcn/enaium/compencil/geometry/Matrix;
+	public final fun rotationAroundPivot (FLcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Matrix;
+	public final fun scale (FF)Lcn/enaium/compencil/geometry/Matrix;
+	public final fun scaleAroundPivot (FFLcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Matrix;
+	public final fun translation (FF)Lcn/enaium/compencil/geometry/Matrix;
+}
+
+public final class cn/enaium/compencil/geometry/Offset {
+	public static final field Companion Lcn/enaium/compencil/geometry/Offset$Companion;
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/geometry/Offset;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/Offset;FFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun div (F)Lcn/enaium/compencil/geometry/Offset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()F
+	public final fun getY ()F
+	public fun hashCode ()I
+	public final fun minus (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun plus (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun times (F)Lcn/enaium/compencil/geometry/Offset;
+	public fun toString ()Ljava/lang/String;
+	public final fun unaryMinus ()Lcn/enaium/compencil/geometry/Offset;
+}
+
+public final class cn/enaium/compencil/geometry/Offset$Companion {
+	public final fun getUnspecified ()Lcn/enaium/compencil/geometry/Offset;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/Offset;
+}
+
+public final class cn/enaium/compencil/geometry/Rect {
+	public static final field Companion Lcn/enaium/compencil/geometry/Rect$Companion;
+	public fun <init> (FFFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun contains (Lcn/enaium/compencil/geometry/Offset;)Z
+	public final fun contains (Lcn/enaium/compencil/geometry/Rect;)Z
+	public final fun copy (FFFF)Lcn/enaium/compencil/geometry/Rect;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/Rect;FFFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Rect;
+	public final fun deflate (FF)Lcn/enaium/compencil/geometry/Rect;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottom ()F
+	public final fun getBottomLeft ()Lcn/enaium/compencil/geometry/Offset;
+	public final fun getBottomRight ()Lcn/enaium/compencil/geometry/Offset;
+	public final fun getCenter ()Lcn/enaium/compencil/geometry/Offset;
+	public final fun getHeight ()F
+	public final fun getLeft ()F
+	public final fun getRight ()F
+	public final fun getSize ()Lcn/enaium/compencil/geometry/Size;
+	public final fun getTop ()F
+	public final fun getTopLeft ()Lcn/enaium/compencil/geometry/Offset;
+	public final fun getTopRight ()Lcn/enaium/compencil/geometry/Offset;
+	public final fun getWidth ()F
+	public fun hashCode ()I
+	public final fun inflate (FF)Lcn/enaium/compencil/geometry/Rect;
+	public final fun intersect (Lcn/enaium/compencil/geometry/Rect;)Lcn/enaium/compencil/geometry/Rect;
+	public final fun isEmpty ()Z
+	public final fun overlaps (Lcn/enaium/compencil/geometry/Rect;)Z
+	public final fun roundToIntRect ()Lcn/enaium/compencil/geometry/IntRect;
+	public final fun toPx (F)Lcn/enaium/compencil/geometry/Rect;
+	public fun toString ()Ljava/lang/String;
+	public final fun translate (FF)Lcn/enaium/compencil/geometry/Rect;
+	public final fun translate (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Rect;
+}
+
+public final class cn/enaium/compencil/geometry/Rect$Companion {
+	public final fun fromLTWH (FFFF)Lcn/enaium/compencil/geometry/Rect;
+	public final fun fromOffsetSize (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/Rect;
+	public final fun getEmpty ()Lcn/enaium/compencil/geometry/Rect;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/Rect;
+}
+
+public final class cn/enaium/compencil/geometry/Size {
+	public static final field Companion Lcn/enaium/compencil/geometry/Size$Companion;
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/geometry/Size;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/geometry/Size;FFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Size;
+	public final fun div (F)Lcn/enaium/compencil/geometry/Size;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()F
+	public final fun getMaxDimension ()F
+	public final fun getMinDimension ()F
+	public final fun getWidth ()F
+	public fun hashCode ()I
+	public final fun minus (Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/Size;
+	public final fun plus (Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/Size;
+	public final fun times (F)Lcn/enaium/compencil/geometry/Size;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/Size$Companion {
+	public final fun getUnspecified ()Lcn/enaium/compencil/geometry/Size;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/Size;
+}
+
+public final class cn/enaium/compencil/geometry/Sp : java/lang/Comparable {
+	public static final field Companion Lcn/enaium/compencil/geometry/Sp$Companion;
+	public static final synthetic fun box-impl (F)Lcn/enaium/compencil/geometry/Sp;
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public fun compareTo-vXZxBdE (F)I
+	public static fun compareTo-vXZxBdE (FF)I
+	public static fun constructor-impl (F)F
+	public static final fun div-gSbCxRI (FF)F
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (FLjava/lang/Object;)Z
+	public static final fun equals-impl0 (FF)Z
+	public final fun getValue ()F
+	public fun hashCode ()I
+	public static fun hashCode-impl (F)I
+	public static final fun isSpecified-impl (F)Z
+	public static final fun minus-H3q_9NA (FF)F
+	public static final fun plus-H3q_9NA (FF)F
+	public static final fun times-gSbCxRI (FF)F
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (F)Ljava/lang/String;
+	public static final fun unaryMinus-sCoGo3Y (F)F
+	public final synthetic fun unbox-impl ()F
+}
+
+public final class cn/enaium/compencil/geometry/Sp$Companion {
+	public final fun getUnspecified-sCoGo3Y ()F
+	public final fun getZero-sCoGo3Y ()F
+}
+

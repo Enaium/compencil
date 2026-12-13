@@ -266,6 +266,24 @@ class Path {
         it.fillType = fillType
     }
 
+    /**
+     * Replaces this path with the fill boolean of [first] and [second].
+     *
+     * Curves are flattened before the operation; the result is a NonZero path.
+     * Returns true when the result contains at least one contour.
+     */
+    fun op(first: Path, second: Path, operation: PathOperation): Boolean {
+        val result = PathBoolean.combine(first, second, operation)
+        nodes.clear()
+        fillType = PathFillType.NonZero
+        if (result.isEmpty) return false
+        nodes.addAll(result.nodes)
+        return true
+    }
+
+    /** Replaces this path with a boolean of this path and [other]. */
+    fun op(other: Path, operation: PathOperation): Boolean = op(copy(), other, operation)
+
     fun addRect(rect: Rect): Path = apply {
         moveTo(rect.left, rect.top)
         lineTo(rect.right, rect.top)

@@ -26,11 +26,35 @@ import cn.enaium.compencil.geometry.Color
 import kotlin.math.roundToInt
 
 enum class BlendMode {
-    SrcIn,
+    Clear,
+    Src,
+    Dst,
     SrcOver,
-    Multiply,
-    Screen,
+    DstOver,
+    SrcIn,
+    DstIn,
+    SrcOut,
+    DstOut,
+    SrcAtop,
+    DstAtop,
+    Xor,
     Plus,
+    Modulate,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColorDodge,
+    ColorBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+    Multiply,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
 }
 
 /** A 4x5 row-major color matrix using normalized channels. */
@@ -107,22 +131,23 @@ sealed interface ColorFilter {
 }
 
 private fun applyTint(argb: Int, tint: Color, blendMode: BlendMode): Int {
-    val srcAlpha = ((argb ushr 24) and 0xFF) / 255f
-    if (srcAlpha <= 0f) return 0
-    return when (blendMode) {
+    val dstA = ((argb ushr 24) and 0xFF) / 255f
+    if (dstA <= 0f) return 0
+    // Preserve the established tint contract for the original modes.
+    when (blendMode) {
         BlendMode.SrcIn -> {
-            val alpha = (tint.alpha * srcAlpha).roundToInt().coerceIn(0, 255)
-            (alpha shl 24) or (tint.red shl 16) or (tint.green shl 8) or tint.blue
+            val alpha = (tint.alpha * dstA).roundToInt().coerceIn(0, 255)
+            return (alpha shl 24) or (tint.red shl 16) or (tint.green shl 8) or tint.blue
         }
         BlendMode.SrcOver -> {
-            val source = tint.withAlpha(tint.alphaFloat * srcAlpha)
-            source.compositeOver(Color.fromArgb(argb)).toArgb()
+            val source = tint.withAlpha(tint.alphaFloat * dstA)
+            return source.compositeOver(Color.fromArgb(argb)).toArgb()
         }
         BlendMode.Multiply -> {
             val r = tint.red * ((argb ushr 16) and 0xFF) / 255
             val g = tint.green * ((argb ushr 8) and 0xFF) / 255
             val b = tint.blue * (argb and 0xFF) / 255
-            ((tint.alpha * srcAlpha * 255f).roundToInt() shl 24) or (r shl 16) or (g shl 8) or b
+            return (((tint.alphaFloat * dstA * 255f).roundToInt()) shl 24) or (r shl 16) or (g shl 8) or b
         }
         BlendMode.Screen -> {
             fun screen(source: Int, tintChannel: Int): Int =
@@ -130,15 +155,235 @@ private fun applyTint(argb: Int, tint: Color, blendMode: BlendMode): Int {
             val r = screen((argb ushr 16) and 0xFF, tint.red)
             val g = screen((argb ushr 8) and 0xFF, tint.green)
             val b = screen(argb and 0xFF, tint.blue)
-            ((tint.alpha * srcAlpha * 255f).roundToInt() shl 24) or (r shl 16) or (g shl 8) or b
+            return (((tint.alphaFloat * dstA * 255f).roundToInt()) shl 24) or (r shl 16) or (g shl 8) or b
         }
         BlendMode.Plus -> {
             fun plus(source: Int, tintChannel: Int): Int = (source + tintChannel).coerceAtMost(255)
-            val a = ((srcAlpha + tint.alphaFloat) * 255f).roundToInt().coerceAtMost(255)
-            (a shl 24) or
+            val a = ((dstA + tint.alphaFloat) * 255f).roundToInt().coerceAtMost(255)
+            return (a shl 24) or
                 (plus((argb ushr 16) and 0xFF, tint.red) shl 16) or
                 (plus((argb ushr 8) and 0xFF, tint.green) shl 8) or
                 plus(argb and 0xFF, tint.blue)
+        }
+        else -> Unit
+    }
+    val srcA = tint.alphaFloat * dstA
+    val sr = tint.red / 255f
+    val sg = tint.green / 255f
+    val sb = tint.blue / 255f
+    val dr = ((argb ushr 16) and 0xFF) / 255f
+    val dg = ((argb ushr 8) and 0xFF) / 255f
+    val db = (argb and 0xFF) / 255f
+
+    var outA: Float
+    var premulR: Float
+    var premulG: Float
+    var premulB: Float
+    when (blendMode) {
+        BlendMode.Clear -> return 0
+        BlendMode.Dst -> return argb
+        BlendMode.Src -> {
+            outA = srcA
+            premulR = srcA * sr
+            premulG = srcA * sg
+            premulB = srcA * sb
+        }
+        BlendMode.SrcOver -> {
+            outA = srcA + dstA - srcA * dstA
+            premulR = srcA * sr + dstA * dr * (1f - srcA)
+            premulG = srcA * sg + dstA * dg * (1f - srcA)
+            premulB = srcA * sb + dstA * db * (1f - srcA)
+        }
+        BlendMode.DstOver -> {
+            outA = srcA + dstA - srcA * dstA
+            premulR = dstA * dr + srcA * sr * (1f - dstA)
+            premulG = dstA * dg + srcA * sg * (1f - dstA)
+            premulB = dstA * db + srcA * sb * (1f - dstA)
+        }
+        BlendMode.SrcIn -> {
+            outA = srcA * dstA
+            premulR = srcA * sr * dstA
+            premulG = srcA * sg * dstA
+            premulB = srcA * sb * dstA
+        }
+        BlendMode.DstIn -> {
+            outA = dstA * srcA
+            premulR = dstA * dr * srcA
+            premulG = dstA * dg * srcA
+            premulB = dstA * db * srcA
+        }
+        BlendMode.SrcOut -> {
+            outA = srcA * (1f - dstA)
+            premulR = srcA * sr * (1f - dstA)
+            premulG = srcA * sg * (1f - dstA)
+            premulB = srcA * sb * (1f - dstA)
+        }
+        BlendMode.DstOut -> {
+            outA = dstA * (1f - srcA)
+            premulR = dstA * dr * (1f - srcA)
+            premulG = dstA * dg * (1f - srcA)
+            premulB = dstA * db * (1f - srcA)
+        }
+        BlendMode.SrcAtop -> {
+            outA = dstA
+            premulR = srcA * sr * dstA + dstA * dr * (1f - srcA)
+            premulG = srcA * sg * dstA + dstA * dg * (1f - srcA)
+            premulB = srcA * sb * dstA + dstA * db * (1f - srcA)
+        }
+        BlendMode.DstAtop -> {
+            outA = srcA
+            premulR = dstA * dr * srcA + srcA * sr * (1f - dstA)
+            premulG = dstA * dg * srcA + srcA * sg * (1f - dstA)
+            premulB = dstA * db * srcA + srcA * sb * (1f - dstA)
+        }
+        BlendMode.Xor -> {
+            outA = srcA * (1f - dstA) + dstA * (1f - srcA)
+            premulR = srcA * sr * (1f - dstA) + dstA * dr * (1f - srcA)
+            premulG = srcA * sg * (1f - dstA) + dstA * dg * (1f - srcA)
+            premulB = srcA * sb * (1f - dstA) + dstA * db * (1f - srcA)
+        }
+        BlendMode.Plus -> {
+            outA = (srcA + dstA).coerceAtMost(1f)
+            premulR = (srcA * sr + dstA * dr).coerceAtMost(1f)
+            premulG = (srcA * sg + dstA * dg).coerceAtMost(1f)
+            premulB = (srcA * sb + dstA * db).coerceAtMost(1f)
+        }
+        BlendMode.Modulate -> {
+            outA = srcA * dstA
+            premulR = srcA * sr * dstA * dr
+            premulG = srcA * sg * dstA * dg
+            premulB = srcA * sb * dstA * db
+        }
+        BlendMode.Multiply,
+        BlendMode.Screen,
+        BlendMode.Overlay,
+        BlendMode.Darken,
+        BlendMode.Lighten,
+        BlendMode.ColorDodge,
+        BlendMode.ColorBurn,
+        BlendMode.HardLight,
+        BlendMode.SoftLight,
+        BlendMode.Difference,
+        BlendMode.Exclusion,
+        -> {
+            outA = srcA + dstA - srcA * dstA
+            premulR = blendColor(blendMode, sr, dr, srcA, dstA)
+            premulG = blendColor(blendMode, sg, dg, srcA, dstA)
+            premulB = blendColor(blendMode, sb, db, srcA, dstA)
+        }
+        BlendMode.Hue,
+        BlendMode.Saturation,
+        BlendMode.Color,
+        BlendMode.Luminosity,
+        -> {
+            val blended = blendNonSeparable(blendMode, sr, sg, sb, dr, dg, db)
+            outA = srcA + dstA - srcA * dstA
+            premulR = (1f - dstA) * srcA * sr + (1f - srcA) * dstA * dr + srcA * dstA * blended[0]
+            premulG = (1f - dstA) * srcA * sg + (1f - srcA) * dstA * dg + srcA * dstA * blended[1]
+            premulB = (1f - dstA) * srcA * sb + (1f - srcA) * dstA * db + srcA * dstA * blended[2]
+        }
+    }
+    if (outA <= 0f) return 0
+    val alpha = (outA * 255f).roundToInt().coerceIn(0, 255)
+    val red = (premulR / outA).coerceIn(0f, 1f).times(255f).roundToInt()
+    val green = (premulG / outA).coerceIn(0f, 1f).times(255f).roundToInt()
+    val blue = (premulB / outA).coerceIn(0f, 1f).times(255f).roundToInt()
+    return (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+}
+
+
+private fun blendColor(mode: BlendMode, source: Float, backdrop: Float, srcA: Float, dstA: Float): Float {
+    val blend = when (mode) {
+        BlendMode.Multiply -> source * backdrop
+        BlendMode.Screen -> 1f - (1f - source) * (1f - backdrop)
+        BlendMode.Overlay -> hardLight(backdrop, source)
+        BlendMode.Darken -> minOf(source, backdrop)
+        BlendMode.Lighten -> maxOf(source, backdrop)
+        BlendMode.ColorDodge -> when {
+            backdrop == 0f -> 0f
+            source == 1f -> 1f
+            else -> (backdrop / (1f - source)).coerceAtMost(1f)
+        }
+        BlendMode.ColorBurn -> when {
+            backdrop == 1f -> 1f
+            source == 0f -> 0f
+            else -> 1f - ((1f - backdrop) / source).coerceAtMost(1f)
+        }
+        BlendMode.HardLight -> hardLight(source, backdrop)
+        BlendMode.SoftLight -> softLight(source, backdrop)
+        BlendMode.Difference -> kotlin.math.abs(source - backdrop)
+        BlendMode.Exclusion -> source + backdrop - 2f * source * backdrop
+        else -> source
+    }
+    return (1f - dstA) * srcA * source + (1f - srcA) * dstA * backdrop + srcA * dstA * blend
+}
+
+private fun hardLight(source: Float, backdrop: Float): Float =
+    if (source <= 0.5f) 2f * source * backdrop
+    else 1f - 2f * (1f - source) * (1f - backdrop)
+
+private fun softLight(source: Float, backdrop: Float): Float =
+    if (source <= 0.5f) {
+        backdrop - (1f - 2f * source) * backdrop * (1f - backdrop)
+    } else {
+        val d = if (backdrop <= 0.25f) ((16f * backdrop - 12f) * backdrop + 4f) * backdrop
+        else kotlin.math.sqrt(backdrop)
+        backdrop + (2f * source - 1f) * (d - backdrop)
+    }
+
+private fun blendNonSeparable(
+    mode: BlendMode,
+    sr: Float,
+    sg: Float,
+    sb: Float,
+    dr: Float,
+    dg: Float,
+    db: Float,
+): FloatArray {
+    val source = floatArrayOf(sr, sg, sb)
+    val backdrop = floatArrayOf(dr, dg, db)
+    return when (mode) {
+        BlendMode.Hue -> setLum(setSat(source, saturation(backdrop)), luminance(backdrop))
+        BlendMode.Saturation -> setLum(setSat(backdrop, saturation(source)), luminance(backdrop))
+        BlendMode.Color -> setLum(source, luminance(backdrop))
+        BlendMode.Luminosity -> setLum(backdrop, luminance(source))
+        else -> source
+    }
+}
+
+private fun luminance(color: FloatArray): Float = 0.3f * color[0] + 0.59f * color[1] + 0.11f * color[2]
+
+private fun saturation(color: FloatArray): Float = color.max() - color.min()
+
+private fun setSat(color: FloatArray, saturation: Float): FloatArray {
+    val min = color.min()
+    val max = color.max()
+    if (max <= min) return floatArrayOf(0f, 0f, 0f)
+    val scale = saturation / (max - min)
+    return FloatArray(3) { index -> (color[index] - min) * scale }
+}
+
+private fun setLum(color: FloatArray, luminance: Float): FloatArray {
+    val delta = luminance - luminance(color)
+    val result = FloatArray(3) { index -> color[index] + delta }
+    clipColor(result)
+    return result
+}
+
+private fun clipColor(color: FloatArray) {
+    val lum = luminance(color)
+    val min = color.min()
+    val max = color.max()
+    if (min < 0f) {
+        val denominator = lum - min
+        for (index in color.indices) {
+            color[index] = lum + (color[index] - lum) * lum / denominator
+        }
+    }
+    if (max > 1f) {
+        val denominator = max - lum
+        for (index in color.indices) {
+            color[index] = lum + (color[index] - lum) * (1f - lum) / denominator
         }
     }
 }
