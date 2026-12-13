@@ -56,11 +56,11 @@ class DrawScope internal constructor(
 ) {
 
     fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        builder.drawRect(translate(rect), translate(brush), alpha)
+        builder.drawRect(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), translate(brush), alpha)
     }
 
     fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
-        builder.drawRect(translate(rect), Brush.Solid(color), alpha)
+        builder.drawRect(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), color, alpha)
     }
 
     fun drawRoundRect(

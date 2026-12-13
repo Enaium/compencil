@@ -22,8 +22,11 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
+import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.SolidRectData
 import cn.enaium.sdl.*
 import kotlin.io.encoding.Base64
 
@@ -81,9 +84,16 @@ private class GpuBatch(
     val first: Int = 0,
 )
 
-private fun writeFloat(bytes: ByteArray, offset: Int, value: Float) {
+private class SolidRectBatch(val count: Int, val opaque: Boolean, val clear: SDLColor?)
+
+private val ByteToFloat = FloatArray(256) { it / 255f }
+
+private inline fun writeFloat(bytes: ByteArray, offset: Int, value: Float) {
     val bits = value.toBits()
-    for (i in 0..3) bytes[offset * 4 + i] = (bits ushr (8 * i)).toByte()
+    bytes[offset * 4] = bits.toByte()
+    bytes[offset * 4 + 1] = (bits ushr 8).toByte()
+    bytes[offset * 4 + 2] = (bits ushr 16).toByte()
+    bytes[offset * 4 + 3] = (bits ushr 24).toByte()
 }
 
 internal class SdlGpuRenderer private constructor(
@@ -115,6 +125,8 @@ internal class SdlGpuRenderer private constructor(
     private var roundVertices = ByteArray(0)
     private var borderVertices = ByteArray(0)
     private var imageVertices = ByteArray(0)
+    private var solidRectVertices = ByteArray(0)
+    private var solidRectBatch: SolidRectBatch? = null
     private val viewport = ByteArray(16)
     private var frameSlot = 0
     internal var hasRendered = false
@@ -188,9 +200,124 @@ internal class SdlGpuRenderer private constructor(
         return texture
     }
 
+    /**
+     * A display list made only of unclipped solid rectangles needs no parameter
+     * table, brush map, draw records or per-shape objects. Encode the whole
+     * frame directly into the specialized rect vertex format and submit one
+     * instanced draw. This is the hot path for charts, grids and backgrounds.
+     */
+    private fun encodeSolidRects(displayList: DisplayList): Boolean {
+        val commands = displayList.commands
+        if (commands.isEmpty()) return false
+        val capacity = commands.size * 32
+        if (solidRectVertices.size != capacity) solidRectVertices = ByteArray(capacity)
+        val vertices = solidRectVertices
+        var count = 0
+        var opaque = true
+        var clear: SDLColor? = null
+        var offset = 0
+        for ((index, command) in commands.withIndex()) {
+            if (command !is DrawCommand.DrawRect) return false
+            val color = (command.brush as? Brush.Solid)?.color ?: return false
+            if (command.alpha != 1f) return false
+            val rect = command.rect
+            if (index == 0 && color.isOpaque && rect.left <= 0f && rect.top <= 0f &&
+                rect.right >= width && rect.bottom >= height) {
+                clear = SDLColor(color.red, color.green, color.blue, color.alpha)
+                continue
+            }
+            writeFloat(vertices, offset, rect.left)
+            writeFloat(vertices, offset + 1, rect.top)
+            writeFloat(vertices, offset + 2, rect.right)
+            writeFloat(vertices, offset + 3, rect.bottom)
+            writeFloat(vertices, offset + 4, color.redFloat)
+            writeFloat(vertices, offset + 5, color.greenFloat)
+            writeFloat(vertices, offset + 6, color.blueFloat)
+            writeFloat(vertices, offset + 7, color.alphaFloat)
+            offset += 8
+            count++
+            if (!color.isOpaque) opaque = false
+        }
+        solidRectBatch = SolidRectBatch(count, opaque, clear)
+        return true
+    }
+
+    private fun encodeCompactSolidRects(data: SolidRectData): Boolean {
+        val capacity = data.count * 32
+        if (solidRectVertices.size != capacity) solidRectVertices = ByteArray(capacity)
+        val vertices = solidRectVertices
+        var count = 0
+        var opaque = true
+        var clear: SDLColor? = null
+        var offset = 0
+        val bounds = data.bounds
+        val colors = data.colors
+        for (index in 0 until data.count) {
+            val at = index * 4
+            val left = bounds[at]
+            val top = bounds[at + 1]
+            val right = bounds[at + 2]
+            val bottom = bounds[at + 3]
+            val argb = colors[index]
+            val alpha = (argb ushr 24) and 0xFF
+            if (index == 0 && alpha == 255 && left <= 0f && top <= 0f && right >= width && bottom >= height) {
+                clear = SDLColor((argb ushr 16) and 0xFF, (argb ushr 8) and 0xFF, argb and 0xFF, alpha)
+                continue
+            }
+            writeFloat(vertices, offset, left)
+            writeFloat(vertices, offset + 1, top)
+            writeFloat(vertices, offset + 2, right)
+            writeFloat(vertices, offset + 3, bottom)
+            writeFloat(vertices, offset + 4, ByteToFloat[(argb ushr 16) and 0xFF])
+            writeFloat(vertices, offset + 5, ByteToFloat[(argb ushr 8) and 0xFF])
+            writeFloat(vertices, offset + 6, ByteToFloat[argb and 0xFF])
+            writeFloat(vertices, offset + 7, ByteToFloat[alpha])
+            offset += 8
+            count++
+            if (alpha != 255) opaque = false
+        }
+        solidRectBatch = SolidRectBatch(count, opaque, clear)
+        return true
+    }
+
+    private fun renderSolidRects(displayList: DisplayList): Boolean {
+        val compact = displayList.solidRects
+        if (compact != null) {
+            if (!encodeCompactSolidRects(compact)) return false
+        } else if (!encodeSolidRects(displayList)) return false
+        val batch = solidRectBatch!!
+        val slot = frameSlot
+        frameSlot = (frameSlot + 1) % vertexBuffers.size
+        val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
+        var submitted = false
+        try {
+            if (batch.count > 0) {
+                gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 0, solidRectVertices.size), solidRectVertices),
+                    "SDL_GPU solid rectangle upload")
+            }
+            cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target!!, batch.clear ?: SDLColor(30, 30, 30, 255))))
+                .gpu("SDL_GPU solid rectangle render pass").use { pass ->
+                    if (batch.count > 0) {
+                        writeViewport()
+                        cmd.pushVertexUniformData(0, viewport)
+                        pass.bindGraphicsPipeline(if (batch.opaque) fastOpaquePipeline else fastPipeline)
+                        pass.bindVertexBuffers(vertexBuffer(slot, 0, 0) to 0)
+                        pass.drawPrimitives(4, batch.count)
+                    }
+                }
+            submitted = true
+            if (!device.submit(cmd)) deviceFailure("SDL_GPU render submission")
+        } finally {
+            if (!submitted) cmd.close()
+        }
+        hasRendered = true
+        return true
+    }
+
     override fun render(displayList: DisplayList) {
         check(!closed)
         val target = target ?: return
+        if (renderSolidRects(displayList)) return
         val slot = frameSlot
         frameSlot = (frameSlot + 1) % vertexBuffers.size
         val frame = DeviceFrame(displayList, width, height, table, enableFastBorders = true, enableGpuBlur = true)

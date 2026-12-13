@@ -145,13 +145,40 @@ sealed interface DrawCommand {
 }
 
 /**
+ * A compact, immutable batch of solid axis-aligned rectangles.
+ *
+ * A pure solid-rect display list stores its geometry in primitive arrays and
+ * materializes [DrawCommand.DrawRect] wrappers only when a consumer asks for
+ * the generic command list. Renderers with a specialized rect pipeline can
+ * consume the arrays directly, avoiding thousands of temporary Rect, Brush and
+ * command objects per frame.
+ */
+class SolidRectData internal constructor(
+    val bounds: FloatArray,
+    val colors: IntArray,
+    val count: Int,
+)
+
+private class SolidRectCommands(private val data: SolidRectData) : AbstractList<DrawCommand>(), RandomAccess {
+    override val size: Int get() = data.count
+    override fun get(index: Int): DrawCommand {
+        val at = index * 4
+        return DrawCommand.DrawRect(
+            Rect(data.bounds[at], data.bounds[at + 1], data.bounds[at + 2], data.bounds[at + 3]),
+            Brush.Solid(Color.fromArgb(data.colors[index])),
+        )
+    }
+}
+
+/**
  * An immutable, retained list of drawing instructions.
  */
 class DisplayList internal constructor(
     val commands: List<DrawCommand>,
+    val solidRects: SolidRectData? = null,
 ) {
 
-    val isEmpty: Boolean get() = commands.isEmpty()
+    val isEmpty: Boolean get() = commands.isEmpty() && solidRects == null
 
     companion object {
         val Empty = DisplayList(emptyList())
@@ -165,6 +192,10 @@ class DisplayList internal constructor(
 class DisplayListBuilder {
 
     private val commands = ArrayList<DrawCommand>(128)
+    private var solidBounds = FloatArray(512)
+    private var solidColors = IntArray(128)
+    private var solidCount = 0
+    private var compact = true
 
     private var clipDepth = 0
 
@@ -174,17 +205,72 @@ class DisplayListBuilder {
 
     fun clear(): DisplayListBuilder {
         commands.clear()
+        solidCount = 0
+        compact = true
         clipDepth = 0
         transformDepth = 0
         alphaDepth = 0
         return this
     }
 
-    fun build(): DisplayList = if (commands.isEmpty()) DisplayList.Empty else DisplayList(commands.toList())
+    fun build(): DisplayList {
+        if (compact && solidCount > 0) {
+            val data = SolidRectData(
+                solidBounds.copyOf(solidCount * 4),
+                solidColors.copyOf(solidCount),
+                solidCount,
+            )
+            return DisplayList(SolidRectCommands(data), data)
+        }
+        return if (commands.isEmpty()) DisplayList.Empty else DisplayList(commands.toList())
+    }
+
+    private fun addSolid(rect: Rect, color: Color) {
+        val required = solidCount * 4 + 4
+        if (solidBounds.size < required) solidBounds = solidBounds.copyOf(maxOf(required, solidBounds.size * 2))
+        if (solidColors.size <= solidCount) solidColors = solidColors.copyOf(maxOf(solidCount + 1, solidColors.size * 2))
+        val at = solidCount * 4
+        solidBounds[at] = rect.left
+        solidBounds[at + 1] = rect.top
+        solidBounds[at + 2] = rect.right
+        solidBounds[at + 3] = rect.bottom
+        solidColors[solidCount] = color.toArgb()
+        solidCount++
+    }
+
+    /** Materializes buffered solid rects before an ordered non-rect command is appended. */
+    private fun endCompact() {
+        if (!compact) return
+        if (solidCount > 0) {
+            for (index in 0 until solidCount) {
+                val at = index * 4
+                commands.add(DrawCommand.DrawRect(
+                    Rect(solidBounds[at], solidBounds[at + 1], solidBounds[at + 2], solidBounds[at + 3]),
+                    Brush.Solid(Color.fromArgb(solidColors[index])),
+                ))
+            }
+            solidCount = 0
+        }
+        compact = false
+    }
 
     fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        if (alpha > 0f && rect.width > 0f && rect.height > 0f) {
+        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (compact && alpha == 1f && brush is Brush.Solid) {
+            addSolid(rect, brush.color)
+        } else {
+            endCompact()
             commands.add(DrawCommand.DrawRect(rect, brush, alpha.coerceIn(0f, 1f)))
+        }
+    }
+
+    fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
+        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (compact && alpha == 1f) {
+            addSolid(rect, color)
+        } else {
+            endCompact()
+            commands.add(DrawCommand.DrawRect(rect, Brush.Solid(color), alpha.coerceIn(0f, 1f)))
         }
     }
 
@@ -198,12 +284,14 @@ class DisplayListBuilder {
         if (cornerRadius.isZero) {
             drawRect(rect, brush, alpha)
         } else {
+            endCompact()
             commands.add(DrawCommand.DrawRoundRect(rect, cornerRadius, brush, alpha.coerceIn(0f, 1f)))
         }
     }
 
     fun drawCircle(center: Offset, radius: Float, brush: Brush, alpha: Float = 1f) {
         if (alpha <= 0f || radius <= 0f) return
+        endCompact()
         commands.add(DrawCommand.DrawCircle(center, radius, brush, alpha.coerceIn(0f, 1f)))
     }
 
@@ -214,6 +302,7 @@ class DisplayListBuilder {
         fillType: PathFillType = PathFillType.NonZero,
     ) {
         if (alpha <= 0f || path.isEmpty) return
+        endCompact()
         commands.add(DrawCommand.DrawPath(path, brush, alpha.coerceIn(0f, 1f), fillType))
     }
 
@@ -225,6 +314,7 @@ class DisplayListBuilder {
         alpha: Float = 1f,
     ) {
         if (alpha <= 0f || width <= 0f) return
+        endCompact()
         commands.add(DrawCommand.DrawLine(from, to, color, width, alpha.coerceIn(0f, 1f)))
     }
 
@@ -236,6 +326,7 @@ class DisplayListBuilder {
         alpha: Float = 1f,
     ) {
         if (alpha <= 0f || width <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        endCompact()
         commands.add(DrawCommand.DrawBorder(rect, cornerRadius, color, width, alpha.coerceIn(0f, 1f)))
     }
 
@@ -246,6 +337,7 @@ class DisplayListBuilder {
         alpha: Float = 1f,
     ) {
         if (alpha <= 0f || layout.isEmpty) return
+        endCompact()
         commands.add(DrawCommand.DrawText(origin, layout, color, alpha.coerceIn(0f, 1f)))
     }
 
@@ -257,6 +349,7 @@ class DisplayListBuilder {
         filterQuality: FilterQuality = FilterQuality.Bilinear,
     ) {
         if (alpha <= 0f || destination.width <= 0f || destination.height <= 0f) return
+        endCompact()
         commands.add(DrawCommand.DrawImage(image, source, destination, alpha.coerceIn(0f, 1f), filterQuality))
     }
 
@@ -267,6 +360,7 @@ class DisplayListBuilder {
         alpha: Float = 1f,
     ) {
         if (content.isEmpty || alpha <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
+        endCompact()
         commands.add(DrawCommand.DrawLayer(bounds, content, filter, alpha.coerceIn(0f, 1f)))
     }
 
@@ -281,6 +375,7 @@ class DisplayListBuilder {
         alpha: Float = 1f,
     ) {
         if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        endCompact()
         commands.add(
             DrawCommand.DrawShadow(
                 rect, cornerRadius, color, blurRadius, spread, offsetX, offsetY, alpha.coerceIn(0f, 1f),
@@ -290,42 +385,49 @@ class DisplayListBuilder {
 
     fun pushClip(rect: Rect, cornerRadius: CornerRadius = CornerRadius.Zero) {
         if (rect.width <= 0f || rect.height <= 0f) return
+        endCompact()
         commands.add(DrawCommand.PushClip(rect, cornerRadius))
         clipDepth++
     }
 
     fun pushClipPath(path: Path, fillType: PathFillType = PathFillType.NonZero) {
         if (path.isEmpty) return
+        endCompact()
         commands.add(DrawCommand.PushClipPath(path, fillType))
         clipDepth++
     }
 
     fun popClip() {
         if (clipDepth == 0) return
+        endCompact()
         clipDepth--
         commands.add(DrawCommand.PopClip)
     }
 
     fun pushTransform(matrix: Matrix) {
         if (matrix.isIdentity) return
+        endCompact()
         commands.add(DrawCommand.PushTransform(matrix))
         transformDepth++
     }
 
     fun popTransform() {
         if (transformDepth == 0) return
+        endCompact()
         transformDepth--
         commands.add(DrawCommand.PopTransform)
     }
 
     fun pushAlpha(alpha: Float) {
         if (alpha >= 1f) return
+        endCompact()
         commands.add(DrawCommand.PushAlpha(alpha.coerceIn(0f, 1f)))
         alphaDepth++
     }
 
     fun popAlpha() {
         if (alphaDepth == 0) return
+        endCompact()
         alphaDepth--
         commands.add(DrawCommand.PopAlpha)
     }

@@ -29,10 +29,12 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.currentUiScope
 import cn.enaium.compencil.ui.fillMaxSize
 import kotlin.math.max
 import kotlin.math.min
@@ -102,6 +104,14 @@ private class AndroidSquares(val count: Int) {
     }
 }
 
+private class AndroidBenchmarkState(count: Int) {
+    val squares = AndroidSquares(count)
+    val intervals = LongArray(SampleFrames)
+    val updates = LongArray(SampleFrames)
+    val paints = LongArray(SampleFrames)
+    var sample = -1
+}
+
 /**
  * Device-side counterpart to benchmarks/compencil's bouncing-squares test.
  * Launch with `--ei count 10000`; the activity logs one summary line after warmup.
@@ -124,13 +134,14 @@ class AndroidFrameBenchmarkActivity : SdlApplicationActivity() {
 
     @Composable
     override fun Content() {
-        val squares = AndroidSquares(count)
-        val intervals = LongArray(SampleFrames)
-        val updates = LongArray(SampleFrames)
-        val paints = LongArray(SampleFrames)
-        var sample = -1
+        val ui = currentUiScope.composition
+        // The scene, sample arrays and current sample must survive recomposition;
+        // otherwise the draw lambda can capture a fresh scene while the frame
+        // effect keeps mutating the old one.
+        val state = remember { AndroidBenchmarkState(count) }
         Canvas(Modifier.fillMaxSize().background(Color.fromArgb(0xFF1E1E1E.toInt()))) {
             val scale = size.width / BenchmarkWidth
+            val squares = state.squares
             val start = System.nanoTime()
             for (index in 0 until count) {
                 val left = squares.x[index] * scale
@@ -145,34 +156,38 @@ class AndroidFrameBenchmarkActivity : SdlApplicationActivity() {
                     squares.colors[index],
                 )
             }
-            if (sample in 0 until SampleFrames) paints[sample] = System.nanoTime() - start
+            if (state.sample in 0 until SampleFrames) state.paints[state.sample] = System.nanoTime() - start
         }
         LaunchedEffect(Unit) {
             var frame = 0
             var last = 0L
             while (frame <= WarmupFrames + SampleFrames) {
                 withFrameNanos { now ->
+                    // The scene is mutated outside the snapshot system; request a
+                    // frame explicitly so the platform actually re-runs and draws
+                    // the display list instead of only advancing the frame clock.
+                    ui.requestFrame()
                     if (last != 0L) {
                         val interval = now - last
                         if (frame in (WarmupFrames + 1)..(WarmupFrames + SampleFrames)) {
-                            sample = frame - WarmupFrames - 1
-                            intervals[sample] = interval
+                            state.sample = frame - WarmupFrames - 1
+                            state.intervals[state.sample] = interval
                             val updateStart = System.nanoTime()
-                            squares.update(interval / 1_000_000_000f)
-                            updates[sample] = System.nanoTime() - updateStart
+                            state.squares.update(interval / 1_000_000_000f)
+                            state.updates[state.sample] = System.nanoTime() - updateStart
                         } else {
-                            sample = -1
-                            squares.update(if (last == 0L) 0f else interval / 1_000_000_000f)
+                            state.sample = -1
+                            state.squares.update(if (last == 0L) 0f else interval / 1_000_000_000f)
                         }
                     }
                     last = now
                     frame++
                 }
             }
-            sample = -1
-            val summary = summarize(intervals)
-            val paintsSummary = summarize(paints)
-            val updatesSummary = summarize(updates)
+            state.sample = -1
+            val summary = summarize(state.intervals)
+            val paintsSummary = summarize(state.paints)
+            val updatesSummary = summarize(state.updates)
             Log.i(
                 "CompencilBench",
                 "result count=$count renderer=$rendererName " +

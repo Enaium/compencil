@@ -229,6 +229,7 @@ public final class cn/enaium/compencil/graphics/CornerSize$Percent : cn/enaium/c
 public final class cn/enaium/compencil/graphics/DisplayList {
 	public static final field Companion Lcn/enaium/compencil/graphics/DisplayList$Companion;
 	public final fun getCommands ()Ljava/util/List;
+	public final fun getSolidRects ()Lcn/enaium/compencil/graphics/SolidRectData;
 	public final fun isEmpty ()Z
 }
 
@@ -254,6 +255,8 @@ public final class cn/enaium/compencil/graphics/DisplayListBuilder {
 	public static synthetic fun drawPath$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/Brush;FLcn/enaium/compencil/graphics/PathFillType;ILjava/lang/Object;)V
 	public final fun drawRect (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/Brush;F)V
 	public static synthetic fun drawRect$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/Brush;FILjava/lang/Object;)V
+	public final fun drawRect-OvnGbuY (Lcn/enaium/compencil/geometry/Rect;JF)V
+	public static synthetic fun drawRect-OvnGbuY$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Rect;JFILjava/lang/Object;)V
 	public final fun drawRoundRect (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;Lcn/enaium/compencil/graphics/Brush;F)V
 	public static synthetic fun drawRoundRect$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;Lcn/enaium/compencil/graphics/Brush;FILjava/lang/Object;)V
 	public final fun drawShadow-6PyJAE0 (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;JFFFFF)V
@@ -1121,6 +1124,12 @@ public final class cn/enaium/compencil/graphics/Shape$DefaultImpls {
 
 public final class cn/enaium/compencil/graphics/ShapeKt {
 	public static final fun RoundedCornerShape (F)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+}
+
+public final class cn/enaium/compencil/graphics/SolidRectData {
+	public final fun getBounds ()[F
+	public final fun getColors ()[I
+	public final fun getCount ()I
 }
 
 public final class cn/enaium/compencil/graphics/Stroke {
