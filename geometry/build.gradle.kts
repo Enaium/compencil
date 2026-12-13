@@ -21,7 +21,7 @@
  */
 
 plugins {
-    id("compencil.kmp")
+    id("cn.enaium.compencil.kmp")
 }
 
 kotlin { linuxArm32Hfp() }

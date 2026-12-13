@@ -22,9 +22,11 @@
 
 plugins {
     `kotlin-dsl`
+    alias(libs.plugins.gradle.plugin.publish)
 }
 
 group = "cn.enaium.compencil"
+version = "0.1.0"
 
 repositories {
     google()
@@ -39,8 +41,22 @@ dependencies {
 }
 
 gradlePlugin {
+    website = "https://github.com/Enaium/compencil"
+    vcsUrl = "https://github.com/Enaium/compencil.git"
     plugins.register("compencilCompiler") {
         id = "cn.enaium.compencil.compiler"
         implementationClass = "cn.enaium.compencil.gradle.CompencilCompilerPlugin"
+        displayName = "Compencil Compiler"
+        description = "Kotlin compiler plugin integration for Compencil composable functions."
+        tags.add("kotlin")
+        tags.add("multiplatform")
+        tags.add("compose")
+    }
+    plugins.named("cn.enaium.compencil.kmp") {
+        displayName = "Compencil KMP"
+        description = "Convention plugin for Compencil Kotlin Multiplatform modules."
+        tags.add("kotlin")
+        tags.add("multiplatform")
+        tags.add("convention")
     }
 }

@@ -19,7 +19,7 @@ Wasm publications.
 ## Build the staging repository
 
 Every library module applies `com.vanniktech.maven.publish` through
-`build-logic/src/main/kotlin/compencil.kmp.gradle.kts`. The plugin owns the
+`build-logic/src/main/kotlin/cn.enaium.compencil.kmp.gradle.kts`. The plugin owns the
 Maven publications, POMs, sources jars, empty javadoc jars, signing, and Central
 upload tasks. Samples, benchmarks, and the dependency-only `testing` aggregator
 are excluded. A plain `staging` repository is also registered for offline
@@ -49,6 +49,39 @@ The Vanniktech plugin signs every Maven publication when
 `signingInMemoryKey` or `SIGNING_IN_MEMORY_KEY` is present. The convention
 bridges the environment variable into the plugin's in-memory PGP signing setup.
 Verify `.asc` files next to every `.jar`, `.aar`, `.klib`, `.module` and `.pom`.
+
+## Publish Gradle plugins
+
+The Gradle integration lives in the included `build-logic` build and is
+published separately to the official Gradle Plugin Portal. It exposes:
+
+- `cn.enaium.compencil.compiler` — Kotlin compiler plugin integration.
+- `cn.enaium.compencil.kmp` — the shared Kotlin Multiplatform convention plugin.
+
+Plugin metadata (display name, description, tags, website and VCS URL) is
+declared in `build-logic/build.gradle.kts`; the plugin version is `0.1.0`.
+
+Portal credentials are read from `gradle.publish.key` and
+`gradle.publish.secret` in `~/.gradle/gradle.properties` (or the corresponding
+`ORG_GRADLE_PROJECT_` environment variables).
+
+Validate the plugin without uploading:
+
+```bash
+./gradlew -p build-logic validatePlugins
+./gradlew -p build-logic publishPlugins --validate-only
+```
+
+Publish after a release decision:
+
+```bash
+./gradlew -p build-logic publishPlugins
+```
+
+The Portal publication is independent of Maven Central. The compiler plugin
+declares `cn.enaium.compencil:compencil-compiler:<version>` as its Kotlin
+compiler artifact, so publish that implementation artifact to Central before
+publishing the Gradle plugin.
 
 ## Publish to Maven Central
 
