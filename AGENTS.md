@@ -41,6 +41,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, and style reference |
 | `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
 | `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
+| `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
 Architecture, platform evidence, and decisions live in:
 
@@ -49,6 +50,22 @@ Architecture, platform evidence, and decisions live in:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md)
 - [`docs/RELEASE_QUALIFICATION.md`](docs/RELEASE_QUALIFICATION.md)
 - [`docs/RELEASING.md`](docs/RELEASING.md)
+
+## User documentation
+
+The public guide lives in `document/` and uses VitePress 2
+(`2.0.0-alpha.21`). English is the default locale; Chinese pages mirror the
+English tree under `zh/`. Keep this guide user-facing: installation, API usage,
+components, animation, across-platform guidance, and FAQ. Do not put release,
+CI, benchmark-lab, or contributor build instructions in it; those belong here.
+
+```bash
+cd document
+npm install
+npm run dev        # local preview
+npm run build      # production build into .vitepress/dist
+npm run preview    # serve the production build
+```
 
 ## Build and test
 

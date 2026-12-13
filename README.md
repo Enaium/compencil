@@ -101,6 +101,7 @@ Run a browser gallery by choosing its sample and Kotlin target:
 
 ## Documentation
 
+- [User guide](document/index.md)
 - [Release notes](docs/RELEASE_NOTES_0.1.0.md)
 - [Platform matrix](PLATFORM_MATRIX.md)
 - [Architecture](ARCHITECTURE.md)

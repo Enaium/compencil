@@ -1,0 +1,97 @@
+---
+title: 开始使用
+description: 将 Compencil 添加到 Kotlin Multiplatform 项目并渲染第一屏。
+---
+
+# 开始使用
+
+Compencil 是一个声明式 UI 框架。你使用 `@Composable` 函数描述界面，并将可变 UI 状态保存在快照状态中。
+
+## 环境要求
+
+- JDK 21
+- Kotlin `2.4.21`
+- Gradle `9.9.3` 或兼容版本
+- 目标平台对应的窗口或浏览器宿主
+
+Compencil `0.1.0` 是开发者预览版。库模块和编译器插件发布在 Maven Central。
+
+## 添加依赖
+
+在 Kotlin Multiplatform 模块中应用 Compencil 编译器插件：
+
+```kotlin
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+    id("cn.enaium.compencil.compiler") version "0.1.0"
+}
+```
+
+添加需要的库。桌面应用通常从运行时、UI、Foundation、Material 3 和 SDL 宿主开始：
+
+```kotlin
+kotlin {
+    jvm()
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation("cn.enaium.compencil:runtime:0.1.0")
+            implementation("cn.enaium.compencil:ui:0.1.0")
+            implementation("cn.enaium.compencil:foundation:0.1.0")
+            implementation("cn.enaium.compencil:material3:0.1.0")
+            implementation("cn.enaium.compencil:platform-sdl:0.1.0")
+        }
+    }
+}
+```
+
+编译器插件负责 `@Composable` 调用检查和重组分组，缺少它时界面不会按预期工作。
+
+## 第一个界面
+
+```kotlin
+import cn.enaium.compencil.foundation.*
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.material3.*
+import cn.enaium.compencil.runtime.*
+import cn.enaium.compencil.ui.*
+
+@Composable
+fun App() {
+    var count by remember { mutableStateOf(0) }
+
+    MaterialTheme {
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = VerticalArrangement.spacedBy(12.dp),
+        ) {
+            Text("你好，Compencil", style = MaterialTheme.typography.headlineMedium)
+            Text("计数：$count")
+            Button(onClick = { count++ }) {
+                Text("增加")
+            }
+        }
+    }
+}
+```
+
+使用 SDL 宿主启动桌面窗口：
+
+```kotlin
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.platform.sdl.SdlApplication
+
+fun main() {
+    SdlApplication().run(WindowConfig("我的应用", 960, 640)) {
+        App()
+    }
+}
+```
+
+在 macOS 上宿主必须运行在主线程。为启动器添加 `-XstartOnFirstThread`（仓库示例的 Gradle 任务已处理）。
+
+## 下一步
+
+- 了解[状态与重组](/zh/guide/core-concepts)。
+- 使用[布局与修饰符](/zh/guide/layout)组织内容。
+- 使用 [Material 3 和 Fluent 2 组件](/zh/guide/components)构建界面。

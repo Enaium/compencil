@@ -1,0 +1,51 @@
+---
+title: 窗口与平台
+description: 在桌面、移动端和浏览器上运行 Compencil。
+---
+
+# 窗口与平台
+
+Compencil 将 UI 组合与窗口宿主分离。宿主创建表面、发布窗口状态、转发输入并驱动帧。
+
+## SDL 桌面
+
+```kotlin
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.platform.sdl.SdlApplication
+
+fun main() {
+    SdlApplication().run(
+        WindowConfig(
+            title = "我的 Compencil 应用",
+            width = 960,
+            height = 640,
+        ),
+    ) {
+        App()
+    }
+}
+```
+
+`SdlApplication` 选择渲染器、创建窗口、转发指针和键盘事件并呈现帧。macOS 需要在主线程运行。
+
+## 浏览器
+
+浏览器宿主将同一组合挂载到页面，转发 DOM 指针和组合事件，并通过 WebGPU、WebGL2 或 Canvas 2D 呈现。示例模块包含 JS 和 Wasm 浏览器目标。
+
+浏览器历史返回和 Escape 是不同输入。Escape 可以进入窗口返回分发器；浏览器历史集成属于宿主职责。
+
+## Android
+
+使用 `SdlApplicationActivity` 作为 Activity 基类，并提供窗口配置和组合内容。Activity 转发尺寸、插入区域、输入法和系统返回事件。输入法在 UI 返回链之前处理自己的关闭。
+
+## iOS 与原生平台
+
+原生 SDL 宿主在 Apple 平台创建 AppKit 或 UIKit 窗口。iOS 使用平台文本整形和 UIKit 无障碍元素。同一套组合代码可以运行在 macOS、Linux 和 Windows 原生目标上。
+
+## 组合宿主
+
+在自定义宿主中嵌入 Compencil 时，创建 `UiComposition`，提供平台状态（密度、插入区域、窗口尺寸、外观、文本引擎），发送输入事件，并在每帧调用 `sendFrame` 和 `render`。完整宿主实现参见平台 API 和仓库示例。
+
+## 平台状态
+
+不同目标的验证程度不同。请查看仓库的平台矩阵，不要因为某个目标可以编译就假设它的 GPU 呈现或无障碍能力已经过验证。

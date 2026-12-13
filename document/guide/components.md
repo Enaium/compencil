@@ -1,0 +1,107 @@
+---
+title: Components
+description: Use Material 3 and Fluent 2 components in a Compencil application.
+---
+
+# Components
+
+Compencil ships two design systems on top of the same Foundation layer:
+Material 3 and Fluent 2. Choose one for an application, or compose both when a
+product genuinely needs a mixed surface.
+
+## Material 3
+
+Wrap content in `MaterialTheme` and use Material components:
+
+```kotlin
+MaterialTheme(colorScheme = lightColorScheme()) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) {
+            Text("Account", style = MaterialTheme.typography.titleLarge)
+            Text("Manage your profile and preferences.")
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = {}) { Text("Save") }
+                TextButton(onClick = {}) { Text("Cancel") }
+            }
+        }
+    }
+}
+```
+
+Common Material controls include `Button`, `FilledTonalButton`, `OutlinedButton`,
+`TextButton`, `Card`, `TextField`, `OutlinedTextField`, `Checkbox`, `Switch`,
+`Slider`, `TopAppBar`, `NavigationBar`, `Dialog`, `AlertDialog`, and `Snackbar`.
+
+## Fluent 2
+
+Fluent has its own theme and component namespace:
+
+```kotlin
+FluentTheme(colorScheme = lightFluentColorScheme()) {
+    Column(verticalArrangement = VerticalArrangement.spacedBy(12.dp)) {
+        Text("Workspace", style = FluentTheme.typography.title2)
+
+        Row(horizontalArrangement = HorizontalArrangement.spacedBy(8.dp)) {
+            Button(onClick = {}) { Text("Share") }
+            Button(
+                onClick = {},
+                appearance = FluentButtonAppearance.Secondary,
+            ) { Text("Cancel") }
+        }
+    }
+}
+```
+
+Fluent controls include buttons, text fields, dropdowns, menus, dialogs,
+message bars, badges, cards, tabs, lists, tables, trees, and navigation
+surfaces.
+
+## Inputs
+
+Material text fields take a value and an update callback:
+
+```kotlin
+var name by remember { mutableStateOf("") }
+
+OutlinedTextField(
+    value = name,
+    onValueChange = { name = it },
+    label = "Name",
+    singleLine = true,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+Use a stable key and `rememberSaveable` for editable rows in lazy layouts.
+
+## Dialogs and overlays
+
+Dialog APIs belong to their design system. Place overlays in a full-size screen
+container so the scrim covers the application. Material provides `Dialog` and
+`AlertDialog`; Fluent provides `Dialog` and menu surfaces.
+
+Back buttons and Escape dismiss active modal overlays before page-level back
+handlers run. See [input and back handling](/guide/input-back).
+
+## Custom components
+
+Compose reusable components from Foundation primitives, then theme them with
+tokens from your chosen design system. A design-system component should not
+contain application state or business logic.
+
+```kotlin
+@Composable
+fun FormSection(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = VerticalArrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+```
+
+For a complete interactive inventory, run the Material or Fluent gallery from
+the repository.

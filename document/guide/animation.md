@@ -1,0 +1,95 @@
+---
+title: Animation
+description: Animate values, visibility, content, and layout size in Compencil.
+---
+
+# Animation
+
+Animations are frame-driven. They update snapshot state, so ordinary
+recomposition, layout, and drawing consume animated values without a separate
+animation render tree.
+
+## Animate a value
+
+```kotlin
+@Composable
+fun ExpandButton() {
+    var expanded by remember { mutableStateOf(false) }
+    val width by animateDpAsState(if (expanded) 240.dp else 120.dp)
+
+    Button(onClick = { expanded = !expanded }) {
+        Box(Modifier.width(width)) {
+            Text(if (expanded) "Expanded" else "Open")
+        }
+    }
+}
+```
+
+The `animate*AsState` helpers return `State<T>` and are available for float,
+color, dp, and integer values. Pass a `tween`, `spring`, or another animation
+spec to customize timing.
+
+## Animate visibility
+
+```kotlin
+AnimatedVisibility(
+    visible = visible,
+    enter = fadeIn(),
+    exit = fadeOut(),
+) {
+    Text("Saved")
+}
+```
+
+Content remains composed during the exit animation and is removed once the
+transition finishes. `slideInVertically`, `slideOutVertically`, and custom enter
+and exit transitions are also available.
+
+## Crossfade content
+
+```kotlin
+Crossfade(targetState = page) { current ->
+    when (current) {
+        Page.Home -> Home()
+        Page.Settings -> Settings()
+    }
+}
+```
+
+Both outgoing and incoming content remain composed during the transition.
+
+## Coordinate properties with updateTransition
+
+```kotlin
+val transition = updateTransition(selected)
+
+val alpha by transition.animateFloat { selected ->
+    if (selected) 1f else 0.4f
+}
+
+val offset by transition.animateDp { selected ->
+    if (selected) 8.dp else 0.dp
+}
+```
+
+Use `updateTransition` when several properties should share a frame clock and
+settle together.
+
+## Animatable
+
+For imperative control, use `AnimatableFloat` and launch animations from a
+coroutine:
+
+```kotlin
+val scale = remember { AnimatableFloat(1f) }
+val scope = rememberCoroutineScope()
+
+Button(onClick = {
+    scope.launch { scale.animateTo(1.2f, tween(180)) }
+}) {
+    Text("Pop")
+}
+```
+
+Read `scale.value` in layout or drawing. Avoid animating properties that force a
+full composition when alpha, translation, or clip can express the same effect.
