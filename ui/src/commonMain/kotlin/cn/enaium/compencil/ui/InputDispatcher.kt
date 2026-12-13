@@ -315,7 +315,10 @@ internal class InputDispatcher(
                 val element = elements[i]
                 if (element !is ScrollElement || element.isHorizontal != horizontal) continue
                 matched = true
-                remaining -= element.scrollByConsuming(remaining)
+                val reverse = horizontal && element.horizontalReverse
+                val amount = if (reverse) -remaining else remaining
+                val consumed = element.scrollByConsuming(amount)
+                remaining -= if (reverse) -consumed else consumed
                 if (remaining == 0f) return true
             }
         }

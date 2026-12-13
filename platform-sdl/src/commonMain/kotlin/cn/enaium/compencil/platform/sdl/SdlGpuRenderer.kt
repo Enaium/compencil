@@ -332,17 +332,18 @@ internal class SdlGpuRenderer private constructor(
         val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU present command acquisition")
         val swap = try { device.acquireSwapchainTexture(cmd, window) ?: deviceFailure("SDL_GPU swapchain acquisition") }
             catch (error: Throwable) { cmd.close(); throw error }
-        // SDL requires submission after acquisition, including minimized windows with a null texture.
+        // SDL takes ownership when submit is called, including submission failures.
+        var submitted = false
         try {
             val texture = swap.texture
             if (texture != null) gpuCheck(cmd.blit(SDLGPUBlitInfo(
                 SDLGPUBlitRegion(source, width = width, height = height),
                 SDLGPUBlitRegion(texture, width = swap.srcRect.width, height = swap.srcRect.height),
             )), "SDL_GPU swapchain blit")
-            try { if (!device.submit(cmd)) deviceFailure("SDL_GPU present submission") }
-            finally { }
-        } catch (error: Throwable) {
+            submitted = true
             if (!device.submit(cmd)) deviceFailure("SDL_GPU present submission")
+        } catch (error: Throwable) {
+            if (!submitted) cmd.close()
             throw error
         }
     }

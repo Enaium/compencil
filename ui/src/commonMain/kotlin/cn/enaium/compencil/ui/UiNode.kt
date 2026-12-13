@@ -374,8 +374,22 @@ class UiScope internal constructor(
                 @Suppress("UNCHECKED_CAST")
                 result = existing as T
             } else {
-                val removed = node.children.removeAt(index)
-                removed.dispose()
+                // A conditional sibling inserted before this call site shifts
+                // later nodes without changing their identity. Keep the
+                // mismatched node in place for the following emission and
+                // consume a later same-tag sibling instead of disposing state.
+                val later = (index + 1 until node.children.size).firstOrNull { position ->
+                    val candidate = node.children[position]
+                    candidate.tag == tag && candidate.key == null
+                }
+                if (later != null) {
+                    val found = node.children.removeAt(later)
+                    node.children.add(index, found)
+                    @Suppress("UNCHECKED_CAST")
+                    result = found as T
+                }
+                // Otherwise leave the mismatched node in place: a later call
+                // site may still consume it, and finish() disposes the rest.
             }
         }
 

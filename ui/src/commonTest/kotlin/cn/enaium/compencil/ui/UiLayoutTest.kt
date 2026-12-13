@@ -30,6 +30,7 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -255,6 +256,98 @@ class UiLayoutTest {
             assertEquals(Color.Red, colorAt(renderer, 0, 0))
         } finally {
             composition.close()
+        }
+    }
+
+    @Test
+    fun columnGivesUnweightedChildrenOnlyTheRemainingHeight() {
+        UiComposition().use { ui ->
+            ui.setContent {
+                Column(Modifier.size(100.dp)) {
+                    Box(Modifier.fillMaxHeight().background(Color.Red)) {}
+                    Box(Modifier.fillMaxHeight().background(Color.Blue)) {}
+                }
+            }
+            ui.render(100, 100)
+            val column = ui.root.children.single()
+            assertEquals(100, column.height)
+            assertEquals(100, column.children[0].height)
+            assertEquals(0, column.children[1].height)
+            assertEquals(100, column.children[1].absoluteY)
+        }
+    }
+
+    @Test
+    fun sizeModifierClampsTheMeasuredContentToParentConstraints() {
+        UiComposition().use { ui ->
+            ui.setContent {
+                Row(Modifier.width(60.dp).height(20.dp)) {
+                    Box(Modifier.size(80.dp).background(Color.Red)) {}
+                }
+            }
+            val renderer = SoftwareRenderer(100, 20, Color.White)
+            try {
+                renderer.render(ui.render(100, 20))
+                val row = ui.root.children.single()
+                assertEquals(60, row.width)
+                assertEquals(60, row.children.single().width)
+                assertEquals(Color.Red, colorAt(renderer, 59, 10))
+                assertEquals(Color.White, colorAt(renderer, 70, 10))
+            } finally {
+                renderer.close()
+            }
+        }
+    }
+
+    @Test
+    fun logicalStartPaddingMovesToTheRightInRtl() {
+        UiComposition().use { ui ->
+            ui.layoutDirection = LayoutDirection.Rtl
+            ui.setContent {
+                Box(Modifier.size(100.dp, 20.dp)) {
+                    Column(Modifier.padding(start = 10.dp).fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().background(Color.Red)) {}
+                    }
+                }
+            }
+            val renderer = SoftwareRenderer(100, 20, Color.White)
+            try {
+                renderer.render(ui.render(100, 20))
+                val inner = ui.root.children.single().children.single().children.single()
+                assertEquals(90, inner.width)
+                assertEquals(Color.Red, colorAt(renderer, 1, 10))
+                assertEquals(Color.Red, colorAt(renderer, 89, 10))
+                assertEquals(Color.White, colorAt(renderer, 95, 10))
+            } finally {
+                renderer.close()
+            }
+        }
+    }
+
+    @Test
+    fun insertingAnUnkeyedSiblingPreservesFollowingNodeState() {
+        UiComposition().use { ui ->
+            val prefix = mutableStateOf(false)
+            var remembered: Any? = null
+            ui.setContent {
+                Column {
+                    if (prefix.value) Text("prefix")
+                    Column {
+                        val state = remember { mutableStateOf(0) }
+                        remembered = state
+                        Text(state.value.toString())
+                    }
+                }
+            }
+            ui.render(100, 100)
+            val original = remembered
+            assertTrue(original != null)
+            prefix.value = true
+            ui.render(100, 100)
+            assertTrue(original === remembered, "the stateful sibling was recreated")
+            prefix.value = false
+            ui.render(100, 100)
+            assertTrue(original === remembered, "the stateful sibling was recreated on removal")
         }
     }
 

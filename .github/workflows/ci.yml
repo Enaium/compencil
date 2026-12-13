@@ -23,6 +23,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Run JVM tests
         run: ./gradlew jvmTest :compiler-contract:test --stacktrace
+      - name: Build Android galleries
+        run: >-
+          ./gradlew
+          :samples:material-android:assembleDebug
+          :samples:fluent-android:assembleDebug
+          --stacktrace
 
   web-compile:
     name: JS and Wasm compile

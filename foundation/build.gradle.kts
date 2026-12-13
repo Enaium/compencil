@@ -30,5 +30,8 @@ kotlin {
             api(project(":ui"))
             api(project(":animation"))
         }
+        commonTest.dependencies {
+            implementation(project(":renderer"))
+        }
     }
 }

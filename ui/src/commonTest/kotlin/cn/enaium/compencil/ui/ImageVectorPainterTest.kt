@@ -25,6 +25,7 @@ package cn.enaium.compencil.ui
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.dp
@@ -32,12 +33,59 @@ import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.ImageVector
+import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathNode
+import cn.enaium.compencil.graphics.linearGradient
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ImageVectorPainterTest {
+
+    @Test
+    fun painterWithoutIntrinsicSizeFillsItsLayoutBounds() {
+        val painter = object : Painter() {
+            override fun draw(
+                scope: DrawScope,
+                bounds: Rect,
+                alpha: Float,
+                colorFilter: ColorFilter?,
+                filterQuality: cn.enaium.compencil.graphics.FilterQuality,
+            ) {
+                scope.drawRect(bounds, Color.Red, alpha)
+            }
+        }
+        val renderer = SoftwareRenderer(10, 10, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent { Image(painter, null, Modifier.size(10.dp)) }
+            renderer.render(ui.render(10, 10))
+            assertEquals(Color.Red.toArgb(), renderer.pixels[5 * 10 + 5])
+        }
+        renderer.close()
+    }
+
+    @Test
+    fun gradientPathAtAnOffsetUsesLocalBrushCoordinates() {
+        val renderer = SoftwareRenderer(40, 20, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(Modifier.size(40.dp, 20.dp)) {
+                    Canvas(Modifier.offset(x = 10.dp).size(20.dp)) {
+                        drawPath(
+                            Path().addRect(Rect(0f, 0f, 20f, 20f)),
+                            linearGradient(Offset.Zero, Offset(20f, 0f), listOf(Color.Red, Color.Blue)),
+                        )
+                    }
+                }
+            }
+            renderer.render(ui.render(40, 20))
+            val left = Color.fromArgb(renderer.pixels[10 * 40 + 12])
+            assertTrue(left.red > 200, "gradient start moved with the node: $left")
+            assertTrue(left.blue < 55, "gradient start moved with the node: $left")
+        }
+        renderer.close()
+    }
 
     @Test
     fun contentScaleMatchesComposeGeometry() {

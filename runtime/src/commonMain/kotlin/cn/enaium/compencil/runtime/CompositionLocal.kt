@@ -60,8 +60,12 @@ abstract class CompositionLocal<T> internal constructor(
 
     val current: T
         get() {
-            val provided = ActiveComposition.locals.read(this)
-            return if (provided != null) provided else defaultFactory()
+            val context = ActiveComposition.locals
+            if (context.values.containsKey(this)) {
+                @Suppress("UNCHECKED_CAST")
+                return context.read(this) as T
+            }
+            return defaultFactory()
         }
 }
 

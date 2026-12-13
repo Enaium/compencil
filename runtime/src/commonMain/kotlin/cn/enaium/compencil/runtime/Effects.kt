@@ -42,16 +42,28 @@ internal class DisposableEffectHolder : RememberObserver {
 
     private var onDispose: (() -> Unit)? = null
 
-    private var disposed = false
+    private var disposed = true
 
-    fun set(keys: List<Any?>, effect: () -> DisposableEffectResult) {
+    private var generation = 0
+
+    fun set(
+        keys: List<Any?>,
+        effect: () -> DisposableEffectResult,
+        schedule: (() -> Unit) -> Unit,
+    ) {
         dispose()
         this.keys = keys
         disposed = false
-        onDispose = effect().dispose
+        onDispose = null
+        val token = ++generation
+        schedule {
+            if (disposed || token != generation) return@schedule
+            onDispose = effect().dispose
+        }
     }
 
     fun dispose() {
+        generation++
         if (disposed) return
         disposed = true
         val dispose = onDispose
@@ -68,9 +80,13 @@ internal class DisposableEffectHolder : RememberObserver {
  */
 @Composable
 fun DisposableEffect(key1: Any?, effect: DisposableEffectScope.() -> DisposableEffectResult) {
-    val holder = remember { DisposableEffectHolder() }
-    if (holder.keys != listOf(key1)) {
-        holder.set(listOf(key1), { DisposableEffectScope().effect() })
+    val composer = currentComposer
+    val holder = composer.remember { DisposableEffectHolder() }
+    val keys = listOf(key1)
+    if (holder.keys != keys) {
+        holder.set(keys, { DisposableEffectScope().effect() }) { action ->
+            composer.scope.recomposer.runAfterComposition(action)
+        }
     }
 }
 
@@ -80,10 +96,13 @@ fun DisposableEffect(
     key2: Any?,
     effect: DisposableEffectScope.() -> DisposableEffectResult,
 ) {
-    val holder = remember { DisposableEffectHolder() }
+    val composer = currentComposer
+    val holder = composer.remember { DisposableEffectHolder() }
     val keys = listOf(key1, key2)
     if (holder.keys != keys) {
-        holder.set(keys, { DisposableEffectScope().effect() })
+        holder.set(keys, { DisposableEffectScope().effect() }) { action ->
+            composer.scope.recomposer.runAfterComposition(action)
+        }
     }
 }
 
@@ -92,10 +111,13 @@ fun DisposableEffect(
     vararg keys: Any?,
     effect: DisposableEffectScope.() -> DisposableEffectResult,
 ) {
-    val holder = remember { DisposableEffectHolder() }
+    val composer = currentComposer
+    val holder = composer.remember { DisposableEffectHolder() }
     val keyList = keys.toList()
     if (holder.keys != keyList) {
-        holder.set(keyList, { DisposableEffectScope().effect() })
+        holder.set(keyList, { DisposableEffectScope().effect() }) { action ->
+            composer.scope.recomposer.runAfterComposition(action)
+        }
     }
 }
 

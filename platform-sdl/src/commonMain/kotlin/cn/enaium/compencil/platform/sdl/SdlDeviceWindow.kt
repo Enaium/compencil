@@ -28,6 +28,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.renderer.Renderer
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.sdl.*
+import kotlin.concurrent.Volatile
 
 /** An owned snapshot of the rendered color target in top-to-bottom, row-major RGBA8 order. */
 class SdlFramePixels internal constructor(val width: Int, val height: Int, val rgba: ByteArray)
@@ -46,6 +47,13 @@ internal class SdlDeviceWindow private constructor(
 ) : AutoCloseable {
     private var attached: SdlDeviceRenderer? = null
     val renderer get() = checkNotNull(attached) { "The SDL rendering device has been released" }
+
+    @Volatile
+    private var currentRendererName = ""
+
+    /** The active backend name, safe to read while the render thread recovers. */
+    val rendererName: String get() = currentRendererName
+
     private val recreated = mutableSetOf<SdlRendererPreference>()
     private val retired = mutableSetOf<SdlRendererPreference>()
 
@@ -74,6 +82,7 @@ internal class SdlDeviceWindow private constructor(
             throw error
         }
         attached = device
+        currentRendererName = device.name
         backend = candidate
     }
 

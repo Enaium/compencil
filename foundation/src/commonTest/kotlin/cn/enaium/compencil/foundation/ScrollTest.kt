@@ -22,26 +22,66 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.BasicTextField
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.Spacer
+import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.size
+import cn.enaium.compencil.ui.width
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ScrollTest {
+
+    @Test
+    fun horizontalScrollStartsAtLogicalStartInRtl() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        val renderer = SoftwareRenderer(100, 20, Color.White)
+        try {
+            ui.density = Density(1f, 1f)
+            ui.layoutDirection = LayoutDirection.Rtl
+            ui.setContent {
+                Box(Modifier.size(100.dp, 20.dp).horizontalScroll(state)) {
+                    Row(Modifier.width(300.dp).height(20.dp)) {
+                        Box(Modifier.size(100.dp, 20.dp).background(Color.Red)) {}
+                        Box(Modifier.size(200.dp, 20.dp).background(Color.Blue)) {}
+                    }
+                }
+            }
+            fun draw() = renderer.render(ui.render(100, 20))
+            draw()
+            assertEquals(Color.Red, Color.fromArgb(renderer.pixels[10 * 100 + 50]))
+            state.scrollTo(200)
+            draw()
+            assertEquals(Color.Blue, Color.fromArgb(renderer.pixels[10 * 100 + 50]))
+
+            state.scrollTo(0)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 10f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(90f, 10f)))
+            assertEquals(40, state.value)
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(90f, 10f)))
+        } finally {
+            renderer.close()
+            ui.close()
+        }
+    }
 
     @Test
     fun shrinkingViewportRevealsTheFocusedLastEditorBeforeItLosesInput() {

@@ -22,8 +22,12 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.runtime.*
+import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
@@ -33,6 +37,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.size
@@ -324,6 +329,52 @@ class LazyColumnTest {
             assertEquals(80, state.firstVisibleItemIndex)
             assertEquals(0, state.firstVisibleItemScrollOffset)
         } finally { ui.close() }
+    }
+
+    @Test
+    fun lazyColumnHonorsHorizontalAlignmentForNarrowItems() {
+        val ui = UiComposition()
+        val renderer = SoftwareRenderer(100, 100, Color.White)
+        try {
+            ui.setContent {
+                LazyColumn(
+                    Modifier.size(100.dp, 100.dp),
+                    horizontalAlignment = Alignment.CenterEnd,
+                ) {
+                    item { Box(Modifier.size(20.dp).background(Color.Red)) {} }
+                }
+            }
+            repeat(3) { ui.render(100, 100) }
+            renderer.render(ui.render(100, 100))
+            assertEquals(Color.Red, Color.fromArgb(renderer.pixels[10 * 100 + 85]))
+            assertEquals(Color.White, Color.fromArgb(renderer.pixels[10 * 100 + 10]))
+        } finally {
+            renderer.close()
+            ui.close()
+        }
+    }
+
+    @Test
+    fun lazyRowStartsAtTheLogicalEdgeInRtl() {
+        val ui = UiComposition()
+        val renderer = SoftwareRenderer(100, 20, Color.White)
+        try {
+            ui.layoutDirection = LayoutDirection.Rtl
+            ui.setContent {
+                LazyRow(Modifier.size(100.dp, 20.dp)) {
+                    items(10) { index ->
+                        Box(Modifier.size(50.dp).background(if (index == 0) Color.Red else Color.Blue)) {}
+                    }
+                }
+            }
+            repeat(3) { ui.render(100, 20) }
+            renderer.render(ui.render(100, 20))
+            assertEquals(Color.Red, Color.fromArgb(renderer.pixels[10 * 100 + 75]))
+            assertEquals(Color.Blue, Color.fromArgb(renderer.pixels[10 * 100 + 25]))
+        } finally {
+            renderer.close()
+            ui.close()
+        }
     }
 
     @Test

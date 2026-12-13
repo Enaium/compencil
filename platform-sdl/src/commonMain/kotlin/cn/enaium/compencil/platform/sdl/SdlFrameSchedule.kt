@@ -69,6 +69,27 @@ internal fun SDLEvent.changesFrameRate(hostWindowId: Int): Boolean = when (this)
     else -> false
 }
 
+/** True when the event changes the drawable size or visibility of an idle window. */
+internal fun SDLEvent.invalidatesWindow(hostWindowId: Int): Boolean {
+    if (this !is SDLEvent.Window || windowId != hostWindowId) return false
+    return when (type) {
+        SDLWindowEventType.SHOWN,
+        SDLWindowEventType.EXPOSED,
+        SDLWindowEventType.RESIZED,
+        SDLWindowEventType.PIXEL_SIZE_CHANGED,
+        SDLWindowEventType.METAL_VIEW_RESIZED,
+        SDLWindowEventType.MAXIMIZED,
+        SDLWindowEventType.RESTORED,
+        SDLWindowEventType.DISPLAY_SCALE_CHANGED,
+        SDLWindowEventType.SAFE_AREA_CHANGED,
+        SDLWindowEventType.ENTER_FULLSCREEN,
+        SDLWindowEventType.LEAVE_FULLSCREEN,
+        SDLWindowEventType.HDR_STATE_CHANGED,
+        -> true
+        else -> false
+    }
+}
+
 internal fun interface SdlFrameDelay {
     fun waitNanos(nanos: Long)
 }

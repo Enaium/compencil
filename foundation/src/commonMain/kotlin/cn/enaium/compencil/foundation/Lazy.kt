@@ -329,10 +329,12 @@ internal fun LazyLayout(
     items: LazyIntervals, cells: GridCells? = null, grid: LazyGridState? = null,
 ) {
     val holder = rememberSaveableStateHolder()
+    val rtl = LocalLayoutDirection.current.isRtl
     val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid)
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyRow" else "LazyColumn", policy)
     val input = if (enabled) modifier.then(object : ScrollElement {
         override val isHorizontal = horizontal
+        override val horizontalReverse = horizontal && rtl
         override fun scrollBy(delta: Float) = state.scrollBy(delta)
         override fun scrollByConsuming(delta: Float) = state.scrollByConsuming(delta)
     }).scrollDrag(state.drag, horizontal) else modifier
@@ -345,7 +347,7 @@ internal fun LazyLayout(
             val interval = items.at(cell.index)
             val local = cell.index - interval.start
             key(itemKey, interval.contentType?.invoke(local)) {
-                Column(if (!horizontal && grid == null) Modifier.fillMaxWidth() else Modifier) {
+                Column {
                     holder.SaveableStateProvider(itemKey) {
                         interval.content(itemScope, local)
                     }
@@ -502,16 +504,20 @@ private class LazyPolicy(
         val used = (sizes.sumOf { it.toLong() } + (sizes.size - 1).coerceAtLeast(0).toLong() * state.spacing)
             .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
         val main = if (mainMax == Constraints.Infinity) used else (mainMax - mainPadding).coerceAtLeast(0)
-        val cross = if (grid != null) crossContent else itemCross
+        val crossMinimum = (crossMin - crossPadding).coerceAtLeast(0)
+        val cross = if (grid != null) crossContent else maxOf(itemCross, crossMinimum)
         state.viewport = main
         state.viewportWidth = if (horizontal) main else cross
         state.viewportHeight = if (horizontal) cross else main
         state.updateSizes(window.start, sizes)
+        val rtl = horizontal && scope.layoutDirection.isRtl
+        state.drag.reverseHorizontal = rtl
         val anchor = state.position(state.firstVisibleItemIndex) + state.firstVisibleItemScrollOffset
         val startOffset = (state.position(window.start) - anchor).toInt()
         val positions = if (used <= main && window.start == 0 && window.end == state.count) {
-            if (horizontal) horizontalArrangement.arrange(main, sizes, scope.layoutDirection, scope.density)
+            val arranged = if (horizontal) horizontalArrangement.arrange(main, sizes, scope.layoutDirection, scope.density)
             else verticalArrangement.arrange(main, sizes, scope.layoutDirection, scope.density)
+            if (horizontal && rtl) IntArray(arranged.size) { main - arranged[it] - sizes[it] } else arranged
         } else IntArray(sizes.size) { i -> (state.position(window.start + i) - state.position(window.start)).toInt() }
         val visible = ArrayList<LazyListItemInfo>()
         val gridVisible = if (grid != null) ArrayList<LazyGridItemInfo>() else null
@@ -536,7 +542,9 @@ private class LazyPolicy(
             for (i in cells.indices) {
                 val cell = cells[i]
                 val p = placeables[i]
-                val mainPos = positions[cell.line - window.start] + startOffset
+                val line = cell.line - window.start
+                val logicalMain = positions[line] + startOffset
+                val mainPos = if (rtl) main - logicalMain - sizes[line] else logicalMain
                 val crossPos = if (grid != null) {
                     if (!horizontal && scope.layoutDirection.isRtl) cross - laneStart(cell.lane) - p.width else laneStart(cell.lane)
                 } else {

@@ -313,7 +313,7 @@ private fun ImageExample() {
                 group(
                     clipPathData = Path().addRoundRect(
                         Rect(4f, 4f, 140f, 100f),
-                        CornerRadius(18f),
+                        CornerRadius.all(18f),
                     ).pathNodes(),
                 ) {
                     path(fill = Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer))) {

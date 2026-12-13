@@ -92,12 +92,16 @@ interface LayoutModifier : ModifierElement {
 
 private fun Dp.toPxInt(scope: MeasureScope): Int = with(scope.density) { toPx().roundToIntCompat() }
 
-class PaddingElement(val insets: Insets) : LayoutModifier {
+class PaddingElement(
+    val insets: Insets,
+    val startEndAware: Boolean = false,
+) : LayoutModifier {
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
-        val left = insets.left.toPxInt(scope)
+        val rtl = startEndAware && scope.layoutDirection.isRtl
+        val left = (if (rtl) insets.right else insets.left).toPxInt(scope)
         val top = insets.top.toPxInt(scope)
-        val right = insets.right.toPxInt(scope)
+        val right = (if (rtl) insets.left else insets.right).toPxInt(scope)
         val bottom = insets.bottom.toPxInt(scope)
         val innerConstraints = constraints.shrink(left + right, top + bottom)
         val placeable = measurable.measure(innerConstraints)
@@ -112,8 +116,8 @@ class PaddingElement(val insets: Insets) : LayoutModifier {
 class SizeElement(val width: Dp?, val height: Dp?) : LayoutModifier {
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
-        val targetWidth = width?.toPxInt(scope)
-        val targetHeight = height?.toPxInt(scope)
+        val targetWidth = width?.toPxInt(scope)?.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val targetHeight = height?.toPxInt(scope)?.coerceIn(constraints.minHeight, constraints.maxHeight)
         val innerConstraints = Constraints(
             minWidth = targetWidth ?: constraints.minWidth,
             maxWidth = targetWidth ?: constraints.maxWidth,
@@ -259,6 +263,9 @@ interface ScrollElement : ModifierElement {
 
     val isHorizontal: Boolean get() = false
 
+    /** True when positive logical scrolling moves toward the physical left. */
+    val horizontalReverse: Boolean get() = false
+
     /** Scrolls by [delta]; positive values move toward the end of the content. */
     fun scrollBy(delta: Float)
 
@@ -291,7 +298,7 @@ fun Modifier.padding(horizontal: Dp = Dp.Zero, vertical: Dp = Dp.Zero): Modifier
     then(PaddingElement(Insets(horizontal, vertical, horizontal, vertical)))
 
 fun Modifier.padding(start: Dp = Dp.Zero, top: Dp = Dp.Zero, end: Dp = Dp.Zero, bottom: Dp = Dp.Zero): Modifier =
-    then(PaddingElement(Insets(start, top, end, bottom)))
+    then(PaddingElement(Insets(start, top, end, bottom), startEndAware = true))
 
 fun Modifier.size(size: Dp): Modifier = then(SizeElement(size, size))
 

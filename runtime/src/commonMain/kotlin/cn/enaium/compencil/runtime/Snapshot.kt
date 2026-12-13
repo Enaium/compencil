@@ -189,16 +189,17 @@ private open class SnapshotMutableStateImpl<T>(
             notifyStateRead(this)
             val snapshot = Snapshot.current
             if (snapshot is MutableSnapshot) {
-                snapshot.changes[this]?.let { return it.value as T }
+                return snapshot.readState(this) as T
             }
             return committed
         }
         set(newValue) {
             val snapshot = Snapshot.current
             if (snapshot is MutableSnapshot) {
-                val current = readValue(snapshot)
+                val current = snapshot.readState(this)
                 if (policy.equivalent(current as T, newValue)) return
-                val record = snapshot.changes.getOrPut(this) { StateRecord(committed, version) }
+                @Suppress("UNCHECKED_CAST")
+                val record = snapshot.changes.getOrPut(this) { StateRecord(current, version) }
                 record.value = newValue
                 snapshot.notifyWrite(this)
             } else {
@@ -209,12 +210,8 @@ private open class SnapshotMutableStateImpl<T>(
             }
         }
 
-    override fun readValue(snapshot: Snapshot): Any? {
-        if (snapshot is MutableSnapshot) {
-            snapshot.changes[this]?.let { return it.value }
-        }
-        return committed
-    }
+    override fun readValue(snapshot: Snapshot): Any? =
+        (snapshot as? MutableSnapshot)?.readState(this) ?: committed
 
     override fun writeValue(snapshot: Snapshot, newValue: Any?) {
         @Suppress("UNCHECKED_CAST")
@@ -286,9 +283,8 @@ private class SnapshotMutableDoubleStateImpl(
 internal class StateRecord(
     var value: Any?,
     val initialVersion: Int,
-) {
-    val initialValue: Any? = value
-}
+    val initialValue: Any? = value,
+)
 
 /**
  * A snapshot of the observable state.
@@ -314,7 +310,11 @@ abstract class Snapshot internal constructor() {
         fun takeMutableSnapshot(
             readObserver: ((Any) -> Unit)? = null,
             writeObserver: ((Any) -> Unit)? = null,
-        ): MutableSnapshot = MutableSnapshot(readObserver, writeObserver)
+        ): MutableSnapshot = MutableSnapshot(
+            parent = current as? MutableSnapshot,
+            readObserver = readObserver,
+            writeObserver = writeObserver,
+        )
 
         /**
          * Registers observers for all state reads and writes.
@@ -372,6 +372,7 @@ internal object GlobalSnapshot : Snapshot() {
  * A mutable snapshot. Changes are isolated until [apply] commits them.
  */
 class MutableSnapshot internal constructor(
+    private val parent: MutableSnapshot?,
     private val readObserver: ((Any) -> Unit)?,
     private val writeObserver: ((Any) -> Unit)?,
 ) : Snapshot(), AutoCloseable {
@@ -388,6 +389,12 @@ class MutableSnapshot internal constructor(
         writeObserver?.invoke(state)
     }
 
+    /** Reads [state] through this snapshot and its enclosing snapshots. */
+    internal fun readState(state: SnapshotStateRecord): Any? {
+        changes[state]?.let { return it.value }
+        return parent?.readState(state) ?: state.committedValue
+    }
+
     fun <T> enter(block: () -> T): T {
         check(!disposed) { "Snapshot has been disposed" }
         val previous = Snapshot.enter(this)
@@ -399,23 +406,43 @@ class MutableSnapshot internal constructor(
     }
 
     /**
-     * Commits all writes atomically. Returns [SnapshotApplyResult.Failure]
-     * without applying anything if any state was concurrently modified.
+     * Commits all writes atomically. Nested snapshots merge into their parent;
+     * only a top-level snapshot commits to global state. Returns
+     * [SnapshotApplyResult.Failure] without applying anything if a state was
+     * concurrently modified.
      */
     fun apply(): SnapshotApplyResult {
         check(!disposed) { "Snapshot has been disposed" }
-        val conflicts = changes.filter { (state, record) ->
-            state.version != record.initialVersion && !state.equivalent(state.committedValue, record.initialValue)
+        val conflicts = if (parent == null) {
+            changes.filter { (state, record) ->
+                state.version != record.initialVersion && !state.equivalent(state.committedValue, record.initialValue)
+            }
+        } else {
+            changes.filter { (state, record) ->
+                !state.equivalent(parent.readState(state), record.initialValue)
+            }
         }
         if (conflicts.isNotEmpty()) {
             return SnapshotApplyResult.Failure(conflicts.keys.toList())
         }
-        val applied = changes.keys.toList()
-        changes.forEach { (state, record) ->
-            state.commitValue(record.value)
+        if (parent == null) {
+            val applied = changes.keys.toList()
+            changes.forEach { (state, record) ->
+                state.commitValue(record.value)
+            }
+            changes.clear()
+            applied.forEach { notifyStateWrite(it) }
+        } else {
+            changes.forEach { (state, record) ->
+                val existing = parent.changes[state]
+                if (existing != null) {
+                    existing.value = record.value
+                } else {
+                    parent.changes[state] = StateRecord(record.value, record.initialVersion, record.initialValue)
+                }
+            }
+            changes.clear()
         }
-        changes.clear()
-        applied.forEach { notifyStateWrite(it) }
         return SnapshotApplyResult.Success
     }
 
@@ -442,13 +469,23 @@ internal object SnapshotObservation {
 
     fun notifyRead(state: Any) {
         readObserver?.invoke(state)
-        for (index in readObservers.indices) readObservers[index](state)
-        Snapshot.current.notifyRead(state)
+        dispatch(readObservers, state)
     }
 
     fun notifyWrite(state: Any) {
-        for (index in writeObservers.indices) writeObservers[index](state)
-        Snapshot.current.notifyWrite(state)
+        dispatch(writeObservers, state)
+    }
+
+    private inline fun dispatch(
+        observers: ArrayList<(Any) -> Unit>,
+        state: Any,
+    ) {
+        var index = 0
+        while (index < observers.size) {
+            val observer = observers[index]
+            observer(state)
+            if (index < observers.size && observers[index] === observer) index++
+        }
     }
 }
 
@@ -456,6 +493,7 @@ internal fun notifyStateRead(state: Any) {
     if (SnapshotObservation.readObserver != null || SnapshotObservation.readObservers.isNotEmpty()) {
         SnapshotObservation.notifyRead(state)
     }
+    Snapshot.current.notifyRead(state)
 }
 
 internal fun notifyStateWrite(state: Any) {

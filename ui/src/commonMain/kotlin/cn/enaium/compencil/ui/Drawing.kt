@@ -41,6 +41,7 @@ import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.transformed
 
 /**
  * A drawing surface scoped to a node. Coordinates passed to drawing functions
@@ -55,7 +56,7 @@ class DrawScope internal constructor(
 ) {
 
     fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        builder.drawRect(translate(rect), brush, alpha)
+        builder.drawRect(translate(rect), translate(brush), alpha)
     }
 
     fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
@@ -82,7 +83,7 @@ class DrawScope internal constructor(
         brush: Brush,
         alpha: Float = 1f,
     ) {
-        builder.drawRoundRect(translate(rect), cornerRadius, brush, alpha)
+        builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha)
     }
 
     fun drawCircle(center: Offset, radius: Float, color: Color, alpha: Float = 1f) {
@@ -104,7 +105,7 @@ class DrawScope internal constructor(
         alpha: Float = 1f,
         fillType: PathFillType = path.fillType,
     ) {
-        builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), brush, alpha, fillType)
+        builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), translate(brush), alpha, fillType)
     }
 
     /** Runs [block] clipped to [rect] in this scope's local coordinates. */
@@ -144,6 +145,9 @@ class DrawScope internal constructor(
     }
 
     private fun translate(rect: Rect): Rect = rect.translate(origin.x, origin.y)
+
+    private fun translate(brush: Brush): Brush =
+        if (brush is Brush.Solid) brush else brush.transformed(Matrix.translation(origin.x, origin.y))
 }
 
 internal fun drawNode(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
@@ -201,10 +205,11 @@ private fun outlineOf(node: UiNode, shape: Shape, bounds: Rect): Outline =
 private fun Outline?.cornerRadius(): GfxCornerRadius = (this as? Outline.RoundedRectangle)?.cornerRadius ?: GfxCornerRadius.Zero
 
 private fun drawBackground(node: UiNode, builder: DisplayListBuilder, element: BackgroundElement, bounds: Rect) {
+    val brush = element.brush.transformed(Matrix.translation(bounds.left, bounds.top))
     when (val outline = outlineOf(node, element.shape, bounds)) {
-        is Outline.Rectangle -> builder.drawRect(outline.rect.translate(bounds.left, bounds.top), element.brush)
-        is Outline.RoundedRectangle -> builder.drawRoundRect(outline.rect.translate(bounds.left, bounds.top), outline.cornerRadius, element.brush)
-        is Outline.Arbitrary -> builder.drawPath(outline.path.transformed(Matrix.translation(bounds.left, bounds.top)), element.brush)
+        is Outline.Rectangle -> builder.drawRect(outline.rect.translate(bounds.left, bounds.top), brush)
+        is Outline.RoundedRectangle -> builder.drawRoundRect(outline.rect.translate(bounds.left, bounds.top), outline.cornerRadius, brush)
+        is Outline.Arbitrary -> builder.drawPath(outline.path.transformed(Matrix.translation(bounds.left, bounds.top)), brush)
     }
 }
 

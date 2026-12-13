@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CompositionTest {
@@ -166,9 +167,86 @@ class CompositionTest {
                 }
             }
             scope.recomposeNow()
+            recomposer.performRecompose()
             assertFalse(disposed)
             scope.dispose()
             assertTrue(disposed)
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun disposableEffectStartsAfterComposition() {
+        val recomposer = Recomposer()
+        try {
+            var phase = ""
+            var started = 0
+            val scope = recomposer.createScope {
+                phase = "composing"
+                DisposableEffect(Unit) {
+                    started++
+                    onDispose {}
+                }
+                phase = "composed"
+            }
+            scope.recomposeNow()
+            assertEquals("composed", phase)
+            assertEquals(0, started)
+            recomposer.performRecompose()
+            assertEquals(1, started)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun disposableEffectDisposesOldInstanceWhenKeysChange() {
+        val recomposer = Recomposer()
+        try {
+            var currentKey = 0
+            var starts = 0
+            var disposals = 0
+            val scope = recomposer.createScope {
+                DisposableEffect(currentKey) {
+                    starts++
+                    onDispose { disposals++ }
+                }
+            }
+            scope.recomposeNow()
+            recomposer.performRecompose()
+            assertEquals(1, starts)
+            assertEquals(0, disposals)
+            currentKey = 1
+            scope.recomposeNow()
+            assertEquals(1, disposals)
+            recomposer.performRecompose()
+            assertEquals(2, starts)
+            scope.dispose()
+            assertEquals(2, disposals)
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun disposableEffectDoesNotStartWhenForgottenBeforeApply() {
+        val recomposer = Recomposer()
+        try {
+            var started = 0
+            var disposals = 0
+            val scope = recomposer.createScope {
+                DisposableEffect(Unit) {
+                    started++
+                    onDispose { disposals++ }
+                }
+            }
+            scope.recomposeNow()
+            scope.dispose()
+            recomposer.performRecompose()
+            assertEquals(0, started)
+            assertEquals(0, disposals)
         } finally {
             recomposer.close()
         }
@@ -226,6 +304,26 @@ class CompositionTest {
             assertEquals("default", outside)
             assertEquals("provided", inside)
             assertEquals("default", local.current)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun providedNullCompositionLocalDoesNotFallBackToDefault() {
+        val local = compositionLocalOf<String?> { "default" }
+        val recomposer = Recomposer()
+        try {
+            var inside: String? = "unset"
+            val nullValue: String? = null
+            val scope = recomposer.createScope {
+                CompositionLocalProvider(local provides nullValue) {
+                    inside = local.current
+                }
+            }
+            scope.recomposeNow()
+            assertNull(inside)
             scope.dispose()
         } finally {
             recomposer.close()

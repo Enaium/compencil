@@ -92,8 +92,11 @@ private class ScrollModifier(
 ) : LayoutModifier, ScrollElement {
 
     override val isHorizontal: Boolean get() = horizontal
+    override var horizontalReverse: Boolean = false
+        private set
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        horizontalReverse = horizontal && scope.layoutDirection.isRtl
         val childConstraints = if (horizontal) {
             constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
         } else {
@@ -117,10 +120,12 @@ private class ScrollModifier(
         }
         if (state.maxValue != maxScroll) state.maxValue = maxScroll
         if (state.value !in 0..maxScroll) state.scrollTo(state.value)
+        state.drag.reverseHorizontal = horizontalReverse
         val offset = state.value
         return scope.layout(viewportWidth, viewportHeight) { originX, originY ->
             if (horizontal) {
-                placeable.place(originX - offset, originY)
+                val x = if (horizontalReverse) offset - maxScroll else -offset
+                placeable.place(originX + x, originY)
             } else {
                 placeable.place(originX, originY - offset)
             }
@@ -141,6 +146,8 @@ internal class ScrollDrag(private val consume: (Float) -> Float) {
     private var pending = 0f
     private var velocity = 0f
 
+    var reverseHorizontal: Boolean = false
+
     fun stop() {
         job?.cancel()
         job = null
@@ -157,8 +164,9 @@ internal class ScrollDrag(private val consume: (Float) -> Float) {
                 sampleTime = change.uptimeMillis
             }
             PointerEventType.Move -> if (tracking && change.pressed) {
-                val delta = if (horizontal) change.previousPosition.x - change.position.x
+                val raw = if (horizontal) change.previousPosition.x - change.position.x
                     else change.previousPosition.y - change.position.y
+                val delta = if (horizontal && reverseHorizontal) -raw else raw
                 val consumed = consume(delta)
                 if (consumed != 0f) change.consume()
                 pending += consumed

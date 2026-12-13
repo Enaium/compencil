@@ -77,11 +77,10 @@ class VectorPainter(val image: ImageVector) : Painter() {
             scope.drawImage(raster, bounds, alpha = alpha, filterQuality = FilterQuality.Low)
             return
         }
-        val base = Matrix.translation(bounds.left, bounds.top) *
-            Matrix.scale(
-                bounds.width / image.viewportWidth,
-                bounds.height / image.viewportHeight,
-            )
+        val base = Matrix.scale(
+            bounds.width / image.viewportWidth,
+            bounds.height / image.viewportHeight,
+        )
         drawGroup(image.root, base, alpha, scope, colorFilter)
     }
 

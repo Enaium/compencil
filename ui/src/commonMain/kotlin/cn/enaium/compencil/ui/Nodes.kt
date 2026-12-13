@@ -209,11 +209,9 @@ internal fun destinationRect(
 ): Rect {
     if (width <= 0 || height <= 0) return Rect.Zero
     if (intrinsic.width <= 0f || intrinsic.height <= 0f) {
-        return if (contentScale == ContentScale.FillBounds) {
-            Rect(0f, 0f, width.toFloat(), height.toFloat())
-        } else {
-            Rect.Zero
-        }
+        // An unspecified intrinsic size means the painter is defined in the
+        // layout bounds. Color and brush painters are typical examples.
+        return Rect(0f, 0f, width.toFloat(), height.toFloat())
     }
     val target = Size(width.toFloat(), height.toFloat())
     val scaled = when (contentScale) {

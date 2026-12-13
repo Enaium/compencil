@@ -362,8 +362,9 @@ private fun columnPolicy(
     val gaps = with(scope.density) { arrangement.spacing.roundToPx() } * (measurables.size - 1).coerceAtLeast(0)
     var usedHeight = gaps
     unweightedIndexes.forEach { index ->
+        val available = if (constraints.hasBoundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
         val placeable = measurables[index].measure(
-            Constraints(0, constraints.maxWidth, 0, maxHeight),
+            Constraints(0, constraints.maxWidth, 0, available),
         )
         unweightedPlaceables[index] = placeable
         usedHeight += placeable.height

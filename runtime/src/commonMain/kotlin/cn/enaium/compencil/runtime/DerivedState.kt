@@ -40,6 +40,11 @@ private class DerivedStateImpl<T>(
 
     override val value: T
         get() {
+            if (Snapshot.current is MutableSnapshot) {
+                // Do not let a transaction-local value leak into the global
+                // derived cache. Reads still flow to the enclosing observer.
+                return calculate()
+            }
             if (!valid || dependenciesChanged()) {
                 compute()
             }
@@ -49,6 +54,16 @@ private class DerivedStateImpl<T>(
             @Suppress("UNCHECKED_CAST")
             return cached as T
         }
+
+    private fun calculate(): T {
+        val previous = SnapshotObservation.readObserver
+        SnapshotObservation.readObserver = { state -> previous?.invoke(state) }
+        try {
+            return calculation()
+        } finally {
+            SnapshotObservation.readObserver = previous
+        }
+    }
 
     private fun dependenciesChanged(): Boolean {
         for (index in dependencies.indices) {
@@ -95,26 +110,27 @@ fun <T> snapshotFlow(block: () -> T): Flow<T> = flow {
     var previous: T? = null
     while (true) {
         val dependencies = LinkedHashSet<Any>()
-        val readHandle = Snapshot.observe(readObserver = { dependencies.add(it) })
-        val value = try {
-            block()
-        } finally {
-            readHandle.close()
-        }
-        if (!hasPrevious || previous != value) {
-            emit(value)
-            previous = value
-            hasPrevious = true
-        }
         val changed = CompletableDeferred<Unit>()
+        val written = LinkedHashSet<Any>()
         val writeHandle = Snapshot.observe(
             writeObserver = { state ->
-                if (dependencies.contains(state)) {
-                    changed.complete(Unit)
-                }
+                written.add(state)
+                if (dependencies.contains(state)) changed.complete(Unit)
             },
         )
         try {
+            val readHandle = Snapshot.observe(readObserver = { dependencies.add(it) })
+            val value = try {
+                block()
+            } finally {
+                readHandle.close()
+            }
+            if (!hasPrevious || previous != value) {
+                emit(value)
+                previous = value
+                hasPrevious = true
+            }
+            if (changed.isCompleted || written.any { dependencies.contains(it) }) continue
             changed.await()
         } finally {
             writeHandle.close()

@@ -23,11 +23,13 @@
 package cn.enaium.compencil.runtime
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -72,6 +74,101 @@ class SnapshotTest {
         assertIs<SnapshotApplyResult.Failure>(result)
         assertEquals(3, state.value)
         snapshot.close()
+    }
+
+    @Test
+    fun nestedSnapshotsReadThroughTheParentAndMergeOnApply() {
+        val state = mutableIntStateOf(1)
+        val outer = Snapshot.takeMutableSnapshot()
+        try {
+            outer.enter {
+                state.value = 2
+                assertEquals(2, state.value)
+                val inner = Snapshot.takeMutableSnapshot()
+                try {
+                    inner.enter {
+                        assertEquals(2, state.value)
+                        state.value = 3
+                        assertEquals(3, state.value)
+                    }
+                    assertIs<SnapshotApplyResult.Success>(inner.apply())
+                    assertEquals(3, state.value)
+                } finally {
+                    inner.close()
+                }
+            }
+            assertEquals(1, state.value)
+            assertIs<SnapshotApplyResult.Success>(outer.apply())
+            assertEquals(3, state.value)
+        } finally {
+            outer.close()
+        }
+    }
+
+    @Test
+    fun derivedStateReflectsWritesInsideAMutableSnapshot() {
+        val source = mutableIntStateOf(1)
+        val doubled = derivedStateOf { source.value * 2 }
+        assertEquals(2, doubled.value)
+        val snapshot = Snapshot.takeMutableSnapshot()
+        try {
+            snapshot.enter {
+                source.value = 5
+                assertEquals(10, doubled.value)
+            }
+            assertEquals(2, doubled.value)
+            assertIs<SnapshotApplyResult.Success>(snapshot.apply())
+            assertEquals(10, doubled.value)
+        } finally {
+            snapshot.close()
+        }
+    }
+
+    @Test
+    fun mutableSnapshotReadObserverSeesReads() {
+        val state = mutableIntStateOf(7)
+        var reads = 0
+        val snapshot = Snapshot.takeMutableSnapshot(readObserver = { reads++ })
+        try {
+            snapshot.enter {
+                assertEquals(7, state.value)
+            }
+            assertEquals(1, reads)
+        } finally {
+            snapshot.close()
+        }
+    }
+
+    @Test
+    fun observerCanCloseAnotherObserverDuringDispatch() {
+        val state = mutableIntStateOf(0)
+        var events = 0
+        lateinit var second: ObserverHandle
+        val first = Snapshot.observe(writeObserver = {
+            events++
+            second.close()
+        })
+        second = Snapshot.observe(writeObserver = { events++ })
+        try {
+            state.value = 1
+            assertEquals(1, events)
+        } finally {
+            first.close()
+            second.close()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun snapshotFlowObservesWritesMadeByItsOwnEmission() = runTest {
+        val state = mutableIntStateOf(0)
+        val values = withTimeout(1_000) {
+            snapshotFlow { state.value }
+                .onEach { if (it == 0) state.value = 1 }
+                .take(2)
+                .toList()
+        }
+        assertEquals(listOf(0, 1), values)
     }
 
     @Test

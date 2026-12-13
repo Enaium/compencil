@@ -100,9 +100,14 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
         ui.setContent(content)
         val resize: (org.w3c.dom.events.Event) -> Unit = { resizeToWindow() }
         window.addEventListener("resize", resize)
+        var releaseOutside: ((org.w3c.dom.events.Event) -> Unit)? = null
 
         fun close() {
             window.removeEventListener("resize", resize)
+            releaseOutside?.let {
+                window.removeEventListener("pointerup", it)
+                window.removeEventListener("pointercancel", it)
+            }
             appearanceQuery.removeEventListener("change", appearanceListener)
             renderer.close()
             inputBridge.close()
@@ -117,6 +122,18 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
                 ((event.clientX - rect.left) * scaleX).toFloat(),
                 ((event.clientY - rect.top) * scaleY).toFloat(),
             )
+        }
+
+        fun releasePointer(event: DomPointerEvent) {
+            val button = if (event.button.toInt() == 2) PointerButton.Secondary else PointerButton.Primary
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Release,
+                    localPoint(event),
+                    button = button,
+                ),
+            )
+            inputBridge.sync()
         }
 
         canvas.onpointerdown = { event: DomPointerEvent ->
@@ -140,16 +157,22 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
             )
         }
         canvas.onpointerup = { event: DomPointerEvent ->
-            val button = if (event.button.toInt() == 2) PointerButton.Secondary else PointerButton.Primary
-            ui.pointerEvent(
-                PointerEvent(
-                    PointerEventType.Release,
-                    localPoint(event),
-                    button = button,
-                ),
-            )
+            releasePointer(event)
             event.preventDefault()
         }
+        canvas.onpointercancel = { event: DomPointerEvent ->
+            releasePointer(event)
+            event.preventDefault()
+        }
+        releaseOutside = { raw ->
+            val event = raw as? DomPointerEvent
+            if (event != null && event.target !== canvas) {
+                releasePointer(event)
+                event.preventDefault()
+            }
+        }
+        window.addEventListener("pointerup", releaseOutside!!)
+        window.addEventListener("pointercancel", releaseOutside!!)
         canvas.onwheel = { event: WheelEvent ->
             val mode = event.deltaMode
             val scale = ui.density.density * if (mode == WheelEvent.DOM_DELTA_LINE) 16f else 1f

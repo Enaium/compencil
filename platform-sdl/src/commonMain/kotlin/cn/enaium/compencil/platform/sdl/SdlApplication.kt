@@ -129,7 +129,7 @@ class SdlApplication(
         check(SDL.init(SDLInitFlags.VIDEO)) { "SDL_Init failed: ${SDL.error()}" }
         try {
             SdlDeviceWindow.open(config, preference).use { surface ->
-                activeRendererName = surface.renderer.name
+                activeRendererName = surface.rendererName
                 onRendererReady?.invoke(activeRendererName)
                 runLoop(surface, content)
             }
@@ -162,7 +162,7 @@ class SdlApplication(
                             if (pendingRecovery) {
                                 pendingRecovery = false
                                 surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
-                                activeRendererName = surface.renderer.name
+                                activeRendererName = surface.rendererName
                             }
                             surface.drawFrame(frame.displayList, frame.width, frame.height)
                             lastFrame = surface.renderer
@@ -206,6 +206,7 @@ class SdlApplication(
                             ) {
                                 return
                             }
+                            if (event.invalidatesWindow(windowId)) ui.requestFrame()
                         }
                         is SDLEvent.Key -> ui.keyEvent(event.toUiKey())
                         is SDLEvent.MouseMotion -> {
@@ -249,11 +250,12 @@ class SdlApplication(
                 if (refreshChanged) schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                 if (rendererReset && !exitRequested) {
                     lastFrame = null
+                    ui.requestFrame()
                     if (backgroundRender) {
                         pendingRecovery = true
                     } else {
                         surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
-                        activeRendererName = surface.renderer.name
+                        activeRendererName = surface.rendererName
                         onRendererReady?.invoke(activeRendererName)
                     }
                 }
@@ -272,6 +274,7 @@ class SdlApplication(
                 }
                 if (paused) {
                     paused = false
+                    ui.requestFrame()
                     focused = window.flags and focusedMask != 0uL
                     schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                 } else {
@@ -314,7 +317,7 @@ class SdlApplication(
                         // Re-raise once the first frame is mapped and visible.
                         window.raise()
                     }
-                    activeRendererName = surface.renderer.name
+                    activeRendererName = surface.rendererName
                 }
 
                 if (!exitRequested) {
