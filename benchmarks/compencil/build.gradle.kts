@@ -52,6 +52,14 @@ tasks.register<Sync>("installWindowFrames") {
     from(configurations.named(windowFrames.runtimeClasspathConfigurationName)) { into("lib") }
 }
 
+tasks.register<JavaExec>("backDispatch") {
+    group = "application"
+    description = "Measures BackDispatcher lookup and full-chain traversal with 1000 handlers."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.BackDispatchKt")
+    jvmArgs("-Xms256m", "-Xmx256m", "-XX:+UseSerialGC")
+}
+
 tasks.register<JavaExec>("bouncingSquares") {
     group = "application"
     description = "Runs 5000 moving, edge-bouncing rectangles in a real window."

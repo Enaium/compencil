@@ -56,7 +56,9 @@ import kotlinx.coroutines.cancel
 class UiComposition(
     val recomposer: Recomposer = Recomposer(),
     val saveableStateRegistry: SaveableStateRegistry = SaveableStateRegistry(),
-) : AutoCloseable {
+) : AutoCloseable, BackDispatcherOwner {
+
+    override val backDispatcher: BackDispatcher = BackDispatcherImpl()
 
     private val densityState = mutableStateOf(Density.Default)
 
@@ -172,6 +174,7 @@ class UiComposition(
                     LocalWindowInsets provides windowInsetsState.value,
                     LocalWindowSize provides windowSizeState.value,
                     LocalSystemAppearance provides systemAppearanceState.value,
+                    LocalBackDispatcher provides backDispatcher,
                 ) {
                     val scope = UiScope(rootNode)
                     val previous = ActiveUiScope.current
@@ -243,6 +246,22 @@ class UiComposition(
         inputDispatcher.pointerEvent(event)
     }
 
+    /**
+     * Dispatches a platform back intent. Active modals consume the event first,
+     * then the window-scoped [BackDispatcher]. Returns false when the platform
+     * should apply its default behavior.
+     */
+    fun dispatchBack(event: BackEvent = BackEvent()): Boolean {
+        if (closed) return false
+        invalidateLayout()
+        if (inputDispatcher.dismissTopModal()) return true
+        return dispatchBackHandlers(event)
+    }
+
+    internal fun dispatchBackHandlers(event: BackEvent): Boolean {
+        return backDispatcher.dispatchBack(event) == BackResult.Consumed
+    }
+
     /** Dispatches a keyboard event to the focused node. */
     fun keyEvent(event: KeyEvent): Boolean {
         invalidateLayout()
@@ -297,6 +316,7 @@ class UiComposition(
     override fun close() {
         if (closed) return
         closed = true
+        (backDispatcher as? BackDispatcherImpl)?.clear()
         frameObserver.close()
         clearFocus()
         pointerScope.cancel()

@@ -207,6 +207,31 @@ move toward the end of the content. A modal subtree owns hit testing, tab order,
 and accessibility actions until it is dismissed. Browser hosts mirror semantics
 into DOM controls. Apple Native hosts expose AppKit or UIKit accessibility elements.
 
+### Back dispatch
+
+Back is a window-scoped runtime capability; it is not a navigation stack.
+`UiComposition` owns a `BackDispatcher` alongside its input dispatcher. A
+`BackHandler` registers an entry for its composition lifetime and the most
+recently registered enabled entry is consulted first, so dialogs, drawers, and
+screen-local handlers naturally outrank navigation and application handlers.
+Navigation libraries consume the same `BackHandlerEntry`/`BackDispatcher`
+contract without being imported by the runtime.
+
+`UiComposition.dispatchBack` first dismisses an active modal, then dispatches
+through the handler chain. Keyboard Escape uses the same path after focused-node
+handling, so desktop and browser hosts need no separate back stack. Android
+Activity back is enqueued through `PlatformBackBridge` and executed on the SDL
+event-loop thread; the callback posts the platform default back only when no
+handler consumed the event. The IME remains platform-owned: Android checks the
+IME inset before dispatching, and focused-field key handling runs before the
+handler chain.
+
+`BackEvent` also carries predictive gesture progress, edge, and touch position.
+`PredictiveBackHandler` sessions are captured by the dispatcher so started,
+progressed, cancelled, and committed events always target one handler. The
+platform gesture bridge is opt-in; without it, platforms use a completed
+`dispatchBack`.
+
 ## 7. Text
 
 `TextEngine` is a graphics-level contract: text + style + constraints →

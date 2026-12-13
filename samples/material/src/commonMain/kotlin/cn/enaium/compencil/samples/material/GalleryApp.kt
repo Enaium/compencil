@@ -60,6 +60,12 @@ private enum class GalleryWidth(val compact: Boolean, val columns: Int, val marg
 fun MaterialGalleryApp(initialDark: Boolean = false) {
     val theme = rememberThemeState(if (initialDark) ThemeMode.Dark else ThemeMode.Light)
     val nav = remember { GalleryNavigation(theme) }
+    BackHandler(enabled = nav.current != null || nav.overlay.value != null) {
+        when {
+            nav.overlay.value != null -> nav.overlay.value = null
+            else -> nav.open(null)
+        }
+    }
     val density = LocalDensity.current
     val windowWidth = LocalWindowSize.current.width
     val widthDp = with(density) { (if (windowWidth == 0) 1100 else windowWidth).toDp().value }

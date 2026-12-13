@@ -67,6 +67,21 @@ class GalleryNavigationTest {
         }
     }
 
+
+    @Test
+    fun escapeReturnsFromDetailToCatalog() {
+        UiComposition().use { ui ->
+            val screen = Screen(ui, 1100)
+            screen.search("Button")
+            screen.click("Buttons")
+            assertTrue(screen.hasAction("Back to catalog"))
+            assertTrue(ui.keyEvent(KeyEvent(Key.Escape, true)))
+            repeat(3) { ui.render(1100, 760) }
+            assertFalse(screen.hasAction("Back to catalog"))
+            assertEquals("Button", screen.node("Search components")?.editor?.text)
+        }
+    }
+
     @Test
     fun filtersApiSearchAndLiveControlsWorkAcrossSectionsAndWindowSizes() {
         UiComposition().use { ui ->
@@ -166,9 +181,8 @@ class GalleryNavigationTest {
                     } ?: continue
                     screen.click(label)
                     repeat(2) { ui.render(1100, 760) }
-                    if (ui.semanticsTree()?.tree()?.any {
-                            it.properties.role == SemanticsRole.Dialog || it.properties.role == SemanticsRole.Menu
-                        } == true
+                    if (ui.semanticsTree()?.properties?.role == SemanticsRole.Dialog ||
+                        ui.semanticsTree()?.tree()?.any { it.properties.role == SemanticsRole.Menu } == true
                     ) {
                         ui.keyEvent(KeyEvent(Key.Escape, true))
                         repeat(2) { ui.render(1100, 760) }

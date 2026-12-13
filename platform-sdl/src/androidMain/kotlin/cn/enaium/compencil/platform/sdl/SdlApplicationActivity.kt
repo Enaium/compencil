@@ -27,12 +27,14 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets as AndroidWindowInsets
 import android.view.WindowManager
+import android.window.OnBackInvokedDispatcher
 import cn.enaium.compencil.geometry.InsetsPx
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.ui.BackEvent
 import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.ui.WindowInsets
 import org.libsdl.app.SDLActivity
@@ -84,8 +86,42 @@ abstract class SdlApplicationActivity : SDLActivity() {
         }
     }
 
+    /**
+     * Routes the system back gesture/key through Compencil before the platform
+     * activity default. The IME keeps priority while it is visible.
+     */
+    @Deprecated("Android still dispatches activity back through this callback")
+    override fun onBackPressed() {
+        onPlatformBack()
+    }
+
+    private fun onPlatformBack() {
+        if (latestWindowInsets.ime.bottom > 0f) {
+            superOnBackPressed()
+            return
+        }
+        val app = application
+        if (app == null) {
+            superOnBackPressed()
+            return
+        }
+        val enqueued = app.dispatchBack(BackEvent()) { consumed ->
+            if (!consumed) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) superOnBackPressed()
+                }
+            }
+        }
+        if (!enqueued) superOnBackPressed()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) { onPlatformBack() }
+        }
         if (mBrokenLibraries) return
         val mode = window.attributes.softInputMode
         val adjust = if (Build.VERSION.SDK_INT >= 30) {

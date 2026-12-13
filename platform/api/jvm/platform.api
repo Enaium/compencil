@@ -2,6 +2,10 @@ public abstract interface class cn/enaium/compencil/platform/ApplicationHost {
 	public abstract fun run (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)V
 }
 
+public abstract interface class cn/enaium/compencil/platform/PlatformBackBridge {
+	public abstract fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;Lkotlin/jvm/functions/Function1;)Z
+}
+
 public final class cn/enaium/compencil/platform/WindowConfig {
 	public fun <init> (Ljava/lang/String;IIZ)V
 	public synthetic fun <init> (Ljava/lang/String;IIZILkotlin/jvm/internal/DefaultConstructorMarker;)V

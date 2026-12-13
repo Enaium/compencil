@@ -16,6 +16,76 @@ public final class cn/enaium/compencil/ui/ArrangementKt {
 	public static final fun getCenterVertically ()Lcn/enaium/compencil/geometry/Alignment;
 }
 
+public abstract interface class cn/enaium/compencil/ui/BackDispatcher {
+	public abstract fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;)Lcn/enaium/compencil/ui/BackResult;
+	public static synthetic fun dispatchBack$default (Lcn/enaium/compencil/ui/BackDispatcher;Lcn/enaium/compencil/ui/BackEvent;ILjava/lang/Object;)Lcn/enaium/compencil/ui/BackResult;
+	public abstract fun dispatchBackCancelled ()V
+	public abstract fun dispatchBackCommitted ()Lcn/enaium/compencil/ui/BackResult;
+	public abstract fun dispatchBackProgressed (Lcn/enaium/compencil/ui/BackEvent;)V
+	public abstract fun dispatchBackStarted (Lcn/enaium/compencil/ui/BackEvent;)Z
+	public abstract fun getHasEnabledHandlers ()Z
+	public abstract fun register (Lcn/enaium/compencil/ui/BackHandlerEntry;)Lcn/enaium/compencil/ui/DisposableHandle;
+}
+
+public final class cn/enaium/compencil/ui/BackDispatcher$DefaultImpls {
+	public static synthetic fun dispatchBack$default (Lcn/enaium/compencil/ui/BackDispatcher;Lcn/enaium/compencil/ui/BackEvent;ILjava/lang/Object;)Lcn/enaium/compencil/ui/BackResult;
+}
+
+public abstract interface class cn/enaium/compencil/ui/BackDispatcherOwner {
+	public abstract fun getBackDispatcher ()Lcn/enaium/compencil/ui/BackDispatcher;
+}
+
+public final class cn/enaium/compencil/ui/BackEdge : java/lang/Enum {
+	public static final field Left Lcn/enaium/compencil/ui/BackEdge;
+	public static final field Right Lcn/enaium/compencil/ui/BackEdge;
+	public static final field Unknown Lcn/enaium/compencil/ui/BackEdge;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/BackEdge;
+	public static fun values ()[Lcn/enaium/compencil/ui/BackEdge;
+}
+
+public final class cn/enaium/compencil/ui/BackEvent {
+	public fun <init> ()V
+	public fun <init> (FLcn/enaium/compencil/ui/BackEdge;FF)V
+	public synthetic fun <init> (FLcn/enaium/compencil/ui/BackEdge;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()Lcn/enaium/compencil/ui/BackEdge;
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (FLcn/enaium/compencil/ui/BackEdge;FF)Lcn/enaium/compencil/ui/BackEvent;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/BackEvent;FLcn/enaium/compencil/ui/BackEdge;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/BackEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEdge ()Lcn/enaium/compencil/ui/BackEdge;
+	public final fun getProgress ()F
+	public final fun getTouchX ()F
+	public final fun getTouchY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/ui/BackHandlerEntry {
+	public fun getEnabled ()Z
+	public abstract fun onBack (Lcn/enaium/compencil/ui/BackEvent;)Lcn/enaium/compencil/ui/BackResult;
+}
+
+public final class cn/enaium/compencil/ui/BackHandlerEntry$DefaultImpls {
+	public static fun getEnabled (Lcn/enaium/compencil/ui/BackHandlerEntry;)Z
+}
+
+public final class cn/enaium/compencil/ui/BackHandlerKt {
+	public static final fun BackHandler (ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun BackHandler$default (ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun getLocalBackDispatcher ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+}
+
+public final class cn/enaium/compencil/ui/BackResult : java/lang/Enum {
+	public static final field Consumed Lcn/enaium/compencil/ui/BackResult;
+	public static final field NotConsumed Lcn/enaium/compencil/ui/BackResult;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/BackResult;
+	public static fun values ()[Lcn/enaium/compencil/ui/BackResult;
+}
+
 public final class cn/enaium/compencil/ui/BackgroundElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (Lcn/enaium/compencil/graphics/Brush;Lcn/enaium/compencil/graphics/Shape;)V
 	public final fun getBrush ()Lcn/enaium/compencil/graphics/Brush;
@@ -195,6 +265,10 @@ public final class cn/enaium/compencil/ui/ContentScale : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/ContentScale;
 	public static fun values ()[Lcn/enaium/compencil/ui/ContentScale;
+}
+
+public abstract interface class cn/enaium/compencil/ui/DisposableHandle {
+	public abstract fun dispose ()V
 }
 
 public final class cn/enaium/compencil/ui/DrawArcKt {
@@ -611,6 +685,21 @@ public final class cn/enaium/compencil/ui/PopupKt {
 	public static synthetic fun PopupLayout-guhnoTc$default (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/Modifier;FFLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 }
 
+public abstract interface class cn/enaium/compencil/ui/PredictiveBackHandler : cn/enaium/compencil/ui/BackHandlerEntry {
+	public fun onBackCancelled ()V
+	public fun onBackCommitted ()V
+	public fun onBackProgressed (Lcn/enaium/compencil/ui/BackEvent;)V
+	public fun onBackStarted (Lcn/enaium/compencil/ui/BackEvent;)V
+}
+
+public final class cn/enaium/compencil/ui/PredictiveBackHandler$DefaultImpls {
+	public static fun getEnabled (Lcn/enaium/compencil/ui/PredictiveBackHandler;)Z
+	public static fun onBackCancelled (Lcn/enaium/compencil/ui/PredictiveBackHandler;)V
+	public static fun onBackCommitted (Lcn/enaium/compencil/ui/PredictiveBackHandler;)V
+	public static fun onBackProgressed (Lcn/enaium/compencil/ui/PredictiveBackHandler;Lcn/enaium/compencil/ui/BackEvent;)V
+	public static fun onBackStarted (Lcn/enaium/compencil/ui/PredictiveBackHandler;Lcn/enaium/compencil/ui/BackEvent;)V
+}
+
 public final class cn/enaium/compencil/ui/PrimitivesKt {
 	public static final fun BasicText (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;)V
 	public static synthetic fun BasicText$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;ILjava/lang/Object;)V
@@ -877,15 +966,18 @@ public final class cn/enaium/compencil/ui/TextRange {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class cn/enaium/compencil/ui/UiComposition : java/lang/AutoCloseable {
+public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui/BackDispatcherOwner, java/lang/AutoCloseable {
 	public fun <init> ()V
 	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;)V
 	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clearFocus ()V
 	public fun close ()V
+	public final fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;)Z
+	public static synthetic fun dispatchBack$default (Lcn/enaium/compencil/ui/UiComposition;Lcn/enaium/compencil/ui/BackEvent;ILjava/lang/Object;)Z
 	public final fun editText (Lcn/enaium/compencil/ui/TextEditEvent;)Z
 	public final fun enableNodeRecycling (I)V
 	public static synthetic fun enableNodeRecycling$default (Lcn/enaium/compencil/ui/UiComposition;IILjava/lang/Object;)V
+	public fun getBackDispatcher ()Lcn/enaium/compencil/ui/BackDispatcher;
 	public final fun getDensity ()Lcn/enaium/compencil/geometry/Density;
 	public final fun getFocusedNode ()Lcn/enaium/compencil/ui/UiNode;
 	public final fun getFocusedSemanticsId ()Ljava/lang/Long;

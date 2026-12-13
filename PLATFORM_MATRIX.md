@@ -24,7 +24,7 @@ other machines.
 | `js` | Yes | Yes | Yes | Yes | The production gallery used WebGPU in Chromium. Pointer and text input updated the controls. |
 | `wasmJs` | Yes | Yes | Yes | Yes | The packaged Wasm gallery used WebGPU in Chromium and shared the DOM input and accessibility bridges. |
 | `wasmWasi` | Yes | Yes | Headless | CPU | Node executed the state restoration and software-renderer tests. |
-| `android` | Yes | Yes | Yes | Untested | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. GPU presentation remains unverified. |
+| `android` | Yes | Yes | Yes | Untested | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. On a physical Android device, Back closed a component detail through the window dispatcher, and a second Back returned to the launcher. GPU presentation remains unverified. |
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Untested | Untested | Untested | The SDL host and its core dependencies compiled for all four Android ABIs. |
 | `linuxX64` | Yes | Untested | Untested | Untested | The SDL gallery links on the cross-compilation host. |
 | `linuxArm64` | Yes | Untested | Untested | Untested | The SDL gallery links as an AArch64 ELF executable. Runtime and presentation require a Linux host. |

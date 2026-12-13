@@ -177,20 +177,29 @@ internal class InputDispatcher(
             moveFocus(forward = !event.isShiftPressed)
             return true
         }
-        if (event.key == Key.Escape && event.isPressed && modals.isNotEmpty()) {
-            inputRoot.modifier.elements().filterIsInstance<ModalElement>().first().onDismissRequest()
+        if (event.key == Key.Escape && event.isPressed) {
+            if (dismissTopModal()) return true
+            val focused = focusedNode
+            if (focused != null && focused.onKeyEvent(event)) return true
+            // Escape is the desktop back intent after local focus/IME handling.
+            if (composition.dispatchBackHandlers(BackEvent())) return true
+            focus(null)
             return true
         }
         val focused = focusedNode
         if (focused != null && focused.onKeyEvent(event)) return true
-        if (event.key == Key.Escape && event.isPressed) {
-            focus(null)
-            return true
-        }
         if (focused != null && event.isPressed && (event.key == Key.Enter || event.key == Key.Space)) {
             return focused.activate()
         }
         return false
+    }
+
+    /** Dismisses the top modal, if one is active. */
+    fun dismissTopModal(): Boolean {
+        val modal = modals.lastOrNull()?.node ?: return false
+        val element = modal.modifier.elements().filterIsInstance<ModalElement>().firstOrNull() ?: return false
+        element.onDismissRequest()
+        return true
     }
 
     fun textInput(text: String): Boolean {

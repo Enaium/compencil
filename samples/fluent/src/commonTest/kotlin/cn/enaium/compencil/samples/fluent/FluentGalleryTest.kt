@@ -55,6 +55,21 @@ class FluentGalleryTest {
         }
     }
 
+
+    @Test
+    fun escapeReturnsFromDetailToComponents() {
+        UiComposition().use { ui ->
+            val page = Page(ui, 1160)
+            page.search("counterBadge")
+            page.click("Badges")
+            assertNotNull(page.find("Back to components"))
+            assertTrue(ui.keyEvent(KeyEvent(Key.Escape, true)))
+            page.draw()
+            assertNull(page.find("Back to components"))
+            assertEquals("counterBadge", page.find("Search components")?.editor?.text)
+        }
+    }
+
     @Test
     fun editedExampleSurvivesReferenceThemeAndWindowChanges() {
         UiComposition().use { ui ->
@@ -149,10 +164,7 @@ class FluentGalleryTest {
                             it.properties.label == label && it.properties.onClick != null && it.properties.disabled != true
                         } == true) continue
                     page.click(label)
-                    if (page.menu() != null || ui.semanticsTree()?.tree()?.any {
-                            it.properties.role == SemanticsRole.Dialog
-                        } == true
-                    ) {
+                    if (page.menu() != null || ui.semanticsTree()?.properties?.role == SemanticsRole.Dialog) {
                         ui.keyEvent(KeyEvent(Key.Escape, true))
                         page.draw()
                     }

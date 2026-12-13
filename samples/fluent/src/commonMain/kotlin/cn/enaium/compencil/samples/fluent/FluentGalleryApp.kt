@@ -114,6 +114,13 @@ fun FluentGalleryApp(initialDark: Boolean = false) {
     }
     val scheme = remember(state.dark) { if (state.dark) darkFluentColorScheme() else lightFluentColorScheme() }
     val overlay = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    BackHandler(enabled = overlay.value != null || state.menuOpen || state.entry != null || state.styles) {
+        when {
+            overlay.value != null -> overlay.value = null
+            state.menuOpen -> state.menuOpen = false
+            else -> state.backToResults()
+        }
+    }
     ThemeProvider(state.theme) {
         AnimatedFluentTheme(targetColorScheme = scheme) {
             PopupHost {

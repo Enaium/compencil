@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform
 
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.BackEvent
 
 data class WindowConfig(
     val title: String,
@@ -35,4 +36,20 @@ data class WindowConfig(
 interface ApplicationHost {
 
     fun run(config: WindowConfig, content: @Composable () -> Unit)
+}
+
+/**
+ * Bridges the platform's back intent to the active window-scoped dispatcher.
+ *
+ * Hosts can call this from a platform callback thread. The result is delivered
+ * on the window event-loop thread, where the UI composition lives, so callers
+ * must marshal it back to their UI thread when presenting a fallback.
+ */
+interface PlatformBackBridge {
+
+    /**
+     * Enqueues a back intent. Returns false when no window is currently running
+     * and the platform should apply its default behavior immediately.
+     */
+    fun dispatchBack(event: BackEvent, onResult: (Boolean) -> Unit): Boolean
 }

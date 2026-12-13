@@ -24,8 +24,10 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.platform.ApplicationHost
+import cn.enaium.compencil.platform.PlatformBackBridge
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.BackEvent
 import cn.enaium.compencil.ui.Key
 import cn.enaium.compencil.ui.KeyEvent
 import cn.enaium.compencil.ui.PointerButton
@@ -81,7 +83,7 @@ class SdlApplication(
     private val contentDensity: Float? = null,
     private val contentFontScale: Float = 1f,
     private val systemAppearanceProvider: () -> SystemAppearance = ::platformSystemAppearance,
-) : ApplicationHost {
+) : ApplicationHost, PlatformBackBridge {
     init {
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
         require(contentDensity == null || contentDensity > 0f) { "contentDensity must be positive" }
@@ -118,6 +120,37 @@ class SdlApplication(
     @Volatile
     private var windowInsets = WindowInsets()
 
+    @Volatile
+    private var activeComposition: UiComposition? = null
+
+    @Volatile
+    private var running = false
+
+    private class BackRequest(val event: BackEvent, val onResult: (Boolean) -> Unit)
+
+    private val backRequests = Channel<BackRequest>(Channel.UNLIMITED)
+
+    /**
+     * Dispatches a platform back intent on the window event-loop thread.
+     *
+     * Platform callbacks that run on another thread must use
+     * [dispatchBack] with a callback instead; this method is for the SDL loop
+     * itself and for tests.
+     */
+    fun dispatchBack(): Boolean = activeComposition?.dispatchBack() == true
+
+    override fun dispatchBack(event: BackEvent, onResult: (Boolean) -> Unit): Boolean {
+        if (!running) return false
+        return backRequests.trySend(BackRequest(event, onResult)).isSuccess
+    }
+
+    private fun flushBackRequests(ui: UiComposition) {
+        while (true) {
+            val request = backRequests.tryReceive().getOrNull() ?: break
+            request.onResult(ui.dispatchBack(request.event))
+        }
+    }
+
     /** Publishes surface-local insets without changing the SDL window or its swapchain. */
     fun updateWindowInsets(insets: WindowInsets) {
         windowInsets = insets
@@ -147,6 +180,8 @@ class SdlApplication(
         val window = surface.window
         DeviceResources().use { resources ->
             val ui = UiComposition()
+            activeComposition = ui
+            running = true
             resources.releaseWith(ui::close)
             if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
             ui.windowInsets = windowInsets
@@ -190,6 +225,7 @@ class SdlApplication(
             var appearanceCountdown = 0
             try {
             while (!exitRequested) {
+                flushBackRequests(ui)
                 var refreshChanged = false
                 var rendererReset = false
                 while (true) {
@@ -329,6 +365,8 @@ class SdlApplication(
                 renderFrames?.close()
                 renderJob?.let { job -> blockForResult { job.join() } }
                 renderScope.cancel()
+                running = false
+                if (activeComposition === ui) activeComposition = null
                 backgroundRender = false
             }
             renderError?.let { throw it }

@@ -1,7 +1,9 @@
-public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/compencil/platform/ApplicationHost {
+public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/compencil/platform/ApplicationHost, cn/enaium/compencil/platform/PlatformBackBridge {
 	public fun <init> ()V
 	public fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun dispatchBack ()Z
+	public fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;Lkotlin/jvm/functions/Function1;)Z
 	public final fun getActiveRendererName ()Ljava/lang/String;
 	public final fun getOnRendererReady ()Lkotlin/jvm/functions/Function1;
 	public final fun readPixels ()Lcn/enaium/compencil/platform/sdl/SdlFramePixels;

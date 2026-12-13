@@ -45,6 +45,10 @@ version `0.1.0`:
   frame-clock flings. Grids support fixed and adaptive lanes and item spans.
   Keyed items retain their saveable state through eviction and grid regrouping.
 - `FlowRow` and `FlowColumn` wrapping layouts for tags, chips, and toolbars.
+- Window-scoped `BackDispatcher` and `BackHandler` with modal priority,
+  composition-lifecycle cleanup, platform back bridges, and a reserved
+  predictive-back event protocol. Escape and Android system back share it;
+  browser history stays a separate platform concern.
 - SDL desktops submit display lists through Vulkan or Metal device command
   buffers, desktop OpenGL, or GLES 3. Auto tries Vulkan first. The reference
   software renderer is also selectable.
