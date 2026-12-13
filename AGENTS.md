@@ -37,8 +37,9 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `platform-web` | Browser input, accessibility, text, WebGPU, WebGL2, and software presentation for JS and Wasm |
 | `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
 | `testing` | Shared test utilities |
-| `samples:material` | Material 3 component gallery, foundation examples, and screenshot fixtures |
-| `samples:fluent` | Fluent 2 component gallery, interactive examples, and style reference |
+| `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` + `material/ios` apps |
+| `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` + `fluent/ios` apps |
+| `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` and `tiny/ios` apps |
 | `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
 | `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |

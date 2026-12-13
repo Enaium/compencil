@@ -12,3 +12,4 @@ captures/
 
 # Generated JNI binaries built from platform-sdl/native
 platform-sdl/src/androidMain/jniLibs/
+xcuserdata/

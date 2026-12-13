@@ -209,8 +209,8 @@ The new regression coverage includes:
 
 The following passed in this qualification:
 
-- Android debug APK: `:samples:material-android:assembleDebug`,
-  `:samples:fluent-android:assembleDebug`
+- Android debug APK: `:samples:material:android:assembleDebug`,
+  `:samples:fluent:android:assembleDebug`, `:samples:tiny:android:assembleDebug`
 - iOS simulator Kotlin: `:samples:material:compileKotlinIosSimulatorArm64`,
   `:samples:fluent:compileKotlinIosSimulatorArm64`
 - JS and Wasm browser distributions for the Material gallery

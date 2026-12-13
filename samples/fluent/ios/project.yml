@@ -45,7 +45,7 @@ targets:
           - FluentGallery
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
-          - $(SRCROOT)/../fluent/build/bin/iosSimulatorArm64/debugFramework
+          - $(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework
         LD_RUNPATH_SEARCH_PATHS:
           - $(inherited)
           - "@executable_path/Frameworks"
@@ -53,10 +53,10 @@ targets:
       - name: Build Kotlin iOS framework
         basedOnDependencyAnalysis: false
         script: |
-          cd "$SRCROOT/../.."
+          cd "$SRCROOT/../../.."
           ./gradlew --console=plain :samples:fluent:linkDebugFrameworkIosSimulatorArm64
     dependencies:
-      - framework: ../fluent/build/bin/iosSimulatorArm64/debugFramework/FluentGallery.framework
+      - framework: ../build/bin/iosSimulatorArm64/debugFramework/FluentGallery.framework
         embed: true
         codeSign: true
 schemes:

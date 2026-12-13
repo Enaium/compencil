@@ -42,5 +42,5 @@ subprojects {
 }
 
 apiValidation {
-    ignoredProjects.addAll(listOf("material", "fluent", "compencil", "compiler-contract"))
+    ignoredProjects.addAll(listOf("material", "fluent", "tiny", "compencil", "compiler-contract"))
 }

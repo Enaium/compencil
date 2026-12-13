@@ -1,17 +1,17 @@
-name: MaterialGallery
+name: TinySample
 options:
   bundleIdPrefix: cn.enaium.compencil.samples
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
 targets:
-  MaterialGalleryDemo:
+  TinyDemo:
     type: application
     platform: iOS
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: Compencil Material
+        CFBundleDisplayName: Compencil Tiny
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -33,19 +33,19 @@ targets:
       - path: Sources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.samples.material.ios
-        PRODUCT_MODULE_NAME: MaterialGalleryDemo
-        PRODUCT_NAME: MaterialGallery
+        PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.samples.tiny.ios
+        PRODUCT_MODULE_NAME: TinyDemo
+        PRODUCT_NAME: TinySample
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         ENABLE_BITCODE: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         OTHER_LDFLAGS:
           - -framework
-          - MaterialGallery
+          - TinySample
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
-          - $(SRCROOT)/../material/build/bin/iosSimulatorArm64/debugFramework
+          - $(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework
         LD_RUNPATH_SEARCH_PATHS:
           - $(inherited)
           - "@executable_path/Frameworks"
@@ -53,17 +53,17 @@ targets:
       - name: Build Kotlin iOS framework
         basedOnDependencyAnalysis: false
         script: |
-          cd "$SRCROOT/../.."
-          ./gradlew --console=plain :samples:material:linkDebugFrameworkIosSimulatorArm64
+          cd "$SRCROOT/../../.."
+          ./gradlew --console=plain :samples:tiny:linkDebugFrameworkIosSimulatorArm64
     dependencies:
-      - framework: ../material/build/bin/iosSimulatorArm64/debugFramework/MaterialGallery.framework
+      - framework: ../build/bin/iosSimulatorArm64/debugFramework/TinySample.framework
         embed: true
         codeSign: true
 schemes:
-  MaterialGalleryDemo:
+  TinyDemo:
     build:
       targets:
-        MaterialGalleryDemo: all
+        TinyDemo: all
     run:
       config: Debug
     archive:

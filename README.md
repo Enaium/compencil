@@ -84,6 +84,17 @@ Launch the dedicated Fluent 2 Gallery in its own SDL window:
 ./gradlew :samples:fluent:runJvm
 ```
 
+The tiny sample is the minimal Compose-style greeting application. It shares
+the same source across Android, JVM, JS, Wasm, native desktops, and iOS:
+
+```bash
+./gradlew :samples:tiny:runJvm
+./gradlew :samples:tiny:jsBrowserDevelopmentRun
+./gradlew :samples:tiny:wasmJsBrowserDevelopmentRun
+./gradlew :samples:tiny:linkDebugExecutableMacosArm64
+./gradlew :samples:tiny:android:assembleDebug
+```
+
 Both macOS launchers supply `-XstartOnFirstThread` for SDL's Cocoa window.
 
 For a native desktop executable:
