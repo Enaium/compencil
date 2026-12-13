@@ -4,7 +4,8 @@
 **Not approved:** production-ready / Compose-parity claim.
 
 **Qualification base:** release-prep tree after `dd7a82e8e5` (window-scoped
-back handling) plus the manual release workflow changes.
+back handling), the manual release workflows, and the all-platform tiny sample;
+the final code tree is `f5472952931bcd79c5376fd064050b3c96fd1a90`.
 **Date:** 2026-12-13.
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
@@ -171,7 +172,12 @@ JVM tests and compiled web/native sources.
 
 `./gradlew jvmTest :compiler-contract:test :platform-web:wasmJsBrowserTest
 :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest` passed after the final
-edits. The full JVM/native test suite and Android device suites passed with 0
+edits. Manual Test workflow run
+[49117906348](https://github.com/Enaium/compencil/actions/runs/49117906348)
+passed on the final tree: JVM and compiler verification, both Android
+galleries, browser distributions and headless WASI checks all succeeded, and
+the signed Maven Local publication plus separate consumer resolution
+succeeded. The full JVM/native test suite and Android device suites passed with 0
 failures after the final edits. The affected text suites cover HarfBuzz shaping,
 fallback, CFF, glyph advance, color emoji, and Android/Unix/macOS rendering.
 The release-prep back-handling changes add 15 dispatcher/composition tests;
@@ -212,8 +218,12 @@ The following passed in this qualification:
 - Android debug APK: `:samples:material:android:assembleDebug`,
   `:samples:fluent:android:assembleDebug`, `:samples:tiny:android:assembleDebug`
 - iOS simulator Kotlin: `:samples:material:compileKotlinIosSimulatorArm64`,
-  `:samples:fluent:compileKotlinIosSimulatorArm64`
-- JS and Wasm browser distributions for the Material gallery
+  `:samples:fluent:compileKotlinIosSimulatorArm64`,
+  `:samples:tiny:compileKotlinIosSimulatorArm64`
+- JS and Wasm browser distributions for the Material, Fluent and tiny samples
+- The all-platform tiny greeting: initial button-only state, greeting hidden
+  until the button is clicked, greeting rendered below the button, and a
+  non-black Material surface including the window corners
 - Kotlin/Native: macOS x64, Linux x64, MinGW x64, and Android Native arm64
   compilation for the SDL host and UI modules
 - WASI node tests for runtime and software renderer
