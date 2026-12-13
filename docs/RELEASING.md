@@ -16,6 +16,34 @@ Wasm publications.
 - A PGP signing key for a production release
 - Maven Central Portal credentials for the final upload
 
+## Manual release workflows
+
+Two GitHub Actions workflows replace the previous push/PR CI:
+
+- **Test** (`.github/workflows/test.yml`): manually runs the release verifier,
+  builds Android and web distributions, links the macOS executables, publishes
+  every library plus `compencil-compiler` to Maven Local with signing enabled,
+  verifies the `.asc` files, and resolves `cn.enaium.compencil:ui:0.1.0` from a
+  separate temporary Gradle consumer.
+- **Publish** (`.github/workflows/publish.yml`): manually uploads all library
+  modules and `compencil-compiler` to Maven Central. It deliberately does not
+  publish the Gradle plugin, samples, or benchmarks.
+
+Both workflows require these repository secrets:
+
+| Secret | Source |
+| --- | --- |
+| `MAVEN_CENTRAL_USERNAME` | Central Portal user-token username |
+| `MAVEN_CENTRAL_PASSWORD` | Central Portal user-token password |
+| `SIGNING_KEY` | base64 of the ASCII-armored private key |
+| `SIGNING_KEY_ID` | 8 hex digits without `0x` |
+| `SIGNING_PASSWORD` | private-key passphrase |
+
+The Test workflow always publishes to the runner's Maven Local repository, not
+to Central. The Publish workflow uploads a Central Portal deployment with
+automatic release disabled; release the deployment manually in the Portal after
+validation. Gradle Plugin Portal publication remains a separate manual process.
+
 ## Build the staging repository
 
 Every library module applies `com.vanniktech.maven.publish` through
@@ -107,11 +135,14 @@ repository. The module tasks are created by
 
 Before uploading:
 
-1. Run the full verifier:
+1. Run the manual **Test** workflow on the release candidate commit.
+2. Confirm its signed Maven Local publication and separate consumer resolution steps pass.
+3. Run the full verifier locally as well when iterating:
    `./gradlew jvmTest :compiler-contract:test apiCheck :platform-web:wasmJsBrowserTest :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest`
-2. Build both Android galleries and both web distributions.
-3. Verify the signed staging repository by consuming it from a separate Gradle build.
-4. Update `docs/RELEASE_QUALIFICATION.md` with the release result.
-5. Confirm the compiler plugin artifact is published from its standalone build.
+4. Build both Android galleries and both web distributions.
+5. Update `docs/RELEASE_QUALIFICATION.md` with the release result.
+6. Confirm the compiler artifact is published from its standalone build. The
+   Gradle plugin is intentionally outside CI and is published separately after
+   the compiler artifact.
 
 ## API compatibility

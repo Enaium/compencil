@@ -1,0 +1,253 @@
+# Compencil Development Guide
+
+This file contains repository-internal context for contributors and coding
+agents. The top-level `README.md` is intentionally limited to user-facing
+documentation: overview, quick start, gallery commands, docs links, and license.
+
+## Project constraints
+
+- Kotlin `2.4.21`, Gradle `9.9.3`, JDK 21.
+- Group and package namespace: `cn.enaium.compencil`.
+- Supported library targets: JVM, Android, JS, Wasm, macOS arm64/x64, Linux
+  arm64/x64, Windows x64, iOS/tvOS/watchOS, and Android Native.
+- Window/input substrate: [sdl-kmp](https://github.com/Enaium/sdl-kmp).
+- Vector/text rasterization: [thorvg-kmp](https://github.com/Enaium/thorvg-kmp).
+- No Skia. SDL and ThorVG are confined to infrastructure modules; UI and
+  runtime code must not import them directly.
+- MIT license. Every Kotlin source file carries the full MIT notice starting at
+  the copyright line. README, comments, and repository documentation are in
+  English.
+
+## Repository map
+
+| Module | Responsibility |
+| --- | --- |
+| `geometry` | `Dp`, `Sp`, `Color`, `Offset`, `Size`, `Rect`, `CornerRadius`, `Matrix`, density and layout direction |
+| `runtime` | Snapshot state, composer/scope table, recomposer, effects, derived state, composition locals, frame clock |
+| `compiler` | K2 IR lowering, composable diagnostics, and the `cn.enaium.compencil.compiler` Gradle plugin |
+| `graphics` | Display list and commands, paths, brushes, images, text layout contracts |
+| `renderer` | Renderer interface and software rasterizer |
+| `ui` | Retained tree, layout policies, modifiers, drawing, input, focus, semantics, UI composition |
+| `foundation` | Flow and virtualized layouts, spans, drag and wheel scrolling, flings, and icons |
+| `animation` | Transition state, animated layout size, visibility, crossfades, easing and value animations |
+| `material3` | Material 3 tokens, themes, and components |
+| `fluent2` | Fluent 2 tokens, themes, and components |
+| `platform` | Platform contracts and window configuration |
+| `platform-sdl` | SDL3 window, input, accessibility, JNI host bridge, and Vulkan, OpenGL, GLES, Metal, and software presentation |
+| `platform-web` | Browser input, accessibility, text, WebGPU, WebGL2, and software presentation for JS and Wasm |
+| `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
+| `testing` | Shared test utilities |
+| `samples:material` | Material 3 component gallery, foundation examples, and screenshot fixtures |
+| `samples:fluent` | Fluent 2 component gallery, interactive examples, and style reference |
+| `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
+| `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
+
+Architecture, platform evidence, and decisions live in:
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- [`PLATFORM_MATRIX.md`](PLATFORM_MATRIX.md)
+- [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- [`docs/RELEASE_QUALIFICATION.md`](docs/RELEASE_QUALIFICATION.md)
+- [`docs/RELEASING.md`](docs/RELEASING.md)
+
+## Build and test
+
+```bash
+./gradlew jvmTest                                   # all JVM unit, layout, renderer and screenshot tests
+./gradlew :compiler-contract:test                   # valid and invalid compiler fixtures, including retained UI replay
+./gradlew apiCheck                                  # binary API dumps for every library module
+./gradlew :samples:material:compileKotlinJs :samples:fluent:compileKotlinJs
+./gradlew :samples:material:compileKotlinWasmJs :samples:fluent:compileKotlinWasmJs
+./gradlew :ui:compileKotlinMacosArm64               # Native compile check
+./gradlew :thorvg:connectedAndroidDeviceTest        # Android HarfBuzz device test
+./gradlew :samples:material:macosArm64Test          # macOS native gallery + HarfBuzz text test
+./gradlew :platform-sdl:buildHostJni                # JVM host JNI library (CMake + JDK)
+./gradlew :platform-sdl:buildAndroidJni             # Android JNI libraries (NDK + CMake)
+```
+
+Release verifier:
+
+```bash
+./gradlew jvmTest :compiler-contract:test apiCheck \
+  :platform-web:wasmJsBrowserTest \
+  :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
+```
+
+The JVM gallery and tests package the host `compencil_jni` library from
+`platform-sdl/native`; Android packages all four ABIs as `jniLibs`. Native
+targets use Kotlin/Native cinterop and do not depend on JNI or JNA.
+
+JVM, Android JVM and native desktop text use
+`cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central. No
+manual `publishToMavenLocal` step is required for normal builds. The Material
+screenshot tests write images to `samples/material/build/screenshots/`.
+
+## Runtime and UI notes
+
+- The Kotlin 2.4.21 compiler plugin checks composable call contexts and groups
+  calls by source location. Eligible scalar-input functions get restart scopes.
+- `rememberSaveable` restores fields by composition position or explicit key.
+  `Composition` and `UiComposition` expose a registry for saving an entire tree.
+- The UI tree owns measure/place/draw passes, modifiers, pointer input, focus,
+  keyboard input, text input, scrolling, nested-scroll propagation, and a
+  semantics tree.
+- Lazy lists and grids use item intervals, stable keys, measured extents,
+  direction-aware prefetch, and frame-clock flings. Keyed items retain saveable
+  state through eviction and regrouping.
+- `FlowRow` and `FlowColumn` provide wrapping layouts for tags, chips, and
+  toolbars.
+- Back handling is window-scoped through `BackDispatcher`/`BackHandler`, with
+  modal priority, composition cleanup, an Android `OnBackInvokedDispatcher`
+  bridge, asynchronous delivery onto the SDL loop, and a reserved
+  `PredictiveBackHandler` event protocol. Browser history back is not wired.
+- The compiler currently skips top-level `Unit` composables with immutable
+  scalar inputs. Functions with richer inputs run on their owning scope's
+  recomposition.
+- Platform and native driver tests vary by host; `PLATFORM_MATRIX.md` is the
+  source of truth for runtime, window, GPU, text, and accessibility evidence.
+
+## Rendering and platform status
+
+- SDL desktops submit display lists through Vulkan or Metal device command
+  buffers, desktop OpenGL, or GLES 3. Auto tries Vulkan first. The reference
+  software renderer is selectable.
+- JS and browser Wasm share WebGPU, WebGL2, and Canvas 2D software presentation.
+  Browser controls expose DOM accessibility and IME composition. Native Apple
+  SDL windows expose AppKit or UIKit elements.
+- `SdlApplication.activeRendererName` identifies the selected desktop renderer.
+  The browser input canvas exposes `data-compencil-renderer`.
+- Windows, Linux, iOS-device, tvOS, watchOS, and Android Native are compile-level
+  only; Android GPU presentation is unverified. macOS and Android have
+  real-window evidence.
+
+## CI and release engineering
+
+Two GitHub Actions workflows are triggered manually with `workflow_dispatch`:
+
+- **Test** (`.github/workflows/test.yml`): release verifier, Android and web
+  distribution builds, macOS executable links, signed `publishToMavenLocal` for
+  every library plus `compencil-compiler`, `.asc` verification, and resolution
+  from a separate temporary Gradle consumer.
+- **Publish** (`.github/workflows/publish.yml`): uploads all library modules and
+  `compencil-compiler` to Maven Central with automatic release disabled. It does
+  not publish the Gradle plugin, samples, or benchmarks. Release the Central
+  deployment manually in the Portal after validation.
+
+Required repository secrets:
+
+| Secret | Source |
+| --- | --- |
+| `MAVEN_CENTRAL_USERNAME` | Central Portal user-token username |
+| `MAVEN_CENTRAL_PASSWORD` | Central Portal user-token password |
+| `SIGNING_KEY` | base64 of the ASCII-armored private key |
+| `SIGNING_KEY_ID` | 8 hex digits without `0x` |
+| `SIGNING_PASSWORD` | private-key passphrase |
+
+Manual publication:
+
+```bash
+./gradlew publishToMavenCentral
+./gradlew -p compiler publishToMavenCentral
+```
+
+Gradle Plugin Portal publication is independent and outside CI. Publish the
+compiler artifact first, then the plugins:
+
+```bash
+./gradlew -p build-logic validatePlugins
+./gradlew -p build-logic publishPlugins --validate-only
+./gradlew -p build-logic publishPlugins
+```
+
+See [`docs/RELEASING.md`](docs/RELEASING.md) for signing, staging, and Central
+Portal details. Never print signing keys, passwords, or tokens.
+
+## Release status and remaining gates
+
+Current release qualification: **CONDITIONAL PASS for a developer-preview
+0.1.0**, not production-ready. `docs/RELEASE_QUALIFICATION.md` is authoritative.
+
+Before a stable/production release:
+
+1. Verify a signed Central upload from a separate consuming build.
+2. Qualify cross-thread snapshot mutation and long-running stress behavior.
+3. Measure the 5k offscreen render gap, long-running allocation, GC, and
+   GPU-resource behavior against the release gate.
+4. Exercise Windows/Linux/iOS-device window and input paths on hardware.
+5. Publish an explicit versioned Compose API/component compatibility matrix.
+
+Known gaps: snapshot multi-writer semantics; animated vectors and shared-element
+transitions; complete Material/Fluent component conformance; nested-scroll
+prefetch policy; SDL_Renderer/Web GPU path-clip fallback; color-font painting;
+browser history back; Android predictive-back animation; TalkBack and Linux
+AT-SPI coverage; Windows/Linux/iOS-device runtime; release provenance and
+long-soak evidence.
+
+## Benchmarks
+
+`python3 benchmarks/compare.py` builds Compencil/JVM and GPUI, validates the
+same checkerboard geometry and colors, and times CPU layout. On one Apple M5
+run with 192 rectangles and 101 retained samples, median times were 127.041 µs
+for Compencil and 120.042 µs for GPUI. The timer ends before painting or
+presentation. [Raw samples and environment](benchmarks/apple-m5-layout.json)
+
+`python3 benchmarks/window_frames.py` runs the same scrolling checkerboard in
+two finite Metal windows and measures animation callback intervals. On a 60 Hz
+Apple M5 display, 11 post-warmup intervals had medians of 16.693 ms for
+Compencil and 16.638 ms for GPUI. P95 was 30.558 ms and 17.168 ms respectively.
+[Raw intervals and environment](benchmarks/apple-m5-window.json)
+
+`python3 benchmarks/bouncing_squares.py` builds a Kotlin/Native release
+executable and runs 5,000 deterministically moving, edge-bouncing rectangles in
+both frameworks. On an Apple M5 with the display awake, 1,200-frame
+Kotlin/Native runs produced:
+
+| Rectangles | Runtime | Median | P95 | P99 | Max | Canvas paint median |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5,000 | Compencil Kotlin/Native | 16.666 ms | 16.851 ms | 17.319 ms | 40.829 ms | 0.325 ms |
+| 5,000 | GPUI | 16.667 ms | 16.726 ms | 17.043 ms | 24.498 ms | 0.682 ms |
+| 10,000 | Compencil Kotlin/Native | 16.666 ms | 16.924 ms | 17.823 ms | 33.055 ms | 0.411 ms |
+| 10,000 | GPUI | 16.667 ms | 16.903 ms | 18.458 ms | 27.389 ms | 1.014 ms |
+
+Both workloads stayed at 60 Hz. These are callback intervals, not scanout or
+photon latency. Full JVM/Vulkan/Metal artifacts and historical runs are under
+`benchmarks/`.
+
+## Window and GPU scheduling
+
+`SdlApplication` raises a newly shown window, pauses frame production when the
+window is hidden, minimized or fully occluded, and caps a visible but unfocused
+window at 30 Hz. The cap is configurable through
+`SdlApplication(..., unfocusedRefreshRate = ...)`.
+
+On an Apple M5 with 10,000 rectangles:
+
+| State | Compencil | GPUI |
+| --- | --- | --- |
+| Focused | 60 Hz, system GPU utilization ~34-36% | 60 Hz, ~32% |
+| Visible, unfocused | 30 Hz (33.33 ms median) | 30 Hz (33.32 ms) |
+| Minimized | frame production paused | frame callbacks paused |
+
+Opaque solid rectangles are batched into an instance vertex buffer and use a
+non-blending pipeline. Solid rounded fills and text/image masks use dedicated
+instance pipelines with analytic distance-field clipping. General paths support
+nested arbitrary-path clips in the fragment shader; `graphicsLayer` captures
+subtree commands into an offscreen texture with an optional GPU blur pass.
+
+Android IME benchmarks, Vulkan/Metal comparisons, and system GPU measurements
+are retained in `README` history and under `benchmarks/`; treat them as
+historical evidence unless re-run on the current commit.
+
+## Dependencies and roadmap
+
+- [sdl-kmp](https://github.com/Enaium/sdl-kmp): SDL3 bindings for JVM, Native,
+  Android, and Wasm.
+- [thorvg-kmp](https://github.com/Enaium/thorvg-kmp): ThorVG bindings for
+  vector graphics and font/text rendering.
+
+Roadmap:
+
+1. Extend compiler stability inference to additional composable parameter types.
+2. Extend native input-method and screen-reader coverage across operating systems.
+3. Expand complex-script editing, font fallback, and per-device validation.
+4. Stabilize the public API and publishing coordinates.

@@ -3,8 +3,8 @@
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.0`) release.
 **Not approved:** production-ready / Compose-parity claim.
 
-**Qualification base:** commit `5018736efe` plus the review fixes in this
-working tree.
+**Qualification base:** release-prep tree after `dd7a82e8e5` (window-scoped
+back handling) plus the manual release workflow changes.
 **Date:** 2026-12-13.
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
@@ -27,7 +27,7 @@ architecture and release-engineering work, not isolated regressions.
 | E. Platform & KMP | CONDITIONAL | JVM, Android, iOS simulator, web, and native targets compile; Windows/Linux runtime is not exercised on this machine. |
 | F. Text & IME | CONDITIONAL | JVM and native desktop use cn.enaium.harfbuzz HarfBuzz shaping with desktop face fallback; Android JVM has an opt-in HarfBuzz engine and keeps AndroidTextEngine as its platform default; iOS uses platform shaping, while native ThorVG remains an explicit fallback. |
 | G. Components & Design Systems | CONDITIONAL | Galleries cover the implemented surface; this is not an exhaustive Material/Fluent conformance suite. |
-| H. Stability & Release | CONDITIONAL | API check, Vanniktech staging publication, signing hooks, Central upload tasks, and Android CI builds exist; no signed Central upload or long-soak evidence yet. |
+| H. Stability & Release | CONDITIONAL | API check, Vanniktech staging publication, signing hooks, and Central upload tasks exist. The manual Test workflow publishes signed artifacts to Maven Local and resolves a separate consumer; no signed Central upload or long-soak evidence yet. |
 
 ## Fixed Release Blockers
 
@@ -154,15 +154,30 @@ JVM tests and compiled web/native sources.
     mask; desktop HarfBuzz lazily loads the system emoji font and rasterizes
     its HarfBuzz paint images through ThorVG.
 
+34. Added window-scoped `BackDispatcher`/`BackHandler` with modal priority,
+    composition cleanup, Escape routing, Android `OnBackInvokedDispatcher`
+    integration, an asynchronous SDL-loop bridge, and a predictive-back event
+    model. Material and Fluent galleries return from component detail pages on
+    back; a second Android back reaches the Activity default.
+35. Replaced push/PR CI with two manual workflows: `Test` runs the release
+    verifier and signed Maven Local/consumer publication test; `Publish`
+    uploads library and compiler artifacts to Maven Central. Both use the five
+    repository signing/Central secrets from the local Gradle configuration.
+    Gradle Plugin Portal publication is outside CI.
+
 ## Verification Evidence
 
 ### Tests
 
 `./gradlew jvmTest :compiler-contract:test :platform-web:wasmJsBrowserTest
 :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest` passed after the final
-The full JVM/native test suite and Android device suites passed with 0 failures
-after the final edits. The affected text suites cover HarfBuzz shaping,
+edits. The full JVM/native test suite and Android device suites passed with 0
+failures after the final edits. The affected text suites cover HarfBuzz shaping,
 fallback, CFF, glyph advance, color emoji, and Android/Unix/macOS rendering.
+The release-prep back-handling changes add 15 dispatcher/composition tests;
+gallery tests cover details returning to their catalogs. A local signed
+`publishToMavenLocal` run produced 316 POMs and 1,748 `.asc` files, and a
+separate consumer resolved the published `ui` module.
 
 The new regression coverage includes:
 
