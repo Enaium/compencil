@@ -11,6 +11,8 @@ Wasm publications.
 - JDK 21
 - Gradle wrapper `9.9.3`
 - Android SDK 36 for Android publications
+- `cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central for the
+  JVM and native text engines
 - A PGP signing key for a production release
 - Maven Central Portal credentials for the final upload
 

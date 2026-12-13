@@ -35,6 +35,7 @@ import cn.enaium.compencil.graphics.sampleBrush
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.renderer.Renderer
+import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLBlendMode
 import cn.enaium.sdl.SDLColor
@@ -77,6 +78,11 @@ class SdlDisplayListRenderer(
     private val textTextures = LinkedHashMap<TextLayout, SDLTexture>()
 
     private val imageTextures = LinkedHashMap<ImageBitmap, SDLTexture>()
+    private var pathRaster: SoftwareRenderer? = null
+    private var pathTexture: SDLTexture? = null
+    private var pathTextureWidth = 0
+    private var pathTextureHeight = 0
+    private var pathBytes = ByteArray(0)
 
     init {
         renderer.blendMode = SDLBlendMode.BLEND
@@ -85,6 +91,10 @@ class SdlDisplayListRenderer(
     override fun resize(width: Int, height: Int) = Unit
 
     override fun render(displayList: DisplayList) {
+        if (displayList.commands.any { it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer }) {
+            renderPathClips(displayList)
+            return
+        }
         renderer.setDrawColor(clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha)
         renderer.clear()
         alpha = 1f
@@ -126,6 +136,8 @@ class SdlDisplayListRenderer(
                     command.alpha,
                 )
                 is DrawCommand.PushClip -> pushClip(command.rect)
+                is DrawCommand.PushClipPath -> Unit
+                is DrawCommand.DrawLayer -> Unit
                 DrawCommand.PopClip -> popClip()
                 is DrawCommand.PushTransform -> {
                     matrixStack.add(matrix)
@@ -157,6 +169,40 @@ class SdlDisplayListRenderer(
         imageTextures.values.forEach { it.close() }
         textTextures.clear()
         imageTextures.clear()
+        pathTexture?.close()
+        pathTexture = null
+        pathRaster?.close()
+        pathRaster = null
+    }
+
+    private fun renderPathClips(displayList: DisplayList) {
+        val width = width
+        val height = height
+        if (width <= 0 || height <= 0) return
+        val raster = pathRaster?.takeIf { it.width == width && it.height == height }
+            ?: SoftwareRenderer(width, height, clearColor).also { pathRaster = it }
+        raster.render(displayList)
+        val texture = pathTexture?.takeIf {
+            pathTextureWidth == width && pathTextureHeight == height
+        } ?: run {
+            pathTexture?.close()
+            renderer.createTexture(SDLPixelFormat.ARGB8888, SDLTextureAccess.STREAMING, width, height).also {
+                pathTexture = it
+                pathTextureWidth = width
+                pathTextureHeight = height
+            }
+        }
+        if (pathBytes.size != raster.pixels.size * 4) pathBytes = ByteArray(raster.pixels.size * 4)
+        var index = 0
+        for (pixel in raster.pixels) {
+            pathBytes[index++] = (pixel and 0xFF).toByte()
+            pathBytes[index++] = ((pixel ushr 8) and 0xFF).toByte()
+            pathBytes[index++] = ((pixel ushr 16) and 0xFF).toByte()
+            pathBytes[index++] = ((pixel ushr 24) and 0xFF).toByte()
+        }
+        texture.update(null, pathBytes, width * 4)
+        texture.blendMode = SDLBlendMode.BLEND
+        renderer.renderTexture(texture, null, SDLFRect(0f, 0f, width.toFloat(), height.toFloat()))
     }
 
     private fun drawRect(rect: Rect, brush: Brush, commandAlpha: Float) {

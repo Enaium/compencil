@@ -58,8 +58,8 @@ composition effects. Real hardware failure was outside this test.
 | Engine | Targets | Status |
 | --- | --- | --- |
 | `BitmapTextEngine` | all | Deterministic default; supports Latin glyphs from the bundled 8×8 table. |
-| `ThorVgTextEngine` | JVM, Native, Wasm (ThorVG-kmp coverage) | Desktop JVM and Native use the same system font selection and text engine. Applications can also provide font bytes. |
-| HarfBuzz/FreeType backend | — | Not implemented. ThorVG performs shaping for its engine. |
+| `ThorVgTextEngine` | JVM, Native, Wasm (ThorVG-kmp coverage) | Native and Wasm fallback; JVM keeps the class available for explicit selection. Applications can provide font bytes. |
+| `HarfBuzzTextEngine` | JVM, Android JVM, Native desktop | `cn.enaium.harfbuzz:harfbuzz-kmp` shaping, OpenType features and a platform face fallback chain; HarfBuzz draw outlines (TrueType and CFF) are rasterized into the shared coverage mask, and color emoji paint images become a separate RGBA layer. JVM and native desktop use `loadDesktopTextEngine()`; Android can opt in through `loadAndroidHarfBuzzTextEngine()`, while `AndroidTextEngine` remains the default. |
 | Browser system fonts | JS, browser Wasm | Canvas 2D shapes whole runs using the browser font stack and supplies glyph masks to all browser renderers. |
 | IME composition | DOM, SDL Native, SDL JVM, iOS, Android | DOM composition events preserve provisional text until commit. Native and JVM SDL copy text from the raw event while it is valid. iOS forwards UIKit marked text and cancellation; Android LatinIME provisional and committed edits matched Compose. The SDL-Wasm binding only exposes committed text. |
 | IME candidate placement | DOM, SDL Native, SDL JVM, iOS, Android | The browser anchors the editor to the laid-out caret. Native SDL and the bundled macOS JVM library passed candidate rectangle and cursor-offset readbacks. Mobile hosts place the whole decorated field inside the candidate rect when it fits, otherwise the caret. iOS and Android emulators kept fixed and scrollable bottom fields above the software keyboard. |
@@ -77,7 +77,9 @@ UI Automation, Linux AT-SPI, and Android TalkBack remain unverified or unimpleme
 ```bash
 ./gradlew jvmTest
 ./gradlew :platform-sdl:jvmTest --tests '*SdlDisplayListRendererTest*'
-./gradlew :thorvg:jvmTest --tests '*ThorVgTextEngineTest*'
+./gradlew :thorvg:jvmTest --tests '*ThorVgTextEngineTest*' --tests '*HarfBuzzTextEngineTest*'
+./gradlew :thorvg:connectedAndroidDeviceTest
+./gradlew :samples:material:macosArm64Test
 ./gradlew :samples:material:compileKotlinJs :samples:fluent:compileKotlinJs
 ./gradlew :samples:material:compileKotlinWasmJs :samples:fluent:compileKotlinWasmJs
 ./gradlew :samples:material:jsBrowserDevelopmentRun

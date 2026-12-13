@@ -61,9 +61,19 @@ vec4 brushAt(int i) {
 
 bool insideClip(vec2 samplePoint) {
     // Clip links reference the transform active when each clip was pushed.
+    // Record layout: parent, kind, inverse matrix (6), payload.
     for (int clip=int(word(record+1)); clip!=0; clip=int(word(clip))) {
-        vec2 p = localPoint(clip+1,samplePoint);
-        if (!rounded(p,rectAt(clip+7),rectAt(clip+11))) return false;
+        vec2 p = localPoint(clip+2,samplePoint);
+        if (int(word(clip+1)) == 1) {
+            int winding = 0;
+            int edges = int(word(clip+9));
+            for (int edge=clip+10; edge<clip+10+edges*4; edge+=4) {
+                vec4 e = rectAt(edge);
+                if ((e.y<=p.y) != (e.w<=p.y) && e.x+(p.y-e.y)*(e.z-e.x)/(e.w-e.y)>p.x)
+                    winding += e.w>e.y ? 1 : -1;
+            }
+            if (word(clip+8)==0u ? winding==0 : (winding&1)==0) return false;
+        } else if (!rounded(p,rectAt(clip+8),rectAt(clip+12))) return false;
     }
     return true;
 }

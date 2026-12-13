@@ -38,6 +38,9 @@ kotlin {
         namespace = "cn.enaium.compencil.thorvg"
         compileSdk = 36
         minSdk = 24
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
 
     wasmJs {
@@ -73,6 +76,25 @@ kotlin {
         commonMain.dependencies {
             api(project(":graphics"))
             api(libs.thorvg.kmp)
+        }
+        jvmMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
+        androidMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
+        nativeMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
+        jvmMain.dependencies {
+            implementation(libs.harfbuzz.kmp)
+            implementation(project(":renderer"))
+        }
+        androidMain.dependencies {
+            implementation(libs.harfbuzz.kmp)
+            implementation(project(":renderer"))
+        }
+        nativeMain.dependencies {
+            implementation(libs.harfbuzz.kmp)
+            implementation(project(":renderer"))
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation("androidx.test:runner:1.7.0")
+            implementation("junit:junit:4.13.2")
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

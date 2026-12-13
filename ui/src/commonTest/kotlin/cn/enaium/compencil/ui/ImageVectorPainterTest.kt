@@ -32,6 +32,7 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.ImageVector
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathNode
@@ -42,6 +43,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ImageVectorPainterTest {
+
+    @Test
+    fun bitmapPainterAppliesAndCachesImageFilter() {
+        val image = ImageBitmap.filled(4, 4, Color.Red.toArgb())
+        val painter = BitmapPainter(image, ImageFilter.color(ColorFilter.tint(Color.Blue)))
+        val renderer = SoftwareRenderer(4, 4, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent { Image(painter, null, Modifier.size(4.dp)) }
+            renderer.render(ui.render(4, 4))
+            val center = Color.fromArgb(renderer.pixels[2 * 4 + 2])
+            assertTrue(center.blue > center.red, "filtered image should be blue, was $center")
+        }
+        renderer.close()
+    }
 
     @Test
     fun painterWithoutIntrinsicSizeFillsItsLayoutBounds() {

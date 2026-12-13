@@ -193,4 +193,20 @@ class SoftwareRendererTest {
         assertEquals(Color.Yellow, renderer.pixel(35, 25))
         assertEquals(Color.Transparent, renderer.pixel(5, 5))
     }
+    @Test
+    fun arbitraryPathClipRestrictsRendering() {
+        val list = cn.enaium.compencil.graphics.DisplayListBuilder().apply {
+            drawRect(cn.enaium.compencil.geometry.Rect(0f, 0f, 16f, 16f), cn.enaium.compencil.graphics.Brush.Solid(cn.enaium.compencil.geometry.Color.Black))
+            pushClipPath(cn.enaium.compencil.graphics.Path().addRect(cn.enaium.compencil.geometry.Rect(4f, 4f, 12f, 12f)))
+            drawRect(cn.enaium.compencil.geometry.Rect(0f, 0f, 16f, 16f), cn.enaium.compencil.graphics.Brush.Solid(cn.enaium.compencil.geometry.Color.Red))
+            popClip()
+        }.build()
+        SoftwareRenderer(16, 16, cn.enaium.compencil.geometry.Color.White).use { renderer ->
+            renderer.render(list)
+            assertEquals(cn.enaium.compencil.geometry.Color.Red.toArgb(), renderer.pixels[8 * 16 + 8])
+            assertEquals(cn.enaium.compencil.geometry.Color.Black.toArgb(), renderer.pixels[2 * 16 + 2])
+            assertEquals(cn.enaium.compencil.geometry.Color.Black.toArgb(), renderer.pixels[13 * 16 + 13])
+        }
+    }
+
 }

@@ -105,7 +105,7 @@ It refreshes the period when the window moves to another display or the mode
 changes, and uses 60 Hz when the driver supplies no rate. Browser hosts receive
 their frame timestamps from `requestAnimationFrame`.
 
-Lazy lists and vertical or horizontal grids describe data in intervals. Default
+Lazy lists, packed grids and staggered grids describe data in intervals. Default
 spans map directly from item indices to lines. Custom spans pack runs on demand,
 including the spans before a distant scroll target. The layout measures visible
 items and a bounded prefetch window in the direction of travel. Unseen extents
@@ -142,7 +142,8 @@ stage in future releases.
 - rectangles, rounded rectangles, circles, paths, lines, borders;
 - text runs with a pre-rasterized coverage mask;
 - images with source/destination rectangles;
-- shadows, clips, transforms, and alpha groups.
+- shadows, rectangular and arbitrary-path clips, transforms, alpha groups and
+  offscreen graphics layers with filters.
 
 Commands carry resolved brushes and colors. Gradients are sampled at draw time
 (or at mesh/vertex generation for the SDL renderer), so no UI node retains a
@@ -214,14 +215,20 @@ the renderer ABI.
 
 - `BitmapTextEngine` supplies deterministic 8×8 glyphs for screenshots and
   hosts without a font engine. Browser hosts prefer Canvas 2D system fonts.
-- `ThorVgTextEngine` (in the `thorvg` module) registers font bytes with ThorVG
-  and rasterizes real glyphs, including CJK when the font covers them. Both
-  desktop runtimes select faces through `loadDesktopTextEngine()`.
+- `HarfBuzzTextEngine` (JVM, Android JVM and native desktop) shapes through the
+  local `cn.enaium.harfbuzz` binding, resolves a platform fallback face chain,
+  and rasterizes outlines returned by HarfBuzz's draw API (TrueType and CFF)
+  into the same mask contract. `loadDesktopTextEngine()` selects it on JVM and
+  native desktops; `loadAndroidHarfBuzzTextEngine()` exposes it as an Android
+  opt-in while `AndroidTextEngine` remains the platform default.
+- `ThorVgTextEngine` remains the native/Web fallback that registers font bytes
+  with ThorVG and rasterizes real glyphs.
 - `CanvasTextEngine` uses the browser's installed fonts and shaping machinery,
   with whole-grapheme wrapping in browsers that provide `Intl.Segmenter`. It
   produces white coverage masks for the software and GPU renderers.
-- A future HarfBuzz/FreeType backend can implement the same interface without
-  changing `Text`, layout policies, or renderers.
+- Text engines remain injectable through `LocalTextEngine`; a future FreeType
+  raster backend can replace the coverage-mask producer without changing
+  `Text`, layout policies, or renderers.
 
 Text is measured with the current density and layout direction. Masks are
 tinted by the renderer; the engine never needs to know the final text color.

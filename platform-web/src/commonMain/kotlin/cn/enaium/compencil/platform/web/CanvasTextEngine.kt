@@ -177,8 +177,34 @@ class CanvasTextEngine private constructor(
             TextLine(text, left, top, top + baseline, lineWidth, line.start, line.end)
         }
         val rgba = Uint8Array(context.getImageData(0.0, 0.0, maskWidth.toDouble(), maskHeight.toDouble()).data.buffer)
-        val pixels = IntArray(maskWidth * maskHeight) { (rgba[it * 4 + 3].toInt() shl 24) or 0xFFFFFF }
-        return TextLayout(w, h, lines, ImageBitmap(maskWidth, maskHeight, pixels), stride, style.decoration, longest)
+        val pixels = IntArray(maskWidth * maskHeight)
+        var colorPixels: IntArray? = null
+        for (index in pixels.indices) {
+            val offset = index * 4
+            val red = rgba[offset].toInt() and 0xFF
+            val green = rgba[offset + 1].toInt() and 0xFF
+            val blue = rgba[offset + 2].toInt() and 0xFF
+            val alpha = rgba[offset + 3].toInt() and 0xFF
+            if (alpha == 0) continue
+            val maximum = maxOf(red, green, blue)
+            val minimum = minOf(red, green, blue)
+            if (maximum - minimum > 6) {
+                val colors = colorPixels ?: IntArray(pixels.size).also { colorPixels = it }
+                colors[index] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+            } else {
+                pixels[index] = (alpha shl 24) or 0xFFFFFF
+            }
+        }
+        return TextLayout(
+            w,
+            h,
+            lines,
+            ImageBitmap(maskWidth, maskHeight, pixels),
+            stride,
+            style.decoration,
+            longest,
+            colorPixels?.let { ImageBitmap(maskWidth, maskHeight, it) },
+        )
     }
 }
 

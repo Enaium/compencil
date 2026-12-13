@@ -332,6 +332,7 @@ internal fun LazyLayout(
     val rtl = LocalLayoutDirection.current.isRtl
     val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid)
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyRow" else "LazyColumn", policy)
+    currentUiScope.composition.enableNodeRecycling()
     val input = if (enabled) modifier.then(object : ScrollElement {
         override val isHorizontal = horizontal
         override val horizontalReverse = horizontal && rtl

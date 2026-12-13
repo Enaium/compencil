@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
  * Android's native text backend. Typeface performs system font matching and
  * CJK fallback, TextPaint applies the requested style, and StaticLayout owns
  * line breaking, bidi and ellipsis. The laid-out frame is rasterized into the
- * same alpha mask consumed by Compencil's GPU and CPU renderers.
+ * alpha text mask plus a separate RGBA color mask for color emoji.
  */
 class AndroidTextEngine : TextEngine {
 
@@ -169,18 +169,32 @@ class AndroidTextEngine : TextEngine {
             layout.height.coerceAtLeast(1)
         }
 
-        val bitmap = Bitmap.createBitmap(layoutWidth, layoutHeight, Bitmap.Config.ARGB_8888)
+        val textBitmap = Bitmap.createBitmap(layoutWidth, layoutHeight, Bitmap.Config.ARGB_8888)
+        val sentinelBitmap = Bitmap.createBitmap(layoutWidth, layoutHeight, Bitmap.Config.ARGB_8888)
         try {
+            val textPixels = IntArray(layoutWidth * layoutHeight)
+            val sentinelPixels = IntArray(layoutWidth * layoutHeight)
             paint.color = android.graphics.Color.WHITE
-            val canvas = Canvas(bitmap)
-            layout.draw(canvas)
-            val pixels = IntArray(layoutWidth * layoutHeight)
-            bitmap.getPixels(pixels, 0, layoutWidth, 0, 0, layoutWidth, layoutHeight)
-            // StaticLayout may use a colored paint for its own glyph drawing;
-            // renderers tint this mask, so normalize it to white coverage.
+            layout.draw(Canvas(textBitmap))
+            textBitmap.getPixels(textPixels, 0, layoutWidth, 0, 0, layoutWidth, layoutHeight)
+            // A second pass with a sentinel fill separates text from color emoji:
+            // color emoji ignore the fill color, while regular glyphs change.
+            paint.color = SENTINEL_COLOR
+            layout.draw(Canvas(sentinelBitmap))
+            sentinelBitmap.getPixels(sentinelPixels, 0, layoutWidth, 0, 0, layoutWidth, layoutHeight)
+            val pixels = IntArray(textPixels.size)
+            var colorPixels: IntArray? = null
             for (index in pixels.indices) {
-                val alpha = pixels[index] ushr 24
-                pixels[index] = (alpha shl 24) or 0x00FFFFFF
+                val text = textPixels[index]
+                val sentinel = sentinelPixels[index]
+                val alpha = max(text ushr 24, sentinel ushr 24)
+                if (alpha == 0) continue
+                if (colorsDiffer(text, sentinel)) {
+                    pixels[index] = (alpha shl 24) or 0x00FFFFFF
+                } else {
+                    val color = colorPixels ?: IntArray(textPixels.size).also { colorPixels = it }
+                    color[index] = (alpha shl 24) or (text and 0x00FFFFFF)
+                }
             }
             return TextLayout(
                 width = layoutWidth,
@@ -192,11 +206,22 @@ class AndroidTextEngine : TextEngine {
                 },
                 decoration = style.decoration,
                 maxLineWidth = measuredMaxLine,
+                colorMask = colorPixels?.let { ImageBitmap(layoutWidth, layoutHeight, it) },
             )
         } finally {
-            bitmap.recycle()
+            textBitmap.recycle()
+            sentinelBitmap.recycle()
         }
     }
+}
+
+private const val SENTINEL_COLOR: Int = 0xFF00FF00.toInt()
+
+private fun colorsDiffer(first: Int, second: Int): Boolean {
+    val red = kotlin.math.abs(((first ushr 16) and 0xFF) - ((second ushr 16) and 0xFF))
+    val green = kotlin.math.abs(((first ushr 8) and 0xFF) - ((second ushr 8) and 0xFF))
+    val blue = kotlin.math.abs((first and 0xFF) - (second and 0xFF))
+    return red + green + blue > 24
 }
 
 private fun paint(request: TextMeasureRequest): TextPaint {

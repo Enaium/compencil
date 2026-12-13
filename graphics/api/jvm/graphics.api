@@ -246,6 +246,8 @@ public final class cn/enaium/compencil/graphics/DisplayListBuilder {
 	public static synthetic fun drawCircle$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Offset;FLcn/enaium/compencil/graphics/Brush;FILjava/lang/Object;)V
 	public final fun drawImage (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/FilterQuality;)V
 	public static synthetic fun drawImage$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/FilterQuality;ILjava/lang/Object;)V
+	public final fun drawLayer (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/DisplayList;Lcn/enaium/compencil/graphics/ImageFilter;F)V
+	public static synthetic fun drawLayer$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/DisplayList;Lcn/enaium/compencil/graphics/ImageFilter;FILjava/lang/Object;)V
 	public final fun drawLine-4nYNobc (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;JFF)V
 	public static synthetic fun drawLine-4nYNobc$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;JFFILjava/lang/Object;)V
 	public final fun drawPath (Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/Brush;FLcn/enaium/compencil/graphics/PathFillType;)V
@@ -264,6 +266,8 @@ public final class cn/enaium/compencil/graphics/DisplayListBuilder {
 	public final fun pushAlpha (F)V
 	public final fun pushClip (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;)V
 	public static synthetic fun pushClip$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;ILjava/lang/Object;)V
+	public final fun pushClipPath (Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;)V
+	public static synthetic fun pushClipPath$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;ILjava/lang/Object;)V
 	public final fun pushTransform (Lcn/enaium/compencil/geometry/Matrix;)V
 }
 
@@ -324,6 +328,24 @@ public final class cn/enaium/compencil/graphics/DrawCommand$DrawImage : cn/enaiu
 	public final fun getFilterQuality ()Lcn/enaium/compencil/graphics/FilterQuality;
 	public final fun getImage ()Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun getSource ()Lcn/enaium/compencil/geometry/Rect;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/graphics/DrawCommand$DrawLayer : cn/enaium/compencil/graphics/DrawCommand {
+	public fun <init> (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/DisplayList;Lcn/enaium/compencil/graphics/ImageFilter;F)V
+	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/DisplayList;Lcn/enaium/compencil/graphics/ImageFilter;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcn/enaium/compencil/geometry/Rect;
+	public final fun component2 ()Lcn/enaium/compencil/graphics/DisplayList;
+	public final fun component3 ()Lcn/enaium/compencil/graphics/ImageFilter;
+	public final fun component4 ()F
+	public final fun copy (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/DisplayList;Lcn/enaium/compencil/graphics/ImageFilter;F)Lcn/enaium/compencil/graphics/DrawCommand$DrawLayer;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/DrawCommand$DrawLayer;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/graphics/DisplayList;Lcn/enaium/compencil/graphics/ImageFilter;FILjava/lang/Object;)Lcn/enaium/compencil/graphics/DrawCommand$DrawLayer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlpha ()F
+	public final fun getBounds ()Lcn/enaium/compencil/geometry/Rect;
+	public final fun getContent ()Lcn/enaium/compencil/graphics/DisplayList;
+	public final fun getFilter ()Lcn/enaium/compencil/graphics/ImageFilter;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -486,6 +508,20 @@ public final class cn/enaium/compencil/graphics/DrawCommand$PushClip : cn/enaium
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCornerRadius ()Lcn/enaium/compencil/geometry/CornerRadius;
 	public final fun getRect ()Lcn/enaium/compencil/geometry/Rect;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/graphics/DrawCommand$PushClipPath : cn/enaium/compencil/graphics/DrawCommand {
+	public fun <init> (Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcn/enaium/compencil/graphics/Path;
+	public final fun component2 ()Lcn/enaium/compencil/graphics/PathFillType;
+	public final fun copy (Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;)Lcn/enaium/compencil/graphics/DrawCommand$PushClipPath;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/DrawCommand$PushClipPath;Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/DrawCommand$PushClipPath;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFillType ()Lcn/enaium/compencil/graphics/PathFillType;
+	public final fun getPath ()Lcn/enaium/compencil/graphics/Path;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1287,8 +1323,10 @@ public final class cn/enaium/compencil/graphics/text/TextKt {
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLayout {
-	public fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;I)V
+	public fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;)V
+	public synthetic fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBaseline ()I
+	public final fun getColorMask ()Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun getDecoration ()Lcn/enaium/compencil/graphics/text/TextDecoration;
 	public final fun getHeight ()I
 	public final fun getLineHeight ()I

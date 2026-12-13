@@ -24,12 +24,13 @@ package cn.enaium.compencil.thorvg
 
 import cn.enaium.thorvg.TvgException
 
-internal fun loadDesktopFont(osName: String, windowsDirectory: String?, read: (String) -> ByteArray?): ThorVgTextEngine? {
+internal fun loadDesktopFontCandidates(osName: String, windowsDirectory: String?, read: (String) -> ByteArray?): List<ByteArray> {
     val paths = when {
         osName.startsWith("Mac", ignoreCase = true) -> listOf(
             "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
             "/System/Library/Fonts/Supplemental/Arial.ttf",
             "/Library/Fonts/Arial.ttf",
+            "/System/Library/Fonts/PingFang.ttc",
         )
         osName.startsWith("Linux", ignoreCase = true) -> listOf(
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -37,16 +38,34 @@ internal fun loadDesktopFont(osName: String, windowsDirectory: String?, read: (S
             "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
             "/usr/share/fonts/TTF/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         )
         osName.startsWith("Windows", ignoreCase = true) -> {
             val dir = windowsDirectory ?: "C:/Windows"
-            listOf("$dir/Fonts/arial.ttf", "$dir/Fonts/segoeui.ttf")
+            listOf("$dir/Fonts/arial.ttf", "$dir/Fonts/segoeui.ttf", "$dir/Fonts/msyh.ttc", "$dir/Fonts/simsun.ttc")
         }
-        else -> return null
+        else -> return emptyList()
     }
-    for (path in paths) {
-        val bytes = read(path) ?: continue
-        if (bytes.isEmpty()) continue
+    return paths.mapNotNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
+}
+
+
+/** The preferred color-emoji font path for desktop fallback, or null when the platform has no known candidate. */
+internal fun loadDesktopColorFontPath(osName: String, windowsDirectory: String?): String? = when {
+    osName.startsWith("Mac", ignoreCase = true) -> "/System/Library/Fonts/Apple Color Emoji.ttc"
+    osName.startsWith("Linux", ignoreCase = true) -> listOf(
+        "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+        "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+        "/usr/share/fonts/truetype/noto-emoji/NotoColorEmoji.ttf",
+    ).first()
+    osName.startsWith("Windows", ignoreCase = true) -> "${windowsDirectory ?: "C:/Windows"}/Fonts/seguiemj.ttf"
+    else -> null
+}
+
+internal fun loadDesktopFont(osName: String, windowsDirectory: String?, read: (String) -> ByteArray?): ThorVgTextEngine? {
+    for (bytes in loadDesktopFontCandidates(osName, windowsDirectory, read)) {
         try {
             return ThorVgTextEngine(bytes, "compencil-desktop")
         } catch (_: TvgException) {

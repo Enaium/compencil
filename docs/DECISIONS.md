@@ -92,13 +92,20 @@ rest of the framework.
 
 **Decision.** `TextEngine` returns `TextLayout` with lines and an ARGB coverage
 mask. The default `BitmapTextEngine` is deterministic and font-free.
-`ThorVgTextEngine` supplies real fonts through ThorVG. Applications inject an
-engine via `LocalTextEngine`.
+`ThorVgTextEngine` supplies real fonts through ThorVG. JVM clients can select
+`HarfBuzzTextEngine`, which shapes through the local `cn.enaium.harfbuzz`
+binding, resolves a platform face fallback chain, and extracts TrueType/CFF
+outlines through HarfBuzz's draw API while producing the same coverage-mask
+contract. JVM and native desktop select it automatically; Android exposes an
+opt-in loader and keeps its platform engine as the default. Applications inject
+an engine via `LocalTextEngine`.
 
-**Consequences.** Components are text-engine agnostic. The default font does not
-cover CJK or complex scripts; production apps should supply a font and engine.
-Caret/line metadata for real-font engines is approximate until a fuller shaper
-backend lands.
+**Consequences.** Components are text-engine agnostic. The JVM desktop engine
+uses HarfBuzz on JVM and native desktops; Android JVM can opt into the HarfBuzz
+engine but defaults to its platform shaper; iOS uses its platform shaper, native
+ThorVG remains an explicit fallback, and browser targets use Canvas shaping. Caret/line
+metadata for all real-font engines remains approximate until a broader shaper
+backend lands on every target.
 
 ## ADR-007: Use explicit composition scopes in 0.1.x
 

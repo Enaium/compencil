@@ -73,6 +73,27 @@ object ThorVg {
         threads: Int = 0,
     ): ImageBitmap = renderSvg(svg.encodeToByteArray(), width, height, threads)
 
+
+    /** Renders an encoded PNG/JPEG image into an ARGB bitmap. */
+    fun renderImage(data: ByteArray, width: Int, height: Int, format: String = "png", threads: Int = 0): ImageBitmap {
+        require(width > 0 && height > 0) { "size must be positive" }
+        return ThorVG.use(threads) {
+            TvgPixelBuffer(width, height).use { buffer ->
+                TvgCanvas.sw().use { canvas ->
+                    canvas.setTarget(buffer).require("canvas.setTarget")
+                    val picture = TvgPicture()
+                    picture.loadData(data, format).require("picture.loadData")
+                    picture.size = TvgPoint(width.toFloat(), height.toFloat())
+                    canvas.add(picture).require("canvas.add")
+                    canvas.update().require("canvas.update")
+                    canvas.draw().require("canvas.draw")
+                    canvas.sync().require("canvas.sync")
+                    ImageBitmap(width, height, buffer.readPixels())
+                }
+            }
+        }
+    }
+
     /** Renders Lottie JSON into an ARGB image of the requested size. */
     fun renderLottie(
         data: ByteArray,

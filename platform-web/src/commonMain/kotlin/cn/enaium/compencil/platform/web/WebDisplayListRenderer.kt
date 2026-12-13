@@ -74,6 +74,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     }
 
     private fun renderGpu(list: DisplayList): Boolean {
+        if (list.commands.any { it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer }) return false
         return try {
             frame++
             encode(list)
@@ -140,6 +141,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     val c = command.cornerRadius.clampedTo(r)
                     gpu.clip(r.left, r.top, r.width, r.height, c.topLeft, c.topRight, c.bottomRight, c.bottomLeft)
                 }
+                is DrawCommand.PushClipPath -> Unit
+                is DrawCommand.DrawLayer -> Unit
                 DrawCommand.PopClip -> gpu.popClip()
                 is DrawCommand.DrawRect -> {
                     paint(command.brush, command.alpha * opacity)

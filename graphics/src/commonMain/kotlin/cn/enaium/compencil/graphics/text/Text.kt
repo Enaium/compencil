@@ -101,8 +101,9 @@ data class TextLine(
 )
 
 /**
- * A rasterized text run. The mask contains white pixels whose alpha encodes the
- * glyph coverage; renderers tint it with the requested text color.
+ * A rasterized text run. [mask] contains white pixels whose alpha encodes the
+ * tinted glyph coverage; [colorMask] optionally carries RGBA color glyphs such
+ * as emoji that must not be tinted by the text color.
  */
 class TextLayout(
     val width: Int,
@@ -112,6 +113,8 @@ class TextLayout(
     val lineHeight: Int,
     val decoration: TextDecoration,
     val maxLineWidth: Int,
+    /** Optional RGBA glyphs, such as color emoji, drawn without text tint. */
+    val colorMask: ImageBitmap? = null,
 ) {
 
     val size: IntSize get() = IntSize(width, height)

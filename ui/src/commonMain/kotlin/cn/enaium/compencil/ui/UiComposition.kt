@@ -283,6 +283,17 @@ class UiComposition(
     val focusedNode: UiNode? get() = inputDispatcher.focusedNode
     val focusedSemanticsId: Long? get() = focusedNode?.semanticsId
 
+    internal var nodePool: UiNodePool? = null
+
+    /** Enables bounded keyed-node reuse for lazy containers. */
+    fun enableNodeRecycling(capacity: Int = 64) {
+        if (nodePool == null) nodePool = UiNodePool(capacity.coerceAtLeast(1))
+    }
+
+    internal fun recycleNode(node: UiNode): Boolean = nodePool?.recycle(node, this) == true
+
+    internal fun acquireNode(tag: String, key: Any?): UiNode? = nodePool?.acquire(tag, key)
+
     override fun close() {
         if (closed) return
         closed = true
@@ -291,6 +302,8 @@ class UiComposition(
         pointerScope.cancel()
         rootNode.children.toList().forEach { it.dispose() }
         rootNode.children.clear()
+        nodePool?.close()
+        nodePool = null
         rootScope.dispose()
         recomposer.close()
     }

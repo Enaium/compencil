@@ -239,6 +239,72 @@ public final class cn/enaium/compencil/foundation/LazyListState {
 	public final fun stopFling ()V
 }
 
+public final class cn/enaium/compencil/foundation/LazyStaggeredGridItemInfo {
+	public fun <init> (IIIILjava/lang/Object;)V
+	public synthetic fun <init> (IIIILjava/lang/Object;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/lang/Object;
+	public final fun copy (IIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyStaggeredGridItemInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridItemInfo;IIIILjava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyStaggeredGridItemInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIndex ()I
+	public final fun getKey ()Ljava/lang/Object;
+	public final fun getLane ()I
+	public final fun getOffset ()I
+	public final fun getSize ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/LazyStaggeredGridKt {
+	public static final fun LazyHorizontalStaggeredGrid-0L2xD2s (Lcn/enaium/compencil/foundation/GridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/VerticalArrangement;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LazyHorizontalStaggeredGrid-0L2xD2s$default (Lcn/enaium/compencil/foundation/GridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/VerticalArrangement;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun LazyVerticalStaggeredGrid-0L2xD2s (Lcn/enaium/compencil/foundation/GridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/HorizontalArrangement;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LazyVerticalStaggeredGrid-0L2xD2s$default (Lcn/enaium/compencil/foundation/GridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/HorizontalArrangement;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun rememberLazyStaggeredGridState (II)Lcn/enaium/compencil/foundation/LazyStaggeredGridState;
+	public static synthetic fun rememberLazyStaggeredGridState$default (IIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyStaggeredGridState;
+}
+
+public final class cn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;IIII)V
+	public synthetic fun <init> (Ljava/util/List;IIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun copy (Ljava/util/List;IIII)Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;Ljava/util/List;IIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLanes ()I
+	public final fun getTotalItemsCount ()I
+	public final fun getViewportEndOffset ()I
+	public final fun getViewportStartOffset ()I
+	public final fun getVisibleItems ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/LazyStaggeredGridState {
+	public fun <init> ()V
+	public fun <init> (II)V
+	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCanScrollBackward ()Z
+	public final fun getCanScrollForward ()Z
+	public final fun getFirstVisibleItemIndex ()I
+	public final fun getFirstVisibleItemScrollOffset ()I
+	public final fun getLanes ()I
+	public final fun getLayoutInfo ()Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
+	public final fun scrollBy (F)V
+	public final fun scrollToItem (II)V
+	public static synthetic fun scrollToItem$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridState;IIILjava/lang/Object;)V
+	public final fun stopFling ()V
+}
+
 public final class cn/enaium/compencil/foundation/ScrollKt {
 	public static final fun horizontalScroll (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/ScrollState;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun rememberScrollState (I)Lcn/enaium/compencil/foundation/ScrollState;

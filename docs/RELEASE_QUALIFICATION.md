@@ -22,10 +22,10 @@ architecture and release-engineering work, not isolated regressions.
 | --- | --- | --- |
 | A. Architecture & API | PASS | Public JVM API dumps are committed and checked; publications use com.vanniktech.maven.publish with staged signing and Central tasks. |
 | B. Runtime | CONDITIONAL | Snapshots, read observers, composers and recomposer queues are thread-isolated; one driver per recomposer remains the contract. |
-| C. UI & Layout | CONDITIONAL | Fixed six layout/RTL defects; not every Lazy/scroll API is implemented. |
-| D. Graphics & Rendering | CONDITIONAL | Vector/image fixes, PathMeasure, PathOperation, BlendMode and bitmap filters are verified; arbitrary vector clips still use a CPU fallback and ImageFilter is not a GPU layer. |
+| C. UI & Layout | CONDITIONAL | Fixed layout/RTL defects; lazy containers use bounded prefetch and an explicit keyed node pool, but nested-scroll prefetch remains incomplete. |
+| D. Graphics & Rendering | CONDITIONAL | Path clips and GraphicsLayer offscreen filters are display-list primitives; Vulkan/Metal validate GPU path-clip and blur shaders, with software fallback for other backends. |
 | E. Platform & KMP | CONDITIONAL | JVM, Android, iOS simulator, web, and native targets compile; Windows/Linux runtime is not exercised on this machine. |
-| F. Text & IME | CONDITIONAL | Android system text and IME are verified; desktop shaping still depends on ThorVG/system font behavior. |
+| F. Text & IME | CONDITIONAL | JVM and native desktop use cn.enaium.harfbuzz HarfBuzz shaping with desktop face fallback; Android JVM has an opt-in HarfBuzz engine and keeps AndroidTextEngine as its platform default; iOS uses platform shaping, while native ThorVG remains an explicit fallback. |
 | G. Components & Design Systems | CONDITIONAL | Galleries cover the implemented surface; this is not an exhaustive Material/Fluent conformance suite. |
 | H. Stability & Release | CONDITIONAL | API check, Vanniktech staging publication, signing hooks, Central upload tasks, and Android CI builds exist; no signed Central upload or long-soak evidence yet. |
 
@@ -128,6 +128,31 @@ JVM tests and compiled web/native sources.
 27. Added `PathOperation` and `Path.op` for Difference, Intersect, Union, Xor
     and ReverseDifference. The implementation flattens curves and emits a
     NonZero trapezoid decomposition, preserving overlapping edges and holes.
+28. Added `LazyVerticalStaggeredGrid` and `LazyHorizontalStaggeredGrid` with
+    shortest-lane packing, adaptive or fixed lanes, a bounded prefetch window,
+    keyed item state retention, fling/drag scrolling and viewport layout info.
+    `BitmapPainter` now accepts an `ImageFilter` and caches the filtered bitmap.
+29. Added arbitrary-path clipping to the display list. The SDL GPU/OpenGL
+    fragment shader evaluates nested path clips with NonZero/EvenOdd rules;
+    the software renderer and SDL/Web fallbacks use the same command.
+30. Added `Modifier.graphicsLayer(alpha, filter)`: subtree commands are captured
+    in an offscreen layer, filtered, alpha-composited and then drawn through the
+    host renderer. SDL GPU replaces CPU blur with a GPU blur pipeline on
+    Vulkan/Metal. A bounded `UiNodePool` recycles detached keyed lazy item nodes.
+31. Added a shared `HarfBuzzTextEngine` backed by
+    `cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central. It
+    shapes through HarfBuzz, resolves a desktop face fallback chain, extracts
+    glyph outlines through HarfBuzz's draw API, rasterizes the shared coverage
+    mask and caches layouts. `loadDesktopTextEngine()` selects it on JVM and
+    native desktops; Android keeps a platform default and exposes an opt-in
+    loader.
+32. Fixed HarfBuzz glyph placement: advances and offsets are stored in pixels
+    once, so desktop text no longer collapses at the left edge, and glyphs
+    without outlines (spaces) still advance the pen.
+33. Added `TextLayout.colorMask` and a display-list color-image pass. Android,
+    iOS and browser text engines split colored emoji from the tinted coverage
+    mask; desktop HarfBuzz lazily loads the system emoji font and rasterizes
+    its HarfBuzz paint images through ThorVG.
 
 ## Verification Evidence
 
@@ -135,7 +160,9 @@ JVM tests and compiled web/native sources.
 
 `./gradlew jvmTest :compiler-contract:test :platform-web:wasmJsBrowserTest
 :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest` passed after the final
-edits: 86 suites, 360 tests, 0 failures, 0 errors.
+The full JVM/native test suite and Android device suites passed with 0 failures
+after the final edits. The affected text suites cover HarfBuzz shaping,
+fallback, CFF, glyph advance, color emoji, and Android/Unix/macOS rendering.
 
 The new regression coverage includes:
 
@@ -154,6 +181,13 @@ The new regression coverage includes:
   advance;
 - full BlendMode enum values, blend math, and ImageBitmap blur/color filters;
 - PathOperation union/intersection/difference/xor geometry and even-odd holes;
+- staggered-grid lane packing, virtualization, scrolling, adaptive lanes and
+  cross/main-axis spacing;
+- arbitrary path clips and GraphicsLayer filters in the software renderer and
+  Vulkan/Metal device probes, including GPU blur;
+- keyed lazy-node recycling;
+- HarfBuzz Latin/Arabic/CJK shaping and desktop face fallback;
+- `BitmapPainter` image-filter application through the software renderer;
 - staged publications for every library target plus the compiler plugin.
 
 ### Builds
@@ -168,6 +202,8 @@ The following passed in this qualification:
 - Kotlin/Native: macOS x64, Linux x64, MinGW x64, and Android Native arm64
   compilation for the SDL host and UI modules
 - WASI node tests for runtime and software renderer
+- `deviceRendererProbe --args Vulkan` and `--args Metal`: pixel readback,
+  arbitrary path clips, GraphicsLayer color filtering and GPU blur
 - `publishAllPublicationsToStagingRepository` for all library modules and the
   compiler plugin staging publication through `com.vanniktech.maven.publish`
 - `./gradlew apiDump` followed by `./gradlew apiCheck`
@@ -209,16 +245,24 @@ These are explicitly outside the 0.1.0 release gate:
   driver thread. Full Compose multi-version merge semantics and conflict
   retries under concurrent writers are not implemented.
 - **Compose API coverage:** this is not a drop-in Compose compatibility layer.
-  `BlendMode` and bitmap `ImageFilter` primitives exist, but ImageFilter is not
-  yet a GraphicsLayer/GPU effect. Animated vectors, shared-element transitions,
-  and the complete Material/Fluent component set remain missing.
-- **Lazy layout:** visible-window composition and keyed state retention work,
-  but there is no full item recycling/prefetch policy or staggered grid.
-- **Vector clips:** arbitrary group clip paths use a CPU-rasterized fallback
-  instead of a GPU stencil/mask path.
-- **Text:** the deterministic bitmap engine is universal; desktop uses a system
-  font rasterizer through ThorVG. Full HarfBuzz shaping and fallback parity are
-  not qualified.
+  `BlendMode`, bitmap `ImageFilter` primitives, `BitmapPainter` filtering,
+  GraphicsLayer offscreen filtering and a Vulkan/Metal GPU blur pipeline exist.
+  Color-filter execution and non-SDL-GPU backends still use CPU layer paths;
+  animated vectors, shared-element transitions, and the complete Material/Fluent
+  component set remain missing.
+- **Lazy layout:** visible-window composition, staggered packing, keyed state
+  retention and a bounded keyed-node pool work with a prefetch window; nested-
+  scroll prefetch is still not a full policy.
+- **Vector clips:** path clips are evaluated by the GPU fragment shader on SDL
+  GPU/OpenGL; SDL_Renderer and Web GPU frames fall back to the software
+  display-list renderer for path clips.
+- **Text:** the deterministic bitmap engine is universal; JVM and native
+  desktop use HarfBuzz shaping with an explicit desktop face fallback chain.
+  Android JVM can opt into the same engine through
+  `loadAndroidHarfBuzzTextEngine()`, while `AndroidTextEngine` remains the
+  default for platform weight/italic/fallback; iOS uses platform shaping.
+  HarfBuzz draw outlines cover TrueType and CFF faces; color-font painting
+  remains a gap.
 - **Platforms:** Android and macOS have real-window evidence; Windows, Linux,
   iOS device, tvOS, watchOS, and Android Native are compile-level only.
 - **Release engineering:** staged publication, signing hooks, and an API

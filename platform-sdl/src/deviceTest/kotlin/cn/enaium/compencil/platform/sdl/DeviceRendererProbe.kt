@@ -118,6 +118,54 @@ fun main(args: Array<String>) {
                 }
                 println("${renderer.name} ${renderer.width}x${renderer.height} frame $frame: pixel readback and presentation passed")
             }
+            val pathClip = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                pushClipPath(Path().addRect(Rect(8f, 8f, 24f, 24f)))
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color(0xFF00FF00UL)))
+                popClip()
+            }.build()
+            surface.drawFrame(pathClip, 32, 32)
+            val pathRgba = surface.renderer.readPixels().rgba
+            fun pathRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((pathRgba[at].toInt() and 255) shl 16) or ((pathRgba[at + 1].toInt() and 255) shl 8) or
+                    (pathRgba[at + 2].toInt() and 255)
+            }
+            assertEquals(0x00ff00, pathRgb(16, 16), "path clip inside")
+            assertEquals(0, pathRgb(2, 2), "path clip outside")
+            assertEquals(0, pathRgb(28, 28), "path clip outside")
+            val layerContent = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Red))
+            }.build()
+            val layerList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(Rect(0f, 0f, 32f, 32f), layerContent,
+                    cn.enaium.compencil.graphics.ImageFilter.color(
+                        cn.enaium.compencil.graphics.ColorFilter.tint(Color.Blue)))
+            }.build()
+            surface.drawFrame(layerList, 32, 32)
+            val layerRgba = surface.renderer.readPixels().rgba
+            val layerPixel = ((layerRgba[(16 * 32 + 16) * 4].toInt() and 255) shl 16) or
+                ((layerRgba[(16 * 32 + 16) * 4 + 1].toInt() and 255) shl 8) or
+                (layerRgba[(16 * 32 + 16) * 4 + 2].toInt() and 255)
+            assertEquals(0x0000ff, layerPixel, "graphics layer filter")
+            val blurContent = DisplayListBuilder().apply {
+                drawRect(Rect(12f, 12f, 20f, 20f), Brush.Solid(Color.Red))
+            }.build()
+            val blurList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(Rect(0f, 0f, 32f, 32f), blurContent,
+                    cn.enaium.compencil.graphics.ImageFilter.blur(2f))
+            }.build()
+            surface.drawFrame(blurList, 32, 32)
+            val blurRgba = surface.renderer.readPixels().rgba
+            fun blurRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((blurRgba[at].toInt() and 255) shl 16) or ((blurRgba[at + 1].toInt() and 255) shl 8) or
+                    (blurRgba[at + 2].toInt() and 255)
+            }
+            check((blurRgb(16, 16) shr 16) > 200) { "GPU blur center: ${blurRgb(16, 16)}" }
+            check((blurRgb(11, 16) shr 16) > 0) { "GPU blur did not spread outside the source rect" }
             val previous = surface.renderer.name
             surface.recover(SdlDeviceLost("Injected repeated device loss"))
             check(surface.renderer.name != previous) { "A repeatedly lost driver should be retired" }

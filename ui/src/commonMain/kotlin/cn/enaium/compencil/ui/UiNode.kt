@@ -398,8 +398,11 @@ class UiScope internal constructor(
         }
 
         if (result == null) {
-            result = factory()
-            result.key = requestedKey
+            result = composition.acquireNode(tag, requestedKey) as T?
+            if (result == null) {
+                result = factory()
+                result.key = requestedKey
+            }
             result.parent = node
             node.children.add(index, result)
         } else {
@@ -428,9 +431,54 @@ class UiScope internal constructor(
     internal fun finish() {
         while (node.children.size > index) {
             val removed = node.children.removeAt(index)
-            removed.dispose()
+            if (!composition.recycleNode(removed)) removed.dispose()
         }
         clearNextKey()
+    }
+}
+
+/**
+ * A bounded pool of detached keyed nodes owned by a [UiComposition].
+ *
+ * Lazy containers enable this pool so an item that leaves the visible window
+ * can return with the same key without rebuilding its node tree or state.
+ * Pool entries retain their content composition; unkeyed nodes are never
+ * recycled.
+ */
+class UiNodePool internal constructor(private val capacity: Int) : AutoCloseable {
+    private data class Entry(val tag: String, val key: Any)
+
+    private val entries = LinkedHashMap<Entry, UiNode>()
+    private var closed = false
+
+    internal val size: Int get() = entries.size
+
+    internal fun acquire(tag: String, key: Any?): UiNode? {
+        if (closed || key == null) return null
+        return entries.remove(Entry(tag, key))
+    }
+
+    internal fun recycle(node: UiNode, composition: UiComposition): Boolean {
+        if (closed || node.isRoot || node.key == null) return false
+        if (entries.size >= capacity) {
+            val oldest = entries.entries.iterator()
+            if (oldest.hasNext()) {
+                val removed = oldest.next().value
+                oldest.remove()
+                removed.dispose()
+            }
+        }
+        composition.inputDispatcher.invalidateFocus(node)
+        node.parent = null
+        entries[Entry(node.tag, node.key!!)] = node
+        return true
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        entries.values.forEach { it.dispose() }
+        entries.clear()
     }
 }
 

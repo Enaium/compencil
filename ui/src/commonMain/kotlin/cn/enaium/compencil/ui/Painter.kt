@@ -30,7 +30,9 @@ import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.colorFiltered
+import cn.enaium.compencil.graphics.filtered
 
 /**
  * A drawable produced by a bitmap, vector, color or brush.
@@ -58,9 +60,21 @@ abstract class Painter {
     open fun applyColorFilter(colorFilter: ColorFilter?): Boolean = false
 }
 
-class BitmapPainter(val image: ImageBitmap) : Painter() {
+/**
+ * A bitmap painter with an optional [ImageFilter].
+ *
+ * The filtered bitmap is cached until either the source, the filter, or the
+ * caller's color filter changes. A bitmap painter never mutates its source.
+ */
+class BitmapPainter(
+    val image: ImageBitmap,
+    val filter: ImageFilter? = null,
+) : Painter() {
 
-    private var cachedFilter: ColorFilter? = null
+    constructor(image: ImageBitmap) : this(image, null)
+
+    private var cachedFilter: ImageFilter? = null
+    private var cachedColorFilter: ColorFilter? = null
     private var cachedImage: ImageBitmap? = null
     private var hasCache = false
 
@@ -75,12 +89,13 @@ class BitmapPainter(val image: ImageBitmap) : Painter() {
         filterQuality: FilterQuality,
     ) {
         if (alpha <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
-        val drawable = if (colorFilter == null) {
+        val drawable = if (filter == null && colorFilter == null) {
             image
         } else {
-            if (!hasCache || cachedFilter != colorFilter) {
-                cachedImage = image.colorFiltered(colorFilter)
-                cachedFilter = colorFilter
+            if (!hasCache || cachedFilter != filter || cachedColorFilter != colorFilter) {
+                cachedImage = image.filtered(filter)?.colorFiltered(colorFilter)
+                cachedFilter = filter
+                cachedColorFilter = colorFilter
                 hasCache = true
             }
             cachedImage ?: image

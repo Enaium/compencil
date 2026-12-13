@@ -37,7 +37,7 @@ import platform.posix.fseek
 import platform.posix.ftell
 
 /** Opens the first supported desktop system font. The caller owns the engine, or can use bitmap text on failure. */
-expect fun loadDesktopTextEngine(): ThorVgTextEngine?
+expect fun loadDesktopTextEngine(): HarfBuzzTextEngine?
 
 @OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
 internal fun readFont(file: CPointer<FILE>?): ByteArray? {

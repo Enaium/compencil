@@ -119,6 +119,12 @@ sealed interface DrawCommand {
         val cornerRadius: CornerRadius = CornerRadius.Zero,
     ) : DrawCommand
 
+    /** Clips child commands to an arbitrary path. */
+    data class PushClipPath(
+        val path: Path,
+        val fillType: PathFillType = PathFillType.NonZero,
+    ) : DrawCommand
+
     data object PopClip : DrawCommand
 
     data class PushTransform(val matrix: Matrix) : DrawCommand
@@ -128,6 +134,14 @@ sealed interface DrawCommand {
     data class PushAlpha(val alpha: Float) : DrawCommand
 
     data object PopAlpha : DrawCommand
+
+    /** An offscreen layer: [content] is composited through [filter] and [alpha]. */
+    data class DrawLayer(
+        val bounds: Rect,
+        val content: DisplayList,
+        val filter: ImageFilter? = null,
+        val alpha: Float = 1f,
+    ) : DrawCommand
 }
 
 /**
@@ -246,6 +260,16 @@ class DisplayListBuilder {
         commands.add(DrawCommand.DrawImage(image, source, destination, alpha.coerceIn(0f, 1f), filterQuality))
     }
 
+    fun drawLayer(
+        bounds: Rect,
+        content: DisplayList,
+        filter: ImageFilter? = null,
+        alpha: Float = 1f,
+    ) {
+        if (content.isEmpty || alpha <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
+        commands.add(DrawCommand.DrawLayer(bounds, content, filter, alpha.coerceIn(0f, 1f)))
+    }
+
     fun drawShadow(
         rect: Rect,
         cornerRadius: CornerRadius,
@@ -267,6 +291,12 @@ class DisplayListBuilder {
     fun pushClip(rect: Rect, cornerRadius: CornerRadius = CornerRadius.Zero) {
         if (rect.width <= 0f || rect.height <= 0f) return
         commands.add(DrawCommand.PushClip(rect, cornerRadius))
+        clipDepth++
+    }
+
+    fun pushClipPath(path: Path, fillType: PathFillType = PathFillType.NonZero) {
+        if (path.isEmpty) return
+        commands.add(DrawCommand.PushClipPath(path, fillType))
         clipDepth++
     }
 

@@ -253,15 +253,16 @@ class AppleTextEngine : TextEngine {
                 )
                 val layoutWidth = if (alignToConstraint) ceil(pathWidth).toInt() else max(1, measuredMaxLine)
                 val layoutHeight = ceil(pathHeight).toInt().coerceAtLeast(1)
-                val pixels = rasterize(frame, layoutWidth, layoutHeight)
+                val rasterized = rasterize(frame, layoutWidth, layoutHeight)
                 TextLayout(
                     width = layoutWidth,
                     height = layoutHeight,
                     lines = textLines,
-                    mask = ImageBitmap(layoutWidth, layoutHeight, pixels),
+                    mask = ImageBitmap(layoutWidth, layoutHeight, rasterized.textPixels),
                     lineHeight = lineHeight.roundToInt().coerceAtLeast(1),
                     decoration = style.decoration,
                     maxLineWidth = measuredMaxLine,
+                    colorMask = rasterized.colorPixels?.let { ImageBitmap(layoutWidth, layoutHeight, it) },
                 )
             } finally {
                 CFRelease(frame)
@@ -296,7 +297,9 @@ private fun font(request: TextMeasureRequest): UIFont {
     return UIFont.fontWithDescriptor(descriptor, fontPx)
 }
 
-private fun rasterize(frame: platform.CoreText.CTFrameRef, width: Int, height: Int): IntArray {
+private data class RasterizedText(val textPixels: IntArray, val colorPixels: IntArray?)
+
+private fun rasterize(frame: platform.CoreText.CTFrameRef, width: Int, height: Int): RasterizedText {
     val bytes = ByteArray(width * height * 4)
     bytes.usePinned { pinned ->
         val colorSpace = CGColorSpaceCreateDeviceRGB()
@@ -321,14 +324,25 @@ private fun rasterize(frame: platform.CoreText.CTFrameRef, width: Int, height: I
             }
         }
     }
-    val pixels = IntArray(width * height)
+    val textPixels = IntArray(width * height)
+    var colorPixels: IntArray? = null
     for (y in 0 until height) {
-        val sourceRow = y
         for (x in 0 until width) {
-            val offset = (sourceRow * width + x) * 4
+            val offset = (y * width + x) * 4
             val alpha = bytes[offset + 3].toInt() and 0xFF
-            pixels[y * width + x] = (alpha shl 24) or 0x00FFFFFF
+            if (alpha == 0) continue
+            val red = bytes[offset].toInt() and 0xFF
+            val green = bytes[offset + 1].toInt() and 0xFF
+            val blue = bytes[offset + 2].toInt() and 0xFF
+            val maximum = maxOf(red, green, blue)
+            val minimum = minOf(red, green, blue)
+            if (maximum - minimum > 6) {
+                val colors = colorPixels ?: IntArray(width * height).also { colorPixels = it }
+                colors[y * width + x] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+            } else {
+                textPixels[y * width + x] = (alpha shl 24) or 0x00FFFFFF
+            }
         }
     }
-    return pixels
+    return RasterizedText(textPixels, colorPixels)
 }

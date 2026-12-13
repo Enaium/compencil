@@ -29,7 +29,18 @@ import platform.posix._wfopen
 import platform.posix._wgetenv
 
 @OptIn(ExperimentalForeignApi::class)
-actual fun loadDesktopTextEngine(): ThorVgTextEngine? =
-    loadDesktopFont("Windows", _wgetenv("SystemRoot".wcstr)?.toKString()) { path ->
+actual fun loadDesktopTextEngine(): HarfBuzzTextEngine? = loadDesktopHarfBuzzTextEngine()
+
+@OptIn(ExperimentalForeignApi::class)
+fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
+    val candidates = loadDesktopFontCandidates("Windows", _wgetenv("SystemRoot".wcstr)?.toKString()) { path ->
         readFont(_wfopen(path.wcstr, "rb".wcstr))
     }
+    if (candidates.isEmpty()) null else HarfBuzzTextEngine(
+        candidates.first(),
+        candidates.drop(1),
+        colorFontPath = loadDesktopColorFontPath("Windows", _wgetenv("SystemRoot".wcstr)?.toKString()),
+    )
+} catch (_: Exception) {
+    null
+}

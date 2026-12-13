@@ -22,21 +22,9 @@
 
 package cn.enaium.compencil.thorvg
 
-import java.io.File
-import java.io.IOException
-
-/** Opens the first supported desktop system font. The caller owns the engine, or can use bitmap text on failure. */
-fun loadDesktopTextEngine(): ThorVgTextEngine? = try {
-    loadDesktopFont(System.getProperty("os.name"), System.getenv("SystemRoot")) { path ->
-        try {
-            File(path).readBytes()
-        } catch (_: IOException) {
-            null
-        } catch (_: SecurityException) {
-            null
-        }
-    }
-} catch (_: LinkageError) {
-    // The optional native ThorVG library may be unavailable on this JVM.
-    null
-}
+/**
+ * Opens the JVM desktop text engine. HarfBuzz supplies script shaping,
+ * bidi ordering and platform font fallback; glyphs are rasterized into the
+ * same coverage-mask contract as the other engines.
+ */
+fun loadDesktopTextEngine(): HarfBuzzTextEngine? = loadDesktopHarfBuzzTextEngine()

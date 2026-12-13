@@ -77,6 +77,7 @@ private class GpuBatch(
     val opaque: Boolean = false,
     val image: ImageBitmap? = null,
     val linear: Boolean = false,
+    val blur: Boolean = false,
     val first: Int = 0,
 )
 
@@ -96,6 +97,7 @@ internal class SdlGpuRenderer private constructor(
     private val roundPipeline: SDLGPUGraphicsPipeline,
     private val borderPipeline: SDLGPUGraphicsPipeline,
     private val imagePipeline: SDLGPUGraphicsPipeline,
+    private val blurPipeline: SDLGPUGraphicsPipeline,
     private val nearest: SDLGPUSampler,
     private val linear: SDLGPUSampler,
 ) : SdlDeviceRenderer {
@@ -191,7 +193,7 @@ internal class SdlGpuRenderer private constructor(
         val target = target ?: return
         val slot = frameSlot
         frameSlot = (frameSlot + 1) % vertexBuffers.size
-        val frame = DeviceFrame(displayList, width, height, table, enableFastBorders = true)
+        val frame = DeviceFrame(displayList, width, height, table, enableFastBorders = true, enableGpuBlur = true)
         var clear = SDLColor(30, 30, 30, 255)
         while (frame.draws.isNotEmpty()) {
             val first = frame.draws.first()
@@ -241,14 +243,14 @@ internal class SdlGpuRenderer private constructor(
                 }
                 batches.add(GpuBatch(BORDER, base * 4, count))
             },
-            fastImage = { first, count, bitmap, useLinear ->
+            fastImage = { first, count, bitmap, useLinear, blur ->
                 val base = imageUsed
                 imageUsed += count * 24
                 if (imageVertices.size < imageUsed * 4) imageVertices = ByteArray(imageUsed * 4)
                 frame.writeImageVertices(first, count, base) { offset, value ->
                     writeFloat(imageVertices, offset, value)
                 }
-                batches.add(GpuBatch(IMAGE, base * 4, count, image = bitmap, linear = useLinear))
+                batches.add(GpuBatch(IMAGE, base * 4, count, image = bitmap, linear = useLinear, blur = blur))
             },
             generic = { first, count, bitmap, useLinear ->
                 batches.add(GpuBatch(GENERIC, 0, count, image = bitmap, linear = useLinear, first = first))
@@ -304,7 +306,7 @@ internal class SdlGpuRenderer private constructor(
                         IMAGE -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
-                            pass.bindGraphicsPipeline(imagePipeline)
+                            pass.bindGraphicsPipeline(if (batch.blur) blurPipeline else imagePipeline)
                             pass.bindVertexBuffers(vertexBuffer(slot, 3, 0) to batch.offset)
                             pass.bindGraphicsTextureSamplers(0, sourceTexture(batch.image!!) to if (batch.linear) linear else nearest)
                             pass.drawPrimitives(4, batch.count)
@@ -499,11 +501,31 @@ internal class SdlGpuRenderer private constructor(
                             ))
                     }
                 }
+                val blurPipeline = shader(SDLGPUShaderStage.VERTEX, 0, 1,
+                    DeviceShaders.imageVertexSpirv, DeviceShaders.imageVertexMetal).use { vert ->
+                    shader(SDLGPUShaderStage.FRAGMENT, 1, 0,
+                        DeviceShaders.blurFragmentSpirv, DeviceShaders.blurFragmentMetal).use { frag ->
+                        createPipeline(vert, frag, "SDL_GPU blur pipeline",
+                            SDLGPUVertexInputState(
+                                vertexBufferDescriptions = listOf(SDLGPUVertexBufferDescription(
+                                    slot = 0, pitch = 96, inputRate = SDLGPUVertexInputRate.INSTANCE, instanceStepRate = 1,
+                                )),
+                                vertexAttributes = listOf(
+                                    SDLGPUVertexAttribute(0, 0, SDLGPUVertexElementFormat.FLOAT4, 0),
+                                    SDLGPUVertexAttribute(1, 0, SDLGPUVertexElementFormat.FLOAT4, 16),
+                                    SDLGPUVertexAttribute(2, 0, SDLGPUVertexElementFormat.FLOAT4, 32),
+                                    SDLGPUVertexAttribute(3, 0, SDLGPUVertexElementFormat.FLOAT4, 48),
+                                    SDLGPUVertexAttribute(4, 0, SDLGPUVertexElementFormat.FLOAT4, 64),
+                                    SDLGPUVertexAttribute(5, 0, SDLGPUVertexElementFormat.FLOAT4, 80),
+                                ),
+                            ))
+                    }
+                }
                 val nearest = resources.own(device.createSampler().gpu("SDL_GPU nearest sampler"))
                 val linear = resources.own(device.createSampler(SDLGPUSamplerCreateInfo(
                     minFilter=SDLGPUFilter.LINEAR,magFilter=SDLGPUFilter.LINEAR,
                 )).gpu("SDL_GPU linear sampler"))
-                return SdlGpuRenderer(driver.name,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,roundPipeline,borderPipeline,imagePipeline,nearest,linear)
+                return SdlGpuRenderer(driver.name,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,roundPipeline,borderPipeline,imagePipeline,blurPipeline,nearest,linear)
             } catch (error: Throwable) {
                 resources.close()
                 throw error

@@ -39,7 +39,8 @@ version `0.1.0`:
 - Retained UI tree, measure/place/draw passes, modifiers, pointer input, focus,
   keyboard input, text input, scrolling, nested scroll propagation, and a
   semantics tree.
-- `LazyColumn`, `LazyRow`, `LazyVerticalGrid`, and `LazyHorizontalGrid` use item
+- `LazyColumn`, `LazyRow`, `LazyVerticalGrid`, `LazyHorizontalGrid`,
+  `LazyVerticalStaggeredGrid`, and `LazyHorizontalStaggeredGrid` use item
   intervals, stable keys, measured extents, direction-aware prefetch, and
   frame-clock flings. Grids support fixed and adaptive lanes and item spans.
   Keyed items retain their saveable state through eviction and grid regrouping.
@@ -67,7 +68,7 @@ version `0.1.0`:
 
 - The compiler skips top-level `Unit` composables with immutable scalar inputs.
   Functions with richer inputs still run on their owning scope's recomposition.
-- Complex-script shaping and font fallback depend on the selected text engine.
+- JVM and native desktop complex-script shaping use HarfBuzz; Android JVM exposes the same engine as an opt-in (`loadAndroidHarfBuzzTextEngine`) while keeping the platform text engine as default; iOS uses platform shaping. Color emoji are carried in a separate RGBA text layer and are no longer tinted by the label color.
 - Platform services and native driver tests vary by host. The platform matrix
   records device readbacks, executable links, and platform accessibility coverage.
 
@@ -190,6 +191,8 @@ Run a browser gallery by choosing its sample and Kotlin target.
 ./gradlew :samples:material:compileKotlinJs :samples:fluent:compileKotlinJs
 ./gradlew :samples:material:compileKotlinWasmJs :samples:fluent:compileKotlinWasmJs
 ./gradlew :ui:compileKotlinMacosArm64               # Native compile check
+./gradlew :thorvg:connectedAndroidDeviceTest        # Android HarfBuzz device test
+./gradlew :samples:material:macosArm64Test          # macOS native gallery + HarfBuzz text test
 ./gradlew :platform-sdl:buildHostJni                # JVM host JNI library (CMake + JDK)
 ./gradlew :platform-sdl:buildAndroidJni             # Android JNI libraries (NDK + CMake)
 ```
@@ -197,6 +200,10 @@ Run a browser gallery by choosing its sample and Kotlin target.
 The JVM gallery and tests package the host `compencil_jni` library from
 `platform-sdl/native`; Android packages all four ABIs as `jniLibs`. The native
 targets continue to use Kotlin/Native cinterop and do not depend on JNI or JNA.
+
+JVM, Android JVM and native desktop text use
+`cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central. No
+manual `publishToMavenLocal` step is required.
 
 The Material screenshot tests write images to `samples/material/build/screenshots/`.
 
@@ -305,8 +312,11 @@ Opaque solid rectangles are batched into an instance vertex buffer and use a
 non-blending pipeline; their fragment cost dropped enough to take focused
 system GPU utilization from about 48% to about 34-36%. Solid rounded fills and
 text/image masks now use dedicated instance pipelines with analytic distance-field
-clipping instead of the four-sample general shader. Gradients, paths, translucent
-rounded shapes and transformed content keep the general parameter-table pipeline.
+clipping instead of the four-sample general shader. General paths support nested
+arbitrary-path clips in the fragment shader, and `graphicsLayer` captures subtree
+commands into an offscreen texture with an optional GPU blur pass. Gradients,
+translucent rounded shapes and transformed content keep the general
+parameter-table pipeline.
 On the Android IME shell (Snapdragon 8s Gen 2, 1220x2542, Vulkan), SurfaceFlinger
 recorded an 8.35 ms median present interval (about 120 Hz) immediately after launch
 and a 16.71 ms median once the adaptive panel settled at 60 Hz. Before the

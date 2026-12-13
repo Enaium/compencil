@@ -120,6 +120,21 @@ class DrawScope internal constructor(
         }
     }
 
+    /** Runs [block] clipped to an arbitrary path in this scope's local coordinates. */
+    fun clipPath(
+        path: Path,
+        fillType: PathFillType = path.fillType,
+        block: DrawScope.() -> Unit,
+    ) {
+        if (path.isEmpty) return
+        builder.pushClipPath(path.transformed(Matrix.translation(origin.x, origin.y)), fillType)
+        try {
+            block()
+        } finally {
+            builder.popClip()
+        }
+    }
+
     fun drawLine(from: Offset, to: Offset, color: Color, width: Float = 1f, alpha: Float = 1f) {
         builder.drawLine(
             Offset(origin.x + from.x, origin.y + from.y),
@@ -131,6 +146,13 @@ class DrawScope internal constructor(
     }
 
     fun drawText(layout: TextLayout, color: Color, alpha: Float = 1f) {
+        layout.colorMask?.let { colorLayer ->
+            drawImage(
+                colorLayer,
+                destination = Rect(0f, 0f, colorLayer.width.toFloat(), colorLayer.height.toFloat()),
+                alpha = alpha,
+            )
+        }
         builder.drawText(origin, layout, color, alpha)
     }
 
@@ -181,6 +203,14 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     builder.popAlpha()
                     return
                 }
+            }
+            is GraphicsLayerElement -> {
+                val layerBounds = bounds.intersect(clip)
+                if (layerBounds.isEmpty) return
+                val inner = DisplayListBuilder()
+                drawModifiers(node, inner, index + 1, bounds, layerBounds)
+                builder.drawLayer(layerBounds, inner.build(), element.filter, element.alpha)
+                return
             }
             is BorderElement -> {
                 drawModifiers(node, builder, index + 1, bounds, clip)

@@ -42,15 +42,9 @@ import cn.enaium.compencil.graphics.transformed
 import cn.enaium.compencil.graphics.trimPath
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.remember
-import kotlin.math.ceil
 
 /** A painter that renders an [ImageVector] through the shared draw pipeline. */
 class VectorPainter(val image: ImageVector) : Painter() {
-
-    private var cachedWidth = -1
-    private var cachedHeight = -1
-    private var cachedFilter: ColorFilter? = null
-    private var cachedRaster: ImageBitmap? = null
 
     override fun intrinsicSize(density: Density): Size = with(density) {
         Size(image.defaultWidth.toPx(), image.defaultHeight.toPx())
@@ -64,19 +58,6 @@ class VectorPainter(val image: ImageVector) : Painter() {
         filterQuality: FilterQuality,
     ) {
         if (alpha <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
-        if (image.root.hasClipPath()) {
-            val width = ceil(bounds.width).toInt().coerceAtLeast(1)
-            val height = ceil(bounds.height).toInt().coerceAtLeast(1)
-            if (width != cachedWidth || height != cachedHeight || cachedFilter != colorFilter) {
-                cachedRaster = VectorRasterizer.rasterize(image, width, height, colorFilter)
-                cachedWidth = width
-                cachedHeight = height
-                cachedFilter = colorFilter
-            }
-            val raster = cachedRaster ?: return
-            scope.drawImage(raster, bounds, alpha = alpha, filterQuality = FilterQuality.Low)
-            return
-        }
         val base = Matrix.scale(
             bounds.width / image.viewportWidth,
             bounds.height / image.viewportHeight,
@@ -103,10 +84,26 @@ class VectorPainter(val image: ImageVector) : Painter() {
             Matrix.translation(-group.pivotX, -group.pivotY)
         val matrix = parentMatrix * groupMatrix
         val alpha = parentAlpha * group.alpha
+        if (group.clipPathData.isNotEmpty()) {
+            val clip = Path().apply { addPathNodes(group.clipPathData) }.transformed(matrix)
+            scope.clipPath(clip, PathFillType.NonZero) {
+                drawChildren(group, matrix, alpha, colorFilter)
+            }
+        } else {
+            scope.drawChildren(group, matrix, alpha, colorFilter)
+        }
+    }
+
+    private fun DrawScope.drawChildren(
+        group: VectorGroup,
+        matrix: Matrix,
+        alpha: Float,
+        colorFilter: ColorFilter?,
+    ) {
         for (child in group.children) {
             when (child) {
-                is VectorGroup -> drawGroup(child, matrix, alpha, scope, colorFilter)
-                is VectorPath -> drawPath(child, matrix, alpha, scope, colorFilter)
+                is VectorGroup -> drawGroup(child, matrix, alpha, this, colorFilter)
+                is VectorPath -> drawPath(child, matrix, alpha, this, colorFilter)
             }
         }
     }
@@ -157,8 +154,3 @@ class VectorPainter(val image: ImageVector) : Painter() {
 fun rememberVectorPainter(image: ImageVector): VectorPainter = remember(image) {
     VectorPainter(image)
 }
-
-private fun VectorGroup.hasClipPath(): Boolean =
-    clipPathData.isNotEmpty() || children.any { child ->
-        child is VectorGroup && child.hasClipPath()
-    }

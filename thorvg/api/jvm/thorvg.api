@@ -1,9 +1,23 @@
 public final class cn/enaium/compencil/thorvg/DesktopFont_jvmKt {
-	public static final fun loadDesktopTextEngine ()Lcn/enaium/compencil/thorvg/ThorVgTextEngine;
+	public static final fun loadDesktopTextEngine ()Lcn/enaium/compencil/thorvg/HarfBuzzTextEngine;
+}
+
+public final class cn/enaium/compencil/thorvg/HarfBuzzTextEngine : cn/enaium/compencil/graphics/text/TextEngine, java/lang/AutoCloseable {
+	public fun <init> ([BLjava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> ([BLjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public fun layout (Lcn/enaium/compencil/graphics/text/TextMeasureRequest;)Lcn/enaium/compencil/graphics/text/TextLayout;
+	public fun measureAdvance (Lcn/enaium/compencil/graphics/text/TextMeasureRequest;)F
+}
+
+public final class cn/enaium/compencil/thorvg/HarfBuzzTextEngineKt {
+	public static final fun loadDesktopHarfBuzzTextEngine ()Lcn/enaium/compencil/thorvg/HarfBuzzTextEngine;
 }
 
 public final class cn/enaium/compencil/thorvg/ThorVg {
 	public static final field INSTANCE Lcn/enaium/compencil/thorvg/ThorVg;
+	public final fun renderImage ([BIILjava/lang/String;I)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static synthetic fun renderImage$default (Lcn/enaium/compencil/thorvg/ThorVg;[BIILjava/lang/String;IILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun renderLottie ([BIIFI)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public static synthetic fun renderLottie$default (Lcn/enaium/compencil/thorvg/ThorVg;[BIIFIILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun renderSvg (Ljava/lang/String;III)Lcn/enaium/compencil/graphics/ImageBitmap;

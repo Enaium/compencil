@@ -30,6 +30,7 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
 
@@ -224,6 +225,12 @@ class ClipElement(val shape: Shape) : ModifierElement
 
 class AlphaElement(val alpha: Float) : ModifierElement
 
+/** Applies an offscreen layer effect and opacity to a subtree. */
+class GraphicsLayerElement(
+    val alpha: Float,
+    val filter: ImageFilter?,
+) : ModifierElement
+
 class ShadowElement(
     val elevation: Dp,
     val shape: Shape,
@@ -344,6 +351,10 @@ fun Modifier.border(width: Dp, color: Color, shape: Shape = RectangleShape): Mod
 fun Modifier.clip(shape: Shape): Modifier = then(ClipElement(shape))
 
 fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f, 1f)))
+
+/** Composites this subtree through an optional [filter] and [alpha]. */
+fun Modifier.graphicsLayer(alpha: Float = 1f, filter: ImageFilter? = null): Modifier =
+    then(GraphicsLayerElement(alpha.coerceIn(0f, 1f), filter))
 
 fun Modifier.shadow(
     elevation: Dp,

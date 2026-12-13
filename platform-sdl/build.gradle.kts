@@ -88,6 +88,14 @@ val embedDeviceShaders by tasks.registering {
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }
+            for ((suffix, label) in listOf("frag" to "blurFragment")) {
+                val source = shaderDirectory.file("blur.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("blur.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("blur.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
             appendLine("}")
         })
     }

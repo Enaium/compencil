@@ -28,5 +28,18 @@ import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-actual fun loadDesktopTextEngine(): ThorVgTextEngine? =
-    loadDesktopFont(Platform.osFamily.name, null) { path -> readFont(fopen(path, "rb")) }
+actual fun loadDesktopTextEngine(): HarfBuzzTextEngine? = loadDesktopHarfBuzzTextEngine()
+
+@OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
+fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
+    val candidates = loadDesktopFontCandidates(Platform.osFamily.name, null) { path ->
+        readFont(fopen(path, "rb"))
+    }
+    if (candidates.isEmpty()) null else HarfBuzzTextEngine(
+        candidates.first(),
+        candidates.drop(1),
+        colorFontPath = loadDesktopColorFontPath(Platform.osFamily.name, null),
+    )
+} catch (_: Exception) {
+    null
+}

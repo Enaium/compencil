@@ -33,8 +33,10 @@ import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
+import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.sampleBrush
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextLayout
@@ -101,6 +103,8 @@ class SoftwareRenderer(
 private class Clip(
     val rect: Rect,
     val cornerRadius: CornerRadius,
+    val polygons: List<FloatArray>? = null,
+    val fillType: PathFillType = PathFillType.NonZero,
 )
 
 private class Rasterizer(
@@ -156,7 +160,15 @@ private class Rasterizer(
                     command.offsetY,
                     command.alpha,
                 )
+                is DrawCommand.DrawLayer -> drawLayer(command)
                 is DrawCommand.PushClip -> clips.add(Clip(command.rect, command.cornerRadius))
+                is DrawCommand.PushClipPath -> {
+                    val clipped = command.path.transformed(matrix)
+                    val polygons = clipped.flatten(0.3f)
+                    if (polygons.isNotEmpty()) {
+                        clips.add(Clip(clipped.bounds(), CornerRadius.Zero, polygons, command.fillType))
+                    }
+                }
                 DrawCommand.PopClip -> if (clips.isNotEmpty()) clips.removeAt(clips.size - 1)
                 is DrawCommand.PushTransform -> {
                     matrixStack.add(matrix)
@@ -486,6 +498,26 @@ private class Rasterizer(
         }
     }
 
+    private fun drawLayer(layer: DrawCommand.DrawLayer) {
+        val bounds = layer.bounds.intersect(clipBounds()).intersect(surface)
+        if (bounds.isEmpty || layer.alpha <= 0f) return
+        val innerPixels = IntArray(width * height)
+        Rasterizer(width, height, innerPixels).draw(layer.content)
+        val filtered = ImageBitmap(width, height, innerPixels).filtered(layer.filter)
+        val x0 = max(0, floor(bounds.left).toInt())
+        val x1 = min(width, ceil(bounds.right).toInt())
+        val y0 = max(0, floor(bounds.top).toInt())
+        val y1 = min(height, ceil(bounds.bottom).toInt())
+        for (y in y0 until y1) {
+            val row = y * width
+            for (x in x0 until x1) {
+                val pixel = filtered.pixels[row + x]
+                if ((pixel ushr 24) == 0) continue
+                blend(row + x, Color.fromArgb(pixel), layer.alpha * clipCoverage(x, y))
+            }
+        }
+    }
+
     private fun drawShadow(
         rect: Rect,
         corners: CornerRadius,
@@ -526,7 +558,21 @@ private class Rasterizer(
         if (clips.isEmpty()) return 1f
         var coverage = 1f
         for (clip in clips) {
-            coverage *= roundRectCoverage(clip.rect, clip.cornerRadius, x, y)
+            val polygons = clip.polygons
+            if (polygons != null) {
+                val px = x.toFloat()
+                val py = y.toFloat()
+                val samples = listOf(
+                    px + 0.25f to py + 0.25f,
+                    px + 0.75f to py + 0.25f,
+                    px + 0.25f to py + 0.75f,
+                    px + 0.75f to py + 0.75f,
+                )
+                val pathCoverage = samples.count { (sx, sy) -> insidePolygons(polygons, clip.fillType, sx, sy) } * 0.25f
+                coverage *= pathCoverage
+            } else {
+                coverage *= roundRectCoverage(clip.rect, clip.cornerRadius, x, y)
+            }
             if (coverage <= 0f) return 0f
         }
         return coverage

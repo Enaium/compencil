@@ -178,7 +178,7 @@ internal class OpenGlRenderer private constructor(
         frame.forEachOrderedBatch(
             fast = { first, count, _ -> drawGeneric(first, count, null, false) },
             rounded = ::drawRounded,
-            fastImage = ::drawImage,
+            fastImage = { first, count, image, linear, _ -> drawImage(first, count, image, linear) },
             generic = ::drawGeneric,
         )
         gl.checkError("display-list draw")

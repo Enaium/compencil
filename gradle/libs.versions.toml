@@ -8,6 +8,7 @@ junitPlatform = "1.11.0"
 sdl = "1.0.17-fixed.3.4.22"
 thorvg = "1.0.0-fixed.1.1.4"
 vanniktech = "0.37.0"
+harfbuzz = "1.0.0-fixed.15.2.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -20,6 +21,7 @@ kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "a
 sdl-kmp = { module = "cn.enaium.sdl:sdl-kmp", version.ref = "sdl" }
 thorvg-kmp = { module = "cn.enaium.thorvg:thorvg-kmp", version.ref = "thorvg" }
 gradle-maven-publish-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "vanniktech" }
+harfbuzz-kmp = { module = "cn.enaium.harfbuzz:harfbuzz-kmp", version.ref = "harfbuzz" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

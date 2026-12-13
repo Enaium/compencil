@@ -46,9 +46,12 @@ public final class cn/enaium/compencil/ui/BasicTextFieldNode : cn/enaium/compenc
 
 public final class cn/enaium/compencil/ui/BitmapPainter : cn/enaium/compencil/ui/Painter {
 	public fun <init> (Lcn/enaium/compencil/graphics/ImageBitmap;)V
+	public fun <init> (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/graphics/ImageFilter;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/graphics/ImageFilter;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun applyAlpha (F)Z
 	public fun applyColorFilter (Lcn/enaium/compencil/graphics/ColorFilter;)Z
 	public fun draw (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
+	public final fun getFilter ()Lcn/enaium/compencil/graphics/ImageFilter;
 	public final fun getImage ()Lcn/enaium/compencil/graphics/ImageBitmap;
 	public fun intrinsicSize (Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/geometry/Size;
 }
@@ -199,6 +202,8 @@ public final class cn/enaium/compencil/ui/DrawArcKt {
 }
 
 public final class cn/enaium/compencil/ui/DrawScope {
+	public final fun clipPath (Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun clipPath$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/graphics/Path;Lcn/enaium/compencil/graphics/PathFillType;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun clipRect (Lcn/enaium/compencil/geometry/Rect;Lkotlin/jvm/functions/Function1;)V
 	public final fun drawCircle-ltkogJg (Lcn/enaium/compencil/geometry/Offset;FJF)V
 	public static synthetic fun drawCircle-ltkogJg$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Offset;FJFILjava/lang/Object;)V
@@ -249,6 +254,13 @@ public final class cn/enaium/compencil/ui/FocusableElement : cn/enaium/compencil
 	public fun <init> (ZLcn/enaium/compencil/ui/MutableInteractionSource;)V
 	public final fun getEnabled ()Z
 	public final fun getInteractionSource ()Lcn/enaium/compencil/ui/MutableInteractionSource;
+	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/ui/GraphicsLayerElement : cn/enaium/compencil/ui/ModifierElement {
+	public fun <init> (FLcn/enaium/compencil/graphics/ImageFilter;)V
+	public final fun getAlpha ()F
+	public final fun getFilter ()Lcn/enaium/compencil/graphics/ImageFilter;
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
@@ -428,6 +440,8 @@ public final class cn/enaium/compencil/ui/ModifierKt {
 	public static final fun getAlignmentValue (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/geometry/Alignment;
 	public static final fun getBackground (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/BackgroundElement;
 	public static final fun getWeightValue (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/WeightElement;
+	public static final fun graphicsLayer (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/ImageFilter;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun graphicsLayer$default (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/ImageFilter;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun height-EwyyFwE (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun heightIn-ap5b2b4 (Lcn/enaium/compencil/ui/Modifier;FF)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun heightIn-ap5b2b4$default (Lcn/enaium/compencil/ui/Modifier;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
@@ -870,6 +884,8 @@ public final class cn/enaium/compencil/ui/UiComposition : java/lang/AutoCloseabl
 	public final fun clearFocus ()V
 	public fun close ()V
 	public final fun editText (Lcn/enaium/compencil/ui/TextEditEvent;)Z
+	public final fun enableNodeRecycling (I)V
+	public static synthetic fun enableNodeRecycling$default (Lcn/enaium/compencil/ui/UiComposition;IILjava/lang/Object;)V
 	public final fun getDensity ()Lcn/enaium/compencil/geometry/Density;
 	public final fun getFocusedNode ()Lcn/enaium/compencil/ui/UiNode;
 	public final fun getFocusedSemanticsId ()Ljava/lang/Long;
@@ -923,6 +939,10 @@ public class cn/enaium/compencil/ui/UiNode {
 public final class cn/enaium/compencil/ui/UiNodeKt {
 	public static final fun getCurrentUiScope ()Lcn/enaium/compencil/ui/UiScope;
 	public static final fun key ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class cn/enaium/compencil/ui/UiNodePool : java/lang/AutoCloseable {
+	public fun close ()V
 }
 
 public final class cn/enaium/compencil/ui/UiScope {

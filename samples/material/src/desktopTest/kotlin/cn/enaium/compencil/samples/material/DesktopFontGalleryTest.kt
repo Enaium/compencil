@@ -52,7 +52,7 @@ class DesktopFontGalleryTest {
                     renderer.render(frame)
                     assertTrue(renderer.pixels.count { it != renderer.pixels.first() } > 1000)
                     // Compare the two test reports on a single host with the same installed fonts.
-                    val engine = if (font == null) "BitmapTextEngine" else "ThorVgTextEngine"
+                    val engine = font?.let { it::class.simpleName } ?: "BitmapTextEngine"
                     println("DesktopFontGallery engine=$engine title=${title.width}x${title.height} baseline=${title.baseline} " +
                         "labels=${labels.size} masks=$masks frame=${renderer.pixels.contentHashCode()}")
                 }
