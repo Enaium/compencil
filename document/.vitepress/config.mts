@@ -61,8 +61,12 @@ export default defineConfig({
   description: 'A GPU-first, Compose-style UI framework for Kotlin Multiplatform.',
   cleanUrls: true,
   lastUpdated: true,
-  head: [['meta', { name: 'theme-color', content: '#6650a4' }]],
+  head: [
+    ['meta', { name: 'theme-color', content: '#6650a4' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/compencil.svg' }],
+  ],
   themeConfig: {
+    logo: '/compencil.svg',
     socialLinks: [
       { icon: 'github', link: 'https://github.com/Enaium/compencil' },
     ],
@@ -91,6 +95,7 @@ export default defineConfig({
       lang: 'zh-CN',
       link: '/zh/',
       themeConfig: {
+        logo: '/compencil.svg',
         nav: [
           { text: '指南', link: '/zh/guide/getting-started' },
           { text: 'GitHub', link: 'https://github.com/Enaium/compencil' },

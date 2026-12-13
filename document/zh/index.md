@@ -3,6 +3,9 @@ layout: home
 
 hero:
   name: Compencil
+  image:
+    src: /compencil.svg
+    alt: Compencil logo
   text: 面向 Kotlin Multiplatform 的 Compose 风格 UI
   tagline: 使用声明式 Kotlin API 构建响应式、GPU 加速的用户界面。
   actions:

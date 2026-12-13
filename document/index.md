@@ -3,6 +3,9 @@ layout: home
 
 hero:
   name: Compencil
+  image:
+    src: /compencil.svg
+    alt: Compencil logo
   text: Compose-style UI for Kotlin Multiplatform
   tagline: Build responsive, GPU-accelerated user interfaces with a declarative Kotlin API.
   actions:

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="compencil.svg" width="96" height="96" alt="Compencil logo">
+</p>
+
 # Compencil
 
 **A GPU-first, Compose-style declarative UI framework for Kotlin Multiplatform.**

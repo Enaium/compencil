@@ -58,6 +58,8 @@ The public guide lives in `document/` and uses VitePress 2
 English tree under `zh/`. Keep this guide user-facing: installation, API usage,
 components, animation, across-platform guidance, and FAQ. Do not put release,
 CI, benchmark-lab, or contributor build instructions in it; those belong here.
+The canonical logo is `compencil.svg` at the repository root; keep
+`document/public/compencil.svg` in sync for the VitePress favicon and hero.
 
 ```bash
 cd document
