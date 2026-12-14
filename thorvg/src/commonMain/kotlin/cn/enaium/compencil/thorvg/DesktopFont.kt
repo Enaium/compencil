@@ -25,6 +25,9 @@ package cn.enaium.compencil.thorvg
 import cn.enaium.thorvg.TvgException
 
 internal fun loadDesktopFontCandidates(osName: String, windowsDirectory: String?, read: (String) -> ByteArray?): List<ByteArray> {
+    if (osName.contains("Android", ignoreCase = true)) {
+        return loadAndroidFontCandidates(read)
+    }
     val paths = when {
         osName.startsWith("Mac", ignoreCase = true) -> listOf(
             "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
@@ -51,6 +54,33 @@ internal fun loadDesktopFontCandidates(osName: String, windowsDirectory: String?
     return paths.mapNotNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
 }
 
+/**
+ * Android system fonts are large (the CJK faces are 20-32 MB), so avoid
+ * reading every installed candidate. Prefer one face that contains CJK and
+ * Latin, and fall back to a Latin face plus one CJK face only when necessary.
+ * The color-emoji face is loaded separately and lazily by [HarfBuzzTextEngine].
+ */
+internal fun loadAndroidFontCandidates(read: (String) -> ByteArray?): List<ByteArray> {
+    val full = listOf(
+        "/system/fonts/MiSansVF.ttf",
+        "/system/fonts/NotoSansCJK-Regular.ttc",
+        "/system/fonts/NotoSansCJKsc-Regular.otf",
+    ).firstNotNullOfOrNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
+    if (full != null) return listOf(full)
+
+    val latin = listOf(
+        "/system/fonts/Roboto-Regular.ttf",
+        "/system/fonts/MiSansLatinVF.ttf",
+        "/system/fonts/DroidSans.ttf",
+    ).firstNotNullOfOrNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
+    val cjkFallback = listOf(
+        "/system/fonts/DroidSansFallback.ttf",
+        "/system/fonts/NotoSansCJK-Regular.ttc",
+        "/system/fonts/MiSansVF.ttf",
+    ).firstNotNullOfOrNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
+    return listOfNotNull(latin, cjkFallback)
+}
+
 
 /** The preferred color-emoji font path for desktop fallback, or null when the platform has no known candidate. */
 internal fun loadDesktopColorFontPath(osName: String, windowsDirectory: String?): String? = when {
@@ -61,6 +91,7 @@ internal fun loadDesktopColorFontPath(osName: String, windowsDirectory: String?)
         "/usr/share/fonts/truetype/noto-emoji/NotoColorEmoji.ttf",
     ).first()
     osName.startsWith("Windows", ignoreCase = true) -> "${windowsDirectory ?: "C:/Windows"}/Fonts/seguiemj.ttf"
+    osName.contains("Android", ignoreCase = true) -> "/system/fonts/NotoColorEmoji.ttf"
     else -> null
 }
 

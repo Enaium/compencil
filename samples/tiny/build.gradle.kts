@@ -22,6 +22,7 @@
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -31,6 +32,47 @@ plugins {
 
 kotlin {
     jvmToolchain(21)
+
+    val konanBase = System.getenv("KONAN_DATA_DIR")
+        ?: (project.findProperty("konan.data.dir") as? String)
+        ?: "${System.getProperty("user.home")}/.konan"
+    fun konanAndroidLibDir(abi: String): String? {
+        val toolchain = File(konanBase, "dependencies").listFiles()
+            ?.firstOrNull { it.isDirectory && it.name.matches(Regex("target-toolchain-.*-android_ndk")) }
+            ?: return null
+        val triple = when (abi) {
+            "arm64-v8a" -> "aarch64-linux-android"
+            "armeabi-v7a" -> "arm-linux-androideabi"
+            "x86_64" -> "x86_64-linux-android"
+            "x86" -> "i686-linux-android"
+            else -> return null
+        }
+        return "$toolchain/sysroot/usr/lib/$triple/26"
+    }
+    androidNativeArm64 {
+        binaries.sharedLib("main") {
+            konanAndroidLibDir("arm64-v8a")?.let { linkerOpts("-L$it") }
+            linkerOpts("-Wl,--allow-multiple-definition")
+        }
+    }
+    androidNativeArm32 {
+        binaries.sharedLib("main") {
+            konanAndroidLibDir("armeabi-v7a")?.let { linkerOpts("-L$it") }
+            linkerOpts("-Wl,--allow-multiple-definition")
+        }
+    }
+    androidNativeX64 {
+        binaries.sharedLib("main") {
+            konanAndroidLibDir("x86_64")?.let { linkerOpts("-L$it") }
+            linkerOpts("-Wl,--allow-multiple-definition")
+        }
+    }
+    androidNativeX86 {
+        binaries.sharedLib("main") {
+            konanAndroidLibDir("x86")?.let { linkerOpts("-L$it") }
+            linkerOpts("-Wl,--allow-multiple-definition")
+        }
+    }
 
     android {
         namespace = "cn.enaium.compencil.samples.tiny"
@@ -109,6 +151,10 @@ kotlin {
                 implementation(project(":platform-sdl"))
             }
         }
+        val androidNative = findByName("androidNativeMain") ?: create("androidNativeMain")
+        androidNative.dependsOn(getByName("nativeMain"))
+        listOf("androidNativeArm64Main", "androidNativeArm32Main", "androidNativeX64Main", "androidNativeX86Main")
+            .forEach { getByName(it).dependsOn(androidNative) }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(project(":renderer"))

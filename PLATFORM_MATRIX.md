@@ -25,7 +25,7 @@ other machines.
 | `wasmJs` | Yes | Yes | Yes | Yes | The packaged Wasm gallery used WebGPU in Chromium and shared the DOM input and accessibility bridges. |
 | `wasmWasi` | Yes | Yes | Headless | CPU | Node executed the state restoration and software-renderer tests. |
 | `android` | Yes | Yes | Yes | Untested | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. On a physical Android device, Back closed a component detail through the window dispatcher, and a second Back returned to the launcher. GPU presentation remains unverified. |
-| `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Untested | Untested | Untested | The SDL host and its core dependencies compiled for all four Android ABIs. |
+| `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Yes (arm64) | Yes (arm64) | Untested | All six samples launched on a physical API 36 arm64 device at 1220×2712 and 480 dpi. Min SDK is 26 because `libmain.so` links `libaaudio.so`. System-font rendering, live font-scale changes, IME inset delivery and focused-field scrolling, system Back, and sample interactions were exercised. CJK and color-emoji fallbacks are configured but were not visually exercised. Other Android Native ABIs compile but were not run. The SDL_GPU backend selected by Auto was not instrumented. |
 | `linuxX64` | Yes | Untested | Untested | Untested | The SDL gallery links on the cross-compilation host. |
 | `linuxArm64` | Yes | Untested | Untested | Untested | The SDL gallery links as an AArch64 ELF executable. Runtime and presentation require a Linux host. |
 | `mingwX64` | Yes | Untested | Untested | Untested | The SDL gallery links as a Windows executable. |
@@ -59,7 +59,7 @@ composition effects. Real hardware failure was outside this test.
 | --- | --- | --- |
 | `BitmapTextEngine` | all | Deterministic default; supports Latin glyphs from the bundled 8×8 table. |
 | `ThorVgTextEngine` | JVM, Native, Wasm (ThorVG-kmp coverage) | Native and Wasm fallback; JVM keeps the class available for explicit selection. Applications can provide font bytes. |
-| `HarfBuzzTextEngine` | JVM, Android JVM, Native desktop | `cn.enaium.harfbuzz:harfbuzz-kmp` shaping, OpenType features and a platform face fallback chain; HarfBuzz draw outlines (TrueType and CFF) are rasterized into the shared coverage mask, and color emoji paint images become a separate RGBA layer. JVM and native desktop use `loadDesktopTextEngine()`; Android can opt in through `loadAndroidHarfBuzzTextEngine()`, while `AndroidTextEngine` remains the default. |
+| `HarfBuzzTextEngine` | JVM, Android JVM, Native desktop, Android Native | `cn.enaium.harfbuzz:harfbuzz-kmp` shaping, OpenType features and a platform face fallback chain; HarfBuzz draw outlines (TrueType and CFF) are rasterized into the shared coverage mask, and color emoji paint images become a separate RGBA layer. JVM, native desktop, and Android Native use `loadDesktopTextEngine()`; Android JVM can opt in through `loadAndroidHarfBuzzTextEngine()`, while `AndroidTextEngine` remains the default there. |
 | Browser system fonts | JS, browser Wasm | Canvas 2D shapes whole runs using the browser font stack and supplies glyph masks to all browser renderers. |
 | IME composition | DOM, SDL Native, SDL JVM, iOS, Android | DOM composition events preserve provisional text until commit. Native and JVM SDL copy text from the raw event while it is valid. iOS forwards UIKit marked text and cancellation; Android LatinIME provisional and committed edits matched Compose. The SDL-Wasm binding only exposes committed text. |
 | IME candidate placement | DOM, SDL Native, SDL JVM, iOS, Android | The browser anchors the editor to the laid-out caret. Native SDL and the bundled macOS JVM library passed candidate rectangle and cursor-offset readbacks. Mobile hosts place the whole decorated field inside the candidate rect when it fits, otherwise the caret. iOS and Android emulators kept fixed and scrollable bottom fields above the software keyboard. |
@@ -108,7 +108,11 @@ UI Automation, Linux AT-SPI, and Android TalkBack remain unverified or unimpleme
   Linux arm64/x64 and Windows x64. Browser hosts use `requestAnimationFrame`
   and DOM input events.
 - Desktop density comes from the framebuffer-to-window size ratio. Web density
-  follows `devicePixelRatio` up to 2.
+  follows `devicePixelRatio` up to 2. Android Native reads display density and
+  user font scale from the Activity and updates the composition on configuration
+  changes; this avoids SDL reporting a density of 1 on devices that return
+  physical pixels as the logical window size. Its Activity also forwards system
+  bar, IME, and cutout insets to the composition.
 - **High DPI**. The SDL host maps logical pointer coordinates into framebuffer
   pixels. The web host resizes its backing buffer to the CSS viewport and DPR.
   Chromium checks exercised desktop size and a 420×700 viewport at DPR 2.

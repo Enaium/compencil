@@ -148,6 +148,41 @@ Run a browser gallery by choosing its sample and Kotlin target:
 ./gradlew :samples:fluent:wasmJsBrowserDevelopmentRun
 ```
 
+### Android Native
+
+Every sample APK contains both the Android JVM host and an Android Native
+host with `libmain.so` for all four Android ABIs. Android Native requires
+API 26 or newer because the linked SDL audio driver depends on AAudio. Build
+the APKs with the regular Android tasks:
+
+```bash
+./gradlew :samples:material:android:assembleDebug \
+  :samples:fluent:android:assembleDebug \
+  :samples:tiny:android:assembleDebug \
+  :extensions:navigation:navigation-sample:android:assembleDebug \
+  :extensions:koin:koin-sample:android:assembleDebug \
+  :extensions:coil:coil-sample:android:assembleDebug
+```
+
+The two hosts are exposed as separate launcher entries
+(`Compencil <sample>` and `Compencil <sample> Native`). Launch the native host
+explicitly with `CompencilNativeActivity`, for example:
+
+```bash
+adb install -r samples/material/android/build/outputs/apk/debug/android-debug.apk
+adb shell am start -n cn.enaium.compencil.samples.material.android/cn.enaium.compencil.platform.sdl.CompencilNativeActivity
+```
+
+The Android Native host reads framework density and font scale from the
+Activity, keeps them updated across configuration changes, publishes IME and
+cutout insets to the composition, and forwards system Back through an
+asynchronous JNI bridge before finishing. System fonts load one CJK/Latin
+primary face plus a lazy color-emoji face instead of reading every installed
+font. The sample build files configure the four Android Native targets and
+package `libmain.so` directly; no custom Gradle plugin is required. Debug APKs
+carry all four ABIs for adb testing; use `bundleRelease` (Android App Bundle)
+for distribution so the store can split native libraries per ABI.
+
 ## Documentation
 
 - [User guide](document/index.md)

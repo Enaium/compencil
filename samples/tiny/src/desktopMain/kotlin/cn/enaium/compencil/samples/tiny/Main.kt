@@ -29,9 +29,11 @@ import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.thorvg.loadDesktopTextEngine
 
-fun main() {
+fun main() = runTinySample()
+
+fun runTinySample(contentDensity: Float? = null, contentFontScale: Float = 1f) {
     loadDesktopTextEngine().use { engine ->
-        SdlApplication().run(WindowConfig("Compencil Tiny", 480, 320)) {
+        SdlApplication(contentDensity = contentDensity, contentFontScale = contentFontScale).run(WindowConfig("Compencil Tiny", 480, 320)) {
             CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
                 TinyApp()
             }

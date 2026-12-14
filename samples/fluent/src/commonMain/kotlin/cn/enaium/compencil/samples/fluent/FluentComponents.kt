@@ -184,9 +184,15 @@ internal fun ComponentDetail(entry: FluentFamily, width: CatalogWidth, back: () 
     val examples = rememberSaveableStateHolder()
     val colors = FluentTheme.colors
     val opacity = remember(entry) { AnimatableFloat(0.6f) }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val imeBottom = LocalWindowInsets.current.ime.bottom
     LaunchedEffect(entry) { opacity.animateTo(1f, tween(140, EaseOutEasing)) }
-    Column(Modifier.fillMaxSize().alpha(opacity.value.value).verticalScroll(rememberScrollState()).padding(start = width.inset, end = width.inset,
-        top = 19.dp, bottom = 34.dp), horizontalAlignment = Alignment.TopStart) {
+    LaunchedEffect(imeBottom, scroll.maxValue) {
+        if (imeBottom > 0f) scroll.scrollTo(scroll.maxValue)
+    }
+    Column(Modifier.fillMaxSize().alpha(opacity.value.value).verticalScroll(scroll).padding(start = width.inset, end = width.inset,
+        top = 19.dp, bottom = 34.dp + with(density) { imeBottom.toDp() }), horizontalAlignment = Alignment.TopStart) {
         Row(Modifier.height(32.dp).docAction("Back to components", SemanticsRole.Link, onClick = back), verticalAlignment = Alignment.Center) {
             Icon(Icons.ArrowBack, null, Modifier.size(15.dp), colors.brandForeground)
             Spacer(Modifier.width(6.dp)); Text("Back to components", color = colors.brandForeground, style = FluentTheme.typography.body1)

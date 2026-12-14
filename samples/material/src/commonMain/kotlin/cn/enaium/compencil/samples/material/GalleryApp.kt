@@ -361,12 +361,23 @@ private fun GalleryDetail(entry: GalleryEntry, width: GalleryWidth) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val entrance = remember(entry) { AnimatableFloat(0f) }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val imeBottom = LocalWindowInsets.current.ime.bottom
     LaunchedEffect(entry) { entrance.animateTo(1f, tween(180)) }
+    LaunchedEffect(imeBottom, scroll.maxValue) {
+        if (imeBottom > 0f) scroll.scrollTo(scroll.maxValue)
+    }
     val progress = entrance.value.value
     val reveal = if (progress < 1f) Modifier.clipToBounds().offset(y = (10f * (1f - progress)).dp)
         .alpha(0.65f + 0.35f * progress) else Modifier
-    Column(Modifier.fillMaxWidth().weight(1f).then(reveal).verticalScroll(rememberScrollState())
-        .padding(start = width.margin, end = width.margin, top = 6.dp, bottom = 30.dp), horizontalAlignment = Alignment.TopStart) {
+    Column(Modifier.fillMaxWidth().weight(1f).then(reveal).verticalScroll(scroll)
+        .padding(
+            start = width.margin,
+            end = width.margin,
+            top = 6.dp,
+            bottom = 30.dp + with(density) { imeBottom.toDp() },
+        ), horizontalAlignment = Alignment.TopStart) {
         Text(entry.category.name, color = scheme.primary, style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(5.dp))
         Text(entry.title, color = scheme.onSurface, style = if (width == GalleryWidth.Phone) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium)

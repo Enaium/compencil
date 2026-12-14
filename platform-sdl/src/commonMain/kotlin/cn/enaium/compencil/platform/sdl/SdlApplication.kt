@@ -50,6 +50,8 @@ import cn.enaium.sdl.SDLWindowEventType
 import cn.enaium.sdl.SDLWindowFlags
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CompletableDeferred
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +60,28 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Dispatches a back event to the active SDL application from a host UI thread. */
+fun dispatchActiveSdlBackBlocking(): Boolean =
+    SdlApplication.activeInstance?.dispatchBackBlocking() == true
+
+/** Publishes the host's latest system-bar, IME and cutout insets to the active SDL composition. */
+fun updateActiveSdlWindowInsets(insets: WindowInsets) {
+    val application = SdlApplication.activeInstance
+    if (application != null) {
+        application.updateWindowInsets(insets)
+    } else {
+        SdlApplication.pendingWindowInsets = insets
+    }
+}
+
+/** Updates display density and font scale without recreating the Android host. */
+fun updateActiveSdlDensity(density: Float, fontScale: Float) {
+    if (density > 0f && fontScale > 0f) {
+        SdlApplication.activeInstance?.updateContentDensity(density, fontScale)
+    }
+}
 
 internal expect fun <T> blockForResult(block: suspend () -> T): T
 
@@ -166,10 +190,20 @@ class SdlApplication(
         windowInsets = insets
     }
 
+    /** Updates the composition density when the host configuration changes. */
+    fun updateContentDensity(density: Float, fontScale: Float) {
+        activeComposition?.density = Density(density, fontScale)
+    }
+
     override fun run(config: WindowConfig, content: @Composable () -> Unit) {
         exitRequested = false
         SDL.setMainReady()
         check(SDL.init(SDLInitFlags.VIDEO)) { "SDL_Init failed: ${SDL.error()}" }
+        activeInstance = this
+        pendingWindowInsets?.let {
+            windowInsets = it
+            pendingWindowInsets = null
+        }
         try {
             SdlDeviceWindow.open(config, preference).use { surface ->
                 activeRendererName = surface.rendererName
@@ -178,8 +212,18 @@ class SdlApplication(
             }
         } finally {
             lastFrame = null
+            if (activeInstance === this) activeInstance = null
             SDL.quit()
         }
+    }
+
+    /** Dispatches a back event from a non-SDL thread and waits for the composition result. */
+    internal fun dispatchBackBlocking(): Boolean = blockForResult {
+        withTimeoutOrNull(1_500) {
+            val result = CompletableDeferred<Boolean>()
+            if (!dispatchBack(BackEvent()) { result.complete(it) }) return@withTimeoutOrNull false
+            result.await()
+        } ?: false
     }
 
 
@@ -406,6 +450,14 @@ class SdlApplication(
         return cn.enaium.compencil.geometry.Offset(x * scaleX, y * scaleY)
     }
 
+
+    internal companion object {
+        @Volatile
+        internal var activeInstance: SdlApplication? = null
+
+        @Volatile
+        internal var pendingWindowInsets: WindowInsets? = null
+    }
 
     private fun SDLEvent.Key.toUiKey(): KeyEvent {
         val key = when (keycode) {

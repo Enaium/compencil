@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "cn.enaium.compencil.samples.tiny.android"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
@@ -51,3 +51,30 @@ android {
 dependencies {
     implementation(project(":samples:tiny"))
 }
+
+val sampleProject = project.parent ?: error("${project.path} must be nested under a KMP sample project")
+val nativeAbis = mapOf(
+    "androidNativeArm64" to "arm64-v8a",
+    "androidNativeArm32" to "armeabi-v7a",
+    "androidNativeX64" to "x86_64",
+    "androidNativeX86" to "x86",
+)
+val nativeJniLibs = layout.buildDirectory.dir("generated/compencilNativeJniLibs")
+val prepareNativeJniLibs = tasks.register<org.gradle.api.tasks.Sync>("prepareCompencilNativeJniLibs") {
+    into(nativeJniLibs)
+    nativeAbis.forEach { (target, abi) ->
+        from(sampleProject.layout.buildDirectory.dir("bin/$target/mainReleaseShared")) {
+            include("libmain.so")
+            into(abi)
+        }
+        val suffix = target.replaceFirstChar { it.uppercase() }
+        dependsOn(sampleProject.tasks.named("linkMainReleaseShared$suffix"))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addStaticSourceDirectory(nativeJniLibs.get().asFile.absolutePath)
+    }
+}
+tasks.named("preBuild") { dependsOn(prepareNativeJniLibs) }

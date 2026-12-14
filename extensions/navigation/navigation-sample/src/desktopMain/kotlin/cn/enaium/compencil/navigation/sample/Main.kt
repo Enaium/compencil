@@ -24,9 +24,11 @@ import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.thorvg.loadDesktopTextEngine
 import cn.enaium.compencil.ui.LocalTextEngine
 
-fun main() {
+fun main() = runNavigationSample()
+
+fun runNavigationSample(contentDensity: Float? = null, contentFontScale: Float = 1f) {
     loadDesktopTextEngine().use { engine ->
-        SdlApplication().run(WindowConfig("Compencil Navigation", 720, 640)) {
+        SdlApplication(contentDensity = contentDensity, contentFontScale = contentFontScale).run(WindowConfig("Compencil Navigation", 720, 640)) {
             CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
                 NavigationSample()
             }

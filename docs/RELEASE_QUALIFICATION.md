@@ -289,7 +289,10 @@ These are explicitly outside the 0.1.0 release gate:
   HarfBuzz draw outlines cover TrueType and CFF faces; color-font painting
   remains a gap.
 - **Platforms:** Android and macOS have real-window evidence; Windows, Linux,
-  iOS device, tvOS, watchOS, and Android Native are compile-level only.
+  iOS device, tvOS, and watchOS are compile-level only. Android Native samples
+  have physical-device runtime, window, font, density, live font-scale, IME
+  inset, focused-field scrolling, input, and Back evidence; the exact SDL_GPU
+  backend selected by Auto remains uninstrumented.
 - **Release engineering:** staged publication, signing hooks, and an API
   baseline exist, but no signed Central upload, provenance attestation, or
   release-notes process has been exercised.

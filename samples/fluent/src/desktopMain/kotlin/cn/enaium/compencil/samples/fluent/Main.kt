@@ -29,9 +29,11 @@ import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.thorvg.loadDesktopTextEngine
 import cn.enaium.compencil.ui.LocalTextEngine
 
-fun main() {
+fun main() = runFluentGallery()
+
+fun runFluentGallery(contentDensity: Float? = null, contentFontScale: Float = 1f) {
     loadDesktopTextEngine().use { engine ->
-        SdlApplication().run(WindowConfig("Compencil · Fluent Gallery", 1160, 800)) {
+        SdlApplication(contentDensity = contentDensity, contentFontScale = contentFontScale).run(WindowConfig("Compencil · Fluent Gallery", 1160, 800)) {
             CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
                 FluentGalleryApp()
             }

@@ -11,7 +11,14 @@ public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/c
 	public fun run (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)V
 	public final fun saveSavedState ()Ljava/util/Map;
 	public final fun setOnRendererReady (Lkotlin/jvm/functions/Function1;)V
+	public final fun updateContentDensity (FF)V
 	public final fun updateWindowInsets (Lcn/enaium/compencil/ui/WindowInsets;)V
+}
+
+public final class cn/enaium/compencil/platform/sdl/SdlApplicationKt {
+	public static final fun dispatchActiveSdlBackBlocking ()Z
+	public static final fun updateActiveSdlDensity (FF)V
+	public static final fun updateActiveSdlWindowInsets (Lcn/enaium/compencil/ui/WindowInsets;)V
 }
 
 public final class cn/enaium/compencil/platform/sdl/SdlDisplayListRenderer : cn/enaium/compencil/renderer/Renderer {

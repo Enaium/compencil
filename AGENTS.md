@@ -42,9 +42,9 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `extensions/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
 | `extensions/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
 | `extensions/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
-| `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` + `material/ios` apps |
-| `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` + `fluent/ios` apps |
-| `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` and `tiny/ios` apps |
+| `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
+| `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
+| `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
 | `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
 | `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
@@ -125,11 +125,28 @@ The JVM gallery and tests package the host `compencil_jni` library from
 `platform-sdl/native`; Android packages all four ABIs as `jniLibs`. Native
 targets use Kotlin/Native cinterop and do not depend on JNI or JNA.
 
-JVM, Android JVM and native desktop text use
+JVM, Android, and Kotlin/Native text use
 `cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central. No
-manual `publishToMavenLocal` step is required for normal builds. The Material
-screenshot tests write images to `samples/material/build/screenshots/` and
+manual `publishToMavenLocal` step is required for normal builds. Android Native
+loads one large CJK/Latin system face first and adds a Latin plus CJK fallback
+only when needed; the color-emoji face stays lazy. Its Activity exports display
+density, font scale, and window/IME/cutout insets before and during SDL.
+The Material screenshot tests write images to
+`samples/material/build/screenshots/` and
 `extensions/koin/koin-sample/build/screenshots/`.
+
+Android Native sample APKs are built with the normal Android tasks
+(`:samples:material:android:assembleDebug`, and the equivalent tasks for
+`fluent`, `tiny`, `navigation-sample`, `koin-sample`, and `coil-sample`). The
+four Android Native targets and the `libmain.so` packaging are configured
+directly in each sample's build files; there is no custom Android Native Gradle
+plugin. Each APK embeds `libmain.so` for all four Android ABIs, requires API 26,
+and can be launched through
+`cn.enaium.compencil.platform.sdl.CompencilNativeActivity`. The host forwards
+system Back through the sample's JNI entry point into `SdlApplication` on a
+worker thread with a timeout before falling back to Android's default behavior.
+Use `bundleRelease` for distribution; the AAB splits the four native ABIs,
+while debug APKs intentionally carry all four for adb testing.
 
 ## Runtime and UI notes
 
@@ -148,7 +165,9 @@ screenshot tests write images to `samples/material/build/screenshots/` and
 - Back handling is window-scoped through `BackDispatcher`/`BackHandler`, with
   modal priority, composition cleanup, an Android `OnBackInvokedDispatcher`
   bridge, asynchronous delivery onto the SDL loop, and a reserved
-  `PredictiveBackHandler` event protocol. Browser history back is not wired.
+  `PredictiveBackHandler` event protocol. Android Native samples export a JNI
+  back entry, run it on a worker thread, and bound the wait before falling back
+  to the platform behavior. Browser history back is not wired.
 - The compiler currently skips top-level `Unit` composables with immutable
   scalar inputs. Functions with richer inputs run on their owning scope's
   recomposition.
@@ -165,9 +184,15 @@ screenshot tests write images to `samples/material/build/screenshots/` and
   SDL windows expose AppKit or UIKit elements.
 - `SdlApplication.activeRendererName` identifies the selected desktop renderer.
   The browser input canvas exposes `data-compencil-renderer`.
-- Windows, Linux, iOS-device, tvOS, watchOS, and Android Native are compile-level
-  only; Android GPU presentation is unverified. macOS and Android have
-  real-window evidence.
+- Windows, Linux, iOS-device, tvOS, and watchOS are compile-level only.
+  Android JVM and Android Native have real-window evidence. All six Android
+  Native samples launched on an API 36 arm64 device at 480 dpi; system fonts,
+  real density, live font scale, IME insets and focused-field scrolling,
+  system Back, gallery rendering, and the tiny, navigation, Koin, and Coil
+  interactions were exercised. CJK and color-emoji fallbacks are configured but
+  were not visually exercised. Android Native requires API 26. The exact
+  SDL_GPU backend selected by Auto was not instrumented, so Android GPU claims
+  remain in `PLATFORM_MATRIX.md`.
 
 ## CI and release engineering
 
