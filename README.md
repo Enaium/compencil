@@ -97,6 +97,16 @@ the same source across Android, JVM, JS, Wasm, native desktops, and iOS:
 
 Both macOS launchers supply `-XstartOnFirstThread` for SDL's Cocoa window.
 
+The Koin extension sample demonstrates constructor injection and ViewModel
+resolution through Compencil:
+
+```bash
+./gradlew :extensions:koin:koin-sample:jvmRun
+./gradlew :extensions:koin:koin-sample:jsBrowserDevelopmentRun
+./gradlew :extensions:koin:koin-sample:wasmJsBrowserDevelopmentRun
+./gradlew :extensions:koin:koin-sample:android:assembleDebug
+```
+
 For a native desktop executable:
 
 ```bash
@@ -124,5 +134,5 @@ Run a browser gallery by choosing its sample and Kotlin target:
 
 ## License
 
-MIT. Every Kotlin source file carries the full MIT notice starting at the
-copyright line.
+The core libraries are MIT. Ported Navigation and Koin extensions retain the
+upstream Apache 2.0 copyright blocks, with the Compencil copyright line added.

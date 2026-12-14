@@ -53,6 +53,7 @@ if (!project.path.startsWith(":samples") &&
         .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY_PASSWORD"))
     val hasSigningKey = signingKey.isPresent
 
+    val extensionLicense = project.path.startsWith(":extensions:")
     extensions.configure<MavenPublishBaseExtension> {
         configure(KotlinMultiplatform(
             javadocJar = JavadocJar.Empty(),
@@ -65,8 +66,14 @@ if (!project.path.startsWith(":samples") &&
             url.set("https://github.com/Enaium/compencil")
             licenses {
                 license {
-                    name.set("MIT")
-                    url.set("https://opensource.org/license/mit")
+                    name.set(if (extensionLicense) "Apache-2.0" else "MIT")
+                    url.set(
+                        if (extensionLicense) {
+                            "https://www.apache.org/licenses/LICENSE-2.0"
+                        } else {
+                            "https://opensource.org/license/mit"
+                        },
+                    )
                     distribution.set("repo")
                 }
             }

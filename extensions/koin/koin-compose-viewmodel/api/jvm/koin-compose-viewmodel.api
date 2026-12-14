@@ -1,0 +1,23 @@
+public final class cn/enaium/compencil/koin/compose/viewmodel/KoinParametersHolder : org/koin/core/parameter/ParametersHolder {
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun elementAt (ILkotlin/reflect/KClass;)Ljava/lang/Object;
+	public fun getOrNull (Lkotlin/reflect/KClass;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelFactory : cn/enaium/compencil/lifecycle/viewmodel/ViewModelProvider$Factory {
+	public fun <init> (Lkotlin/reflect/KClass;Lorg/koin/core/scope/Scope;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlin/reflect/KClass;Lorg/koin/core/scope/Scope;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun create (Lkotlin/reflect/KClass;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
+}
+
+public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelKt {
+	public static final fun defaultExtras (Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;)Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;
+	public static final fun getViewModelKey (Lorg/koin/core/qualifier/Qualifier;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun getViewModelKey$default (Lorg/koin/core/qualifier/Qualifier;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun lazyResolveViewModel (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;)Lkotlin/Lazy;
+	public static synthetic fun lazyResolveViewModel$default (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lkotlin/Lazy;
+	public static final fun resolveViewModel (Lkotlin/reflect/KClass;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStore;Ljava/lang/String;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
+	public static synthetic fun resolveViewModel$default (Lkotlin/reflect/KClass;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStore;Ljava/lang/String;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
+}
+

@@ -1,0 +1,48 @@
+/*
+ * Copyright © 2017-Present the original author or authors.
+ * Copyright © 2026 Enaium
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cn.enaium.compencil.koin.compose
+
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.DisposableEffect
+import cn.enaium.compencil.runtime.remember
+import org.koin.core.module.Module
+
+/**
+ * Loads [modules] into the current Koin context and optionally unloads them
+ * when the composition leaves.
+ */
+@Composable
+fun rememberKoinModules(
+    unloadOnForgotten: Boolean? = null,
+    unloadOnAbandoned: Boolean? = null,
+    unloadModules: Boolean = false,
+    modules: () -> List<Module> = { emptyList() },
+) {
+    val koin = getKoin()
+    val loadedModules = remember { modules() }
+    remember(koin, loadedModules) {
+        koin.loadModules(loadedModules)
+    }
+    DisposableEffect(koin, loadedModules) {
+        onDispose {
+            val shouldUnload = (unloadOnForgotten ?: unloadModules) ||
+                (unloadOnAbandoned ?: unloadModules)
+            if (shouldUnload) koin.unloadModules(loadedModules)
+        }
+    }
+}

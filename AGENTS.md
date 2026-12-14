@@ -14,9 +14,9 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 - Vector/text rasterization: [thorvg-kmp](https://github.com/Enaium/thorvg-kmp).
 - No Skia. SDL and ThorVG are confined to infrastructure modules; UI and
   runtime code must not import them directly.
-- MIT license. Every Kotlin source file carries the full MIT notice starting at
-  the copyright line. README, comments, and repository documentation are in
-  English.
+- Core libraries use the MIT license. Ported extension sources keep their
+  upstream Apache 2.0 copyright blocks and add the Compencil copyright line.
+  README, comments, and repository documentation are in English.
 
 ## Repository map
 
@@ -40,6 +40,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
 | `testing` | Shared test utilities |
 | `extensions/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
+| `extensions/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` and `tiny/ios` apps |
@@ -48,9 +49,13 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
 The Navigation extension publishes `cn.enaium.compencil:navigation-runtime` and
-`cn.enaium.compencil:navigation-ui`. Both use the core KMP convention plugin and
-therefore expose the same target variants as the core libraries. Extension
-modules are excluded from CI test and publish workflows.
+`cn.enaium.compencil:navigation-ui`. The Koin extension publishes
+`cn.enaium.compencil:koin-core`, `koin-compose`, and `koin-compose-viewmodel`.
+All extensions use the core KMP convention plugin. Koin 4.2.2 is ported to the
+full Compencil target matrix, including `wasmWasi` and Android Native; WASI uses
+a local single-thread lock/thread-local fallback and Android Native uses the
+native stately-backed actuals. Extension modules are excluded from CI test and
+publish workflows.
 
 Architecture, platform evidence, and decisions live in:
 
@@ -93,6 +98,8 @@ npm run preview    # serve the production build
 ./gradlew :platform-sdl:buildAndroidJni             # Android JNI libraries (NDK + CMake)
 ./gradlew :extensions:navigation:navigation-benchmark:benchmark \
   -Pwarmup=20 -Psamples=100                         # Navigation composition benchmark
+./gradlew :extensions:koin:koin-benchmark:benchmark \
+  -Pwarmup=20 -Psamples=100                         # Koin resolution and composition benchmark
 ```
 
 Release verifier:
@@ -110,7 +117,8 @@ targets use Kotlin/Native cinterop and do not depend on JNI or JNA.
 JVM, Android JVM and native desktop text use
 `cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central. No
 manual `publishToMavenLocal` step is required for normal builds. The Material
-screenshot tests write images to `samples/material/build/screenshots/`.
+screenshot tests write images to `samples/material/build/screenshots/` and
+`extensions/koin/koin-sample/build/screenshots/`.
 
 ## Runtime and UI notes
 

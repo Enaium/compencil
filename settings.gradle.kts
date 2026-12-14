@@ -69,6 +69,12 @@ if (providers.gradleProperty("compencilExtensions").orNull != "false") {
     include(":extensions:navigation:navigation-benchmark")
     include(":extensions:navigation:navigation-sample")
     include(":extensions:navigation:navigation-sample:android")
+    include(":extensions:koin:koin-core")
+    include(":extensions:koin:koin-compose")
+    include(":extensions:koin:koin-compose-viewmodel")
+    include(":extensions:koin:koin-benchmark")
+    include(":extensions:koin:koin-sample")
+    include(":extensions:koin:koin-sample:android")
 }
 include(":samples:material")
 include(":samples:material:android")
