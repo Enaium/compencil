@@ -225,7 +225,7 @@ kotlin {
 
     android {
         namespace = "cn.enaium.compencil.platform.sdl"
-        compileSdk = 36
+        compileSdk = 37
         minSdk = 24
         withDeviceTest {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

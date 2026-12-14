@@ -315,6 +315,33 @@ public final class cn/enaium/compencil/material3/DatePickerState {
 	public final fun updateSelection (III)V
 }
 
+public final class cn/enaium/compencil/material3/DialogProperties {
+	public fun <init> ()V
+	public synthetic fun <init> (ZZZZFLcn/enaium/compencil/graphics/Shape;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZZZZFLcn/enaium/compencil/graphics/Shape;FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()F
+	public final fun component6 ()Lcn/enaium/compencil/graphics/Shape;
+	public final fun component7-bmd1Vgg ()F
+	public final fun component8-bmd1Vgg ()F
+	public final fun copy-N_lq1JM (ZZZZFLcn/enaium/compencil/graphics/Shape;FF)Lcn/enaium/compencil/material3/DialogProperties;
+	public static synthetic fun copy-N_lq1JM$default (Lcn/enaium/compencil/material3/DialogProperties;ZZZZFLcn/enaium/compencil/graphics/Shape;FFILjava/lang/Object;)Lcn/enaium/compencil/material3/DialogProperties;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackgroundBlurRadius-bmd1Vgg ()F
+	public final fun getBlurBehindRadius-bmd1Vgg ()F
+	public final fun getDecorFitsSystemWindows ()Z
+	public final fun getDismissOnBackPress ()Z
+	public final fun getDismissOnClickOutside ()Z
+	public final fun getScrimAlpha ()F
+	public final fun getUsePlatformDefaultWidth ()Z
+	public final fun getWindowShape ()Lcn/enaium/compencil/graphics/Shape;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/material3/DynamicColorKt {
 	public static final fun dynamicDarkColorScheme ()Lcn/enaium/compencil/material3/ColorScheme;
 	public static final fun dynamicLightColorScheme ()Lcn/enaium/compencil/material3/ColorScheme;
@@ -399,6 +426,21 @@ public final class cn/enaium/compencil/material3/MaterialButtonExtrasKt {
 	public static synthetic fun SmallFloatingActionButton-C5L8Nos$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;JJLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 }
 
+public final class cn/enaium/compencil/material3/MaterialExpressiveControlsKt {
+	public static final fun BasicAlertDialog (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/material3/DialogProperties;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun BasicAlertDialog$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/material3/DialogProperties;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun CircularWavyProgressIndicator-YQ3XAEc (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFLkotlin/jvm/functions/Function1;FF)V
+	public static synthetic fun CircularWavyProgressIndicator-YQ3XAEc$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFLkotlin/jvm/functions/Function1;FFILjava/lang/Object;)V
+	public static final fun CircularWavyProgressIndicator-ySX-pm8 (Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFFF)V
+	public static synthetic fun CircularWavyProgressIndicator-ySX-pm8$default (Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFFFILjava/lang/Object;)V
+	public static final fun LinearWavyProgressIndicator-YQ3XAEc (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFLkotlin/jvm/functions/Function1;FF)V
+	public static synthetic fun LinearWavyProgressIndicator-YQ3XAEc$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFLkotlin/jvm/functions/Function1;FFILjava/lang/Object;)V
+	public static final fun LinearWavyProgressIndicator-ySX-pm8 (Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFFF)V
+	public static synthetic fun LinearWavyProgressIndicator-ySX-pm8$default (Lcn/enaium/compencil/ui/Modifier;JJLcn/enaium/compencil/graphics/Stroke;Lcn/enaium/compencil/graphics/Stroke;FFFFILjava/lang/Object;)V
+	public static final fun ToggleButton (ZLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/material3/ToggleButtonSize;ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/material3/ToggleButtonShapes;Lcn/enaium/compencil/material3/ToggleButtonColors;Lcn/enaium/compencil/material3/ToggleButtonElevation;Lcn/enaium/compencil/ui/BorderStroke;Lcn/enaium/compencil/geometry/Insets;Lcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun ToggleButton$default (ZLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/material3/ToggleButtonSize;ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/material3/ToggleButtonShapes;Lcn/enaium/compencil/material3/ToggleButtonColors;Lcn/enaium/compencil/material3/ToggleButtonElevation;Lcn/enaium/compencil/ui/BorderStroke;Lcn/enaium/compencil/geometry/Insets;Lcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
 public final class cn/enaium/compencil/material3/MaterialExpressiveKt {
 	public static final fun PrimaryScrollableTabRow (ILcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun PrimaryScrollableTabRow$default (ILcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
@@ -417,6 +459,23 @@ public final class cn/enaium/compencil/material3/MaterialGesturesKt {
 	public static synthetic fun SwipeToDismissBox$default (Lcn/enaium/compencil/material3/SwipeToDismissBoxState;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;ZZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun rememberSwipeToDismissBoxState (Lcn/enaium/compencil/material3/SwipeToDismissBoxValue;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/material3/SwipeToDismissBoxState;
 	public static synthetic fun rememberSwipeToDismissBoxState$default (Lcn/enaium/compencil/material3/SwipeToDismissBoxValue;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/material3/SwipeToDismissBoxState;
+}
+
+public final class cn/enaium/compencil/material3/MaterialSliderKt {
+	public static final fun RangeSlider (Lcn/enaium/compencil/material3/RangeSliderState;Lcn/enaium/compencil/ui/Modifier;Z)V
+	public static final fun RangeSlider (Lcn/enaium/compencil/material3/RangeSliderState;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/jvm/functions/Function0;)V
+	public static final fun RangeSlider (Lkotlin/ranges/ClosedFloatingPointRange;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/functions/Function0;)V
+	public static synthetic fun RangeSlider$default (Lcn/enaium/compencil/material3/RangeSliderState;Lcn/enaium/compencil/ui/Modifier;ZILjava/lang/Object;)V
+	public static synthetic fun RangeSlider$default (Lcn/enaium/compencil/material3/RangeSliderState;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun RangeSlider$default (Lkotlin/ranges/ClosedFloatingPointRange;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun Slider (Lcn/enaium/compencil/material3/SliderState;Lcn/enaium/compencil/ui/Modifier;Z)V
+	public static final fun Slider (Lcn/enaium/compencil/material3/SliderState;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/material3/SliderColors;Lcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun Slider$default (Lcn/enaium/compencil/material3/SliderState;Lcn/enaium/compencil/ui/Modifier;ZILjava/lang/Object;)V
+	public static synthetic fun Slider$default (Lcn/enaium/compencil/material3/SliderState;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/material3/SliderColors;Lcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun rememberRangeSliderState (FFILkotlin/ranges/ClosedFloatingPointRange;)Lcn/enaium/compencil/material3/RangeSliderState;
+	public static synthetic fun rememberRangeSliderState$default (FFILkotlin/ranges/ClosedFloatingPointRange;ILjava/lang/Object;)Lcn/enaium/compencil/material3/RangeSliderState;
+	public static final fun rememberSliderState (FILkotlin/ranges/ClosedFloatingPointRange;)Lcn/enaium/compencil/material3/SliderState;
+	public static synthetic fun rememberSliderState$default (FILkotlin/ranges/ClosedFloatingPointRange;ILjava/lang/Object;)Lcn/enaium/compencil/material3/SliderState;
 }
 
 public final class cn/enaium/compencil/material3/MaterialTheme {
@@ -507,6 +566,24 @@ public final class cn/enaium/compencil/material3/RadioButtonDefaults {
 	public static synthetic fun colors-dFZ_b2g$default (Lcn/enaium/compencil/material3/RadioButtonDefaults;JJJJILjava/lang/Object;)Lcn/enaium/compencil/material3/RadioButtonColors;
 }
 
+public final class cn/enaium/compencil/material3/RangeSliderState {
+	public static final field Companion Lcn/enaium/compencil/material3/RangeSliderState$Companion;
+	public fun <init> ()V
+	public fun <init> (FFILkotlin/ranges/ClosedFloatingPointRange;)V
+	public synthetic fun <init> (FFILkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEndValue ()F
+	public final fun getStartValue ()F
+	public final fun getSteps ()I
+	public final fun getTrackRange ()Lkotlin/ranges/ClosedFloatingPointRange;
+	public final fun isDragging ()Z
+	public final fun setEndValue (F)V
+	public final fun setStartValue (F)V
+}
+
+public final class cn/enaium/compencil/material3/RangeSliderState$Companion {
+	public final fun Saver (ILkotlin/ranges/ClosedFloatingPointRange;)Lcn/enaium/compencil/runtime/Saver;
+}
+
 public final class cn/enaium/compencil/material3/SearchBarDefaults {
 	public static final field INSTANCE Lcn/enaium/compencil/material3/SearchBarDefaults;
 	public final fun InputField (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/Shape;)V
@@ -585,8 +662,8 @@ public final class cn/enaium/compencil/material3/SelectionKt {
 	public static synthetic fun Checkbox$default (ZLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/material3/CheckboxColors;ILjava/lang/Object;)V
 	public static final fun RadioButton (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/material3/RadioButtonColors;)V
 	public static synthetic fun RadioButton$default (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/material3/RadioButtonColors;ILjava/lang/Object;)V
-	public static final fun Slider (FLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;)V
-	public static synthetic fun Slider$default (FLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILjava/lang/Object;)V
+	public static final fun Slider (FLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/functions/Function0;)V
+	public static synthetic fun Slider$default (FLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun Switch (ZLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;Z)V
 	public static synthetic fun Switch$default (ZLkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZILjava/lang/Object;)V
 }
@@ -631,6 +708,56 @@ public final class cn/enaium/compencil/material3/SheetValue : java/lang/Enum {
 	public static fun values ()[Lcn/enaium/compencil/material3/SheetValue;
 }
 
+public final class cn/enaium/compencil/material3/SliderColors {
+	public synthetic fun <init> (JJJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JJJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-2rdLzZ0 ()J
+	public final fun component2-2rdLzZ0 ()J
+	public final fun component3-2rdLzZ0 ()J
+	public final fun component4-2rdLzZ0 ()J
+	public final fun component5-2rdLzZ0 ()J
+	public final fun copy-TH_rgFA (JJJJJ)Lcn/enaium/compencil/material3/SliderColors;
+	public static synthetic fun copy-TH_rgFA$default (Lcn/enaium/compencil/material3/SliderColors;JJJJJILjava/lang/Object;)Lcn/enaium/compencil/material3/SliderColors;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActiveTickColor-2rdLzZ0 ()J
+	public final fun getActiveTrackColor-2rdLzZ0 ()J
+	public final fun getInactiveTickColor-2rdLzZ0 ()J
+	public final fun getInactiveTrackColor-2rdLzZ0 ()J
+	public final fun getThumbColor-2rdLzZ0 ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/SliderDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/material3/SliderDefaults;
+	public final fun Thumb (Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/material3/SliderColors;Z)V
+	public static synthetic fun Thumb$default (Lcn/enaium/compencil/material3/SliderDefaults;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/material3/SliderColors;ZILjava/lang/Object;)V
+	public final fun Track (Lcn/enaium/compencil/material3/SliderColors;ZLcn/enaium/compencil/material3/SliderState;)V
+	public static synthetic fun Track$default (Lcn/enaium/compencil/material3/SliderDefaults;Lcn/enaium/compencil/material3/SliderColors;ZLcn/enaium/compencil/material3/SliderState;ILjava/lang/Object;)V
+	public final fun colors-TH_rgFA (JJJJJ)Lcn/enaium/compencil/material3/SliderColors;
+	public static synthetic fun colors-TH_rgFA$default (Lcn/enaium/compencil/material3/SliderDefaults;JJJJJILjava/lang/Object;)Lcn/enaium/compencil/material3/SliderColors;
+}
+
+public final class cn/enaium/compencil/material3/SliderState {
+	public static final field Companion Lcn/enaium/compencil/material3/SliderState$Companion;
+	public fun <init> ()V
+	public fun <init> (FILkotlin/ranges/ClosedFloatingPointRange;)V
+	public synthetic fun <init> (FILkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun dispatchRawDelta (F)V
+	public final fun getCoercedValueAsFraction ()F
+	public final fun getShouldAutoSnap ()Z
+	public final fun getSteps ()I
+	public final fun getTrackRange ()Lkotlin/ranges/ClosedFloatingPointRange;
+	public final fun getValue ()F
+	public final fun isDragging ()Z
+	public final fun setShouldAutoSnap (Z)V
+	public final fun setValue (F)V
+}
+
+public final class cn/enaium/compencil/material3/SliderState$Companion {
+	public final fun Saver (ILkotlin/ranges/ClosedFloatingPointRange;)Lcn/enaium/compencil/runtime/Saver;
+}
+
 public final class cn/enaium/compencil/material3/SnackbarData {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/material3/SnackbarDuration;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/material3/SnackbarDuration;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -673,7 +800,9 @@ public final class cn/enaium/compencil/material3/SnackbarHostState {
 public final class cn/enaium/compencil/material3/SurfacesKt {
 	public static final fun AlertDialog (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun AlertDialog$default (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun Dialog (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/material3/DialogProperties;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
 	public static final fun Dialog (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun Dialog$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/material3/DialogProperties;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static synthetic fun Dialog$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun ListItem (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun ListItem$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
@@ -711,9 +840,13 @@ public final class cn/enaium/compencil/material3/SwipeToDismissBoxValue : java/l
 }
 
 public final class cn/enaium/compencil/material3/TextFieldKt {
+	public static final fun OutlinedTextField (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public static final fun OutlinedTextField (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun OutlinedTextField$default (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static synthetic fun OutlinedTextField$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun TextField (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public static final fun TextField (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun TextField$default (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static synthetic fun TextField$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 }
 
@@ -741,6 +874,76 @@ public final class cn/enaium/compencil/material3/TimePickerState {
 	public final fun setHour12 (I)V
 	public final fun setPeriod (Z)V
 	public final fun updateTime (II)V
+}
+
+public final class cn/enaium/compencil/material3/ToggleButtonColors {
+	public synthetic fun <init> (JJJJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-2rdLzZ0 ()J
+	public final fun component2-2rdLzZ0 ()J
+	public final fun component3-2rdLzZ0 ()J
+	public final fun component4-2rdLzZ0 ()J
+	public final fun component5-2rdLzZ0 ()J
+	public final fun component6-2rdLzZ0 ()J
+	public final fun copy-DnxBtP0 (JJJJJJ)Lcn/enaium/compencil/material3/ToggleButtonColors;
+	public static synthetic fun copy-DnxBtP0$default (Lcn/enaium/compencil/material3/ToggleButtonColors;JJJJJJILjava/lang/Object;)Lcn/enaium/compencil/material3/ToggleButtonColors;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCheckedContainerColor-2rdLzZ0 ()J
+	public final fun getCheckedContentColor-2rdLzZ0 ()J
+	public final fun getDisabledContainerColor-2rdLzZ0 ()J
+	public final fun getDisabledContentColor-2rdLzZ0 ()J
+	public final fun getUncheckedContainerColor-2rdLzZ0 ()J
+	public final fun getUncheckedContentColor-2rdLzZ0 ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/ToggleButtonDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/material3/ToggleButtonDefaults;
+	public final fun colors ()Lcn/enaium/compencil/material3/ToggleButtonColors;
+	public final fun contentPaddingFor (Lcn/enaium/compencil/material3/ToggleButtonSize;Z)Lcn/enaium/compencil/geometry/Insets;
+	public final fun elevation ()Lcn/enaium/compencil/material3/ToggleButtonElevation;
+	public final fun getSize ()Lcn/enaium/compencil/material3/ToggleButtonSize;
+	public final fun shapesFor (Lcn/enaium/compencil/material3/ToggleButtonSize;)Lcn/enaium/compencil/material3/ToggleButtonShapes;
+}
+
+public final class cn/enaium/compencil/material3/ToggleButtonElevation {
+	public fun <init> ()V
+	public synthetic fun <init> (FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (FLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun copy-mr8zSZs (F)Lcn/enaium/compencil/material3/ToggleButtonElevation;
+	public static synthetic fun copy-mr8zSZs$default (Lcn/enaium/compencil/material3/ToggleButtonElevation;FILjava/lang/Object;)Lcn/enaium/compencil/material3/ToggleButtonElevation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefaultElevation-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/ToggleButtonShapes {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/graphics/Shape;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/Shape;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcn/enaium/compencil/graphics/Shape;
+	public final fun copy (Lcn/enaium/compencil/graphics/Shape;)Lcn/enaium/compencil/material3/ToggleButtonShapes;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/material3/ToggleButtonShapes;Lcn/enaium/compencil/graphics/Shape;ILjava/lang/Object;)Lcn/enaium/compencil/material3/ToggleButtonShapes;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getShape ()Lcn/enaium/compencil/graphics/Shape;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/ToggleButtonSize {
+	public static final field Companion Lcn/enaium/compencil/material3/ToggleButtonSize$Companion;
+	public final fun getHeight-bmd1Vgg ()F
+	public final fun getIconSize-bmd1Vgg ()F
+}
+
+public final class cn/enaium/compencil/material3/ToggleButtonSize$Companion {
+	public final fun getExtraLarge ()Lcn/enaium/compencil/material3/ToggleButtonSize;
+	public final fun getExtraSmall ()Lcn/enaium/compencil/material3/ToggleButtonSize;
+	public final fun getLarge ()Lcn/enaium/compencil/material3/ToggleButtonSize;
+	public final fun getMedium ()Lcn/enaium/compencil/material3/ToggleButtonSize;
+	public final fun getSmall ()Lcn/enaium/compencil/material3/ToggleButtonSize;
 }
 
 public final class cn/enaium/compencil/material3/TooltipKt {
@@ -791,5 +994,23 @@ public final class cn/enaium/compencil/material3/Typography {
 	public final fun getTitleSmall ()Lcn/enaium/compencil/graphics/text/TextStyle;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/WavyProgressIndicatorDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/material3/WavyProgressIndicatorDefaults;
+	public final fun getCircularContainerSize-bmd1Vgg ()F
+	public final fun getCircularIndicatorStroke ()Lcn/enaium/compencil/graphics/Stroke;
+	public final fun getCircularTrackStroke ()Lcn/enaium/compencil/graphics/Stroke;
+	public final fun getIndicatorAmplitude ()Lkotlin/jvm/functions/Function1;
+	public final fun getIndicatorColor-2rdLzZ0 ()J
+	public final fun getLinearContainerHeight-bmd1Vgg ()F
+	public final fun getLinearDeterminateWavelength-bmd1Vgg ()F
+	public final fun getLinearIndeterminateWavelength-bmd1Vgg ()F
+	public final fun getLinearIndicatorStroke ()Lcn/enaium/compencil/graphics/Stroke;
+	public final fun getLinearIndicatorTrackGapSize-bmd1Vgg ()F
+	public final fun getLinearTrackStopIndicatorSize-bmd1Vgg ()F
+	public final fun getLinearTrackStroke ()Lcn/enaium/compencil/graphics/Stroke;
+	public final fun getProgressAnimationSpec ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public final fun getTrackColor-2rdLzZ0 ()J
 }
 

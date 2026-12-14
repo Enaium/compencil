@@ -72,6 +72,7 @@ public final class cn/enaium/compencil/runtime/CompositionLocalKt {
 }
 
 public final class cn/enaium/compencil/runtime/DerivedStateKt {
+	public static final fun computedStateOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/State;
 	public static final fun derivedStateOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/State;
 	public static final fun snapshotFlow (Lkotlin/jvm/functions/Function0;)Lkotlinx/coroutines/flow/Flow;
 }

@@ -3,9 +3,9 @@ name: Publish
 "on":
   workflow_dispatch:
 
-# Manual Maven Central publication. This workflow uploads all library modules
-# and the standalone compiler artifact. It intentionally does not publish the
-# Gradle plugin or any samples/benchmarks.
+# Manual Maven Central publication. This workflow uploads the core library modules
+# and the standalone compiler artifact. It intentionally does not publish
+# extensions, the Gradle plugin, or any samples/benchmarks.
 #
 # Maven Central deployments are uploaded with automatic release disabled. Open
 # the Sonatype Central Portal, validate the deployment, and release it there.
@@ -32,6 +32,7 @@ jobs:
     env:
       ANDROID_HOME: /Users/runner/Library/Android/sdk
       ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
+      ORG_GRADLE_PROJECT_compencilExtensions: "false"
       SIGNING_IN_MEMORY_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
       SIGNING_IN_MEMORY_KEY_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
     steps:
@@ -49,7 +50,7 @@ jobs:
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
           yes | "$sdkmanager" --licenses >/dev/null || true
-          "$sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973" >/dev/null
+          "$sdkmanager" --install "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" "ndk;27.0.12077973" >/dev/null
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6

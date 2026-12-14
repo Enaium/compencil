@@ -34,7 +34,7 @@ kotlin {
 
     android {
         namespace = "cn.enaium.compencil.samples.material"
-        compileSdk = 36
+        compileSdk = 37
         minSdk = 24
     }
 

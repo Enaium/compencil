@@ -26,7 +26,7 @@ plugins {
 
 android {
     namespace = "cn.enaium.compencil.samples.tiny.android"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "cn.enaium.compencil.samples.tiny.android"

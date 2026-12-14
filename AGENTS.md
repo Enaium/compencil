@@ -37,12 +37,18 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `platform-web` | Browser input, accessibility, text, WebGPU, WebGL2, and software presentation for JS and Wasm |
 | `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
 | `testing` | Shared test utilities |
+| `extensions/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` and `tiny/ios` apps |
 | `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
 | `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
+
+The Navigation extension publishes `cn.enaium.compencil:navigation-runtime` and
+`cn.enaium.compencil:navigation-ui`. Both use the core KMP convention plugin and
+therefore expose the same target variants as the core libraries. Extension
+modules are excluded from CI test and publish workflows.
 
 Architecture, platform evidence, and decisions live in:
 
@@ -83,6 +89,8 @@ npm run preview    # serve the production build
 ./gradlew :samples:material:macosArm64Test          # macOS native gallery + HarfBuzz text test
 ./gradlew :platform-sdl:buildHostJni                # JVM host JNI library (CMake + JDK)
 ./gradlew :platform-sdl:buildAndroidJni             # Android JNI libraries (NDK + CMake)
+./gradlew :extensions:navigation:navigation-benchmark:benchmark \
+  -Pwarmup=20 -Psamples=100                         # Navigation composition benchmark
 ```
 
 Release verifier:
@@ -146,12 +154,13 @@ Two GitHub Actions workflows are triggered manually with `workflow_dispatch`:
 
 - **Test** (`.github/workflows/test.yml`): release verifier, Android and web
   distribution builds, macOS executable links, signed `publishToMavenLocal` for
-  every library plus `compencil-compiler`, `.asc` verification, and resolution
-  from a separate temporary Gradle consumer.
-- **Publish** (`.github/workflows/publish.yml`): uploads all library modules and
-  `compencil-compiler` to Maven Central with automatic release disabled. It does
-  not publish the Gradle plugin, samples, or benchmarks. Release the Central
-  deployment manually in the Portal after validation.
+  the core libraries plus `compencil-compiler`, `.asc` verification, and
+  resolution from a separate temporary Gradle consumer. Extensions are excluded
+  from CI through `ORG_GRADLE_PROJECT_compencilExtensions=false`.
+- **Publish** (`.github/workflows/publish.yml`): uploads the core library modules
+  and `compencil-compiler` to Maven Central with automatic release disabled. It
+  does not publish extensions, the Gradle plugin, samples, or benchmarks.
+  Release the Central deployment manually in the Portal after validation.
 
 Required repository secrets:
 

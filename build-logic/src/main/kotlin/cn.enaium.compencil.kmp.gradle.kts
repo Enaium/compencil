@@ -114,7 +114,7 @@ kotlin {
 
     android {
         namespace = "cn.enaium.compencil." + project.name.replace('-', '_')
-        compileSdk = 36
+        compileSdk = 37
         minSdk = 24
     }
 

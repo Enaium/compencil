@@ -172,6 +172,38 @@ public final class cn/enaium/compencil/geometry/DpKt {
 	public static final fun times-94K3F4E (FF)F
 }
 
+public final class cn/enaium/compencil/geometry/DpOffset {
+	public static final field Companion Lcn/enaium/compencil/geometry/DpOffset$Companion;
+	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun component2-bmd1Vgg ()F
+	public final fun copy-94K3F4E (FF)Lcn/enaium/compencil/geometry/DpOffset;
+	public static synthetic fun copy-94K3F4E$default (Lcn/enaium/compencil/geometry/DpOffset;FFILjava/lang/Object;)Lcn/enaium/compencil/geometry/DpOffset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX-bmd1Vgg ()F
+	public final fun getY-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/geometry/DpOffset$Companion {
+	public final fun getUnspecified ()Lcn/enaium/compencil/geometry/DpOffset;
+	public final fun getZero ()Lcn/enaium/compencil/geometry/DpOffset;
+}
+
+public final class cn/enaium/compencil/geometry/DpSize {
+	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun component2-bmd1Vgg ()F
+	public final fun copy-94K3F4E (FF)Lcn/enaium/compencil/geometry/DpSize;
+	public static synthetic fun copy-94K3F4E$default (Lcn/enaium/compencil/geometry/DpSize;FFILjava/lang/Object;)Lcn/enaium/compencil/geometry/DpSize;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight-bmd1Vgg ()F
+	public final fun getWidth-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/geometry/GeometryKt {
 	public static final fun lerp (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;F)Lcn/enaium/compencil/geometry/Rect;
 }

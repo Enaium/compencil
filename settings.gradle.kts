@@ -60,6 +60,14 @@ include(":platform-sdl")
 include(":platform-web")
 include(":thorvg")
 include(":testing")
+// CI opts out of extensions so core test and publish gates stay focused.
+if (providers.gradleProperty("compencilExtensions").orNull != "false") {
+    include(":extensions:navigation:navigation-runtime")
+    include(":extensions:navigation:navigation-ui")
+    include(":extensions:navigation:navigation-benchmark")
+    include(":extensions:navigation:navigation-sample")
+    include(":extensions:navigation:navigation-sample:android")
+}
 include(":samples:material")
 include(":samples:material:android")
 include(":samples:fluent")

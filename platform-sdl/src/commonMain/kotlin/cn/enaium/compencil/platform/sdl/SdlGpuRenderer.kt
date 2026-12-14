@@ -348,6 +348,8 @@ internal class SdlGpuRenderer private constructor(
         // buffer. SDLGPUBuffer.setData creates and submits its own command
         // buffer, so using it per batch serializes the UI thread against the GPU.
         val batches = ArrayList<GpuBatch>(32)
+        // Reusing these arrays across frames is intentional: growing them must copy the
+        // batches already encoded for this frame, otherwise earlier draws become zeroed.
         var fastUsed = 0
         var roundUsed = 0
         var borderUsed = 0
@@ -358,7 +360,7 @@ internal class SdlGpuRenderer private constructor(
             fast = { first, count, opaque ->
                 val base = fastUsed
                 fastUsed += count * 8
-                if (fastVertices.size < fastUsed * 4) fastVertices = ByteArray(fastUsed * 4)
+                if (fastVertices.size < fastUsed * 4) fastVertices = fastVertices.copyOf(fastUsed * 4)
                 frame.writeFastVertices(first, count, base) { offset, value ->
                     writeFloat(fastVertices, offset, value)
                 }
@@ -367,7 +369,7 @@ internal class SdlGpuRenderer private constructor(
             rounded = { first, count ->
                 val base = roundUsed
                 roundUsed += count * 24
-                if (roundVertices.size < roundUsed * 4) roundVertices = ByteArray(roundUsed * 4)
+                if (roundVertices.size < roundUsed * 4) roundVertices = roundVertices.copyOf(roundUsed * 4)
                 frame.writeRoundVertices(first, count, base) { offset, value ->
                     writeFloat(roundVertices, offset, value)
                 }
@@ -376,7 +378,7 @@ internal class SdlGpuRenderer private constructor(
             border = { first, count ->
                 val base = borderUsed
                 borderUsed += count * 28
-                if (borderVertices.size < borderUsed * 4) borderVertices = ByteArray(borderUsed * 4)
+                if (borderVertices.size < borderUsed * 4) borderVertices = borderVertices.copyOf(borderUsed * 4)
                 frame.writeBorderVertices(first, count, base) { offset, value ->
                     writeFloat(borderVertices, offset, value)
                 }
@@ -385,7 +387,7 @@ internal class SdlGpuRenderer private constructor(
             fastImage = { first, count, bitmap, useLinear, blur ->
                 val base = imageUsed
                 imageUsed += count * 24
-                if (imageVertices.size < imageUsed * 4) imageVertices = ByteArray(imageUsed * 4)
+                if (imageVertices.size < imageUsed * 4) imageVertices = imageVertices.copyOf(imageUsed * 4)
                 frame.writeImageVertices(first, count, base) { offset, value ->
                     writeFloat(imageVertices, offset, value)
                 }
