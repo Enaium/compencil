@@ -1,0 +1,22 @@
+public final class cn/enaium/compencil/paging/compose/LazyFoundationExtensionsKt {
+	public static final fun itemContentType (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun itemContentType$default (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
+	public static final fun itemKey (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun itemKey$default (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
+}
+
+public final class cn/enaium/compencil/paging/compose/LazyPagingItems {
+	public final fun get (I)Ljava/lang/Object;
+	public final fun getItemCount ()I
+	public final fun getItemSnapshotList ()Lcn/enaium/compencil/paging/ItemSnapshotList;
+	public final fun getLoadState ()Lcn/enaium/compencil/paging/CombinedLoadStates;
+	public final fun peek (I)Ljava/lang/Object;
+	public final fun refresh ()V
+	public final fun retry ()V
+}
+
+public final class cn/enaium/compencil/paging/compose/LazyPagingItemsKt {
+	public static final fun collectAsLazyPagingItems (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/CoroutineContext;)Lcn/enaium/compencil/paging/compose/LazyPagingItems;
+	public static synthetic fun collectAsLazyPagingItems$default (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/CoroutineContext;ILjava/lang/Object;)Lcn/enaium/compencil/paging/compose/LazyPagingItems;
+}
+

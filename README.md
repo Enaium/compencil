@@ -131,12 +131,28 @@ in-memory bitmap and a base64 PNG data URI:
 ./gradlew :extensions:coil:coil-sample:android:assembleDebug
 ```
 
+The Paging extension ports AndroidX Paging 3.5.3 core, Compose integration and
+testing utilities. `Pager`, `PagingSource`, `RemoteMediator`, transforms,
+`collectAsLazyPagingItems`, `LazyPagingItems`, `TestPager`, static test sources
+and snapshot helpers live in the `cn.enaium.compencil.paging` namespace. The sample
+loads 500 generated items with placeholders, refresh, retry and append states:
+
+```bash
+./gradlew :extensions:paging:paging-sample:jvmRun
+./gradlew :extensions:paging:paging-sample:jsBrowserDevelopmentRun
+./gradlew :extensions:paging:paging-sample:wasmJsBrowserDevelopmentRun
+./gradlew :extensions:paging:paging-sample:android:assembleDebug
+```
+
 For a native desktop executable:
 
 ```bash
-./gradlew :samples:material:linkDebugExecutableMacosArm64 :samples:fluent:linkDebugExecutableMacosArm64
+./gradlew :samples:material:linkDebugExecutableMacosArm64 \
+  :samples:fluent:linkDebugExecutableMacosArm64 \
+  :extensions:paging:paging-sample:linkDebugExecutableMacosArm64
 ./samples/material/build/bin/macosArm64/debugExecutable/material.kexe
 ./samples/fluent/build/bin/macosArm64/debugExecutable/fluent.kexe
+./extensions/paging/paging-sample/build/bin/macosArm64/debugExecutable/paging-sample.kexe
 ```
 
 Run a browser gallery by choosing its sample and Kotlin target:
@@ -161,7 +177,8 @@ the APKs with the regular Android tasks:
   :samples:tiny:android:assembleDebug \
   :extensions:navigation:navigation-sample:android:assembleDebug \
   :extensions:koin:koin-sample:android:assembleDebug \
-  :extensions:coil:coil-sample:android:assembleDebug
+  :extensions:coil:coil-sample:android:assembleDebug \
+  :extensions:paging:paging-sample:android:assembleDebug
 ```
 
 The two hosts are exposed as separate launcher entries
@@ -193,6 +210,6 @@ for distribution so the store can split native libraries per ABI.
 
 ## License
 
-The core libraries are MIT. Ported Navigation, Koin and Coil extensions retain
-the upstream Apache 2.0 copyright blocks, with the Compencil copyright line
-added.
+The core libraries are MIT. Ported Navigation, Koin, Coil and Paging extensions
+retain the upstream Apache 2.0 copyright blocks, with the Compencil copyright
+line added.

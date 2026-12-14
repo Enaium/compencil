@@ -82,6 +82,11 @@ if (providers.gradleProperty("compencilExtensions").orNull != "false") {
     include(":extensions:coil:coil-network-cache-control")
     include(":extensions:coil:coil-sample")
     include(":extensions:coil:coil-sample:android")
+    include(":extensions:paging:paging-common")
+    include(":extensions:paging:paging-compose")
+    include(":extensions:paging:paging-testing")
+    include(":extensions:paging:paging-sample")
+    include(":extensions:paging:paging-sample:android")
 }
 include(":samples:material")
 include(":samples:material:android")

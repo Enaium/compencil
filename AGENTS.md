@@ -42,6 +42,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `extensions/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
 | `extensions/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
 | `extensions/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
+| `extensions/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms and load states (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
@@ -54,7 +55,8 @@ The Navigation extension publishes `cn.enaium.compencil:navigation-runtime` and
 `cn.enaium.compencil:koin-core`, `koin-compose`, and `koin-compose-viewmodel`.
 The Coil extension publishes `cn.enaium.compencil:coil-core`,
 `coil`, `coil-compose`, `coil-network-core`, and
-`coil-network-cache-control`.
+`coil-network-cache-control`. The Paging extension publishes
+`cn.enaium.compencil:paging-common`, `paging-compose`, and `paging-testing`.
 All extensions use the core KMP convention plugin. Koin 4.2.2 is ported to the
 full Compencil target matrix, including `wasmWasi` and Android Native; WASI uses
 a local single-thread lock/thread-local fallback and Android Native uses the
@@ -66,7 +68,10 @@ concrete HTTP transports (Ktor, OkHttp, etc.) are not; applications provide a
 `NetworkClient`. Disk cache uses `kotlinx-io` on JVM, Android, every
 Kotlin/Native target, and Node.js; WASM and browser JavaScript intentionally
 return "unsupported" because they have no synchronous file-system contract.
-Extension modules are excluded from CI test and publish workflows.
+Extension modules are excluded from CI test and publish workflows. The Paging
+port uses the `cn.enaium.compencil.paging`/`.compose`/`.testing` package family;
+only the Paging 3 core, Compose front end and testing API are ported (RecyclerView,
+RxJava and legacy Paging 2 adapters are intentionally omitted).
 
 Architecture, platform evidence, and decisions live in:
 
@@ -132,14 +137,15 @@ loads one large CJK/Latin system face first and adds a Latin plus CJK fallback
 only when needed; the color-emoji face stays lazy. Its Activity exports display
 density, font scale, and window/IME/cutout insets before and during SDL.
 The Material screenshot tests write images to
-`samples/material/build/screenshots/` and
-`extensions/koin/koin-sample/build/screenshots/`.
+`samples/material/build/screenshots/`,
+`extensions/koin/koin-sample/build/screenshots/`, and
+`extensions/paging/paging-sample/build/screenshots/`.
 
 Android Native sample APKs are built with the normal Android tasks
 (`:samples:material:android:assembleDebug`, and the equivalent tasks for
-`fluent`, `tiny`, `navigation-sample`, `koin-sample`, and `coil-sample`). The
-four Android Native targets and the `libmain.so` packaging are configured
-directly in each sample's build files; there is no custom Android Native Gradle
+`fluent`, `tiny`, `navigation-sample`, `koin-sample`, `coil-sample`, and
+`paging-sample`). The four Android Native targets and the `libmain.so`
+packaging are configured directly in each sample's build files; there is no custom Android Native Gradle
 plugin. Each APK embeds `libmain.so` for all four Android ABIs, requires API 26,
 and can be launched through
 `cn.enaium.compencil.platform.sdl.CompencilNativeActivity`. The host forwards
@@ -154,6 +160,9 @@ while debug APKs intentionally carry all four for adb testing.
   calls by source location. Eligible scalar-input functions get restart scopes.
 - `rememberSaveable` restores fields by composition position or explicit key.
   `Composition` and `UiComposition` expose a registry for saving an entire tree.
+- The Paging Compose front end drains presenter changes through a frame-confined
+  `FrameUiDispatcher`; direct `PagingDataPresenter` consumers must pass a context
+  confined to their UI thread because Compencil does not install `Dispatchers.Main`.
 - The UI tree owns measure/place/draw passes, modifiers, pointer input, focus,
   keyboard input, text input, scrolling, nested-scroll propagation, and a
   semantics tree.

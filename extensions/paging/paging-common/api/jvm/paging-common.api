@@ -1,0 +1,422 @@
+public final class cn/enaium/compencil/paging/CachedPagingDataKt {
+	public static final fun cachedIn (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/CoroutineScope;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class cn/enaium/compencil/paging/CombinedLoadStates {
+	public fun <init> (Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppend ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getMediator ()Lcn/enaium/compencil/paging/LoadStates;
+	public final fun getPrepend ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getRefresh ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getSource ()Lcn/enaium/compencil/paging/LoadStates;
+	public final fun hasError ()Z
+	public fun hashCode ()I
+	public final fun isIdle ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/CombinedLoadStatesKt {
+	public static final fun awaitNotLoading (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/paging/DiffingChangePayload : java/lang/Enum {
+	public static final field ITEM_TO_PLACEHOLDER Lcn/enaium/compencil/paging/DiffingChangePayload;
+	public static final field PLACEHOLDER_POSITION_CHANGE Lcn/enaium/compencil/paging/DiffingChangePayload;
+	public static final field PLACEHOLDER_TO_ITEM Lcn/enaium/compencil/paging/DiffingChangePayload;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/paging/DiffingChangePayload;
+	public static fun values ()[Lcn/enaium/compencil/paging/DiffingChangePayload;
+}
+
+public abstract interface annotation class cn/enaium/compencil/paging/ExperimentalPagingApi : java/lang/annotation/Annotation {
+}
+
+public final class cn/enaium/compencil/paging/InvalidatingPagingSourceFactory : cn/enaium/compencil/paging/PagingSourceFactory {
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public final fun invalidate ()V
+	public fun invoke ()Lcn/enaium/compencil/paging/PagingSource;
+	public synthetic fun invoke ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/paging/ItemSnapshotList : kotlin/collections/AbstractList {
+	public fun <init> (IILjava/util/List;)V
+	public fun get (I)Ljava/lang/Object;
+	public final fun getItems ()Ljava/util/List;
+	public final fun getPlaceholdersAfter ()I
+	public final fun getPlaceholdersBefore ()I
+	public fun getSize ()I
+}
+
+public final class cn/enaium/compencil/paging/ItemSnapshotListFlow {
+	public static final fun asItemSnapshotListFlow (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun asItemSnapshotListFlow$default (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public abstract class cn/enaium/compencil/paging/LoadState {
+	public synthetic fun <init> (ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEndOfPaginationReached ()Z
+}
+
+public final class cn/enaium/compencil/paging/LoadState$Error : cn/enaium/compencil/paging/LoadState {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/Throwable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/LoadState$Loading : cn/enaium/compencil/paging/LoadState {
+	public static final field INSTANCE Lcn/enaium/compencil/paging/LoadState$Loading;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/LoadState$NotLoading : cn/enaium/compencil/paging/LoadState {
+	public fun <init> (Z)V
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/LoadStates {
+	public fun <init> (Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;)V
+	public final fun component1 ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun component2 ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun component3 ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun copy (Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;)Lcn/enaium/compencil/paging/LoadStates;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;Lcn/enaium/compencil/paging/LoadState;ILjava/lang/Object;)Lcn/enaium/compencil/paging/LoadStates;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun forEach (Lkotlin/jvm/functions/Function2;)V
+	public final fun getAppend ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getPrepend ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getRefresh ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun hasError ()Z
+	public fun hashCode ()I
+	public final fun isIdle ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/LoadType : java/lang/Enum {
+	public static final field APPEND Lcn/enaium/compencil/paging/LoadType;
+	public static final field PREPEND Lcn/enaium/compencil/paging/LoadType;
+	public static final field REFRESH Lcn/enaium/compencil/paging/LoadType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/paging/LoadType;
+	public static fun values ()[Lcn/enaium/compencil/paging/LoadType;
+}
+
+public final class cn/enaium/compencil/paging/Pager {
+	public fun <init> (Lcn/enaium/compencil/paging/PagingConfig;Ljava/lang/Object;Lcn/enaium/compencil/paging/RemoteMediator;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/paging/PagingConfig;Ljava/lang/Object;Lcn/enaium/compencil/paging/RemoteMediator;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/paging/PagingConfig;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/paging/PagingConfig;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/paging/PagingConfig;Lkotlin/jvm/functions/Function0;)V
+	public final fun append ()V
+	public final fun getFlow ()Lkotlinx/coroutines/flow/Flow;
+	public final fun prepend ()V
+	public final fun refresh ()V
+	public final fun refresh (Ljava/lang/Object;)V
+	public final fun retry ()V
+}
+
+public final class cn/enaium/compencil/paging/PagingConfig {
+	public static final field Companion Lcn/enaium/compencil/paging/PagingConfig$Companion;
+	public static final field MAX_SIZE_UNBOUNDED I
+	public final field enablePlaceholders Z
+	public final field initialLoadSize I
+	public final field jumpThreshold I
+	public final field maxSize I
+	public final field pageSize I
+	public final field prefetchDistance I
+	public fun <init> (I)V
+	public fun <init> (II)V
+	public fun <init> (IIZ)V
+	public fun <init> (IIZI)V
+	public fun <init> (IIZII)V
+	public fun <init> (IIZIII)V
+	public synthetic fun <init> (IIZIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class cn/enaium/compencil/paging/PagingConfig$Companion {
+}
+
+public final class cn/enaium/compencil/paging/PagingData {
+	public static final field Companion Lcn/enaium/compencil/paging/PagingData$Companion;
+	public static final fun empty ()Lcn/enaium/compencil/paging/PagingData;
+	public static final fun empty (Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun empty (Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;I)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;II)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;I)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;II)Lcn/enaium/compencil/paging/PagingData;
+}
+
+public final class cn/enaium/compencil/paging/PagingData$Companion {
+	public final fun empty ()Lcn/enaium/compencil/paging/PagingData;
+	public final fun empty (Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public final fun empty (Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun empty$default (Lcn/enaium/compencil/paging/PagingData$Companion;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;I)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;II)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;I)Lcn/enaium/compencil/paging/PagingData;
+	public final fun from (Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;II)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun from$default (Lcn/enaium/compencil/paging/PagingData$Companion;Ljava/util/List;IIILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun from$default (Lcn/enaium/compencil/paging/PagingData$Companion;Ljava/util/List;Lcn/enaium/compencil/paging/LoadStates;Lcn/enaium/compencil/paging/LoadStates;IIILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+}
+
+public abstract class cn/enaium/compencil/paging/PagingDataEvent {
+}
+
+public final class cn/enaium/compencil/paging/PagingDataEvent$Append : cn/enaium/compencil/paging/PagingDataEvent {
+	public fun <init> (ILjava/util/List;II)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInserted ()Ljava/util/List;
+	public final fun getNewPlaceholdersAfter ()I
+	public final fun getOldPlaceholdersAfter ()I
+	public final fun getStartIndex ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingDataEvent$DropAppend : cn/enaium/compencil/paging/PagingDataEvent {
+	public fun <init> (IIII)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDropCount ()I
+	public final fun getNewPlaceholdersAfter ()I
+	public final fun getOldPlaceholdersAfter ()I
+	public final fun getStartIndex ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingDataEvent$DropPrepend : cn/enaium/compencil/paging/PagingDataEvent {
+	public fun <init> (III)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDropCount ()I
+	public final fun getNewPlaceholdersBefore ()I
+	public final fun getOldPlaceholdersBefore ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingDataEvent$Prepend : cn/enaium/compencil/paging/PagingDataEvent {
+	public fun <init> (Ljava/util/List;II)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInserted ()Ljava/util/List;
+	public final fun getNewPlaceholdersBefore ()I
+	public final fun getOldPlaceholdersBefore ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingDataEvent$Refresh : cn/enaium/compencil/paging/PagingDataEvent {
+	public fun <init> (Lcn/enaium/compencil/paging/PlaceholderPaddedList;Lcn/enaium/compencil/paging/PlaceholderPaddedList;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNewList ()Lcn/enaium/compencil/paging/PlaceholderPaddedList;
+	public final fun getPreviousList ()Lcn/enaium/compencil/paging/PlaceholderPaddedList;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class cn/enaium/compencil/paging/PagingDataPresenter {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/coroutines/CoroutineContext;Lcn/enaium/compencil/paging/PagingData;)V
+	public synthetic fun <init> (Lkotlin/coroutines/CoroutineContext;Lcn/enaium/compencil/paging/PagingData;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addLoadStateListener (Lkotlin/jvm/functions/Function1;)V
+	public final fun addOnPagesUpdatedListener (Lkotlin/jvm/functions/Function0;)V
+	public final fun collectFrom (Lcn/enaium/compencil/paging/PagingData;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun get (I)Ljava/lang/Object;
+	public final fun getLoadStateFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getOnPagesUpdatedFlow ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getSize ()I
+	public final fun peek (I)Ljava/lang/Object;
+	public abstract fun presentPagingDataEvent (Lcn/enaium/compencil/paging/PagingDataEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun refresh ()V
+	public final fun removeLoadStateListener (Lkotlin/jvm/functions/Function1;)V
+	public final fun removeOnPagesUpdatedListener (Lkotlin/jvm/functions/Function0;)V
+	public final fun retry ()V
+	public final fun snapshot ()Lcn/enaium/compencil/paging/ItemSnapshotList;
+}
+
+public final class cn/enaium/compencil/paging/PagingDataTransforms {
+	public static final synthetic fun filter (Lcn/enaium/compencil/paging/PagingData;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
+	public static final synthetic fun flatMap (Lcn/enaium/compencil/paging/PagingData;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun insertFooterItem (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun insertFooterItem (Lcn/enaium/compencil/paging/PagingData;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun insertFooterItem$default (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun insertHeaderItem (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun insertHeaderItem (Lcn/enaium/compencil/paging/PagingData;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun insertHeaderItem$default (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final synthetic fun insertSeparators (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Lkotlin/jvm/functions/Function3;)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun insertSeparators$default (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final synthetic fun map (Lcn/enaium/compencil/paging/PagingData;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
+}
+
+public final class cn/enaium/compencil/paging/PagingLogger {
+	public static final field INSTANCE Lcn/enaium/compencil/paging/PagingLogger;
+	public final fun isLoggable (I)Z
+	public final fun log (ILjava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun log$default (Lcn/enaium/compencil/paging/PagingLogger;ILjava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/paging/PagingLoggerKt {
+	public static final field DEBUG I
+	public static final field LOG_TAG Ljava/lang/String;
+	public static final field VERBOSE I
+	public static final fun log (ILjava/lang/Throwable;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun log$default (ILjava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public abstract class cn/enaium/compencil/paging/PagingSource {
+	public fun <init> ()V
+	public final fun getInvalid ()Z
+	public fun getJumpingSupported ()Z
+	public fun getKeyReuseSupported ()Z
+	public abstract fun getRefreshKey (Lcn/enaium/compencil/paging/PagingState;)Ljava/lang/Object;
+	public final fun invalidate ()V
+	public abstract fun load (Lcn/enaium/compencil/paging/PagingSource$LoadParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun registerInvalidatedCallback (Lkotlin/jvm/functions/Function0;)V
+	public final fun unregisterInvalidatedCallback (Lkotlin/jvm/functions/Function0;)V
+}
+
+public abstract class cn/enaium/compencil/paging/PagingSource$LoadParams {
+	public synthetic fun <init> (IZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public abstract fun getKey ()Ljava/lang/Object;
+	public final fun getLoadSize ()I
+	public final fun getPlaceholdersEnabled ()Z
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadParams$Append : cn/enaium/compencil/paging/PagingSource$LoadParams {
+	public fun <init> (Ljava/lang/Object;IZ)V
+	public fun getKey ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadParams$Prepend : cn/enaium/compencil/paging/PagingSource$LoadParams {
+	public fun <init> (Ljava/lang/Object;IZ)V
+	public fun getKey ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadParams$Refresh : cn/enaium/compencil/paging/PagingSource$LoadParams {
+	public fun <init> (Ljava/lang/Object;IZ)V
+	public fun getKey ()Ljava/lang/Object;
+}
+
+public abstract class cn/enaium/compencil/paging/PagingSource$LoadResult {
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadResult$Error : cn/enaium/compencil/paging/PagingSource$LoadResult {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/Throwable;)Lcn/enaium/compencil/paging/PagingSource$LoadResult$Error;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/paging/PagingSource$LoadResult$Error;Ljava/lang/Throwable;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingSource$LoadResult$Error;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getThrowable ()Ljava/lang/Throwable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadResult$Invalid : cn/enaium/compencil/paging/PagingSource$LoadResult {
+	public fun <init> ()V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadResult$Page : cn/enaium/compencil/paging/PagingSource$LoadResult, java/lang/Iterable, kotlin/jvm/internal/markers/KMappedMarker {
+	public static final field COUNT_UNDEFINED I
+	public static final field Companion Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;II)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun component3 ()Ljava/lang/Object;
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun copy (Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;II)Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;IIILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Ljava/util/List;
+	public final fun getItemsAfter ()I
+	public final fun getItemsBefore ()I
+	public final fun getNextKey ()Ljava/lang/Object;
+	public final fun getPrevKey ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun iterator ()Ljava/util/Iterator;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/paging/PagingSource$LoadResult$Page$Companion {
+}
+
+public abstract interface class cn/enaium/compencil/paging/PagingSourceFactory : kotlin/jvm/functions/Function0 {
+	public abstract fun invoke ()Lcn/enaium/compencil/paging/PagingSource;
+	public synthetic fun invoke ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/paging/PagingState {
+	public fun <init> (Ljava/util/List;Ljava/lang/Integer;Lcn/enaium/compencil/paging/PagingConfig;I)V
+	public final fun closestItemAroundPosition (ILkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun closestItemToPosition (I)Ljava/lang/Object;
+	public final fun closestPageToPosition (I)Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun firstItemOrNull ()Ljava/lang/Object;
+	public final fun getAnchorPosition ()Ljava/lang/Integer;
+	public final fun getConfig ()Lcn/enaium/compencil/paging/PagingConfig;
+	public final fun getPages ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+	public final fun lastItemOrNull ()Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/paging/PlaceholderPaddedList {
+	public abstract fun getDataCount ()I
+	public abstract fun getItem (I)Ljava/lang/Object;
+	public abstract fun getPlaceholdersAfter ()I
+	public abstract fun getPlaceholdersBefore ()I
+	public abstract fun getSize ()I
+}
+
+public abstract class cn/enaium/compencil/paging/RemoteMediator {
+	public fun <init> ()V
+	public fun initialize (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun load (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/PagingState;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/paging/RemoteMediator$InitializeAction : java/lang/Enum {
+	public static final field LAUNCH_INITIAL_REFRESH Lcn/enaium/compencil/paging/RemoteMediator$InitializeAction;
+	public static final field SKIP_INITIAL_REFRESH Lcn/enaium/compencil/paging/RemoteMediator$InitializeAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/paging/RemoteMediator$InitializeAction;
+	public static fun values ()[Lcn/enaium/compencil/paging/RemoteMediator$InitializeAction;
+}
+
+public abstract class cn/enaium/compencil/paging/RemoteMediator$MediatorResult {
+}
+
+public final class cn/enaium/compencil/paging/RemoteMediator$MediatorResult$Error : cn/enaium/compencil/paging/RemoteMediator$MediatorResult {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun getThrowable ()Ljava/lang/Throwable;
+}
+
+public final class cn/enaium/compencil/paging/RemoteMediator$MediatorResult$Success : cn/enaium/compencil/paging/RemoteMediator$MediatorResult {
+	public fun <init> (Z)V
+	public final fun endOfPaginationReached ()Z
+}
+
+public final class cn/enaium/compencil/paging/TerminalSeparatorType : java/lang/Enum {
+	public static final field FULLY_COMPLETE Lcn/enaium/compencil/paging/TerminalSeparatorType;
+	public static final field SOURCE_COMPLETE Lcn/enaium/compencil/paging/TerminalSeparatorType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/paging/TerminalSeparatorType;
+	public static fun values ()[Lcn/enaium/compencil/paging/TerminalSeparatorType;
+}
+
