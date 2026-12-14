@@ -97,22 +97,25 @@ the same source across Android, JVM, JS, Wasm, native desktops, and iOS:
 
 Both macOS launchers supply `-XstartOnFirstThread` for SDL's Cocoa window.
 
-The Koin extension sample demonstrates constructor injection and ViewModel
-resolution through Compencil:
+The Koin utility sample demonstrates constructor injection and ViewModel
+resolution through Compencil. Utility projects live under `utilities/` and use
+the `:utilities` Gradle path prefix.
 
 ```bash
-./gradlew :extensions:koin:koin-sample:jvmRun
-./gradlew :extensions:koin:koin-sample:jsBrowserDevelopmentRun
-./gradlew :extensions:koin:koin-sample:wasmJsBrowserDevelopmentRun
-./gradlew :extensions:koin:koin-sample:android:assembleDebug
+./gradlew :utilities:koin:koin-sample:jvmRun
+./gradlew :utilities:koin:koin-sample:jsBrowserDevelopmentRun
+./gradlew :utilities:koin:koin-sample:wasmJsBrowserDevelopmentRun
+./gradlew :utilities:koin:koin-sample:android:assembleDebug
 ```
 
-The Coil extension includes `coil-network-core` with `NetworkClient`,
-`NetworkFetcher`, HTTP request extras and `CacheStrategy`; concrete transports
-are supplied by the application. `coil-network-cache-control` adds HTTP
-`Cache-Control` handling. `DiskCache` persists encoded responses with an LRU
-index on JVM, Android, Kotlin/Native and Node.js; WASM and browser JavaScript
-are intentionally unsupported. Configure it with a directory and size:
+The Coil utility exposes its public API under the
+`cn.enaium.compencil.coil` package family. It includes `coil-network-core`
+with `NetworkClient`, `NetworkFetcher`, HTTP request extras and
+`CacheStrategy`; concrete transports are supplied by the application.
+`coil-network-cache-control` adds HTTP `Cache-Control` handling. `DiskCache`
+persists encoded responses with an LRU index on JVM, Android, Kotlin/Native
+and Node.js; WASM and browser JavaScript are intentionally unsupported.
+Configure it with a directory and size:
 
 ```kotlin
 val loader = ImageLoader.Builder(context)
@@ -125,23 +128,23 @@ The sample exercises the ported request pipeline and `AsyncImage` with an
 in-memory bitmap and a base64 PNG data URI:
 
 ```bash
-./gradlew :extensions:coil:coil-sample:jvmRun
-./gradlew :extensions:coil:coil-sample:jsBrowserDevelopmentRun
-./gradlew :extensions:coil:coil-sample:wasmJsBrowserDevelopmentRun
-./gradlew :extensions:coil:coil-sample:android:assembleDebug
+./gradlew :utilities:coil:coil-sample:jvmRun
+./gradlew :utilities:coil:coil-sample:jsBrowserDevelopmentRun
+./gradlew :utilities:coil:coil-sample:wasmJsBrowserDevelopmentRun
+./gradlew :utilities:coil:coil-sample:android:assembleDebug
 ```
 
-The Paging extension ports AndroidX Paging 3.5.3 core, Compose integration and
+The Paging utility ports AndroidX Paging 3.5.3 core, Compose integration and
 testing utilities. `Pager`, `PagingSource`, `RemoteMediator`, transforms,
 `collectAsLazyPagingItems`, `LazyPagingItems`, `TestPager`, static test sources
 and snapshot helpers live in the `cn.enaium.compencil.paging` namespace. The sample
 loads 500 generated items with placeholders, refresh, retry and append states:
 
 ```bash
-./gradlew :extensions:paging:paging-sample:jvmRun
-./gradlew :extensions:paging:paging-sample:jsBrowserDevelopmentRun
-./gradlew :extensions:paging:paging-sample:wasmJsBrowserDevelopmentRun
-./gradlew :extensions:paging:paging-sample:android:assembleDebug
+./gradlew :utilities:paging:paging-sample:jvmRun
+./gradlew :utilities:paging:paging-sample:jsBrowserDevelopmentRun
+./gradlew :utilities:paging:paging-sample:wasmJsBrowserDevelopmentRun
+./gradlew :utilities:paging:paging-sample:android:assembleDebug
 ```
 
 For a native desktop executable:
@@ -149,10 +152,10 @@ For a native desktop executable:
 ```bash
 ./gradlew :samples:material:linkDebugExecutableMacosArm64 \
   :samples:fluent:linkDebugExecutableMacosArm64 \
-  :extensions:paging:paging-sample:linkDebugExecutableMacosArm64
+  :utilities:paging:paging-sample:linkDebugExecutableMacosArm64
 ./samples/material/build/bin/macosArm64/debugExecutable/material.kexe
 ./samples/fluent/build/bin/macosArm64/debugExecutable/fluent.kexe
-./extensions/paging/paging-sample/build/bin/macosArm64/debugExecutable/paging-sample.kexe
+./utilities/paging/paging-sample/build/bin/macosArm64/debugExecutable/paging-sample.kexe
 ```
 
 Run a browser gallery by choosing its sample and Kotlin target:
@@ -175,10 +178,10 @@ the APKs with the regular Android tasks:
 ./gradlew :samples:material:android:assembleDebug \
   :samples:fluent:android:assembleDebug \
   :samples:tiny:android:assembleDebug \
-  :extensions:navigation:navigation-sample:android:assembleDebug \
-  :extensions:koin:koin-sample:android:assembleDebug \
-  :extensions:coil:coil-sample:android:assembleDebug \
-  :extensions:paging:paging-sample:android:assembleDebug
+  :utilities:navigation:navigation-sample:android:assembleDebug \
+  :utilities:koin:koin-sample:android:assembleDebug \
+  :utilities:coil:coil-sample:android:assembleDebug \
+  :utilities:paging:paging-sample:android:assembleDebug
 ```
 
 The two hosts are exposed as separate launcher entries
@@ -210,6 +213,6 @@ for distribution so the store can split native libraries per ABI.
 
 ## License
 
-The core libraries are MIT. Ported Navigation, Koin, Coil and Paging extensions
+The core libraries are MIT. Ported Navigation, Koin, Coil and Paging utilities
 retain the upstream Apache 2.0 copyright blocks, with the Compencil copyright
 line added.

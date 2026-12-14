@@ -74,7 +74,7 @@ kotlin {
             it.get().kotlin.srcDir("src/unixMain/kotlin")
         }
         commonMain.dependencies {
-            api(project(":graphics"))
+            api(projects.graphics)
             api(libs.thorvg.kmp)
         }
         jvmMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
@@ -82,15 +82,15 @@ kotlin {
         nativeMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
         jvmMain.dependencies {
             implementation(libs.harfbuzz.kmp)
-            implementation(project(":renderer"))
+            implementation(projects.renderer)
         }
         androidMain.dependencies {
             implementation(libs.harfbuzz.kmp)
-            implementation(project(":renderer"))
+            implementation(projects.renderer)
         }
         nativeMain.dependencies {
             implementation(libs.harfbuzz.kmp)
-            implementation(project(":renderer"))
+            implementation(projects.renderer)
         }
         getByName("androidDeviceTest").dependencies {
             implementation("androidx.test:runner:1.7.0")

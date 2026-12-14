@@ -25,7 +25,7 @@ kotlin {
     linuxArm32Hfp()
     sourceSets {
         commonMain.dependencies {
-            api(project(":graphics"))
+            api(projects.graphics)
         }
     }
 }

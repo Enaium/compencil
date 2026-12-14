@@ -38,8 +38,8 @@ mavenPublishing {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":lifecycle"))
-            api(project(":runtime"))
+            api(projects.lifecycle)
+            api(projects.runtime)
             api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
         }

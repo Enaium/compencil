@@ -24,8 +24,8 @@ plugins { id("cn.enaium.compencil.kmp") }
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":ui"))
-            api(project(":renderer"))
+            api(projects.ui)
+            api(projects.renderer)
             api(libs.kotlinx.coroutines.test)
         }
     }

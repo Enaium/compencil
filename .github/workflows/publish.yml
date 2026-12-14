@@ -5,7 +5,7 @@ name: Publish
 
 # Manual Maven Central publication. This workflow uploads the core library modules
 # and the standalone compiler artifact. It intentionally does not publish
-# extensions, the Gradle plugin, or any samples/benchmarks.
+# utilities, the Gradle plugin, or any samples/benchmarks.
 #
 # Maven Central deployments are uploaded with automatic release disabled. Open
 # the Sonatype Central Portal, validate the deployment, and release it there.
@@ -32,7 +32,7 @@ jobs:
     env:
       ANDROID_HOME: /Users/runner/Library/Android/sdk
       ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
-      ORG_GRADLE_PROJECT_compencilExtensions: "false"
+      ORG_GRADLE_PROJECT_compencilUtilities: "false"
       SIGNING_IN_MEMORY_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
       SIGNING_IN_MEMORY_KEY_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
     steps:

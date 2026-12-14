@@ -1,0 +1,678 @@
+public final class cn/enaium/compencil/coil/BitmapImage : cn/enaium/compencil/coil/Image {
+	public fun <init> (Lcn/enaium/compencil/graphics/ImageBitmap;Z)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/ImageBitmap;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitmap ()Lcn/enaium/compencil/graphics/ImageBitmap;
+	public fun getHeight ()I
+	public fun getShareable ()Z
+	public fun getSize ()J
+	public fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/ColorImage : cn/enaium/compencil/coil/Image {
+	public synthetic fun <init> (JIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getColor-2rdLzZ0 ()J
+	public fun getHeight ()I
+	public fun getShareable ()Z
+	public fun getSize ()J
+	public fun getWidth ()I
+}
+
+public final class cn/enaium/compencil/coil/ComponentRegistry {
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDecoderFactories ()Ljava/util/List;
+	public final fun getFetcherFactories ()Ljava/util/List;
+	public final fun getInterceptors ()Ljava/util/List;
+	public final fun getKeyers ()Ljava/util/List;
+	public final fun getMappers ()Ljava/util/List;
+	public final fun key (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/String;
+	public final fun map (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/Object;
+	public final fun newBuilder ()Lcn/enaium/compencil/coil/ComponentRegistry$Builder;
+	public final fun newDecoder (Lcn/enaium/compencil/coil/fetch/SourceFetchResult;Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/ImageLoader;I)Lkotlin/Pair;
+	public static synthetic fun newDecoder$default (Lcn/enaium/compencil/coil/ComponentRegistry;Lcn/enaium/compencil/coil/fetch/SourceFetchResult;Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/ImageLoader;IILjava/lang/Object;)Lkotlin/Pair;
+	public final fun newFetcher (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/ImageLoader;I)Lkotlin/Pair;
+	public static synthetic fun newFetcher$default (Lcn/enaium/compencil/coil/ComponentRegistry;Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/ImageLoader;IILjava/lang/Object;)Lkotlin/Pair;
+}
+
+public final class cn/enaium/compencil/coil/ComponentRegistry$Builder {
+	public fun <init> ()V
+	public final fun add (Lcn/enaium/compencil/coil/decode/Decoder$Factory;)Lcn/enaium/compencil/coil/ComponentRegistry$Builder;
+	public final fun add (Lcn/enaium/compencil/coil/fetch/Fetcher$Factory;Lkotlin/reflect/KClass;)Lcn/enaium/compencil/coil/ComponentRegistry$Builder;
+	public final fun add (Lcn/enaium/compencil/coil/intercept/Interceptor;)Lcn/enaium/compencil/coil/ComponentRegistry$Builder;
+	public final fun add (Lcn/enaium/compencil/coil/key/Keyer;Lkotlin/reflect/KClass;)Lcn/enaium/compencil/coil/ComponentRegistry$Builder;
+	public final fun add (Lcn/enaium/compencil/coil/map/Mapper;Lkotlin/reflect/KClass;)Lcn/enaium/compencil/coil/ComponentRegistry$Builder;
+	public final fun build ()Lcn/enaium/compencil/coil/ComponentRegistry;
+}
+
+public abstract interface class cn/enaium/compencil/coil/EventListener {
+	public fun onCancel (Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public fun onError (Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/ErrorResult;)V
+	public fun onStart (Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public fun onSuccess (Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/SuccessResult;)V
+}
+
+public final class cn/enaium/compencil/coil/EventListener$DefaultImpls {
+	public static fun onCancel (Lcn/enaium/compencil/coil/EventListener;Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public static fun onError (Lcn/enaium/compencil/coil/EventListener;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/ErrorResult;)V
+	public static fun onStart (Lcn/enaium/compencil/coil/EventListener;Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public static fun onSuccess (Lcn/enaium/compencil/coil/EventListener;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/SuccessResult;)V
+}
+
+public abstract interface class cn/enaium/compencil/coil/EventListener$Factory {
+	public abstract fun create (Lcn/enaium/compencil/coil/request/ImageRequest;)Lcn/enaium/compencil/coil/EventListener;
+}
+
+public final class cn/enaium/compencil/coil/Extras {
+	public static final field Companion Lcn/enaium/compencil/coil/Extras$Companion;
+	public synthetic fun <init> (Ljava/util/Map;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun get (Lcn/enaium/compencil/coil/Extras$Key;)Ljava/lang/Object;
+	public final fun newBuilder ()Lcn/enaium/compencil/coil/Extras$Builder;
+}
+
+public final class cn/enaium/compencil/coil/Extras$Builder {
+	public fun <init> ()V
+	public final fun build ()Lcn/enaium/compencil/coil/Extras;
+	public final fun set (Lcn/enaium/compencil/coil/Extras$Key;Ljava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/coil/Extras$Companion {
+	public final fun getEMPTY ()Lcn/enaium/compencil/coil/Extras;
+}
+
+public final class cn/enaium/compencil/coil/Extras$Key {
+	public static final field Companion Lcn/enaium/compencil/coil/Extras$Key$Companion;
+	public fun <init> (Ljava/lang/Object;)V
+	public final fun getDefault ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/coil/Extras$Key$Companion {
+}
+
+public final class cn/enaium/compencil/coil/ExtrasKt {
+	public static final fun getExtra (Lcn/enaium/compencil/coil/Extras;Lcn/enaium/compencil/coil/Extras$Key;)Ljava/lang/Object;
+	public static final fun getExtra (Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/Extras$Key;)Ljava/lang/Object;
+	public static final fun getExtra (Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/Extras$Key;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/coil/Image {
+	public abstract fun getHeight ()I
+	public abstract fun getShareable ()Z
+	public abstract fun getSize ()J
+	public abstract fun getWidth ()I
+}
+
+public final class cn/enaium/compencil/coil/ImageKt {
+	public static final fun asImage (Lcn/enaium/compencil/graphics/ImageBitmap;Z)Lcn/enaium/compencil/coil/BitmapImage;
+	public static synthetic fun asImage$default (Lcn/enaium/compencil/graphics/ImageBitmap;ZILjava/lang/Object;)Lcn/enaium/compencil/coil/BitmapImage;
+	public static final fun toImageBitmap (Lcn/enaium/compencil/coil/Image;)Lcn/enaium/compencil/graphics/ImageBitmap;
+}
+
+public abstract interface class cn/enaium/compencil/coil/ImageLoader {
+	public abstract fun enqueue (Lcn/enaium/compencil/coil/request/ImageRequest;)Lcn/enaium/compencil/coil/request/Disposable;
+	public abstract fun execute (Lcn/enaium/compencil/coil/request/ImageRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getComponents ()Lcn/enaium/compencil/coil/ComponentRegistry;
+	public abstract fun getDefaults ()Lcn/enaium/compencil/coil/request/ImageRequest$Defaults;
+	public abstract fun getDiskCache ()Lcn/enaium/compencil/coil/disk/DiskCache;
+	public abstract fun getMemoryCache ()Lcn/enaium/compencil/coil/memory/MemoryCache;
+	public abstract fun newBuilder ()Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public abstract fun shutdown ()V
+}
+
+public final class cn/enaium/compencil/coil/ImageLoader$Builder {
+	public fun <init> (Lcn/enaium/compencil/coil/PlatformContext;)V
+	public final fun build ()Lcn/enaium/compencil/coil/ImageLoader;
+	public final fun components (Lcn/enaium/compencil/coil/ComponentRegistry;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun components (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun defaults (Lcn/enaium/compencil/coil/request/ImageRequest$Defaults;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun diskCache (Lcn/enaium/compencil/coil/disk/DiskCache;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun diskCache (Ljava/lang/String;J)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun diskCache (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public static synthetic fun diskCache$default (Lcn/enaium/compencil/coil/ImageLoader$Builder;Ljava/lang/String;JILjava/lang/Object;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun eventListenerFactory (Lcn/enaium/compencil/coil/EventListener$Factory;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun logger (Lcn/enaium/compencil/coil/util/Logger;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun memoryCache (Lcn/enaium/compencil/coil/memory/MemoryCache;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public final fun memoryCache (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+}
+
+public final class cn/enaium/compencil/coil/ImageLoaderKt {
+	public static final fun ImageLoader (Lcn/enaium/compencil/coil/PlatformContext;)Lcn/enaium/compencil/coil/ImageLoader;
+}
+
+public class cn/enaium/compencil/coil/PlatformContext {
+	public fun <init> ()V
+}
+
+public final class cn/enaium/compencil/coil/Uri {
+	public static final field Companion Lcn/enaium/compencil/coil/Uri$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getScheme ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/Uri$Companion {
+	public final fun parse (Ljava/lang/String;)Lcn/enaium/compencil/coil/Uri;
+}
+
+public abstract interface annotation class cn/enaium/compencil/coil/annotation/DelicateCoilApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class cn/enaium/compencil/coil/annotation/ExperimentalCoilApi : java/lang/annotation/Annotation {
+}
+
+public final class cn/enaium/compencil/coil/decode/DataSource : java/lang/Enum {
+	public static final field DISK Lcn/enaium/compencil/coil/decode/DataSource;
+	public static final field MEMORY Lcn/enaium/compencil/coil/decode/DataSource;
+	public static final field NETWORK Lcn/enaium/compencil/coil/decode/DataSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/coil/decode/DataSource;
+	public static fun values ()[Lcn/enaium/compencil/coil/decode/DataSource;
+}
+
+public final class cn/enaium/compencil/coil/decode/DecodeResult {
+	public fun <init> (Lcn/enaium/compencil/coil/Image;Z)V
+	public final fun getImage ()Lcn/enaium/compencil/coil/Image;
+	public final fun isSampled ()Z
+}
+
+public abstract interface class cn/enaium/compencil/coil/decode/Decoder {
+	public abstract fun decode (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/coil/decode/Decoder$Factory {
+	public abstract fun create (Lcn/enaium/compencil/coil/fetch/SourceFetchResult;Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/ImageLoader;)Lcn/enaium/compencil/coil/decode/Decoder;
+}
+
+public final class cn/enaium/compencil/coil/decode/ImageFormat : java/lang/Enum {
+	public static final field GIF Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static final field JPEG Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static final field LOTTIE Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static final field PNG Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static final field SVG Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static final field WEBP Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getThorvgName ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static fun values ()[Lcn/enaium/compencil/coil/decode/ImageFormat;
+}
+
+public final class cn/enaium/compencil/coil/decode/ImageFormatsKt {
+	public static final fun computeTargetSize (IILcn/enaium/compencil/coil/size/Size;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;)Lcn/enaium/compencil/coil/decode/ImageSize;
+	public static final fun detectImageFormat ([BLjava/lang/String;)Lcn/enaium/compencil/coil/decode/ImageFormat;
+	public static final fun readImageSize ([BLcn/enaium/compencil/coil/decode/ImageFormat;)Lcn/enaium/compencil/coil/decode/ImageSize;
+}
+
+public final class cn/enaium/compencil/coil/decode/ImageSize {
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lcn/enaium/compencil/coil/decode/ImageSize;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/decode/ImageSize;IIILjava/lang/Object;)Lcn/enaium/compencil/coil/decode/ImageSize;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/decode/ImageSource : java/lang/AutoCloseable {
+	public fun <init> ([BLjava/lang/String;)V
+	public synthetic fun <init> ([BLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun getBytes ()[B
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getSize ()I
+}
+
+public abstract interface class cn/enaium/compencil/coil/disk/DiskCache {
+	public static final field Companion Lcn/enaium/compencil/coil/disk/DiskCache$Companion;
+	public static final field DEFAULT_MAX_SIZE_BYTES J
+	public abstract fun clear ()V
+	public abstract fun close ()V
+	public abstract fun getDirectory ()Ljava/lang/String;
+	public abstract fun getMaxSize ()J
+	public abstract fun getSize ()J
+	public abstract fun openEditor (Ljava/lang/String;)Lcn/enaium/compencil/coil/disk/DiskCache$Editor;
+	public abstract fun openSnapshot (Ljava/lang/String;)Lcn/enaium/compencil/coil/disk/DiskCache$Snapshot;
+	public abstract fun remove (Ljava/lang/String;)Z
+}
+
+public final class cn/enaium/compencil/coil/disk/DiskCache$Builder {
+	public fun <init> ()V
+	public final fun build ()Lcn/enaium/compencil/coil/disk/DiskCache;
+	public final fun directory (Ljava/lang/String;)Lcn/enaium/compencil/coil/disk/DiskCache$Builder;
+	public final fun maxSizeBytes (J)Lcn/enaium/compencil/coil/disk/DiskCache$Builder;
+}
+
+public final class cn/enaium/compencil/coil/disk/DiskCache$Companion {
+	public static final field DEFAULT_MAX_SIZE_BYTES J
+}
+
+public abstract interface class cn/enaium/compencil/coil/disk/DiskCache$Editor {
+	public abstract fun abort ()V
+	public abstract fun commit ()V
+	public abstract fun commitAndOpenSnapshot ()Lcn/enaium/compencil/coil/disk/DiskCache$Snapshot;
+	public abstract fun getData ()[B
+	public abstract fun getMetadata ()[B
+	public abstract fun setData ([B)V
+	public abstract fun setMetadata ([B)V
+}
+
+public abstract interface class cn/enaium/compencil/coil/disk/DiskCache$Snapshot : java/lang/AutoCloseable {
+	public abstract fun close ()V
+	public abstract fun closeAndOpenEditor ()Lcn/enaium/compencil/coil/disk/DiskCache$Editor;
+	public abstract fun getData ()[B
+	public abstract fun getMetadata ()[B
+}
+
+public abstract interface class cn/enaium/compencil/coil/fetch/FetchResult {
+}
+
+public abstract interface class cn/enaium/compencil/coil/fetch/Fetcher {
+	public abstract fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/coil/fetch/Fetcher$Factory {
+	public abstract fun create (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;Lcn/enaium/compencil/coil/ImageLoader;)Lcn/enaium/compencil/coil/fetch/Fetcher;
+}
+
+public final class cn/enaium/compencil/coil/fetch/ImageFetchResult : cn/enaium/compencil/coil/fetch/FetchResult {
+	public fun <init> (Lcn/enaium/compencil/coil/Image;ZLcn/enaium/compencil/coil/decode/DataSource;)V
+	public final fun getDataSource ()Lcn/enaium/compencil/coil/decode/DataSource;
+	public final fun getImage ()Lcn/enaium/compencil/coil/Image;
+	public final fun isSampled ()Z
+}
+
+public final class cn/enaium/compencil/coil/fetch/SourceFetchResult : cn/enaium/compencil/coil/fetch/FetchResult {
+	public fun <init> (Lcn/enaium/compencil/coil/decode/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/coil/decode/DataSource;)V
+	public final fun getDataSource ()Lcn/enaium/compencil/coil/decode/DataSource;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getSource ()Lcn/enaium/compencil/coil/decode/ImageSource;
+}
+
+public abstract interface class cn/enaium/compencil/coil/intercept/Interceptor {
+	public abstract fun intercept (Lcn/enaium/compencil/coil/intercept/Interceptor$Chain;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/coil/intercept/Interceptor$Chain {
+	public abstract fun getRequest ()Lcn/enaium/compencil/coil/request/ImageRequest;
+	public abstract fun getSize ()Lcn/enaium/compencil/coil/size/Size;
+	public abstract fun proceed (Lcn/enaium/compencil/coil/request/ImageRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/coil/key/ByteArrayKeyer : cn/enaium/compencil/coil/key/Keyer {
+	public fun <init> ()V
+	public synthetic fun key (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/String;
+	public fun key ([BLcn/enaium/compencil/coil/request/Options;)Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/coil/key/Keyer {
+	public abstract fun key (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/key/UriKeyer : cn/enaium/compencil/coil/key/Keyer {
+	public fun <init> ()V
+	public fun key (Lcn/enaium/compencil/coil/Uri;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/String;
+	public synthetic fun key (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/coil/map/Mapper {
+	public abstract fun map (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/coil/map/StringMapper : cn/enaium/compencil/coil/map/Mapper {
+	public fun <init> ()V
+	public synthetic fun map (Ljava/lang/Object;Lcn/enaium/compencil/coil/request/Options;)Ljava/lang/Object;
+	public fun map (Ljava/lang/String;Lcn/enaium/compencil/coil/request/Options;)Lcn/enaium/compencil/coil/Uri;
+}
+
+public abstract interface class cn/enaium/compencil/coil/memory/MemoryCache {
+	public static final field Companion Lcn/enaium/compencil/coil/memory/MemoryCache$Companion;
+	public abstract fun clear ()V
+	public abstract fun get (Lcn/enaium/compencil/coil/memory/MemoryCache$Key;)Lcn/enaium/compencil/coil/memory/MemoryCache$Value;
+	public abstract fun getInitialMaxSize ()J
+	public abstract fun getKeys ()Ljava/util/Set;
+	public abstract fun getMaxSize ()J
+	public abstract fun getSize ()J
+	public abstract fun remove (Lcn/enaium/compencil/coil/memory/MemoryCache$Key;)Z
+	public abstract fun set (Lcn/enaium/compencil/coil/memory/MemoryCache$Key;Lcn/enaium/compencil/coil/memory/MemoryCache$Value;)V
+	public abstract fun setMaxSize (J)V
+	public abstract fun trimToSize (J)V
+}
+
+public final class cn/enaium/compencil/coil/memory/MemoryCache$Builder {
+	public fun <init> ()V
+	public final fun build ()Lcn/enaium/compencil/coil/memory/MemoryCache;
+	public final fun maxSizeBytes (J)Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;
+	public final fun maxSizeBytes (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;
+	public final fun maxSizePercent (Lcn/enaium/compencil/coil/PlatformContext;D)Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;
+	public static synthetic fun maxSizePercent$default (Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;Lcn/enaium/compencil/coil/PlatformContext;DILjava/lang/Object;)Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;
+	public final fun strongReferencesEnabled (Z)Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;
+	public final fun weakReferencesEnabled (Z)Lcn/enaium/compencil/coil/memory/MemoryCache$Builder;
+}
+
+public final class cn/enaium/compencil/coil/memory/MemoryCache$Companion {
+}
+
+public final class cn/enaium/compencil/coil/memory/MemoryCache$Key {
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;)Lcn/enaium/compencil/coil/memory/MemoryCache$Key;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/memory/MemoryCache$Key;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcn/enaium/compencil/coil/memory/MemoryCache$Key;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExtras ()Ljava/util/Map;
+	public final fun getKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/memory/MemoryCache$Value {
+	public fun <init> (Lcn/enaium/compencil/coil/Image;Ljava/util/Map;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/Image;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lcn/enaium/compencil/coil/Image;Ljava/util/Map;)Lcn/enaium/compencil/coil/memory/MemoryCache$Value;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/memory/MemoryCache$Value;Lcn/enaium/compencil/coil/Image;Ljava/util/Map;ILjava/lang/Object;)Lcn/enaium/compencil/coil/memory/MemoryCache$Value;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExtras ()Ljava/util/Map;
+	public final fun getImage ()Lcn/enaium/compencil/coil/Image;
+	public fun hashCode ()I
+}
+
+public final class cn/enaium/compencil/coil/request/CachePolicy : java/lang/Enum {
+	public static final field DISABLED Lcn/enaium/compencil/coil/request/CachePolicy;
+	public static final field ENABLED Lcn/enaium/compencil/coil/request/CachePolicy;
+	public static final field READ_ONLY Lcn/enaium/compencil/coil/request/CachePolicy;
+	public static final field WRITE_ONLY Lcn/enaium/compencil/coil/request/CachePolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getReadEnabled ()Z
+	public final fun getWriteEnabled ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/coil/request/CachePolicy;
+	public static fun values ()[Lcn/enaium/compencil/coil/request/CachePolicy;
+}
+
+public abstract interface class cn/enaium/compencil/coil/request/Disposable {
+	public abstract fun dispose ()V
+}
+
+public final class cn/enaium/compencil/coil/request/ErrorResult : cn/enaium/compencil/coil/request/ImageResult {
+	public fun <init> (Lcn/enaium/compencil/coil/Image;Lcn/enaium/compencil/coil/request/ImageRequest;Ljava/lang/Throwable;)V
+	public fun getImage ()Lcn/enaium/compencil/coil/Image;
+	public fun getRequest ()Lcn/enaium/compencil/coil/request/ImageRequest;
+	public final fun getThrowable ()Ljava/lang/Throwable;
+}
+
+public final class cn/enaium/compencil/coil/request/ImageRequest {
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/PlatformContext;Ljava/lang/Object;Lcn/enaium/compencil/coil/target/Target;Lcn/enaium/compencil/coil/request/ImageRequest$Listener;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/coil/size/SizeResolver;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/Extras;Lcn/enaium/compencil/coil/request/ImageRequest$Defined;Lcn/enaium/compencil/coil/request/ImageRequest$Defaults;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun error ()Lcn/enaium/compencil/coil/Image;
+	public final fun fallback ()Lcn/enaium/compencil/coil/Image;
+	public final fun getContext ()Lcn/enaium/compencil/coil/PlatformContext;
+	public final fun getData ()Ljava/lang/Object;
+	public final fun getDefaults ()Lcn/enaium/compencil/coil/request/ImageRequest$Defaults;
+	public final fun getDefined ()Lcn/enaium/compencil/coil/request/ImageRequest$Defined;
+	public final fun getDiskCacheKey ()Ljava/lang/String;
+	public final fun getDiskCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getErrorFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getExtras ()Lcn/enaium/compencil/coil/Extras;
+	public final fun getFallbackFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getListener ()Lcn/enaium/compencil/coil/request/ImageRequest$Listener;
+	public final fun getMemoryCacheKey ()Ljava/lang/String;
+	public final fun getMemoryCacheKeyExtras ()Ljava/util/Map;
+	public final fun getMemoryCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getNetworkCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getPlaceholderFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getPrecision ()Lcn/enaium/compencil/coil/size/Precision;
+	public final fun getScale ()Lcn/enaium/compencil/coil/size/Scale;
+	public final fun getSizeResolver ()Lcn/enaium/compencil/coil/size/SizeResolver;
+	public final fun getTarget ()Lcn/enaium/compencil/coil/target/Target;
+	public final fun newBuilder (Lcn/enaium/compencil/coil/PlatformContext;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public static synthetic fun newBuilder$default (Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/PlatformContext;ILjava/lang/Object;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun placeholder ()Lcn/enaium/compencil/coil/Image;
+}
+
+public final class cn/enaium/compencil/coil/request/ImageRequest$Builder {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/coil/PlatformContext;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/PlatformContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun build ()Lcn/enaium/compencil/coil/request/ImageRequest;
+	public final fun data (Ljava/lang/Object;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun defaults (Lcn/enaium/compencil/coil/request/ImageRequest$Defaults;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun diskCacheKey (Ljava/lang/String;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun diskCachePolicy (Lcn/enaium/compencil/coil/request/CachePolicy;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun error (Lcn/enaium/compencil/coil/Image;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun error (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun extra (Lcn/enaium/compencil/coil/Extras$Key;Ljava/lang/Object;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun extras (Lcn/enaium/compencil/coil/Extras;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun fallback (Lcn/enaium/compencil/coil/Image;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun fallback (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun listener (Lcn/enaium/compencil/coil/request/ImageRequest$Listener;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun memoryCacheKey (Ljava/lang/String;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun memoryCacheKeyExtra (Ljava/lang/String;Ljava/lang/String;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun memoryCachePolicy (Lcn/enaium/compencil/coil/request/CachePolicy;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun networkCachePolicy (Lcn/enaium/compencil/coil/request/CachePolicy;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun placeholder (Lcn/enaium/compencil/coil/Image;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun placeholder (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun precision (Lcn/enaium/compencil/coil/size/Precision;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun scale (Lcn/enaium/compencil/coil/size/Scale;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun size (II)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun size (Lcn/enaium/compencil/coil/size/Size;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun sizeResolver (Lcn/enaium/compencil/coil/size/SizeResolver;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public final fun target (Lcn/enaium/compencil/coil/target/Target;)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+}
+
+public final class cn/enaium/compencil/coil/request/ImageRequest$Defaults {
+	public static final field Companion Lcn/enaium/compencil/coil/request/ImageRequest$Defaults$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/coil/size/SizeResolver;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/coil/Extras;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/size/SizeResolver;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/coil/Extras;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDiskCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getErrorFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getExtras ()Lcn/enaium/compencil/coil/Extras;
+	public final fun getFallbackFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getMemoryCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getNetworkCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getPlaceholderFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getPrecision ()Lcn/enaium/compencil/coil/size/Precision;
+	public final fun getScale ()Lcn/enaium/compencil/coil/size/Scale;
+	public final fun getSizeResolver ()Lcn/enaium/compencil/coil/size/SizeResolver;
+}
+
+public final class cn/enaium/compencil/coil/request/ImageRequest$Defaults$Companion {
+	public final fun getDEFAULT ()Lcn/enaium/compencil/coil/request/ImageRequest$Defaults;
+}
+
+public final class cn/enaium/compencil/coil/request/ImageRequest$Defined {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/coil/size/SizeResolver;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/size/SizeResolver;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDiskCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getErrorFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getFallbackFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getMemoryCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getNetworkCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getPlaceholderFactory ()Lkotlin/jvm/functions/Function1;
+	public final fun getPrecision ()Lcn/enaium/compencil/coil/size/Precision;
+	public final fun getScale ()Lcn/enaium/compencil/coil/size/Scale;
+	public final fun getSizeResolver ()Lcn/enaium/compencil/coil/size/SizeResolver;
+}
+
+public abstract interface class cn/enaium/compencil/coil/request/ImageRequest$Listener {
+	public fun onCancel (Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public fun onError (Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/ErrorResult;)V
+	public fun onStart (Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public fun onSuccess (Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/SuccessResult;)V
+}
+
+public final class cn/enaium/compencil/coil/request/ImageRequest$Listener$DefaultImpls {
+	public static fun onCancel (Lcn/enaium/compencil/coil/request/ImageRequest$Listener;Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public static fun onError (Lcn/enaium/compencil/coil/request/ImageRequest$Listener;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/ErrorResult;)V
+	public static fun onStart (Lcn/enaium/compencil/coil/request/ImageRequest$Listener;Lcn/enaium/compencil/coil/request/ImageRequest;)V
+	public static fun onSuccess (Lcn/enaium/compencil/coil/request/ImageRequest$Listener;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/request/SuccessResult;)V
+}
+
+public abstract interface class cn/enaium/compencil/coil/request/ImageResult {
+	public abstract fun getImage ()Lcn/enaium/compencil/coil/Image;
+	public abstract fun getRequest ()Lcn/enaium/compencil/coil/request/ImageRequest;
+}
+
+public final class cn/enaium/compencil/coil/request/NullRequestData {
+	public static final field INSTANCE Lcn/enaium/compencil/coil/request/NullRequestData;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/request/NullRequestDataException : java/lang/IllegalArgumentException {
+	public fun <init> ()V
+}
+
+public final class cn/enaium/compencil/coil/request/Options {
+	public fun <init> (Lcn/enaium/compencil/coil/PlatformContext;Lcn/enaium/compencil/coil/size/Size;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/Extras;Lcn/enaium/compencil/coil/Uri;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/PlatformContext;Lcn/enaium/compencil/coil/size/Size;Lcn/enaium/compencil/coil/size/Scale;Lcn/enaium/compencil/coil/size/Precision;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/request/CachePolicy;Lcn/enaium/compencil/coil/Extras;Lcn/enaium/compencil/coil/Uri;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getContext ()Lcn/enaium/compencil/coil/PlatformContext;
+	public final fun getDiskCacheKey ()Ljava/lang/String;
+	public final fun getDiskCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getExtras ()Lcn/enaium/compencil/coil/Extras;
+	public final fun getMemoryCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getNetworkCachePolicy ()Lcn/enaium/compencil/coil/request/CachePolicy;
+	public final fun getPrecision ()Lcn/enaium/compencil/coil/size/Precision;
+	public final fun getScale ()Lcn/enaium/compencil/coil/size/Scale;
+	public final fun getSize ()Lcn/enaium/compencil/coil/size/Size;
+	public final fun getUri ()Lcn/enaium/compencil/coil/Uri;
+}
+
+public final class cn/enaium/compencil/coil/request/SuccessResult : cn/enaium/compencil/coil/request/ImageResult {
+	public fun <init> (Lcn/enaium/compencil/coil/Image;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/decode/DataSource;Lcn/enaium/compencil/coil/memory/MemoryCache$Key;Ljava/lang/String;ZZ)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/Image;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/decode/DataSource;Lcn/enaium/compencil/coil/memory/MemoryCache$Key;Ljava/lang/String;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lcn/enaium/compencil/coil/Image;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/decode/DataSource;Lcn/enaium/compencil/coil/memory/MemoryCache$Key;Ljava/lang/String;ZZ)Lcn/enaium/compencil/coil/request/SuccessResult;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/request/SuccessResult;Lcn/enaium/compencil/coil/Image;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/decode/DataSource;Lcn/enaium/compencil/coil/memory/MemoryCache$Key;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/coil/request/SuccessResult;
+	public final fun getDataSource ()Lcn/enaium/compencil/coil/decode/DataSource;
+	public final fun getDiskCacheKey ()Ljava/lang/String;
+	public fun getImage ()Lcn/enaium/compencil/coil/Image;
+	public final fun getMemoryCacheKey ()Lcn/enaium/compencil/coil/memory/MemoryCache$Key;
+	public fun getRequest ()Lcn/enaium/compencil/coil/request/ImageRequest;
+	public final fun isPlaceholderCached ()Z
+	public final fun isSampled ()Z
+}
+
+public abstract interface class cn/enaium/compencil/coil/size/Dimension {
+}
+
+public final class cn/enaium/compencil/coil/size/Dimension$Pixels : cn/enaium/compencil/coil/size/Dimension {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcn/enaium/compencil/coil/size/Dimension$Pixels;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/size/Dimension$Pixels;IILjava/lang/Object;)Lcn/enaium/compencil/coil/size/Dimension$Pixels;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPx ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/size/Dimension$Undefined : cn/enaium/compencil/coil/size/Dimension {
+	public static final field INSTANCE Lcn/enaium/compencil/coil/size/Dimension$Undefined;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/size/DimensionKt {
+	public static final fun Dimension (I)Lcn/enaium/compencil/coil/size/Dimension;
+	public static final fun pxOrElse (Lcn/enaium/compencil/coil/size/Dimension;Lkotlin/jvm/functions/Function0;)I
+}
+
+public final class cn/enaium/compencil/coil/size/Precision : java/lang/Enum {
+	public static final field EXACT Lcn/enaium/compencil/coil/size/Precision;
+	public static final field INEXACT Lcn/enaium/compencil/coil/size/Precision;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/coil/size/Precision;
+	public static fun values ()[Lcn/enaium/compencil/coil/size/Precision;
+}
+
+public final class cn/enaium/compencil/coil/size/RealSizeResolver : cn/enaium/compencil/coil/size/SizeResolver {
+	public fun <init> (Lcn/enaium/compencil/coil/size/Size;)V
+	public fun size (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/coil/size/Scale : java/lang/Enum {
+	public static final field FILL Lcn/enaium/compencil/coil/size/Scale;
+	public static final field FIT Lcn/enaium/compencil/coil/size/Scale;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/coil/size/Scale;
+	public static fun values ()[Lcn/enaium/compencil/coil/size/Scale;
+}
+
+public final class cn/enaium/compencil/coil/size/Size {
+	public static final field Companion Lcn/enaium/compencil/coil/size/Size$Companion;
+	public fun <init> (Lcn/enaium/compencil/coil/size/Dimension;Lcn/enaium/compencil/coil/size/Dimension;)V
+	public final fun component1 ()Lcn/enaium/compencil/coil/size/Dimension;
+	public final fun component2 ()Lcn/enaium/compencil/coil/size/Dimension;
+	public final fun copy (Lcn/enaium/compencil/coil/size/Dimension;Lcn/enaium/compencil/coil/size/Dimension;)Lcn/enaium/compencil/coil/size/Size;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/size/Size;Lcn/enaium/compencil/coil/size/Dimension;Lcn/enaium/compencil/coil/size/Dimension;ILjava/lang/Object;)Lcn/enaium/compencil/coil/size/Size;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()Lcn/enaium/compencil/coil/size/Dimension;
+	public final fun getWidth ()Lcn/enaium/compencil/coil/size/Dimension;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/coil/size/Size$Companion {
+	public final fun getORIGINAL ()Lcn/enaium/compencil/coil/size/Size;
+}
+
+public final class cn/enaium/compencil/coil/size/SizeKt {
+	public static final fun Size (II)Lcn/enaium/compencil/coil/size/Size;
+	public static final fun Size (ILcn/enaium/compencil/coil/size/Dimension;)Lcn/enaium/compencil/coil/size/Size;
+	public static final fun Size (Lcn/enaium/compencil/coil/size/Dimension;I)Lcn/enaium/compencil/coil/size/Size;
+	public static final fun isOriginal (Lcn/enaium/compencil/coil/size/Size;)Z
+}
+
+public abstract interface class cn/enaium/compencil/coil/size/SizeResolver {
+	public static final field Companion Lcn/enaium/compencil/coil/size/SizeResolver$Companion;
+	public abstract fun size (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/coil/size/SizeResolver$Companion {
+	public final fun getORIGINAL ()Lcn/enaium/compencil/coil/size/SizeResolver;
+}
+
+public abstract interface class cn/enaium/compencil/coil/target/Target {
+	public fun onError (Lcn/enaium/compencil/coil/Image;)V
+	public fun onStart (Lcn/enaium/compencil/coil/Image;)V
+	public fun onSuccess (Lcn/enaium/compencil/coil/Image;)V
+}
+
+public final class cn/enaium/compencil/coil/target/Target$DefaultImpls {
+	public static fun onError (Lcn/enaium/compencil/coil/target/Target;Lcn/enaium/compencil/coil/Image;)V
+	public static fun onStart (Lcn/enaium/compencil/coil/target/Target;Lcn/enaium/compencil/coil/Image;)V
+	public static fun onSuccess (Lcn/enaium/compencil/coil/target/Target;Lcn/enaium/compencil/coil/Image;)V
+}
+
+public final class cn/enaium/compencil/coil/util/EmptyLogger : cn/enaium/compencil/coil/util/Logger {
+	public static final field INSTANCE Lcn/enaium/compencil/coil/util/EmptyLogger;
+	public fun log (Ljava/lang/String;Lcn/enaium/compencil/coil/util/Logger$Level;Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public abstract interface class cn/enaium/compencil/coil/util/Logger {
+	public abstract fun log (Ljava/lang/String;Lcn/enaium/compencil/coil/util/Logger$Level;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun log$default (Lcn/enaium/compencil/coil/util/Logger;Ljava/lang/String;Lcn/enaium/compencil/coil/util/Logger$Level;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/coil/util/Logger$DefaultImpls {
+	public static synthetic fun log$default (Lcn/enaium/compencil/coil/util/Logger;Ljava/lang/String;Lcn/enaium/compencil/coil/util/Logger$Level;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/coil/util/Logger$Level : java/lang/Enum {
+	public static final field DEBUG Lcn/enaium/compencil/coil/util/Logger$Level;
+	public static final field ERROR Lcn/enaium/compencil/coil/util/Logger$Level;
+	public static final field INFO Lcn/enaium/compencil/coil/util/Logger$Level;
+	public static final field VERBOSE Lcn/enaium/compencil/coil/util/Logger$Level;
+	public static final field WARN Lcn/enaium/compencil/coil/util/Logger$Level;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/coil/util/Logger$Level;
+	public static fun values ()[Lcn/enaium/compencil/coil/util/Logger$Level;
+}
+

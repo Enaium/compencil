@@ -14,7 +14,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 - Vector/text rasterization: [thorvg-kmp](https://github.com/Enaium/thorvg-kmp).
 - No Skia. SDL and ThorVG are confined to infrastructure modules; UI and
   runtime code must not import them directly.
-- Core libraries use the MIT license. Ported extension sources keep their
+- Core libraries use the MIT license. Ported utility sources keep their
   upstream Apache 2.0 copyright blocks and add the Compencil copyright line.
   README, comments, and repository documentation are in English.
 
@@ -39,10 +39,10 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `platform-web` | Browser input, accessibility, text, WebGPU, WebGL2, and software presentation for JS and Wasm |
 | `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
 | `testing` | Shared test utilities |
-| `extensions/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
-| `extensions/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
-| `extensions/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
-| `extensions/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms and load states (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
+| `utilities/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
+| `utilities/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
+| `utilities/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
+| `utilities/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms and load states (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
@@ -50,15 +50,20 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
-The Navigation extension publishes `cn.enaium.compencil:navigation-runtime` and
-`cn.enaium.compencil:navigation-ui`. The Koin extension publishes
+The Navigation utility publishes `cn.enaium.compencil:navigation-runtime` and
+`cn.enaium.compencil:navigation-ui`. The Koin utility publishes
 `cn.enaium.compencil:koin-core`, `koin-compose`, and `koin-compose-viewmodel`.
-The Coil extension publishes `cn.enaium.compencil:coil-core`,
+The Coil utility publishes `cn.enaium.compencil:coil-core`,
 `coil`, `coil-compose`, `coil-network-core`, and
-`coil-network-cache-control`. The Paging extension publishes
+`coil-network-cache-control`, with public APIs under the
+`cn.enaium.compencil.coil` package family. The Paging utility publishes
 `cn.enaium.compencil:paging-common`, `paging-compose`, and `paging-testing`.
-All extensions use the core KMP convention plugin. Koin 4.2.2 is ported to the
-full Compencil target matrix, including `wasmWasi` and Android Native; WASI uses
+Utility modules use the core KMP convention plugin. Utility artifacts are
+versioned independently from the core library through the type-safe catalog
+entries `navigationUtilities`, `koinUtilities`, `coilUtilities`, and
+`pagingUtilities`; the convention applies Maven publishing to every utility
+library module. Koin 4.2.2 is ported to the full Compencil
+target matrix, including `wasmWasi` and Android Native; WASI uses
 a local single-thread lock/thread-local fallback and Android Native uses the
 native stately-backed actuals. The Coil 3.7 port uses ThorVG on JVM,
 Android, native and WasmJS, and the browser canvas API on JS; `wasmWasi`,
@@ -68,7 +73,7 @@ concrete HTTP transports (Ktor, OkHttp, etc.) are not; applications provide a
 `NetworkClient`. Disk cache uses `kotlinx-io` on JVM, Android, every
 Kotlin/Native target, and Node.js; WASM and browser JavaScript intentionally
 return "unsupported" because they have no synchronous file-system contract.
-Extension modules are excluded from CI test and publish workflows. The Paging
+Utility modules are excluded from CI test and publish workflows. The Paging
 port uses the `cn.enaium.compencil.paging`/`.compose`/`.testing` package family;
 only the Paging 3 core, Compose front end and testing API are ported (RecyclerView,
 RxJava and legacy Paging 2 adapters are intentionally omitted).
@@ -112,9 +117,9 @@ npm run preview    # serve the production build
 ./gradlew :samples:material:macosArm64Test          # macOS native gallery + HarfBuzz text test
 ./gradlew :platform-sdl:buildHostJni                # JVM host JNI library (CMake + JDK)
 ./gradlew :platform-sdl:buildAndroidJni             # Android JNI libraries (NDK + CMake)
-./gradlew :extensions:navigation:navigation-benchmark:benchmark \
+./gradlew :utilities:navigation:navigation-benchmark:benchmark \
   -Pwarmup=20 -Psamples=100                         # Navigation composition benchmark
-./gradlew :extensions:koin:koin-benchmark:benchmark \
+./gradlew :utilities:koin:koin-benchmark:benchmark \
   -Pwarmup=20 -Psamples=100                         # Koin resolution and composition benchmark
 ```
 
@@ -138,8 +143,8 @@ only when needed; the color-emoji face stays lazy. Its Activity exports display
 density, font scale, and window/IME/cutout insets before and during SDL.
 The Material screenshot tests write images to
 `samples/material/build/screenshots/`,
-`extensions/koin/koin-sample/build/screenshots/`, and
-`extensions/paging/paging-sample/build/screenshots/`.
+`utilities/koin/koin-sample/build/screenshots/`, and
+`utilities/paging/paging-sample/build/screenshots/`.
 
 Android Native sample APKs are built with the normal Android tasks
 (`:samples:material:android:assembleDebug`, and the equivalent tasks for
@@ -217,11 +222,11 @@ Two GitHub Actions workflows are triggered manually with `workflow_dispatch`:
 - **Test** (`.github/workflows/test.yml`): release verifier, Android and web
   distribution builds, macOS executable links, signed `publishToMavenLocal` for
   the core libraries plus `compencil-compiler`, `.asc` verification, and
-  resolution from a separate temporary Gradle consumer. Extensions are excluded
-  from CI through `ORG_GRADLE_PROJECT_compencilExtensions=false`.
+  resolution from a separate temporary Gradle consumer. Utilities are excluded
+  from CI through `ORG_GRADLE_PROJECT_compencilUtilities=false`.
 - **Publish** (`.github/workflows/publish.yml`): uploads the core library modules
   and `compencil-compiler` to Maven Central with automatic release disabled. It
-  does not publish extensions, the Gradle plugin, samples, or benchmarks.
+  does not publish utilities, the Gradle plugin, samples, or benchmarks.
   Release the Central deployment manually in the Portal after validation.
 
 Required repository secrets:

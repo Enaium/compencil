@@ -30,8 +30,8 @@ kotlin { jvmToolchain(21) }
 val compilerPluginJar by configurations.creating
 
 dependencies {
-    implementation(project(":runtime"))
-    testImplementation(project(":ui"))
+    implementation(projects.runtime)
+    testImplementation(projects.ui)
     testImplementation(libs.kotlin.test.junit5)
     testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlin.get()}")
     testRuntimeOnly(libs.junit.jupiter.engine)

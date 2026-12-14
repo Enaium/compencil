@@ -27,7 +27,7 @@ plugins {
 
 kotlin { jvmToolchain(21) }
 
-dependencies { implementation(project(":ui")) }
+dependencies { implementation(projects.ui) }
 
 application {
     applicationName = "compencil-layout"
@@ -39,8 +39,8 @@ val windowFrames = sourceSets.create("windowFrames")
 windowFrames.kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
 
 dependencies {
-    add(windowFrames.implementationConfigurationName, project(":foundation"))
-    add(windowFrames.implementationConfigurationName, project(":platform-sdl"))
+    add(windowFrames.implementationConfigurationName, projects.foundation)
+    add(windowFrames.implementationConfigurationName, projects.platformSdl)
 }
 
 tasks.register<Sync>("installWindowFrames") {

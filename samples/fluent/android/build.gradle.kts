@@ -49,7 +49,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":samples:fluent"))
+    implementation(projects.samples.fluent)
 }
 
 val sampleProject = project.parent ?: error("${project.path} must be nested under a KMP sample project")

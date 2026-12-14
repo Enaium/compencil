@@ -282,15 +282,15 @@ kotlin {
         jvmTest.get().kotlin.srcDir("src/deviceTest/kotlin")
         androidMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
         getByName("androidDeviceTest").dependencies {
-            implementation(project(":foundation"))
-            implementation(project(":material3"))
+            implementation(projects.foundation)
+            implementation(projects.material3)
             implementation("androidx.test:runner:1.7.0")
         }
         commonMain.dependencies {
-            api(project(":platform"))
-            api(project(":theme-core"))
-            api(project(":lifecycle"))
-            api(project(":lifecycle-viewmodel"))
+            api(projects.platform)
+            api(projects.themeCore)
+            api(projects.lifecycle)
+            api(projects.lifecycleViewmodel)
             api(libs.sdl.kmp)
         }
         commonTest.dependencies {

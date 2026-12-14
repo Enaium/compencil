@@ -126,34 +126,34 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":fluent2"))
-            implementation(project(":animation"))
-            implementation(project(":theme-core"))
+            implementation(projects.fluent2)
+            implementation(projects.animation)
+            implementation(projects.themeCore)
         }
         jvmMain.get().kotlin.srcDir("src/desktopMain/kotlin")
         jvmMain.dependencies {
-            implementation(project(":platform-sdl"))
-            implementation(project(":thorvg"))
+            implementation(projects.platformSdl)
+            implementation(projects.thorvg)
         }
         listOf(jsMain, wasmJsMain).forEach { sourceSet ->
             sourceSet.configure {
                 kotlin.srcDir("src/browserMain/kotlin")
                 resources.srcDir("src/browserMain/resources")
                 dependencies {
-                    implementation(project(":platform-web"))
+                    implementation(projects.platformWeb)
                 }
             }
         }
         val nativeMain by getting {
             kotlin.srcDir("src/desktopMain/kotlin")
             dependencies {
-                implementation(project(":platform-sdl"))
-                implementation(project(":thorvg"))
+                implementation(projects.platformSdl)
+                implementation(projects.thorvg)
             }
         }
         val androidMain by getting {
             dependencies {
-                implementation(project(":platform-sdl"))
+                implementation(projects.platformSdl)
             }
         }
         val androidNative = findByName("androidNativeMain") ?: create("androidNativeMain")
@@ -164,7 +164,7 @@ kotlin {
             implementation(libs.kotlin.test)
         }
         jvmTest.dependencies {
-            implementation(project(":renderer"))
+            implementation(projects.renderer)
             implementation(libs.kotlin.test.junit5)
             runtimeOnly(libs.junit.jupiter.engine)
             runtimeOnly(libs.junit.platform.launcher)

@@ -20,7 +20,6 @@
  * SOFTWARE.
  */
 
-import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.testing.Test
 
 plugins {
@@ -31,12 +30,21 @@ plugins {
     id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2"
 }
 
-val libraryVersion = extensions.getByType<VersionCatalogsExtension>()
-    .named("libs").findVersion("compencil").get().requiredVersion
+val libraryVersion = libs.versions.compencil.get()
+val utilityVersions = mapOf(
+    "navigation" to libs.versions.navigationUtilities.get(),
+    "koin" to libs.versions.koinUtilities.get(),
+    "coil" to libs.versions.coilUtilities.get(),
+    "paging" to libs.versions.pagingUtilities.get(),
+)
 
 allprojects {
     group = "cn.enaium.compencil"
-    version = libraryVersion
+    version = if (project.path.startsWith(":utilities:")) {
+        utilityVersions.getValue(project.path.split(':')[2])
+    } else {
+        libraryVersion
+    }
 }
 
 subprojects {

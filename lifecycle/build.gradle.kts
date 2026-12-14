@@ -34,7 +34,7 @@ mavenPublishing {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":runtime"))
+            api(projects.runtime)
             implementation(libs.kotlinx.atomicfu)
         }
     }

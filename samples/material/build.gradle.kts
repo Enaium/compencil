@@ -126,41 +126,41 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":material3"))
-            implementation(project(":foundation"))
-            implementation(project(":animation"))
-            implementation(project(":theme-core"))
+            implementation(projects.material3)
+            implementation(projects.foundation)
+            implementation(projects.animation)
+            implementation(projects.themeCore)
         }
         jvmMain.get().kotlin.srcDir("src/desktopMain/kotlin")
         jvmMain.dependencies {
-            implementation(project(":platform-sdl"))
-            implementation(project(":thorvg"))
+            implementation(projects.platformSdl)
+            implementation(projects.thorvg)
         }
         val jsMain by getting {
             dependencies {
-                implementation(project(":platform-web"))
+                implementation(projects.platformWeb)
             }
         }
         val wasmJsMain by getting {
             dependencies {
-                implementation(project(":platform-web"))
+                implementation(projects.platformWeb)
             }
         }
         val nativeMain by getting {
             kotlin.srcDir("src/desktopMain/kotlin")
             dependencies {
-                implementation(project(":platform-sdl"))
-                implementation(project(":thorvg"))
+                implementation(projects.platformSdl)
+                implementation(projects.thorvg)
             }
         }
         val nativeTest by getting {
             kotlin.srcDir("src/desktopTest/kotlin")
-            dependencies { implementation(project(":renderer")) }
+            dependencies { implementation(projects.renderer) }
         }
         jvmTest.get().kotlin.srcDir("src/desktopTest/kotlin")
         val androidMain by getting {
             dependencies {
-                implementation(project(":platform-sdl"))
+                implementation(projects.platformSdl)
             }
         }
         val androidNative = findByName("androidNativeMain") ?: create("androidNativeMain")
@@ -171,8 +171,8 @@ kotlin {
             implementation(libs.kotlin.test)
         }
         jvmTest.dependencies {
-            implementation(project(":renderer"))
-            implementation(project(":thorvg"))
+            implementation(projects.renderer)
+            implementation(projects.thorvg)
             implementation(libs.kotlin.test.junit5)
             runtimeOnly(libs.junit.jupiter.engine)
             runtimeOnly(libs.junit.platform.launcher)

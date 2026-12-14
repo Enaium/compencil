@@ -3,6 +3,11 @@
 compencil = "0.1.0"
 # Gradle Plugin Portal marker and plugin implementation.
 compencilGradlePlugin = "0.1.0"
+# Utility artifacts are versioned independently from the core library.
+navigationUtilities = "0.1.0"
+koinUtilities = "0.1.0"
+coilUtilities = "0.1.0"
+pagingUtilities = "0.1.0"
 kotlin = "2.4.21"
 agp = "9.5.3"
 coroutines = "1.11.0"
@@ -11,11 +16,11 @@ junit = "5.11.0"
 junitPlatform = "1.11.0"
 sdl = "1.0.17-fixed.3.4.22"
 thorvg = "1.0.0-fixed.1.1.4"
-# Upstream Koin source version ported into extensions/koin.
+# Upstream Koin source version ported into utilities/koin.
 koin = "4.2.2"
-# Upstream Coil source version ported into extensions/coil.
+# Upstream Coil source version ported into utilities/coil.
 coil = "3.7.0"
-# Upstream AndroidX Paging source version ported into extensions/paging.
+# Upstream AndroidX Paging source version ported into utilities/paging.
 paging = "3.5.3"
 stately = "2.1.0"
 kotlinxBrowser = "0.5.0"

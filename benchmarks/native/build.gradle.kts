@@ -37,8 +37,8 @@ kotlin {
     sourceSets {
         commonMain.get().kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
         commonMain.dependencies {
-            implementation(project(":foundation"))
-            implementation(project(":platform-sdl"))
+            implementation(projects.foundation)
+            implementation(projects.platformSdl)
         }
     }
 }

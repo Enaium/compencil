@@ -28,8 +28,8 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":runtime"))
-            api(project(":geometry"))
+            api(projects.runtime)
+            api(projects.geometry)
         }
     }
 }

@@ -28,10 +28,10 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":theme-core"))
-            api(project(":material3"))
-            api(project(":fluent2"))
-            api(project(":animation"))
+            api(projects.themeCore)
+            api(projects.material3)
+            api(projects.fluent2)
+            api(projects.animation)
         }
     }
 }

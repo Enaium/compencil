@@ -1,0 +1,8 @@
+public final class cn/enaium/compencil/coil/network/cachecontrol/CacheControlCacheStrategy : cn/enaium/compencil/coil/network/CacheStrategy {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun read (Lcn/enaium/compencil/coil/network/NetworkResponse;Lcn/enaium/compencil/coil/network/NetworkRequest;Lcn/enaium/compencil/coil/request/Options;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun write (Lcn/enaium/compencil/coil/network/NetworkResponse;Lcn/enaium/compencil/coil/network/NetworkRequest;Lcn/enaium/compencil/coil/network/NetworkResponse;Lcn/enaium/compencil/coil/request/Options;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

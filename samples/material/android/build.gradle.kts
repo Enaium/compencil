@@ -49,7 +49,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":samples:material"))
+    implementation(projects.samples.material)
 }
 
 val sampleProject = project.parent ?: error("${project.path} must be nested under a KMP sample project")

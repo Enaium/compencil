@@ -27,10 +27,10 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":foundation"))
+            api(projects.foundation)
         }
         commonTest.dependencies {
-            implementation(project(":renderer"))
+            implementation(projects.renderer)
         }
     }
 }

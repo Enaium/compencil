@@ -27,12 +27,12 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":runtime"))
-            api(project(":geometry"))
-            api(project(":ui"))
+            api(projects.runtime)
+            api(projects.geometry)
+            api(projects.ui)
         }
         commonTest.dependencies {
-            implementation(project(":renderer"))
+            implementation(projects.renderer)
         }
     }
 }
