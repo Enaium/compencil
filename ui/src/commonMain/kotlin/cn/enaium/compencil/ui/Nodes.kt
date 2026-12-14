@@ -152,6 +152,9 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
     var contentDescription: String? = null
         private set
 
+    var clipToBounds: Boolean = true
+        private set
+
     internal fun update(
         painter: Painter,
         contentScale: ContentScale,
@@ -160,6 +163,7 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         filterQuality: FilterQuality,
         colorFilter: ColorFilter?,
         contentDescription: String?,
+        clipToBounds: Boolean,
     ) {
         this.painter = painter
         this.contentScale = contentScale
@@ -168,6 +172,7 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         this.filterQuality = filterQuality
         this.colorFilter = colorFilter
         this.contentDescription = contentDescription
+        this.clipToBounds = clipToBounds
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
@@ -193,8 +198,12 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
             layoutDirection = scope.layoutDirection,
         )
         if (destination.width <= 0f || destination.height <= 0f) return
-        scope.clipRect(Rect(0f, 0f, scope.size.width, scope.size.height)) {
-            current.draw(this, destination, alpha, colorFilter, filterQuality)
+        if (clipToBounds) {
+            scope.clipRect(Rect(0f, 0f, scope.size.width, scope.size.height)) {
+                current.draw(this, destination, alpha, colorFilter, filterQuality)
+            }
+        } else {
+            current.draw(scope, destination, alpha, colorFilter, filterQuality)
         }
     }
 }

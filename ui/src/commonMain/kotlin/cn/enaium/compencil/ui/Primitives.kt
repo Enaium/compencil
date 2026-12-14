@@ -144,9 +144,19 @@ fun Image(
     alpha: Float = 1f,
     colorFilter: ColorFilter? = null,
     filterQuality: FilterQuality = FilterQuality.Low,
+    clipToBounds: Boolean = true,
 ) {
     val node = currentUiScope.obtainImage()
-    node.update(painter, contentScale, alignment, alpha, filterQuality, colorFilter, contentDescription)
+    node.update(
+        painter,
+        contentScale,
+        alignment,
+        alpha,
+        filterQuality,
+        colorFilter,
+        contentDescription,
+        clipToBounds,
+    )
     node.modifier = if (contentDescription != null) {
         modifier.semantics {
             role = SemanticsRole.Image
@@ -168,6 +178,7 @@ fun Image(
     alpha: Float = 1f,
     colorFilter: ColorFilter? = null,
     filterQuality: FilterQuality = FilterQuality.Low,
+    clipToBounds: Boolean = true,
 ) {
     val painter = remember(image) { BitmapPainter(image) }
     Image(
@@ -179,6 +190,7 @@ fun Image(
         alpha = alpha,
         colorFilter = colorFilter,
         filterQuality = filterQuality,
+        clipToBounds = clipToBounds,
     )
 }
 
