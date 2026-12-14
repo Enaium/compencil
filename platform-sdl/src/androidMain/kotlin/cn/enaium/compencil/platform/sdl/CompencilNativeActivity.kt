@@ -29,8 +29,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import java.io.File
 import java.util.concurrent.Executors
 import org.libsdl.app.SDLActivity
+
+private const val SAVED_STATE_KEY = "cn.enaium.compencil.saved_state"
+private const val SAVED_STATE_FILE = "compencil-native-state.bin"
 
 /**
  * Hosts a Compencil Android Native sample.
@@ -41,6 +45,8 @@ import org.libsdl.app.SDLActivity
 class CompencilNativeActivity : SDLActivity() {
 
     private external fun nativeBack(): Boolean
+
+    private external fun nativeSaveState()
 
     private external fun nativeDensity(density: Float, fontScale: Float)
 
@@ -61,6 +67,8 @@ class CompencilNativeActivity : SDLActivity() {
 
     private val backExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingSavedStateBytes: ByteArray? = null
+    private lateinit var savedStateFile: File
 
     @Volatile
     private var backPending = false
@@ -69,6 +77,9 @@ class CompencilNativeActivity : SDLActivity() {
 
     override fun loadLibraries() {
         super.loadLibraries()
+        savedStateFile = File(cacheDir, SAVED_STATE_FILE)
+        runCatching { savedStateFile.delete() }
+        pendingSavedStateBytes?.let { runCatching { savedStateFile.writeBytes(it) } }
         SDLActivity.nativeSetenv(
             "COMPENCIL_CONTENT_DENSITY",
             resources.displayMetrics.density.toString(),
@@ -76,6 +87,10 @@ class CompencilNativeActivity : SDLActivity() {
         SDLActivity.nativeSetenv(
             "COMPENCIL_CONTENT_FONT_SCALE",
             resources.configuration.fontScale.toString(),
+        )
+        SDLActivity.nativeSetenv(
+            "COMPENCIL_SAVED_STATE_PATH",
+            savedStateFile.absolutePath,
         )
     }
 
@@ -180,6 +195,7 @@ class CompencilNativeActivity : SDLActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        pendingSavedStateBytes = savedInstanceState?.getByteArray(SAVED_STATE_KEY)
         super.onCreate(savedInstanceState)
         // Native samples draw edge-to-edge without an Activity-side inset bridge.
         // Hide the system bars rather than placing content underneath them.
@@ -209,6 +225,18 @@ class CompencilNativeActivity : SDLActivity() {
                     android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         }
         installInsetsListener()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        runCatching { savedStateFile.delete() }
+        runCatching { nativeSaveState() }
+            .onFailure { error ->
+                android.util.Log.e("CompencilNativeActivity", "nativeSaveState failed", error)
+            }
+        runCatching { savedStateFile.takeIf { it.isFile }?.readBytes() }
+            .getOrNull()
+            ?.let { outState.putByteArray(SAVED_STATE_KEY, it) }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {

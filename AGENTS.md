@@ -168,6 +168,13 @@ while debug APKs intentionally carry all four for adb testing.
   `PredictiveBackHandler` event protocol. Android Native samples export a JNI
   back entry, run it on a worker thread, and bound the wait before falling back
   to the platform behavior. Browser history back is not wired.
+- Android Native persists instance state across process death.
+  `CompencilNativeActivity` writes a portable snapshot to the app cache and puts
+  the bytes into the Activity Bundle; samples restore that snapshot before
+  constructing `SdlApplication`. The snapshot combines
+  `SavedStateRegistry` providers (including `SavedStateHandle`) with
+  `rememberSaveable` fields, and `rememberSaveable` state is restored into the
+  new composition.
 - The compiler currently skips top-level `Unit` composables with immutable
   scalar inputs. Functions with richer inputs run on their owning scope's
   recomposition.

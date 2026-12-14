@@ -23,6 +23,7 @@
 package cn.enaium.compencil.samples.fluent
 
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
+import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.sdl.SdlApplication
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -31,9 +32,17 @@ import cn.enaium.compencil.ui.LocalTextEngine
 
 fun main() = runFluentGallery()
 
-fun runFluentGallery(contentDensity: Float? = null, contentFontScale: Float = 1f) {
+fun runFluentGallery(
+    contentDensity: Float? = null,
+    contentFontScale: Float = 1f,
+    initialSavedState: SavedState? = null,
+) {
     loadDesktopTextEngine().use { engine ->
-        SdlApplication(contentDensity = contentDensity, contentFontScale = contentFontScale).run(WindowConfig("Compencil · Fluent Gallery", 1160, 800)) {
+        SdlApplication(
+            contentDensity = contentDensity,
+            contentFontScale = contentFontScale,
+            initialSavedState = initialSavedState,
+        ).run(WindowConfig("Compencil · Fluent Gallery", 1160, 800)) {
             CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
                 FluentGalleryApp()
             }

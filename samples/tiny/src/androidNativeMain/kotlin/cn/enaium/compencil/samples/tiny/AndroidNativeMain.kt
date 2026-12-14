@@ -31,6 +31,8 @@ import cn.enaium.compencil.platform.sdl.androidContentDensity
 import cn.enaium.compencil.platform.sdl.androidContentFontScale
 import cn.enaium.compencil.platform.sdl.dispatchActiveSdlBackBlocking
 import cn.enaium.compencil.platform.sdl.publishAndroidWindowInsets
+import cn.enaium.compencil.platform.sdl.restoreAndroidSavedState
+import cn.enaium.compencil.platform.sdl.saveActiveSdlStateToAndroidFile
 import cn.enaium.compencil.platform.sdl.updateActiveSdlDensity
 import kotlin.native.CName
 import kotlinx.cinterop.ByteVar
@@ -41,6 +43,11 @@ import kotlinx.cinterop.COpaquePointer
 @CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeBack")
 fun nativeBack(env: COpaquePointer?, thiz: COpaquePointer?): Byte =
     if (dispatchActiveSdlBackBlocking()) 1 else 0
+
+@CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeSaveState")
+fun nativeSaveState(env: COpaquePointer?, thiz: COpaquePointer?) {
+    saveActiveSdlStateToAndroidFile()
+}
 
 @CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeDensity")
 fun nativeDensity(
@@ -75,6 +82,6 @@ fun nativeInsets(
 /** SDLActivity loads libmain.so and calls this exported entry point. */
 @CName("SDL_main")
 fun sdlMain(argc: Int, argv: CPointer<CPointerVar<ByteVar>>?): Int {
-    runTinySample(androidContentDensity(), androidContentFontScale() ?: 1f)
+    runTinySample(androidContentDensity(), androidContentFontScale() ?: 1f, restoreAndroidSavedState())
     return 0
 }

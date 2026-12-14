@@ -260,6 +260,7 @@ public final class cn/enaium/compencil/runtime/SaveableStateRegistry {
 	public final fun consumeRestored (Ljava/lang/Object;)Ljava/lang/Object;
 	public final fun performSave ()Ljava/util/Map;
 	public final fun registerProvider (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/AutoCloseable;
+	public final fun restore (Ljava/util/Map;)V
 }
 
 public final class cn/enaium/compencil/runtime/Saver {

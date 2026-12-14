@@ -54,6 +54,13 @@ class SaveableStateRegistry(restoredValues: SavedState = emptyMap()) {
         }
     }
 
+    /** Restores a host snapshot, merging it over any values supplied at construction. */
+    fun restore(state: SavedState) {
+        for ((key, values) in state) {
+            restored[requireNotNull(portable(key))] = ArrayDeque(values.map(::portable))
+        }
+    }
+
     fun consumeRestored(key: Any): Any? {
         val queue = restored[key] ?: return null
         val value = queue.removeFirstOrNull()

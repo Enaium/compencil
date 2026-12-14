@@ -26,6 +26,9 @@ import cn.enaium.compencil.lifecycle.viewmodel.SavedStateHandle
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModel
 import cn.enaium.compencil.lifecycle.viewmodel.rememberViewModelStoreOwner
 import cn.enaium.compencil.lifecycle.viewmodel.viewModel
+import cn.enaium.compencil.runtime.MutableIntState
+import cn.enaium.compencil.runtime.mutableIntStateOf
+import cn.enaium.compencil.runtime.rememberSaveable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -72,6 +75,30 @@ class UiCompositionSavedStateTest {
             assertEquals(9, secondModel.handle.get<Int>("count"))
         } finally {
             second.close()
+        }
+    }
+
+    @Test
+    fun savedStateRestoresRememberSaveableInANewComposition() {
+        fun show(ui: UiComposition, receive: (MutableIntState) -> Unit) = ui.setContent {
+            Box {
+                receive(rememberSaveable { mutableIntStateOf(3) })
+            }
+        }
+
+        lateinit var firstState: MutableIntState
+        val saved = UiComposition().use { ui ->
+            show(ui) { firstState = it }
+            ui.render(120, 80)
+            firstState.intValue = 21
+            ui.saveSavedState()
+        }
+
+        lateinit var secondState: MutableIntState
+        UiComposition(initialSavedState = saved).use { ui ->
+            show(ui) { secondState = it }
+            ui.render(120, 80)
+            assertEquals(21, secondState.intValue)
         }
     }
 

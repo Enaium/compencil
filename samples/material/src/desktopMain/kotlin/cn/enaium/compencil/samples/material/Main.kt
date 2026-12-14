@@ -23,6 +23,7 @@
 package cn.enaium.compencil.samples.material
 
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
+import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.sdl.SdlApplication
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -31,9 +32,17 @@ import cn.enaium.compencil.ui.LocalTextEngine
 
 fun main() = runMaterialGallery()
 
-fun runMaterialGallery(contentDensity: Float? = null, contentFontScale: Float = 1f) {
+fun runMaterialGallery(
+    contentDensity: Float? = null,
+    contentFontScale: Float = 1f,
+    initialSavedState: SavedState? = null,
+) {
     loadDesktopTextEngine().use { engine ->
-        SdlApplication(contentDensity = contentDensity, contentFontScale = contentFontScale).run(WindowConfig(MaterialGalleryTitle, 1100, 760)) {
+        SdlApplication(
+            contentDensity = contentDensity,
+            contentFontScale = contentFontScale,
+            initialSavedState = initialSavedState,
+        ).run(WindowConfig(MaterialGalleryTitle, 1100, 760)) {
             CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
                 MaterialGalleryApp()
             }

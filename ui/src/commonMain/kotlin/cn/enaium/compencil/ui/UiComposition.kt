@@ -59,6 +59,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
+private const val COMPOSITION_HOST_STATE_KEY = "cn.enaium.compencil.ui.hostState"
+private const val COMPOSITION_SAVEABLE_STATE_KEY = "cn.enaium.compencil.ui.saveableState"
+
 /**
  * Owns a retained UI tree, its composition, and the display-list generation.
  *
@@ -103,14 +106,31 @@ class UiComposition(
     /** Saved state registry exposed for host restore/save integration. */
     val savedStateRegistry: SavedStateRegistry get() = savedStateRegistryOwner.savedStateRegistry
 
-    /** Restores host state into the composition's registry. */
-    fun restoreSavedState(state: SavedState) = savedStateRegistry.restore(state)
+    private val initialHostState: SavedState? = initialSavedState?.let { state ->
+        state[COMPOSITION_HOST_STATE_KEY] as? SavedState ?: state
+    }
 
-    /** Saves the composition's current state for the host. */
-    fun saveSavedState(): SavedState = savedStateRegistry.performSave()
+    @Suppress("UNCHECKED_CAST")
+    private val initialSaveableState: Map<Any, List<Any?>>? =
+        initialSavedState?.get(COMPOSITION_SAVEABLE_STATE_KEY) as? Map<Any, List<Any?>>
+
+    /** Restores host state into the composition's registries. */
+    fun restoreSavedState(state: SavedState) {
+        val host = state[COMPOSITION_HOST_STATE_KEY] as? SavedState ?: state
+        savedStateRegistry.restore(host)
+        @Suppress("UNCHECKED_CAST")
+        (state[COMPOSITION_SAVEABLE_STATE_KEY] as? Map<Any, List<Any?>>)?.let(saveableStateRegistry::restore)
+    }
+
+    /** Saves both host saved-state providers and rememberSaveable fields. */
+    fun saveSavedState(): SavedState = linkedMapOf(
+        COMPOSITION_HOST_STATE_KEY to savedStateRegistry.performSave(),
+        COMPOSITION_SAVEABLE_STATE_KEY to saveableStateRegistry.performSave(),
+    )
 
     init {
-        initialSavedState?.let(savedStateRegistry::restore)
+        initialHostState?.let(savedStateRegistry::restore)
+        initialSaveableState?.let(saveableStateRegistry::restore)
     }
 
     private val localViewModelStoreOwner: ViewModelStoreOwner = ViewModelStoreOwner(
