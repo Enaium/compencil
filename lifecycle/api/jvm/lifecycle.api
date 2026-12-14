@@ -1,0 +1,85 @@
+public abstract interface class cn/enaium/compencil/lifecycle/DefaultLifecycleObserver : cn/enaium/compencil/lifecycle/LifecycleObserver {
+	public fun onCreate (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public fun onDestroy (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public fun onPause (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public fun onResume (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public fun onStart (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public fun onStop (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+}
+
+public final class cn/enaium/compencil/lifecycle/DefaultLifecycleObserver$DefaultImpls {
+	public static fun onCreate (Lcn/enaium/compencil/lifecycle/DefaultLifecycleObserver;Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public static fun onDestroy (Lcn/enaium/compencil/lifecycle/DefaultLifecycleObserver;Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public static fun onPause (Lcn/enaium/compencil/lifecycle/DefaultLifecycleObserver;Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public static fun onResume (Lcn/enaium/compencil/lifecycle/DefaultLifecycleObserver;Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public static fun onStart (Lcn/enaium/compencil/lifecycle/DefaultLifecycleObserver;Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public static fun onStop (Lcn/enaium/compencil/lifecycle/DefaultLifecycleObserver;Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+}
+
+public abstract class cn/enaium/compencil/lifecycle/Lifecycle {
+	public fun <init> ()V
+	public abstract fun addObserver (Lcn/enaium/compencil/lifecycle/LifecycleObserver;)V
+	public abstract fun getCurrentState ()Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public abstract fun removeObserver (Lcn/enaium/compencil/lifecycle/LifecycleObserver;)V
+}
+
+public final class cn/enaium/compencil/lifecycle/LifecycleEvent : java/lang/Enum {
+	public static final field ON_ANY Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static final field ON_CREATE Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static final field ON_DESTROY Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static final field ON_PAUSE Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static final field ON_RESUME Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static final field ON_START Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static final field ON_STOP Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getTargetState ()Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+	public static fun values ()[Lcn/enaium/compencil/lifecycle/LifecycleEvent;
+}
+
+public abstract interface class cn/enaium/compencil/lifecycle/LifecycleEventObserver : cn/enaium/compencil/lifecycle/LifecycleObserver {
+	public abstract fun onStateChanged (Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/LifecycleEvent;)V
+}
+
+public abstract interface class cn/enaium/compencil/lifecycle/LifecycleObserver {
+}
+
+public abstract interface class cn/enaium/compencil/lifecycle/LifecycleOwner {
+	public abstract fun getLifecycle ()Lcn/enaium/compencil/lifecycle/Lifecycle;
+}
+
+public final class cn/enaium/compencil/lifecycle/LifecycleRegistry : cn/enaium/compencil/lifecycle/Lifecycle {
+	public fun <init> (Lcn/enaium/compencil/lifecycle/LifecycleOwner;)V
+	public fun addObserver (Lcn/enaium/compencil/lifecycle/LifecycleObserver;)V
+	public fun getCurrentState ()Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public final fun handleLifecycleEvent (Lcn/enaium/compencil/lifecycle/LifecycleEvent;)V
+	public fun removeObserver (Lcn/enaium/compencil/lifecycle/LifecycleObserver;)V
+	public final fun setCurrentState (Lcn/enaium/compencil/lifecycle/LifecycleState;)V
+}
+
+public final class cn/enaium/compencil/lifecycle/LifecycleState : java/lang/Enum {
+	public static final field CREATED Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static final field DESTROYED Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static final field INITIALIZED Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static final field RESUMED Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static final field STARTED Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isAtLeast (Lcn/enaium/compencil/lifecycle/LifecycleState;)Z
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/lifecycle/LifecycleState;
+	public static fun values ()[Lcn/enaium/compencil/lifecycle/LifecycleState;
+}
+
+public final class cn/enaium/compencil/lifecycle/LocalLifecycleOwnerKt {
+	public static final fun getLocalLifecycleOwner ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+}
+
+public final class cn/enaium/compencil/lifecycle/MutableLifecycleOwner : cn/enaium/compencil/lifecycle/LifecycleOwner {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/lifecycle/LifecycleState;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/lifecycle/LifecycleState;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun getLifecycle ()Lcn/enaium/compencil/lifecycle/Lifecycle;
+	public fun getLifecycle ()Lcn/enaium/compencil/lifecycle/LifecycleRegistry;
+	public final fun handleLifecycleEvent (Lcn/enaium/compencil/lifecycle/LifecycleEvent;)V
+	public final fun setCurrentState (Lcn/enaium/compencil/lifecycle/LifecycleState;)V
+}
+

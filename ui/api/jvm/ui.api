@@ -1547,8 +1547,8 @@ public final class cn/enaium/compencil/ui/TextRange {
 
 public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui/BackDispatcherOwner, java/lang/AutoCloseable {
 	public fun <init> ()V
-	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clearFocus ()V
 	public fun close ()V
 	public final fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;)Z
@@ -1562,20 +1562,26 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun getFocusedSemanticsId ()Ljava/lang/Long;
 	public final fun getHasFrameWork ()Z
 	public final fun getLayoutDirection ()Lcn/enaium/compencil/geometry/LayoutDirection;
+	public final fun getLifecycleOwner ()Lcn/enaium/compencil/lifecycle/LifecycleOwner;
 	public final fun getRecomposer ()Lcn/enaium/compencil/runtime/Recomposer;
 	public final fun getRoot ()Lcn/enaium/compencil/ui/UiNode;
 	public final fun getSaveableStateRegistry ()Lcn/enaium/compencil/runtime/SaveableStateRegistry;
+	public final fun getSavedStateRegistry ()Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistry;
+	public final fun getSavedStateRegistryOwner ()Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;
 	public final fun getSystemAppearance ()Lcn/enaium/compencil/theme/SystemAppearance;
 	public final fun getTextEngine ()Lcn/enaium/compencil/graphics/text/TextEngine;
 	public final fun getTextInputBounds ()Lcn/enaium/compencil/geometry/Rect;
 	public final fun getTextInputCaretBounds ()Lcn/enaium/compencil/geometry/Rect;
 	public final fun getTextInputState ()Lcn/enaium/compencil/ui/TextInputState;
+	public final fun getViewModelStoreOwner ()Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;
 	public final fun getWindowInsets ()Lcn/enaium/compencil/ui/WindowInsets;
 	public final fun keyEvent (Lcn/enaium/compencil/ui/KeyEvent;)Z
 	public final fun pointerEvent (Lcn/enaium/compencil/ui/PointerEvent;)V
 	public final fun render (II)Lcn/enaium/compencil/graphics/DisplayList;
 	public final fun requestFocus (Lcn/enaium/compencil/ui/UiNode;)V
 	public final fun requestFrame ()V
+	public final fun restoreSavedState (Ljava/util/Map;)V
+	public final fun saveSavedState ()Ljava/util/Map;
 	public final fun semanticsTree ()Lcn/enaium/compencil/ui/SemanticsNode;
 	public final fun sendFrame (J)Z
 	public final fun setContent (Lkotlin/jvm/functions/Function0;)V

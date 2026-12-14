@@ -31,6 +31,8 @@ kotlin {
             api(project(":runtime"))
             api(project(":graphics"))
             api(project(":theme-core"))
+            api(project(":lifecycle"))
+            api(project(":lifecycle-viewmodel"))
         }
         commonTest.dependencies {
             implementation(project(":renderer"))

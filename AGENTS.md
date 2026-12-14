@@ -24,6 +24,8 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | --- | --- |
 | `geometry` | `Dp`, `Sp`, `Color`, `Offset`, `Size`, `Rect`, `CornerRadius`, `Matrix`, density and layout direction |
 | `runtime` | Snapshot state, composer/scope table, recomposer, effects, derived state, composition locals, frame clock |
+| `lifecycle` | Lifecycle owners, states, events, observers, and `LocalLifecycleOwner` |
+| `lifecycle-viewmodel` | ViewModel stores/providers, factories, `CreationExtras`, `SavedStateHandle`, `viewModelScope`, and compose `viewModel()` |
 | `compiler` | K2 IR lowering, composable diagnostics, and the `cn.enaium.compencil.compiler` Gradle plugin |
 | `graphics` | Display list and commands, paths, brushes, images, text layout contracts |
 | `renderer` | Renderer interface and software rasterizer |

@@ -43,7 +43,16 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Browser host for Kotlin/JS and Kotlin/Wasm. */
-class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBackend.WebGPU) : ApplicationHost {
+class WebApplicationHost(
+    private val backend: WebRenderBackend = WebRenderBackend.WebGPU,
+    private val initialSavedState: cn.enaium.compencil.lifecycle.viewmodel.SavedState? = null,
+) : ApplicationHost {
+
+    private var activeUi: UiComposition? = null
+
+    /** Saves the active composition's state; the browser host can invoke this on unload. */
+    fun saveSavedState(): cn.enaium.compencil.lifecycle.viewmodel.SavedState? =
+        activeUi?.saveSavedState()
 
     override fun run(config: WindowConfig, content: @Composable () -> Unit) {
         val canvas = document.createElement("canvas") as HTMLCanvasElement
@@ -57,7 +66,8 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
         document.body?.appendChild(surface)
 
         val renderer = WebDisplayListRenderer(canvas, backend)
-        val ui = UiComposition()
+        val ui = UiComposition(initialSavedState = initialSavedState)
+        activeUi = ui
         ui.textEngine = CanvasTextEngine.platformDefault()
         val inputBridge = WebInputBridge(canvas, ui)
         val appearanceQuery = window.matchMedia("(prefers-color-scheme: dark)")
@@ -112,6 +122,7 @@ class WebApplicationHost(private val backend: WebRenderBackend = WebRenderBacken
             renderer.close()
             inputBridge.close()
             ui.close()
+            if (activeUi === ui) activeUi = null
         }
 
         fun localPoint(event: MouseEvent): Offset {

@@ -46,6 +46,8 @@ includeBuild("compiler")
 
 include(":geometry")
 include(":runtime")
+include(":lifecycle")
+include(":lifecycle-viewmodel")
 include(":theme-core")
 include(":graphics")
 include(":renderer")

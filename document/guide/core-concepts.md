@@ -137,5 +137,40 @@ A composition is created when a host mounts content, for example through
 processes invalidations, effects, layout, and drawing. Closing the host closes
 the composition and disposes its effects.
 
+## Lifecycle and ViewModel
+
+Window hosts and `UiComposition` provide `LocalLifecycleOwner` and
+`LocalViewModelStoreOwner`. A ViewModel is scoped to its owner and closed when
+that owner is destroyed or its store is cleared.
+
+```kotlin
+class CounterViewModel : ViewModel() {
+    var count by mutableStateOf(0)
+        private set
+
+    fun increment() {
+        count++
+    }
+
+    override fun onCleared() {
+        // Release resources, or add them with addCloseable.
+    }
+}
+
+@Composable
+fun Counter() {
+    val model = viewModel<CounterViewModel> { CounterViewModel() }
+    Button(onClick = model::increment) {
+        Text("Count: ${model.count}")
+    }
+}
+```
+
+`viewModelScope` is cancelled with the ViewModel. It uses the main dispatcher when
+available and otherwise runs on the caller context; pass a `CoroutineScope`
+to the `ViewModel` constructor to provide a custom scope. Use
+`SavedStateHandle` from creation extras when values must survive the host's
+save/restore cycle.
+
 See [Input and back handling](/guide/input-back) for focus, keyboard, IME, and
 back behavior.

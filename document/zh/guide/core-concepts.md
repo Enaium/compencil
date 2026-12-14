@@ -119,4 +119,34 @@ Lazy 布局通过 `key` 参数提供同样的身份保证。稳定的 key 可以
 
 宿主挂载内容时创建组合，例如通过 `SdlApplication` 或 `UiComposition`。宿主驱动帧，组合处理失效、副作用、布局和绘制。关闭宿主会关闭组合并释放副作用。
 
+## Lifecycle 与 ViewModel
+
+窗口宿主和 `UiComposition` 会提供 `LocalLifecycleOwner` 与
+`LocalViewModelStoreOwner`。ViewModel 绑定到所有者，在所有者销毁或 Store 清空时关闭。
+
+```kotlin
+class CounterViewModel : ViewModel() {
+    var count by mutableStateOf(0)
+        private set
+
+    fun increment() {
+        count++
+    }
+
+    override fun onCleared() {
+        // 释放资源，或通过 addCloseable 注册。
+    }
+}
+
+@Composable
+fun Counter() {
+    val model = viewModel<CounterViewModel> { CounterViewModel() }
+    Button(onClick = model::increment) {
+        Text("Count: ${model.count}")
+    }
+}
+```
+
+`viewModelScope` 会随 ViewModel 取消。有主线程调度器时使用主线程，否则使用调用方上下文；可向 `ViewModel` 构造器传入自定义 `CoroutineScope`。需要跨宿主保存/恢复的值可通过 CreationExtras 交给 `SavedStateHandle`。
+
 键盘、输入法和返回键参见[输入与返回键](/zh/guide/input-back)。

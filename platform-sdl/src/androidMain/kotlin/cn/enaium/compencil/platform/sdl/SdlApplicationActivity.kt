@@ -31,6 +31,15 @@ import android.window.OnBackInvokedDispatcher
 import cn.enaium.compencil.geometry.InsetsPx
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
+import cn.enaium.compencil.lifecycle.LifecycleEvent
+import cn.enaium.compencil.lifecycle.LifecycleOwner
+import cn.enaium.compencil.lifecycle.LifecycleRegistry
+import cn.enaium.compencil.lifecycle.viewmodel.SavedState
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistry
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryController
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryOwner
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStore
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -40,7 +49,27 @@ import cn.enaium.compencil.ui.WindowInsets
 import org.libsdl.app.SDLActivity
 
 /** Android entry point for a Compencil window. Declare the concrete activity in the app manifest. */
-abstract class SdlApplicationActivity : SDLActivity() {
+abstract class SdlApplicationActivity :
+    SDLActivity(),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner {
+
+    override val lifecycle = LifecycleRegistry(this)
+
+    override val savedStateRegistry = SavedStateRegistry()
+
+    private val savedStateController = SavedStateRegistryController.create(this).also {
+        it.performAttach()
+    }
+
+    private var retainedViewModelStore = ViewModelStore()
+
+    override val viewModelStore: ViewModelStore
+        get() = retainedViewModelStore
+
+    private var initialSavedState: SavedState? = null
+
     protected abstract val windowConfig: WindowConfig
     protected open val rendererPreference: SdlRendererPreference = SdlRendererPreference.Auto
 
@@ -69,6 +98,10 @@ abstract class SdlApplicationActivity : SDLActivity() {
             rendererPreference,
             contentDensity = metrics.density,
             contentFontScale = resources.configuration.fontScale,
+            externalLifecycleOwner = this,
+            externalViewModelStoreOwner = this,
+            externalSavedStateRegistryOwner = this,
+            initialSavedState = initialSavedState,
         )
         application = app
         app.onRendererReady = ::onRendererReady
@@ -85,6 +118,41 @@ abstract class SdlApplicationActivity : SDLActivity() {
             (textEngine as? AutoCloseable)?.close()
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        lifecycle.handleLifecycleEvent(LifecycleEvent.ON_START)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lifecycle.handleLifecycleEvent(LifecycleEvent.ON_RESUME)
+    }
+
+    override fun onPause() {
+        lifecycle.handleLifecycleEvent(LifecycleEvent.ON_PAUSE)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        lifecycle.handleLifecycleEvent(LifecycleEvent.ON_STOP)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        lifecycle.handleLifecycleEvent(LifecycleEvent.ON_DESTROY)
+        if (!isChangingConfigurations) viewModelStore.clear()
+        super.onDestroy()
+    }
+
+    /** Keeps ViewModels and saved state alive across configuration changes. */
+    override fun onRetainNonConfigurationInstance(): Any? =
+        RetainedState(viewModelStore, application?.saveSavedState())
+
+    private data class RetainedState(
+        val store: ViewModelStore,
+        val savedState: SavedState?,
+    )
 
     /**
      * Routes the system back gesture/key through Compencil before the platform
@@ -117,6 +185,12 @@ abstract class SdlApplicationActivity : SDLActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        (lastNonConfigurationInstance as? RetainedState)?.let { retained ->
+            retainedViewModelStore = retained.store
+            initialSavedState = retained.savedState
+        }
+        savedStateController.performRestore(initialSavedState)
+        lifecycle.handleLifecycleEvent(LifecycleEvent.ON_CREATE)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,

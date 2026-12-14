@@ -39,6 +39,7 @@ kotlin {
             implementation("cn.enaium.compencil:ui:0.1.0")
             implementation("cn.enaium.compencil:foundation:0.1.0")
             implementation("cn.enaium.compencil:material3:0.1.0")
+            implementation("cn.enaium.compencil:lifecycle-viewmodel:0.1.0")
             implementation("cn.enaium.compencil:platform-sdl:0.1.0")
         }
     }

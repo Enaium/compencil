@@ -23,6 +23,9 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.lifecycle.LifecycleOwner
+import cn.enaium.compencil.lifecycle.viewmodel.SavedState
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
 import cn.enaium.compencil.platform.ApplicationHost
 import cn.enaium.compencil.platform.PlatformBackBridge
 import cn.enaium.compencil.platform.WindowConfig
@@ -83,6 +86,10 @@ class SdlApplication(
     private val contentDensity: Float? = null,
     private val contentFontScale: Float = 1f,
     private val systemAppearanceProvider: () -> SystemAppearance = ::platformSystemAppearance,
+    private val externalLifecycleOwner: LifecycleOwner? = null,
+    private val externalViewModelStoreOwner: ViewModelStoreOwner? = null,
+    private val externalSavedStateRegistryOwner: cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryOwner? = null,
+    private val initialSavedState: SavedState? = null,
 ) : ApplicationHost, PlatformBackBridge {
     init {
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
@@ -100,6 +107,9 @@ class SdlApplication(
     private var backgroundRender = false
     private val renderMutex = Mutex()
     private var exitRequested = false
+
+    /** Saves the active composition's saved state for a host recreation. */
+    fun saveSavedState(): SavedState? = activeComposition?.saveSavedState()
 
     /** Synchronously reads the last completed frame, or null while no frame is available. */
     fun readPixels(): SdlFramePixels? {
@@ -179,7 +189,12 @@ class SdlApplication(
     ) {
         val window = surface.window
         DeviceResources().use { resources ->
-            val ui = UiComposition()
+            val ui = UiComposition(
+                externalViewModelStoreOwner = externalViewModelStoreOwner,
+                externalLifecycleOwner = externalLifecycleOwner,
+                externalSavedStateRegistryOwner = externalSavedStateRegistryOwner,
+                initialSavedState = initialSavedState,
+            )
             activeComposition = ui
             running = true
             resources.releaseWith(ui::close)

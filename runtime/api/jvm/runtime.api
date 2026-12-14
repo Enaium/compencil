@@ -41,6 +41,7 @@ public abstract interface class cn/enaium/compencil/runtime/CompositionEmissionT
 }
 
 public final class cn/enaium/compencil/runtime/CompositionKt {
+	public static final fun currentCompositeKeyHashCode ()I
 	public static final fun getCurrentComposer ()Lcn/enaium/compencil/runtime/Composer;
 	public static final fun key ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)V
 	public static final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
@@ -67,7 +68,9 @@ public final class cn/enaium/compencil/runtime/CompositionLocalContext$Companion
 public final class cn/enaium/compencil/runtime/CompositionLocalKt {
 	public static final fun CompositionLocalProvider ([Lcn/enaium/compencil/runtime/ProvidedValue;Lkotlin/jvm/functions/Function0;)V
 	public static final fun compositionLocalOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun compositionLocalWithHostDefaultOf (Lcn/enaium/compencil/runtime/HostDefaultKey;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getCurrentCompositionLocalContext ()Lcn/enaium/compencil/runtime/CompositionLocalContext;
+	public static final fun getLocalHostDefaultProvider ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun staticCompositionLocalOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
@@ -98,6 +101,13 @@ public final class cn/enaium/compencil/runtime/EffectsKt {
 public final class cn/enaium/compencil/runtime/FrameClockKt {
 	public static final fun withFrameMillis (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun withFrameNanos (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/runtime/HostDefaultKey {
+}
+
+public abstract interface class cn/enaium/compencil/runtime/HostDefaultProvider {
+	public abstract fun getHostDefault (Lcn/enaium/compencil/runtime/HostDefaultKey;)Ljava/lang/Object;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/MonotonicFrameClock : kotlin/coroutines/CoroutineContext$Element {

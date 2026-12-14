@@ -289,6 +289,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":platform"))
             api(project(":theme-core"))
+            api(project(":lifecycle"))
+            api(project(":lifecycle-viewmodel"))
             api(libs.sdl.kmp)
         }
         commonTest.dependencies {

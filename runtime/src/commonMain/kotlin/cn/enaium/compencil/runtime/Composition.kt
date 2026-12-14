@@ -287,6 +287,15 @@ val currentComposer: Composer
     get() = ActiveComposition.current
 
 /**
+ * A stable hash for the current composition call site.
+ *
+ * The value is derived from the runtime's group addresses and the current slot
+ * position, so two compositions with the same structure resolve the same key.
+ */
+@Composable
+fun currentCompositeKeyHashCode(): Int = currentComposer.saveablePosition().hashCode()
+
+/**
  * Remembers [calculation]'s result across recompositions of the current scope.
  */
 @Composable

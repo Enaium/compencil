@@ -30,6 +30,19 @@ import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
+import cn.enaium.compencil.lifecycle.LifecycleOwner
+import cn.enaium.compencil.lifecycle.LifecycleState
+import cn.enaium.compencil.lifecycle.LocalLifecycleOwner
+import cn.enaium.compencil.lifecycle.MutableLifecycleOwner
+import cn.enaium.compencil.lifecycle.viewmodel.LocalSavedStateRegistryOwner
+import cn.enaium.compencil.lifecycle.viewmodel.LocalViewModelStoreOwner
+import cn.enaium.compencil.lifecycle.viewmodel.SavedState
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistry
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryOwner
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwnerImpl
+import cn.enaium.compencil.lifecycle.viewmodel.defaultViewModelCreationExtras
+import cn.enaium.compencil.lifecycle.viewmodel.defaultViewModelProviderFactory
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.CompositionLocalContext
@@ -56,7 +69,56 @@ import kotlinx.coroutines.cancel
 class UiComposition(
     val recomposer: Recomposer = Recomposer(),
     val saveableStateRegistry: SaveableStateRegistry = SaveableStateRegistry(),
+    externalViewModelStoreOwner: ViewModelStoreOwner? = null,
+    externalLifecycleOwner: LifecycleOwner? = null,
+    externalSavedStateRegistryOwner: SavedStateRegistryOwner? = null,
+    initialSavedState: SavedState? = null,
 ) : AutoCloseable, BackDispatcherOwner {
+
+    private val ownedViewModelStoreOwner: ViewModelStoreOwnerImpl? =
+        if (externalViewModelStoreOwner == null) ViewModelStoreOwnerImpl() else null
+
+    /** ViewModel owner supplied by the window host, or this composition's own store. */
+    val viewModelStoreOwner: ViewModelStoreOwner =
+        externalViewModelStoreOwner ?: checkNotNull(ownedViewModelStoreOwner)
+
+    private val ownedLifecycleOwner: MutableLifecycleOwner? =
+        if (externalLifecycleOwner == null) MutableLifecycleOwner(LifecycleState.CREATED) else null
+
+    /** Lifecycle supplied by the window host, or a composition-scoped lifecycle. */
+    val lifecycleOwner: LifecycleOwner =
+        externalLifecycleOwner ?: checkNotNull(ownedLifecycleOwner)
+
+    private val ownedSavedStateRegistryOwner: SavedStateRegistryOwner? =
+        if (externalSavedStateRegistryOwner == null) {
+            CompositionSavedStateRegistryOwner(lifecycleOwner)
+        } else {
+            null
+        }
+
+    /** Saved-state owner supplied by the window host, or this composition's own registry. */
+    val savedStateRegistryOwner: SavedStateRegistryOwner =
+        externalSavedStateRegistryOwner ?: checkNotNull(ownedSavedStateRegistryOwner)
+
+    /** Saved state registry exposed for host restore/save integration. */
+    val savedStateRegistry: SavedStateRegistry get() = savedStateRegistryOwner.savedStateRegistry
+
+    /** Restores host state into the composition's registry. */
+    fun restoreSavedState(state: SavedState) = savedStateRegistry.restore(state)
+
+    /** Saves the composition's current state for the host. */
+    fun saveSavedState(): SavedState = savedStateRegistry.performSave()
+
+    init {
+        initialSavedState?.let(savedStateRegistry::restore)
+    }
+
+    private val localViewModelStoreOwner: ViewModelStoreOwner = ViewModelStoreOwner(
+        viewModelStore = viewModelStoreOwner.viewModelStore,
+        savedStateRegistryOwner = savedStateRegistryOwner,
+        defaultCreationExtras = viewModelStoreOwner.defaultViewModelCreationExtras,
+        defaultFactory = viewModelStoreOwner.defaultViewModelProviderFactory,
+    )
 
     override val backDispatcher: BackDispatcher = BackDispatcherImpl()
 
@@ -175,6 +237,9 @@ class UiComposition(
                     LocalWindowSize provides windowSizeState.value,
                     LocalSystemAppearance provides systemAppearanceState.value,
                     LocalBackDispatcher provides backDispatcher,
+                    LocalLifecycleOwner provides lifecycleOwner,
+                    LocalSavedStateRegistryOwner provides savedStateRegistryOwner,
+                    LocalViewModelStoreOwner provides localViewModelStoreOwner,
                 ) {
                     val scope = UiScope(rootNode)
                     val previous = ActiveUiScope.current
@@ -191,6 +256,7 @@ class UiComposition(
         )
         rootScope.recomposeNow()
         recomposer.performRecompose()
+        ownedLifecycleOwner?.setCurrentState(LifecycleState.RESUMED)
     }
 
     /** Delivers a frame time to waiting coroutines and recomposes dirty scopes. */
@@ -326,7 +392,16 @@ class UiComposition(
         nodePool = null
         rootScope.dispose()
         recomposer.close()
+        ownedLifecycleOwner?.setCurrentState(LifecycleState.DESTROYED)
+        ownedViewModelStoreOwner?.clear()
     }
+}
+
+private class CompositionSavedStateRegistryOwner(
+    private val lifecycleOwner: LifecycleOwner,
+) : SavedStateRegistryOwner {
+    override val lifecycle get() = lifecycleOwner.lifecycle
+    override val savedStateRegistry = SavedStateRegistry()
 }
 
 private fun saveableNodePath(): List<Any?> {

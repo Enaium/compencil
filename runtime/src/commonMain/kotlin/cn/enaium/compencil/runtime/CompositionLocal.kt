@@ -109,3 +109,24 @@ fun CompositionLocalProvider(
         ActiveComposition.locals = previous
     }
 }
+
+/**
+ * A type-safe key used to resolve a default value from the hosting environment.
+ */
+interface HostDefaultKey<T>
+
+/** Supplies host-dependent defaults to composition locals. */
+interface HostDefaultProvider {
+    fun <T> getHostDefault(key: HostDefaultKey<T>): T?
+}
+
+/** The host-default provider visible to the composition. */
+val LocalHostDefaultProvider: ProvidableCompositionLocal<HostDefaultProvider?> =
+    staticCompositionLocalOf { null }
+
+/** Creates a composition local whose default is resolved by the host. */
+fun <T> compositionLocalWithHostDefaultOf(
+    key: HostDefaultKey<T>,
+): ProvidableCompositionLocal<T?> = staticCompositionLocalOf {
+    LocalHostDefaultProvider.current?.getHostDefault(key)
+}
