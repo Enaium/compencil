@@ -75,6 +75,13 @@ if (providers.gradleProperty("compencilExtensions").orNull != "false") {
     include(":extensions:koin:koin-benchmark")
     include(":extensions:koin:koin-sample")
     include(":extensions:koin:koin-sample:android")
+    include(":extensions:coil:coil-core")
+    include(":extensions:coil:coil")
+    include(":extensions:coil:coil-compose")
+    include(":extensions:coil:coil-network-core")
+    include(":extensions:coil:coil-network-cache-control")
+    include(":extensions:coil:coil-sample")
+    include(":extensions:coil:coil-sample:android")
 }
 include(":samples:material")
 include(":samples:material:android")

@@ -41,6 +41,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `testing` | Shared test utilities |
 | `extensions/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
 | `extensions/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
+| `extensions/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` and `tiny/ios` apps |
@@ -51,11 +52,21 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 The Navigation extension publishes `cn.enaium.compencil:navigation-runtime` and
 `cn.enaium.compencil:navigation-ui`. The Koin extension publishes
 `cn.enaium.compencil:koin-core`, `koin-compose`, and `koin-compose-viewmodel`.
+The Coil extension publishes `cn.enaium.compencil:coil-core`,
+`coil`, `coil-compose`, `coil-network-core`, and
+`coil-network-cache-control`.
 All extensions use the core KMP convention plugin. Koin 4.2.2 is ported to the
 full Compencil target matrix, including `wasmWasi` and Android Native; WASI uses
 a local single-thread lock/thread-local fallback and Android Native uses the
-native stately-backed actuals. Extension modules are excluded from CI test and
-publish workflows.
+native stately-backed actuals. The Coil 3.7 port uses ThorVG on JVM,
+Android, native and WasmJS, and the browser canvas API on JS; `wasmWasi`,
+`tvosX64` and `watchosArm32` compile without a default raster decoder. Network
+APIs, `NetworkFetcher`, `DiskCache`, and `CacheStrategy` are bundled, but
+concrete HTTP transports (Ktor, OkHttp, etc.) are not; applications provide a
+`NetworkClient`. Disk cache uses `kotlinx-io` on JVM, Android, every
+Kotlin/Native target, and Node.js; WASM and browser JavaScript intentionally
+return "unsupported" because they have no synchronous file-system contract.
+Extension modules are excluded from CI test and publish workflows.
 
 Architecture, platform evidence, and decisions live in:
 

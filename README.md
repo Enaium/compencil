@@ -107,6 +107,30 @@ resolution through Compencil:
 ./gradlew :extensions:koin:koin-sample:android:assembleDebug
 ```
 
+The Coil extension includes `coil-network-core` with `NetworkClient`,
+`NetworkFetcher`, HTTP request extras and `CacheStrategy`; concrete transports
+are supplied by the application. `coil-network-cache-control` adds HTTP
+`Cache-Control` handling. `DiskCache` persists encoded responses with an LRU
+index on JVM, Android, Kotlin/Native and Node.js; WASM and browser JavaScript
+are intentionally unsupported. Configure it with a directory and size:
+
+```kotlin
+val loader = ImageLoader.Builder(context)
+    .diskCache("/path/to/coil-cache", maxSizeBytes = 100L * 1024 * 1024)
+    .networkFetcher { client }
+    .build()
+```
+
+The sample exercises the ported request pipeline and `AsyncImage` with an
+in-memory bitmap and a base64 PNG data URI:
+
+```bash
+./gradlew :extensions:coil:coil-sample:jvmRun
+./gradlew :extensions:coil:coil-sample:jsBrowserDevelopmentRun
+./gradlew :extensions:coil:coil-sample:wasmJsBrowserDevelopmentRun
+./gradlew :extensions:coil:coil-sample:android:assembleDebug
+```
+
 For a native desktop executable:
 
 ```bash
@@ -134,5 +158,6 @@ Run a browser gallery by choosing its sample and Kotlin target:
 
 ## License
 
-The core libraries are MIT. Ported Navigation and Koin extensions retain the
-upstream Apache 2.0 copyright blocks, with the Compencil copyright line added.
+The core libraries are MIT. Ported Navigation, Koin and Coil extensions retain
+the upstream Apache 2.0 copyright blocks, with the Compencil copyright line
+added.

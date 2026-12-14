@@ -1,0 +1,43 @@
+/*
+ * Copyright © 2026 Coil Contributors
+ * Copyright © 2026 Enaium
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package coil3.fetch
+
+import coil3.ImageLoader
+import coil3.decode.DataSource
+import coil3.decode.ImageSource
+import coil3.request.Options
+
+/** Fetches an in-memory byte array. */
+internal class ByteArrayFetcher(
+    private val data: ByteArray,
+) : Fetcher {
+
+    override suspend fun fetch(): FetchResult = SourceFetchResult(
+        source = ImageSource(data),
+        mimeType = null,
+        dataSource = DataSource.MEMORY,
+    )
+
+    class Factory : Fetcher.Factory<ByteArray> {
+        override fun create(
+            data: ByteArray,
+            options: Options,
+            imageLoader: ImageLoader,
+        ): Fetcher = ByteArrayFetcher(data)
+    }
+}

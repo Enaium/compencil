@@ -1,0 +1,13 @@
+public final class coil3/SingletonImageLoader {
+	public static final field INSTANCE Lcoil3/SingletonImageLoader;
+	public final fun get (Lcoil3/PlatformContext;)Lcoil3/ImageLoader;
+	public final fun reset ()V
+	public final fun setSafe (Lcoil3/SingletonImageLoader$Factory;)V
+	public final fun setUnsafe (Lcoil3/ImageLoader;)V
+	public final fun setUnsafe (Lcoil3/SingletonImageLoader$Factory;)V
+}
+
+public abstract interface class coil3/SingletonImageLoader$Factory {
+	public abstract fun newImageLoader (Lcoil3/PlatformContext;)Lcoil3/ImageLoader;
+}
+

@@ -1,0 +1,37 @@
+/*
+ * Copyright © 2026 Coil Contributors
+ * Copyright © 2026 Enaium
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package coil3.request
+
+import coil3.Uri
+import coil3.size.Precision
+import coil3.size.Scale
+import coil3.size.Size
+
+/** Resolved configuration passed to fetchers and decoders. */
+class Options(
+    val context: coil3.PlatformContext,
+    val size: Size,
+    val scale: Scale,
+    val precision: Precision,
+    val memoryCachePolicy: CachePolicy,
+    val diskCachePolicy: CachePolicy,
+    val networkCachePolicy: CachePolicy,
+    val extras: coil3.Extras,
+    val uri: Uri? = null,
+    val diskCacheKey: String? = null,
+)

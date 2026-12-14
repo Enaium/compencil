@@ -1,0 +1,70 @@
+name: CoilSample
+options:
+  bundleIdPrefix: cn.enaium.compencil.samples
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+targets:
+  CoilSampleDemo:
+    type: application
+    platform: iOS
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Compencil Coil
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: SDLSceneConfiguration
+                UISceneDelegateClassName: SDLUIKitSceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.coil.sample.ios
+        PRODUCT_MODULE_NAME: CoilSampleDemo
+        PRODUCT_NAME: CoilSample
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ENABLE_BITCODE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        OTHER_LDFLAGS:
+          - -framework
+          - CoilSample
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+    preBuildScripts:
+      - name: Build Kotlin iOS framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/../../../.."
+          ./gradlew --console=plain :extensions:coil:coil-sample:linkDebugFrameworkIosSimulatorArm64
+    dependencies:
+      - framework: ../build/bin/iosSimulatorArm64/debugFramework/CoilSample.framework
+        embed: true
+        codeSign: true
+schemes:
+  CoilSampleDemo:
+    build:
+      targets:
+        CoilSampleDemo: all
+    run:
+      config: Debug
+    archive:
+      config: Release

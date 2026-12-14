@@ -13,7 +13,12 @@ sdl = "1.0.17-fixed.3.4.22"
 thorvg = "1.0.0-fixed.1.1.4"
 # Upstream Koin source version ported into extensions/koin.
 koin = "4.2.2"
+# Upstream Coil source version ported into extensions/coil.
+coil = "3.7.0"
 stately = "2.1.0"
+kotlinxBrowser = "0.5.0"
+kotlinxDatetime = "0.7.1"
+kotlinxIo = "0.9.3"
 vanniktech = "0.37.0"
 gradlePluginPublish = "2.2.1"
 harfbuzz = "1.0.0-fixed.15.2.0"
@@ -27,6 +32,9 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
+kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version.ref = "kotlinxBrowser" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
+kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinxIo" }
 sdl-kmp = { module = "cn.enaium.sdl:sdl-kmp", version.ref = "sdl" }
 thorvg-kmp = { module = "cn.enaium.thorvg:thorvg-kmp", version.ref = "thorvg" }
 gradle-maven-publish-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "vanniktech" }
