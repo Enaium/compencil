@@ -23,6 +23,7 @@
 package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.dp
@@ -77,6 +78,7 @@ class LazyListState(
 
     internal var version by mutableStateOf(0)
     internal var count = 0
+    internal val isScrolling: Boolean get() = drag.isActive
     internal var viewport = 0
     internal var spacing = 0
     internal var estimate = 48
@@ -303,9 +305,10 @@ fun LazyColumn(
     horizontalAlignment: Alignment = Alignment.CenterStart,
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     userScrollEnabled: Boolean = true,
+    cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyListScope.() -> Unit,
 ) = LazyLayout(modifier, state, contentPadding, false, horizontalAlignment, verticalArrangement,
-    HorizontalArrangement.Start, userScrollEnabled, LazyIntervals().apply(content))
+    HorizontalArrangement.Start, userScrollEnabled, LazyIntervals().apply(content), cacheWindow = cacheWindow)
 
 @Composable
 fun LazyRow(
@@ -315,9 +318,10 @@ fun LazyRow(
     verticalAlignment: Alignment = Alignment.CenterStart,
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     userScrollEnabled: Boolean = true,
+    cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyListScope.() -> Unit,
 ) = LazyLayout(modifier, state, contentPadding, true, verticalAlignment, VerticalArrangement.Top,
-    horizontalArrangement, userScrollEnabled, LazyIntervals().apply(content))
+    horizontalArrangement, userScrollEnabled, LazyIntervals().apply(content), cacheWindow = cacheWindow)
 
 private data class Window(val start: Int, val end: Int)
 private data class Cell(val index: Int, val line: Int, val lane: Int, val span: Int, val key: Any?)
@@ -327,10 +331,11 @@ internal fun LazyLayout(
     modifier: Modifier, state: LazyListState, padding: Insets, horizontal: Boolean, alignment: Alignment,
     verticalArrangement: VerticalArrangement, horizontalArrangement: HorizontalArrangement, enabled: Boolean,
     items: LazyIntervals, cells: GridCells? = null, grid: LazyGridState? = null,
+    cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
 ) {
     val holder = rememberSaveableStateHolder()
     val rtl = LocalLayoutDirection.current.isRtl
-    val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid)
+    val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid, cacheWindow)
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyRow" else "LazyColumn", policy)
     currentUiScope.composition.enableNodeRecycling()
     val input = if (enabled) modifier.then(object : ScrollElement {
@@ -362,12 +367,25 @@ private class LazyPolicy(
     val state: LazyListState, val padding: Insets, val horizontal: Boolean, val alignment: Alignment,
     val verticalArrangement: VerticalArrangement, val horizontalArrangement: HorizontalArrangement,
     val items: LazyIntervals, val gridCells: GridCells?, val grid: LazyGridState?,
+    val cacheWindow: LazyLayoutCacheWindow,
 ) : MeasurePolicy {
     private var firstPass = true
     private var lanes = 1
     private var crossGap = 0
     private var window = Window(0, 0)
     private var cells = ArrayList<Cell>()
+    private var densityValue: Density? = null
+
+    private fun updateCacheWindow(): Pair<Int, Int> {
+        val viewport = state.viewport.coerceAtLeast(1)
+        val density = densityValue ?: return 0 to 0
+        return with(cacheWindow) {
+            with(density) {
+                val ahead = if (isNonScrollCachingEnabled || state.isScrolling) calculateAheadWindow(viewport) else 0
+                ahead to calculateBehindWindow(viewport)
+            }
+        }
+    }
 
     private fun window(): Window {
         if (state.count == 0) return Window(0, 0)
@@ -375,11 +393,12 @@ private class LazyPolicy(
         val top = state.windowOrigin(first)
         val viewport = state.viewport.coerceAtLeast(1)
         val last = state.lineAt(top + viewport - 1)
-        val extra = if (state.viewport == 0) 0 else ((last - first + 1) / 2).coerceIn(1, 8)
-        val prefetch = (viewport / 2).coerceAtLeast(1)
-        val start = if (state.backward) maxOf(state.lineAt(top - prefetch), first - extra) else first
-        val end = if (state.backward) last else minOf(state.lineAt(top + viewport + prefetch - 1),
-            (last.toLong() + extra).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        val format = updateCacheWindow()
+        val start = if (state.backward) maxOf(state.lineAt(top - format.second), 0) else first
+        val end = if (state.backward) last else minOf(
+            state.lineAt(top + viewport + format.first - 1),
+            (last.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        )
         return Window(start, end + 1)
     }
 
@@ -405,6 +424,7 @@ private class LazyPolicy(
     fun windowCells(): List<Cell> {
         state.version
         val density = LocalDensity.current
+        densityValue = density
         val mainGap = with(density) { (if (horizontal) horizontalArrangement.spacing else verticalArrangement.spacing).toPx() }.roundToIntCompat()
         crossGap = with(density) { (if (horizontal) verticalArrangement.spacing else horizontalArrangement.spacing).toPx() }.roundToIntCompat()
         val cross = if (horizontal) state.viewportHeight else state.viewportWidth
@@ -463,6 +483,7 @@ private class LazyPolicy(
     }
 
     override fun measure(scope: MeasureScope, measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        densityValue = scope.density
         val insets = padding.toPx(scope.density)
         val left = insets.left.roundToIntCompat()
         val right = insets.right.roundToIntCompat()

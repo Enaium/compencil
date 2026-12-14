@@ -75,3 +75,38 @@ void main() {
     color.a *= alpha;
     pixel = vec4(color.rgb * color.a, color.a);
 }`;
+
+const backdropVertex = `#version 300 es
+layout(location=0) in vec2 position;
+out vec2 uv;
+void main() {
+    uv = position * 0.5 + 0.5;
+    gl_Position = vec4(position, 0, 1);
+}`;
+
+const backdropFragment = `#version 300 es
+precision highp float;
+uniform sampler2D source;
+uniform vec2 texel;
+uniform float radius;
+in vec2 uv;
+out vec4 pixel;
+void main() {
+    vec4 c = texture(source, uv) * 0.25;
+    c += texture(source, uv + vec2(texel.x * radius, 0.0)) * 0.125;
+    c += texture(source, uv - vec2(texel.x * radius, 0.0)) * 0.125;
+    c += texture(source, uv + vec2(0.0, texel.y * radius)) * 0.125;
+    c += texture(source, uv - vec2(0.0, texel.y * radius)) * 0.125;
+    c += texture(source, uv + texel * radius) * 0.0625;
+    c += texture(source, uv - texel * radius) * 0.0625;
+    c += texture(source, uv + vec2(texel.x, -texel.y) * radius) * 0.0625;
+    c += texture(source, uv + vec2(-texel.x, texel.y) * radius) * 0.0625;
+    pixel = c;
+}`;
+
+const copyFragment = `#version 300 es
+precision highp float;
+uniform sampler2D source;
+in vec2 uv;
+out vec4 pixel;
+void main() { pixel = texture(source, uv); }`;

@@ -54,6 +54,7 @@ internal interface GlApi {
     fun bindRenderbuffer(target: Int, name: Int)
     fun renderbufferStorage(target: Int, format: Int, width: Int, height: Int)
     fun framebufferRenderbuffer(target: Int, attachment: Int, renderbufferTarget: Int, name: Int)
+    fun framebufferTexture2D(target: Int, attachment: Int, textureTarget: Int, texture: Int, level: Int)
     fun checkFramebufferStatus(target: Int): Int
     fun blitFramebuffer(sx0: Int, sy0: Int, sx1: Int, sy1: Int, dx0: Int, dy0: Int, dx1: Int, dy1: Int, mask: Int, filter: Int)
     fun genTextures(count: Int, names: IntArray)

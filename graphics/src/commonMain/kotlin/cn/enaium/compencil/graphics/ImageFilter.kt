@@ -35,6 +35,14 @@ sealed interface ImageFilter {
 
     data class Color(val colorFilter: cn.enaium.compencil.graphics.ColorFilter) : ImageFilter
 
+    /** A draw-phase blur whose radius varies according to [radiusSpec]. */
+    data class ProgressiveBlur(
+        val radiusSpec: BlurRadiusSpec,
+        val density: Float = 1f,
+        val tileMode: TileMode = TileMode.Clamp,
+        val grainIntensity: Float = 0f,
+    ) : ImageFilter
+
     companion object {
 
         fun blur(
@@ -57,6 +65,7 @@ fun ImageBitmap.filtered(filter: ImageFilter?): ImageBitmap = when (filter) {
             blurBitmap(filter.sigmaX, filter.sigmaY, filter.tileMode)
         }
     }
+    is ImageFilter.ProgressiveBlur -> progressiveBlurBitmap(filter)
 }
 
 private fun ImageBitmap.copy(): ImageBitmap = ImageBitmap(width, height, pixels.copyOf())
@@ -159,4 +168,64 @@ private fun boxBlur(
         }
     }
     return output
+}
+
+private fun ImageBitmap.progressiveBlurBitmap(filter: ImageFilter.ProgressiveBlur): ImageBitmap {
+    if (width <= 0 || height <= 0) return this
+    val maxSigma = filter.radiusSpec.maxRadius().value * filter.density
+    if (maxSigma <= 0f) return this
+    // Sampling several uniform blur levels keeps the variable-radius pass
+    // allocation-bounded while still producing smooth gradients.
+    val levels = 4
+    val blurred = Array(levels + 1) { index ->
+        blurBitmap(maxSigma * index / levels, maxSigma * index / levels, filter.tileMode)
+    }
+    val output = IntArray(pixels.size)
+    for (y in 0 until height) {
+        val row = y * width
+        for (x in 0 until width) {
+            val sigma = filter.radiusSpec.radiusAt(x + 0.5f, y + 0.5f, width, height, filter.density)
+            val position = (sigma / maxSigma * levels).coerceIn(0f, levels.toFloat())
+            val lower = position.toInt().coerceIn(0, levels)
+            val upper = (lower + 1).coerceAtMost(levels)
+            var pixel = blendPixels(
+                blurred[lower].pixels[row + x],
+                blurred[upper].pixels[row + x],
+                position - lower,
+            )
+            if (filter.grainIntensity > 0f && sigma > 0f) {
+                val grain = filter.grainIntensity * (sigma / maxSigma)
+                pixel = addGrain(pixel, x, y, grain)
+            }
+            output[row + x] = pixel
+        }
+    }
+    return ImageBitmap(width, height, output)
+}
+
+private fun blendPixels(first: Int, second: Int, fraction: Float): Int {
+    if (fraction <= 0f) return first
+    if (fraction >= 1f) return second
+    val a1 = (first ushr 24) and 0xFF
+    val a2 = (second ushr 24) and 0xFF
+    val alpha = (a1 + (a2 - a1) * fraction).toInt().coerceIn(0, 255)
+    if (alpha == 0) return 0
+    fun channel(shift: Int): Int {
+        val c1 = (first ushr shift) and 0xFF
+        val c2 = (second ushr shift) and 0xFF
+        val premultiplied = (c1 * a1) * (1f - fraction) + (c2 * a2) * fraction
+        return (premultiplied / alpha).toInt().coerceIn(0, 255)
+    }
+    return (alpha shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+}
+
+private fun addGrain(pixel: Int, x: Int, y: Int, intensity: Float): Int {
+    val alpha = (pixel ushr 24) and 0xFF
+    if (alpha == 0) return pixel
+    var hash = x * 374761393 + y * 668265263
+    hash = (hash xor (hash ushr 13)) * 1274126177
+    hash = hash xor (hash ushr 16)
+    val noise = ((hash and 0xFF) / 255f - 0.5f) * intensity * 64f
+    fun adjust(shift: Int): Int = (((pixel ushr shift) and 0xFF) + noise).toInt().coerceIn(0, 255)
+    return (alpha shl 24) or (adjust(16) shl 16) or (adjust(8) shl 8) or adjust(0)
 }

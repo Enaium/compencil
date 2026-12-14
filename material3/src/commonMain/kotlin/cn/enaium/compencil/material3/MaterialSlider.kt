@@ -1,0 +1,336 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.material3
+
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.Saver
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberSaveable
+import cn.enaium.compencil.ui.Canvas
+import cn.enaium.compencil.ui.drawArc
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.MutableInteractionSource
+import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.SemanticsRole
+import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.hoverable
+import cn.enaium.compencil.ui.pointerInput
+import cn.enaium.compencil.ui.size
+import cn.enaium.compencil.ui.semantics
+import kotlin.math.roundToInt
+
+/** State for a single-thumb Material 3 slider. */
+class SliderState(
+    value: Float = 0f,
+    val steps: Int = 0,
+    val trackRange: ClosedFloatingPointRange<Float> = 0f..1f,
+) {
+    init {
+        require(steps >= 0) { "steps must be non-negative" }
+        require(trackRange.start < trackRange.endInclusive) { "trackRange must be increasing" }
+    }
+
+    private var rawValue = coerce(value)
+
+    var value: Float
+        get() = rawValue
+        set(newValue) {
+            rawValue = coerce(newValue).let { if (shouldAutoSnap) snap(it) else it }
+        }
+
+    var shouldAutoSnap: Boolean = true
+    var isDragging by mutableStateOf(false)
+        internal set
+
+    val coercedValueAsFraction: Float
+        get() = ((value - trackRange.start) / (trackRange.endInclusive - trackRange.start)).coerceIn(0f, 1f)
+
+    fun dispatchRawDelta(delta: Float) {
+        value += delta * (trackRange.endInclusive - trackRange.start)
+    }
+
+    internal fun commitFraction(fraction: Float) {
+        value = trackRange.start + fraction.coerceIn(0f, 1f) * (trackRange.endInclusive - trackRange.start)
+    }
+
+    private fun coerce(value: Float): Float = value.coerceIn(trackRange.start, trackRange.endInclusive)
+
+    private fun snap(value: Float): Float {
+        if (steps == 0) return value
+        val intervals = steps + 1
+        val fraction = ((value - trackRange.start) / (trackRange.endInclusive - trackRange.start)).coerceIn(0f, 1f)
+        val snapped = (fraction * intervals).roundToInt() / intervals.toFloat()
+        return trackRange.start + snapped * (trackRange.endInclusive - trackRange.start)
+    }
+
+    companion object {
+        fun Saver(steps: Int, trackRange: ClosedFloatingPointRange<Float>): Saver<SliderState, Any> =
+            Saver(
+                save = { it.value },
+                restore = { restored -> SliderState((restored as Number).toFloat(), steps, trackRange) },
+            )
+    }
+}
+
+@Composable
+fun rememberSliderState(
+    value: Float = 0f,
+    steps: Int = 0,
+    trackRange: ClosedFloatingPointRange<Float> = 0f..1f,
+): SliderState = rememberSaveable(saver = SliderState.Saver(steps, trackRange)) {
+    SliderState(value, steps, trackRange)
+}
+
+/** State for a two-thumb Material 3 range slider. */
+class RangeSliderState(
+    startValue: Float = 0f,
+    endValue: Float = 1f,
+    val steps: Int = 0,
+    val trackRange: ClosedFloatingPointRange<Float> = 0f..1f,
+) {
+    init {
+        require(steps >= 0) { "steps must be non-negative" }
+        require(trackRange.start < trackRange.endInclusive) { "trackRange must be increasing" }
+    }
+
+    private var startState by mutableStateOf(coerce(startValue))
+    private var endState by mutableStateOf(coerce(endValue))
+
+    var startValue: Float
+        get() = startState
+        set(value) { startState = coerce(value).coerceAtMost(endState) }
+
+    var endValue: Float
+        get() = endState
+        set(value) { endState = coerce(value).coerceAtLeast(startState) }
+    var isDragging by mutableStateOf(false)
+        internal set
+
+    private fun coerce(value: Float): Float = value.coerceIn(trackRange.start, trackRange.endInclusive)
+
+    internal fun setRange(start: Float, end: Float, snap: Boolean = true) {
+        var a = coerce(start)
+        var b = coerce(end)
+        if (a > b) { val swap = a; a = b; b = swap }
+        if (snap && steps > 0) {
+            val intervals = steps + 1
+            fun snapValue(v: Float): Float {
+                val fraction = ((v - trackRange.start) / (trackRange.endInclusive - trackRange.start)).coerceIn(0f, 1f)
+                return trackRange.start + (fraction * intervals).roundToInt() / intervals.toFloat() *
+                    (trackRange.endInclusive - trackRange.start)
+            }
+            a = snapValue(a)
+            b = snapValue(b)
+        }
+        startState = a.coerceAtMost(b)
+        endState = b.coerceAtLeast(a)
+    }
+
+    companion object {
+        fun Saver(steps: Int, trackRange: ClosedFloatingPointRange<Float>): Saver<RangeSliderState, Any> =
+            Saver(
+                save = { listOf(it.startValue, it.endValue) },
+                restore = { restored ->
+                    val values = restored as List<*>
+                    RangeSliderState((values[0] as Number).toFloat(), (values[1] as Number).toFloat(), steps, trackRange)
+                },
+            )
+    }
+}
+
+@Composable
+fun rememberRangeSliderState(
+    startValue: Float = 0f,
+    endValue: Float = 1f,
+    steps: Int = 0,
+    trackRange: ClosedFloatingPointRange<Float> = 0f..1f,
+): RangeSliderState = rememberSaveable(saver = RangeSliderState.Saver(steps, trackRange)) {
+    RangeSliderState(startValue, endValue, steps, trackRange)
+}
+
+
+/** Colors used by a Material 3 slider. */
+data class SliderColors(
+    val thumbColor: Color,
+    val activeTrackColor: Color,
+    val inactiveTrackColor: Color,
+    val activeTickColor: Color = activeTrackColor,
+    val inactiveTickColor: Color = inactiveTrackColor,
+)
+
+object SliderDefaults {
+    @Composable
+    fun colors(
+        thumbColor: Color = MaterialTheme.colorScheme.primary,
+        activeTrackColor: Color = MaterialTheme.colorScheme.primary,
+        inactiveTrackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        activeTickColor: Color = MaterialTheme.colorScheme.onPrimary,
+        inactiveTickColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    ): SliderColors = SliderColors(thumbColor, activeTrackColor, inactiveTrackColor, activeTickColor, inactiveTickColor)
+
+    @Composable
+    fun Thumb(
+        interactionSource: MutableInteractionSource,
+        colors: SliderColors = colors(),
+        enabled: Boolean = true,
+    ) {
+        Canvas(cn.enaium.compencil.ui.Modifier.size(20.dp)) {
+            drawArc(0f, 360f, colors.thumbColor, size.width / 2f)
+        }
+    }
+
+    @Composable
+    fun Track(
+        colors: SliderColors = colors(),
+        enabled: Boolean = true,
+        sliderState: SliderState,
+    ) {
+        Canvas(cn.enaium.compencil.ui.Modifier.fillMaxWidth().height(16.dp)) {
+            drawLine(cn.enaium.compencil.geometry.Offset(0f, size.height / 2f),
+                cn.enaium.compencil.geometry.Offset(size.width, size.height / 2f),
+                colors.inactiveTrackColor, size.height)
+            drawLine(cn.enaium.compencil.geometry.Offset(0f, size.height / 2f),
+                cn.enaium.compencil.geometry.Offset(size.width * sliderState.coercedValueAsFraction, size.height / 2f),
+                colors.activeTrackColor, size.height)
+        }
+    }
+}
+
+@Composable
+fun Slider(
+    state: SliderState,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+    colors: SliderColors = SliderDefaults.colors(),
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    thumb: (@Composable (SliderState) -> Unit)? = null,
+    track: (@Composable (SliderState) -> Unit)? = null,
+) {
+    Slider(
+        value = state.value,
+        onValueChange = { state.value = it; onValueChange(it) },
+        modifier = modifier,
+        enabled = enabled,
+        valueRange = state.trackRange,
+        onValueChangeFinished = onValueChangeFinished,
+    )
+}
+
+@Composable
+fun Slider(
+    state: SliderState,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) = Slider(state, onValueChange = {}, modifier = modifier, enabled = enabled)
+
+@Composable
+fun RangeSlider(
+    state: RangeSliderState,
+    onValueChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val activeColor = if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.38f)
+    val inactiveColor = if (enabled) scheme.surfaceContainerHighest else scheme.onSurface.withAlpha(0.12f)
+    val range = state.trackRange.endInclusive - state.trackRange.start
+    val startFraction = if (range == 0f) 0f else ((state.startValue - state.trackRange.start) / range).coerceIn(0f, 1f)
+    val endFraction = if (range == 0f) 1f else ((state.endValue - state.trackRange.start) / range).coerceIn(0f, 1f)
+    val interaction = if (enabled) {
+        Modifier.pointerInput { change ->
+            if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
+                val width = change.size.width.toFloat()
+                if (width > 0f) {
+                    val fraction = (change.localPosition.x / width).coerceIn(0f, 1f)
+                    val value = state.trackRange.start + fraction * range
+                    val toStart = kotlin.math.abs(value - state.startValue)
+                    val toEnd = kotlin.math.abs(value - state.endValue)
+                    if (toStart <= toEnd) state.setRange(value, state.endValue) else state.setRange(state.startValue, value)
+                    onValueChange(state.startValue..state.endValue)
+                    state.isDragging = true
+                    change.consume()
+                }
+            } else if (change.type == PointerEventType.Release) {
+                state.isDragging = false
+                onValueChangeFinished?.invoke()
+            }
+        }.hoverable(enabled, source).focusable(enabled, source)
+    } else Modifier
+    val handleWidth = 4.dp
+    val trackHeight = 16.dp
+    Canvas(
+        modifier.fillMaxWidth().height(44.dp).then(interaction).semantics {
+            role = SemanticsRole.Slider
+            stateDescription = "${(startFraction * 100).toInt()}% - ${(endFraction * 100).toInt()}%"
+            disabled = !enabled
+        },
+    ) {
+        val centerY = size.height / 2f
+        val startX = size.width * startFraction
+        val endX = size.width * endFraction
+        val trackPx = with(density) { trackHeight.toPx() }
+        val handlePx = with(density) { handleWidth.toPx() }
+        drawRoundRect(Rect(0f, centerY - trackPx / 2f, startX, centerY + trackPx / 2f), trackPx / 2f, inactiveColor)
+        drawRoundRect(Rect(startX, centerY - trackPx / 2f, endX, centerY + trackPx / 2f), trackPx / 2f, activeColor)
+        drawRoundRect(Rect(endX, centerY - trackPx / 2f, size.width, centerY + trackPx / 2f), trackPx / 2f, inactiveColor)
+        drawRoundRect(Rect(startX - handlePx / 2f, centerY - 22f, startX + handlePx / 2f, centerY + 22f), 2f, activeColor)
+        drawRoundRect(Rect(endX - handlePx / 2f, centerY - 22f, endX + handlePx / 2f, centerY + 22f), 2f, activeColor)
+    }
+}
+
+@Composable
+fun RangeSlider(
+    state: RangeSliderState,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) = RangeSlider(state, onValueChange = {}, modifier = modifier, enabled = enabled)
+
+@Composable
+fun RangeSlider(
+    value: ClosedFloatingPointRange<Float>,
+    onValueChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val state = remember(valueRange, steps) {
+        RangeSliderState(value.start, value.endInclusive, steps, valueRange)
+    }
+    if (state.startValue != value.start || state.endValue != value.endInclusive) {
+        state.setRange(value.start, value.endInclusive)
+    }
+    RangeSlider(state, onValueChange, modifier, enabled, onValueChangeFinished)
+}

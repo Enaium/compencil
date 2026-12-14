@@ -137,3 +137,14 @@ fun <T> snapshotFlow(block: () -> T): Flow<T> = flow {
         }
     }
 }
+
+/**
+ * Creates a lightweight computed state. Unlike [derivedStateOf], the
+ * calculation is evaluated on every read and its result is never cached. This
+ * is intended for cheap predicates and filtered values driven by rapidly
+ * changing state.
+ */
+fun <T> computedStateOf(calculation: () -> T): State<T> = object : State<T> {
+    override val value: T
+        get() = calculation()
+}

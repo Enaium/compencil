@@ -67,3 +67,37 @@ fn paint(xy: vec2f, brush: vec4f, axes: vec4f) -> vec4f {
     color.a *= alpha;
     return vec4f(color.rgb * color.a, color.a);
 }`;
+
+const backdropShader = `
+struct VSOut {
+    @builtin(position) pos: vec4f,
+    @location(0) uv: vec2f,
+};
+@vertex fn vs(@builtin(vertex_index) index: u32) -> VSOut {
+    var positions = array<vec2f, 4>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(1, 1));
+    let p = positions[index];
+    var out: VSOut;
+    out.pos = vec4f(p, 0, 1);
+    out.uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+    return out;
+}
+struct Params { texel: vec2f, radius: f32, pad: f32 };
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var sourceSampler: sampler;
+@group(1) @binding(0) var<uniform> params: Params;
+@fragment fn blur(v: VSOut) -> @location(0) vec4f {
+    var c = textureSample(source, sourceSampler, v.uv) * 0.25;
+    c += textureSample(source, sourceSampler, v.uv + vec2f(params.texel.x * params.radius, 0.0)) * 0.125;
+    c += textureSample(source, sourceSampler, v.uv - vec2f(params.texel.x * params.radius, 0.0)) * 0.125;
+    c += textureSample(source, sourceSampler, v.uv + vec2f(0.0, params.texel.y * params.radius)) * 0.125;
+    c += textureSample(source, sourceSampler, v.uv - vec2f(0.0, params.texel.y * params.radius)) * 0.125;
+    c += textureSample(source, sourceSampler, v.uv + params.texel * params.radius) * 0.0625;
+    c += textureSample(source, sourceSampler, v.uv - params.texel * params.radius) * 0.0625;
+    c += textureSample(source, sourceSampler, v.uv + vec2f(params.texel.x, -params.texel.y) * params.radius) * 0.0625;
+    c += textureSample(source, sourceSampler, v.uv + vec2f(-params.texel.x, params.texel.y) * params.radius) * 0.0625;
+    return c;
+}
+@fragment fn copy(v: VSOut) -> @location(0) vec4f {
+    return textureSample(source, sourceSampler, v.uv);
+}
+`;

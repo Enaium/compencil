@@ -24,15 +24,19 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.DpSize
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
+import kotlin.jvm.JvmInline
 
 /**
  * An ordered, immutable description of layout, drawing, input, and semantics
@@ -219,6 +223,7 @@ class BorderElement(
     val width: Dp,
     val color: Color,
     val shape: Shape,
+    val brush: Brush? = null,
 ) : ModifierElement
 
 class ClipElement(val shape: Shape) : ModifierElement
@@ -229,6 +234,46 @@ class AlphaElement(val alpha: Float) : ModifierElement
 class GraphicsLayerElement(
     val alpha: Float,
     val filter: ImageFilter?,
+) : ModifierElement
+
+/** Scales drawing around a node's center without changing its layout bounds. */
+class ScaleElement(val scaleX: Float, val scaleY: Float) : ModifierElement
+
+/** Blurs whatever has already been painted behind this node. */
+class BackdropBlurElement(val radius: Dp) : ModifierElement
+
+/** Controls how a blur samples pixels outside the layer bounds. */
+@JvmInline
+value class BlurredEdgeTreatment(val shape: Shape?) {
+    companion object {
+        val Rectangle: BlurredEdgeTreatment get() = BlurredEdgeTreatment(RectangleShape)
+        val Unbounded: BlurredEdgeTreatment get() = BlurredEdgeTreatment(null)
+    }
+}
+
+class BlurElement(
+    val radiusX: Dp,
+    val radiusY: Dp,
+    val edgeTreatment: BlurredEdgeTreatment,
+) : ModifierElement
+
+/** Draw-phase scope used to resolve a size-dependent progressive blur. */
+interface BlurScope : Density {
+    val size: DpSize
+    var blurRadiusSpec: BlurRadiusSpec
+    var edgeTreatment: BlurredEdgeTreatment
+    var alpha: Float
+    var grainIntensity: Float
+}
+
+class ProgressiveBlurElement(val block: BlurScope.() -> Unit) : ModifierElement
+
+/** A progressive blur with a spec created at composition time. */
+class SpecBlurElement(
+    val blurRadiusSpec: BlurRadiusSpec,
+    val edgeTreatment: BlurredEdgeTreatment,
+    val alpha: Float,
+    val grainIntensity: Float,
 ) : ModifierElement
 
 class ShadowElement(
@@ -348,6 +393,10 @@ fun Modifier.background(brush: Brush, shape: Shape = RectangleShape): Modifier =
 fun Modifier.border(width: Dp, color: Color, shape: Shape = RectangleShape): Modifier =
     then(BorderElement(width, color, shape))
 
+/** Draws a border with a brush, including gradients and other shader-backed brushes. */
+fun Modifier.border(width: Dp, brush: Brush, shape: Shape = RectangleShape): Modifier =
+    then(BorderElement(width, Color.Transparent, shape, brush))
+
 fun Modifier.clip(shape: Shape): Modifier = then(ClipElement(shape))
 
 fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f, 1f)))
@@ -355,6 +404,56 @@ fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f
 /** Composites this subtree through an optional [filter] and [alpha]. */
 fun Modifier.graphicsLayer(alpha: Float = 1f, filter: ImageFilter? = null): Modifier =
     then(GraphicsLayerElement(alpha.coerceIn(0f, 1f), filter))
+
+/** Blurs content already rendered behind this node; useful for dialog/popup scrims. */
+fun Modifier.backdropBlur(radius: Dp): Modifier = then(BackdropBlurElement(radius))
+
+/** Scales drawing around the node's center without affecting measurement. */
+fun Modifier.scale(scale: Float): Modifier = scale(scale, scale)
+
+/** Scales drawing around the node's center without affecting measurement. */
+fun Modifier.scale(scaleX: Float, scaleY: Float): Modifier =
+    then(ScaleElement(scaleX, scaleY))
+
+/** Blurs this subtree with independent horizontal and vertical radii. */
+fun Modifier.blur(
+    radiusX: Dp,
+    radiusY: Dp,
+    edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
+): Modifier {
+    require(radiusX.value >= 0f && radiusX.value.isFinite()) { "Blur radius must be finite and non-negative" }
+    require(radiusY.value >= 0f && radiusY.value.isFinite()) { "Blur radius must be finite and non-negative" }
+    val clipped = edgeTreatment.shape != null
+    if (radiusX.value == 0f && radiusY.value == 0f && !clipped) return this
+    return then(BlurElement(radiusX, radiusY, edgeTreatment))
+}
+
+/** Blurs this subtree with the same radius on both axes. */
+fun Modifier.blur(
+    radius: Dp,
+    edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
+): Modifier = blur(radius, radius, edgeTreatment)
+
+/** Blurs this subtree with a pre-built [blurRadiusSpec]. */
+fun Modifier.blur(
+    blurRadiusSpec: BlurRadiusSpec,
+    edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
+    alpha: Float = 1f,
+    grainIntensity: Float = 0f,
+): Modifier = then(
+    SpecBlurElement(
+        blurRadiusSpec,
+        edgeTreatment,
+        alpha.coerceIn(0f, 1f),
+        if (grainIntensity > 0f) grainIntensity.coerceAtMost(1f) else 0f,
+    ),
+)
+
+/**
+ * Applies a progressive blur. The block runs in the draw phase and can use
+ * [BlurScope.size], so the radius can be expressed relative to the layer.
+ */
+fun Modifier.blur(block: BlurScope.() -> Unit): Modifier = then(ProgressiveBlurElement(block))
 
 fun Modifier.shadow(
     elevation: Dp,

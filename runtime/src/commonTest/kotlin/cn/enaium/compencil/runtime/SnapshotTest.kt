@@ -187,6 +187,22 @@ class SnapshotTest {
         assertEquals(2, calculations)
     }
 
+    @Test
+    fun computedStateRecomputesOnEveryRead() {
+        val source = mutableIntStateOf(2)
+        var calculations = 0
+        val positive = computedStateOf {
+            calculations++
+            source.value > 0
+        }
+        assertEquals(true, positive.value)
+        assertEquals(true, positive.value)
+        assertEquals(2, calculations)
+        source.value = -1
+        assertEquals(false, positive.value)
+        assertEquals(3, calculations)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun snapshotFlowEmitsInitialAndChangedValues() = runTest {

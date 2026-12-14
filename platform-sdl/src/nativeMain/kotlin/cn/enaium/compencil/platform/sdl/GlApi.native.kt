@@ -96,6 +96,9 @@ private class NativeGl : GlApi {
     override fun renderbufferStorage(target: Int, format: Int, width: Int, height: Int) = renderbufferStorageFn(target, format, width, height)
     private val framebufferRenderbufferFn = resolve<CFunction<(Int, Int, Int, Int) -> Unit>>("glFramebufferRenderbuffer")
     override fun framebufferRenderbuffer(target: Int, attachment: Int, renderbufferTarget: Int, name: Int) = framebufferRenderbufferFn(target, attachment, renderbufferTarget, name)
+    private val framebufferTexture2DFn = resolve<CFunction<(Int, Int, Int, Int, Int) -> Unit>>("glFramebufferTexture2D")
+    override fun framebufferTexture2D(target: Int, attachment: Int, textureTarget: Int, texture: Int, level: Int) =
+        framebufferTexture2DFn(target, attachment, textureTarget, texture, level)
     private val checkFramebufferStatusFn = resolve<CFunction<(Int) -> Int>>("glCheckFramebufferStatus")
     override fun checkFramebufferStatus(target: Int): Int = checkFramebufferStatusFn(target)
     private val blitFramebufferFn = resolve<CFunction<(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) -> Unit>>("glBlitFramebuffer")

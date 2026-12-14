@@ -237,6 +237,8 @@ fun BasicTextField(
     cursorColor: Color? = null,
     textColor: Color? = null,
     placeholder: String? = null,
+    selection: TextRange? = null,
+    keyboardActionHandler: (() -> Unit)? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val engine = LocalTextEngine.current
@@ -263,6 +265,8 @@ fun BasicTextField(
         placeholder = placeholder,
         engine = engine,
         cursorVisible = cursorVisible.value,
+        selection = selection,
+        keyboardActionHandler = keyboardActionHandler,
     )
     node.modifier = modifier.then(FocusableElement(enabled, source))
 }

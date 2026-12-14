@@ -85,6 +85,7 @@ internal data class DeviceDraw(
     val rounded: FastRoundRect? = null,
     val border: FastBorder? = null,
     val imageFast: FastImage? = null,
+    val backdrop: DrawCommand.DrawBackdropBlur? = null,
 )
 
 // General draws use two vec4s per instance. The OpenGL round/image shaders declare
@@ -352,10 +353,16 @@ internal class DeviceFrame(
         border: (first: Int, count: Int) -> Unit = { _, _ -> },
         fastImage: (first: Int, count: Int, image: ImageBitmap, linear: Boolean, blur: Boolean) -> Unit,
         generic: (first: Int, count: Int, image: ImageBitmap?, linear: Boolean) -> Unit,
+        backdrop: (DrawCommand.DrawBackdropBlur) -> Unit = {},
     ) {
         var index = 0
         while (index < draws.size) {
             val draw = draws[index]
+            draw.backdrop?.let {
+                backdrop(it)
+                index++
+                continue
+            }
             val fastDraw = draw.fast
             if (fastDraw != null) {
                 var end = index + 1
@@ -397,7 +404,8 @@ internal class DeviceFrame(
                 var linear = false
                 while (end < limit) {
                     val candidate = draws[end]
-                    if (candidate.fast != null || candidate.rounded != null || candidate.border != null || candidate.imageFast != null) break
+                    if (candidate.backdrop != null || candidate.fast != null || candidate.rounded != null ||
+                        candidate.border != null || candidate.imageFast != null) break
                     if (candidate.image != null) {
                         if (image != null && (image !== candidate.image || linear != candidate.linear)) break
                         image = candidate.image
@@ -553,9 +561,16 @@ internal class DeviceFrame(
                     shape(RECT, decoration, brush, c.alpha) {}
                 }
             }
+            is DrawCommand.DrawBackdropBlur -> draws.add(DeviceDraw(
+                record = 0,
+                bounds = c.bounds,
+                image = null,
+                linear = false,
+                backdrop = c,
+            ))
             is DrawCommand.DrawLayer -> {
                 val raster = SoftwareRenderer(width, height, Color.Transparent)
-                raster.render(c.content)
+                raster.render(c.content.withoutBackdropBlur())
                 val layerImage = ImageBitmap(width, height, raster.pixels)
                 val blurFilter = c.filter as? ImageFilter.Blur
                 val blur = enableGpuBlur && blurFilter != null && (blurFilter.sigmaX > 0f || blurFilter.sigmaY > 0f)

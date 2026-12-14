@@ -1,10 +1,16 @@
 # Releasing Compencil
 
-The library uses one version for every module: `version` in the root
-`build.gradle.kts`, currently `0.1.0`. Coordinates are
-`cn.enaium.compencil:<module>:<version>` for JVM and Android and
-`cn.enaium.compencil:<module>-<target>:<version>` for Kotlin/Native, JS and
-Wasm publications.
+Library versions and the Gradle plugin version are declared separately in
+`gradle/libs.versions.toml`:
+
+- `compencil` is the version of every library module and of the standalone
+  `compencil-compiler` artifact. Coordinates are
+  `cn.enaium.compencil:<module>:<compencil>` for JVM and Android and
+  `cn.enaium.compencil:<module>-<target>:<compencil>` for Kotlin/Native, JS and
+  Wasm publications.
+- `compencilGradlePlugin` is the independent Gradle Plugin Portal version in
+  `build-logic`. The compiler artifact embedded by the plugin follows the
+  library `compencil` version.
 
 ## Requirements
 
@@ -23,8 +29,8 @@ Two GitHub Actions workflows replace the previous push/PR CI:
 - **Test** (`.github/workflows/test.yml`): manually runs the release verifier,
   builds Android and web distributions, links the macOS executables, publishes
   every library plus `compencil-compiler` to Maven Local with signing enabled,
-  verifies the `.asc` files, and resolves `cn.enaium.compencil:ui:0.1.0` from a
-  separate temporary Gradle consumer.
+  verifies the `.asc` files, and resolves the library UI artifact from a
+  separate temporary Gradle consumer using the version catalog value.
 - **Publish** (`.github/workflows/publish.yml`): manually uploads all library
   modules and `compencil-compiler` to Maven Central. It deliberately does not
   publish the Gradle plugin, samples, or benchmarks.
@@ -87,7 +93,9 @@ published separately to the official Gradle Plugin Portal. It exposes:
 - `cn.enaium.compencil.kmp` — the shared Kotlin Multiplatform convention plugin.
 
 Plugin metadata (display name, description, tags, website and VCS URL) is
-declared in `build-logic/build.gradle.kts`; the plugin version is `0.1.0`.
+declared in `build-logic/build.gradle.kts`; the plugin version comes from
+`compencilGradlePlugin` in `gradle/libs.versions.toml` and can be bumped
+independently of the library version.
 
 Portal credentials are read from `gradle.publish.key` and
 `gradle.publish.secret` in `~/.gradle/gradle.properties` (or the corresponding
@@ -107,7 +115,7 @@ Publish after a release decision:
 ```
 
 The Portal publication is independent of Maven Central. The compiler plugin
-declares `cn.enaium.compencil:compencil-compiler:<version>` as its Kotlin
+declares `cn.enaium.compencil:compencil-compiler:<compencil>` as its Kotlin
 compiler artifact, so publish that implementation artifact to Central before
 publishing the Gradle plugin.
 

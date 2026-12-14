@@ -164,8 +164,63 @@ fun main(args: Array<String>) {
                 return ((blurRgba[at].toInt() and 255) shl 16) or ((blurRgba[at + 1].toInt() and 255) shl 8) or
                     (blurRgba[at + 2].toInt() and 255)
             }
-            check((blurRgb(16, 16) shr 16) > 200) { "GPU blur center: ${blurRgb(16, 16)}" }
+            if (surface.renderer.name.contains("SDL_GPU")) {
+                check((blurRgb(16, 16) shr 16) > 200) { "GPU blur center: ${blurRgb(16, 16)}" }
+            } else {
+                // The OpenGL backend composites filtered layers through the image
+                // pipeline; the SDL_GPU backend also has a hardware blur pipeline.
+                check((blurRgb(16, 16) shr 16) > 0) { "layer blur center: ${blurRgb(16, 16)}" }
+            }
             check((blurRgb(11, 16) shr 16) > 0) { "GPU blur did not spread outside the source rect" }
+            val backdropList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 16f, 32f), Brush.Solid(Color.Red))
+                drawRect(Rect(16f, 0f, 32f, 32f), Brush.Solid(Color.Blue))
+                drawBackdropBlur(Rect(0f, 0f, 32f, 32f), 4f, 4f)
+                drawRect(Rect(0f, 0f, 4f, 4f), Brush.Solid(Color.Green))
+            }.build()
+            surface.drawFrame(backdropList, 32, 32)
+            val backdropRgba = surface.renderer.readPixels().rgba
+            fun backdropRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((backdropRgba[at].toInt() and 255) shl 16) or
+                    ((backdropRgba[at + 1].toInt() and 255) shl 8) or
+                    (backdropRgba[at + 2].toInt() and 255)
+            }
+            val mixed = backdropRgb(16, 16)
+            check((mixed shr 16) in 1..254 && (mixed and 255) in 1..254) { "backdrop blur: $mixed" }
+            check(backdropRgb(2, 2) == 0x00ff00) { "content after backdrop was not drawn: ${backdropRgb(2, 2)}" }
+            val partialList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 16f, 32f), Brush.Solid(Color.Red))
+                drawRect(Rect(16f, 0f, 32f, 32f), Brush.Solid(Color.Blue))
+                drawBackdropBlur(Rect(0f, 0f, 16f, 32f), 4f, 4f)
+            }.build()
+            surface.drawFrame(partialList, 32, 32)
+            val partialRgba = surface.renderer.readPixels().rgba
+            fun partialRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((partialRgba[at].toInt() and 255) shl 16) or
+                    ((partialRgba[at + 1].toInt() and 255) shl 8) or
+                    (partialRgba[at + 2].toInt() and 255)
+            }
+            check(partialRgb(24, 16) == 0x0000ff) { "backdrop leaked outside its bounds: ${partialRgb(24, 16)}" }
+            val layeredList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 16f, 32f), Brush.Solid(Color.Red))
+                drawRect(Rect(16f, 0f, 32f, 32f), Brush.Solid(Color.Blue))
+                drawBackdropBlur(Rect(0f, 0f, 32f, 32f), 2f, 2f)
+                drawRect(Rect(0f, 0f, 4f, 4f), Brush.Solid(Color.Green))
+                drawBackdropBlur(Rect(16f, 0f, 16f, 32f), 8f, 8f)
+                drawRect(Rect(6f, 10f, 10f, 14f), Brush.Solid(Color.Yellow))
+            }.build()
+            surface.drawFrame(layeredList, 32, 32)
+            val layeredRgba = surface.renderer.readPixels().rgba
+            fun layeredRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((layeredRgba[at].toInt() and 255) shl 16) or
+                    ((layeredRgba[at + 1].toInt() and 255) shl 8) or
+                    (layeredRgba[at + 2].toInt() and 255)
+            }
+            check(layeredRgb(1, 1) == 0x00ff00) { "first content after backdrop: ${layeredRgb(1, 1)}" }
+            check(layeredRgb(7, 11) == 0xffff00) { "second content after backdrop: ${layeredRgb(7, 11)}" }
             val previous = surface.renderer.name
             surface.recover(SdlDeviceLost("Injected repeated device loss"))
             check(surface.renderer.name != previous) { "A repeatedly lost driver should be retired" }

@@ -63,6 +63,8 @@ private class JniGl : GlApi {
         SdlJni.glRenderbufferStorage(target, format, width, height)
     override fun framebufferRenderbuffer(target: Int, attachment: Int, renderbufferTarget: Int, name: Int) =
         SdlJni.glFramebufferRenderbuffer(target, attachment, renderbufferTarget, name)
+    override fun framebufferTexture2D(target: Int, attachment: Int, textureTarget: Int, texture: Int, level: Int) =
+        SdlJni.glFramebufferTexture2D(target, attachment, textureTarget, texture, level)
     override fun checkFramebufferStatus(target: Int): Int = SdlJni.glCheckFramebufferStatus(target)
     override fun blitFramebuffer(
         sx0: Int,

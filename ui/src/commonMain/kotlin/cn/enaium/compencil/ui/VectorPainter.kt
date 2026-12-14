@@ -31,6 +31,7 @@ import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageVector
 import cn.enaium.compencil.graphics.Path
+import cn.enaium.compencil.graphics.PathNode
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.Stroke
 import cn.enaium.compencil.graphics.VectorGroup
@@ -42,6 +43,37 @@ import cn.enaium.compencil.graphics.transformed
 import cn.enaium.compencil.graphics.trimPath
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.remember
+
+/** Bounded shared cache for geometry that only depends on immutable vector data. */
+private object VectorGeometryCache {
+    private const val MAX_ENTRIES = 512
+    private val paths = LinkedHashMap<VectorPath, Path>()
+    private val clipPaths = LinkedHashMap<List<PathNode>, Path>()
+
+    fun path(key: VectorPath, create: () -> Path): Path {
+        if (!ComposeUiFlags.isVectorDrawCacheSharingEnabled) return create()
+        paths.remove(key)?.let { cached ->
+            paths[key] = cached
+            return cached
+        }
+        val value = create()
+        paths[key] = value
+        if (paths.size > MAX_ENTRIES) paths.remove(paths.keys.first())
+        return value
+    }
+
+    fun clip(key: List<PathNode>, create: () -> Path): Path {
+        if (!ComposeUiFlags.isVectorDrawCacheSharingEnabled) return create()
+        clipPaths.remove(key)?.let { cached ->
+            clipPaths[key] = cached
+            return cached
+        }
+        val value = create()
+        clipPaths[key] = value
+        if (clipPaths.size > 64) clipPaths.remove(clipPaths.keys.first())
+        return value
+    }
+}
 
 /** A painter that renders an [ImageVector] through the shared draw pipeline. */
 class VectorPainter(val image: ImageVector) : Painter() {
@@ -85,7 +117,9 @@ class VectorPainter(val image: ImageVector) : Painter() {
         val matrix = parentMatrix * groupMatrix
         val alpha = parentAlpha * group.alpha
         if (group.clipPathData.isNotEmpty()) {
-            val clip = Path().apply { addPathNodes(group.clipPathData) }.transformed(matrix)
+            val clip = VectorGeometryCache.clip(group.clipPathData) {
+                Path().apply { addPathNodes(group.clipPathData) }
+            }.transformed(matrix)
             scope.clipPath(clip, PathFillType.NonZero) {
                 drawChildren(group, matrix, alpha, colorFilter)
             }
@@ -116,12 +150,16 @@ class VectorPainter(val image: ImageVector) : Painter() {
         colorFilter: ColorFilter?,
     ) {
         if (alpha <= 0f) return
-        var path = Path().apply {
-            fillType = vectorPath.pathFillType
-            addPathNodes(vectorPath.pathData)
-        }
-        if (vectorPath.trimPathStart != 0f || vectorPath.trimPathEnd != 1f || vectorPath.trimPathOffset != 0f) {
-            path = path.trimPath(vectorPath.trimPathStart, vectorPath.trimPathEnd, vectorPath.trimPathOffset)
+        var path = VectorGeometryCache.path(vectorPath) {
+            val result = Path().apply {
+                fillType = vectorPath.pathFillType
+                addPathNodes(vectorPath.pathData)
+            }
+            if (vectorPath.trimPathStart != 0f || vectorPath.trimPathEnd != 1f || vectorPath.trimPathOffset != 0f) {
+                result.trimPath(vectorPath.trimPathStart, vectorPath.trimPathEnd, vectorPath.trimPathOffset)
+            } else {
+                result
+            }
         }
         vectorPath.fill?.let { brush ->
             scope.drawPath(

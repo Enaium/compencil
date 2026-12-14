@@ -64,12 +64,17 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             nextId = 1
             generation = gpu.generation
         }
+        val requiresGpu = list.commands.any { it is DrawCommand.DrawBackdropBlur }
         if (gpu.begin(canvas.width, canvas.height) && renderGpu(list)) {
             software = null
             imageData = null
             bytes = null
             return
         }
+        // Backdrop blur is a GPU effect. Rendering the frame on the CPU while
+        // a WebGPU/WebGL2 device is initializing would contradict the backend
+        // contract, so leave the previous surface until the GPU is ready.
+        if (requiresGpu) return
         renderSoftware(list)
     }
 
@@ -143,6 +148,11 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 }
                 is DrawCommand.PushClipPath -> Unit
                 is DrawCommand.DrawLayer -> Unit
+                is DrawCommand.DrawBackdropBlur -> gpu.backdrop(
+                    command.bounds.left, command.bounds.top,
+                    command.bounds.width, command.bounds.height,
+                    kotlin.math.max(command.sigmaX, command.sigmaY),
+                )
                 DrawCommand.PopClip -> gpu.popClip()
                 is DrawCommand.DrawRect -> {
                     paint(command.brush, command.alpha * opacity)

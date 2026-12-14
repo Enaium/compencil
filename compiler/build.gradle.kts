@@ -26,7 +26,7 @@ plugins {
 }
 
 group = "cn.enaium.compencil"
-version = "0.1.0"
+version = libs.versions.compencil.get()
 
 kotlin { jvmToolchain(21) }
 

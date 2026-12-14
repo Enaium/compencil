@@ -286,6 +286,9 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
     var placeholder: String? = null
         private set
 
+    var keyboardActionHandler: (() -> Unit)? = null
+        private set
+
     var inputState = TextInputState("", TextRange(0))
         private set
 
@@ -331,6 +334,8 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         placeholder: String?,
         engine: TextEngine,
         cursorVisible: Boolean = true,
+        selection: TextRange? = null,
+        keyboardActionHandler: (() -> Unit)? = null,
     ) {
         if (this.value != value) {
             inputState = TextInputState(value, (originalSelection ?: inputState.selection).inText(value))
@@ -349,6 +354,10 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         this.textColor = textColor
         this.placeholder = placeholder
         this.engine = engine
+        this.keyboardActionHandler = keyboardActionHandler
+        if (selection != null && selection != inputState.selection) {
+            inputState = inputState.copy(selection = selection.inText(inputState.text))
+        }
         if (!enabled && isFocused) composition.inputDispatcher.invalidateFocus(this)
     }
 
@@ -515,6 +524,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             }
             Key.Enter -> {
                 if (!singleLine) edit(TextEditEvent.Commit("\n"))
+                keyboardActionHandler?.invoke()
                 return true
             }
             else -> return false

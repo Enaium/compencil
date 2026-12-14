@@ -326,22 +326,66 @@ class HarfBuzzTextEngine(
         rtl: Boolean,
     ): List<String> {
         if (paragraph.isEmpty()) return emptyList()
+        if (maxWidth <= 0f) return listOf("")
         if (maxWidth == Float.MAX_VALUE) return listOf(paragraph)
         val result = ArrayList<String>()
-        var current = StringBuilder()
-        for (word in paragraph.split(' ')) {
-            val candidate = if (current.isEmpty()) word else "$current $word"
-            val advance = shapeLine(candidate, size, primary, fallbacks, rtl).advance
-            if (current.isNotEmpty() && advance > maxWidth) {
-                result.add(current.toString())
-                current = StringBuilder(word)
-            } else {
-                current = StringBuilder(candidate)
+        var start = 0
+        while (start < paragraph.length) {
+            while (start < paragraph.length && paragraph[start] == ' ') start++
+            if (start >= paragraph.length) break
+            val boundaries = ArrayList<Int>()
+            boundaries.add(start)
+            var index = start
+            while (index < paragraph.length) {
+                index = nextScalar(paragraph, index)
+                boundaries.add(index)
             }
+            var low = 1
+            var high = boundaries.lastIndex
+            var best = start
+            while (low <= high) {
+                val middle = (low + high) ushr 1
+                val candidate = paragraph.substring(start, boundaries[middle]).trimEnd()
+                if (shapeLine(candidate, size, primary, fallbacks, rtl).advance <= maxWidth) {
+                    best = boundaries[middle]
+                    low = middle + 1
+                } else {
+                    high = middle - 1
+                }
+            }
+            if (best <= start) {
+                best = boundaries.getOrElse(1) { paragraph.length }
+            }
+            if (best >= paragraph.length) {
+                result.add(paragraph.substring(start).trimEnd())
+                break
+            }
+            var breakAt = start
+            for (position in boundaries) {
+                if (position > best) break
+                if (position > start && isBreakOpportunity(paragraph, position)) breakAt = position
+            }
+            if (breakAt <= start) breakAt = best
+            result.add(paragraph.substring(start, breakAt).trimEnd())
+            start = breakAt
         }
-        if (current.isNotEmpty()) result.add(current.toString())
         return result
     }
+
+    private fun isBreakOpportunity(text: String, position: Int): Boolean {
+        if (position <= 0 || position >= text.length) return true
+        val previousIndex = previousScalar(text, position)
+        val previous = codePointAt(text, previousIndex)
+        val next = codePointAt(text, position)
+        if (previous == ' '.code || previous == '\t'.code) return true
+        if (previous == '-'.code || previous == '/'.code) return true
+        if (isCjk(previous) || isCjk(next)) return true
+        return false
+    }
+
+    private fun isCjk(cp: Int): Boolean = cp in 0x2E80..0x2FFF || cp in 0x3040..0x30FF ||
+        cp in 0x3400..0x4DBF || cp in 0x4E00..0x9FFF || cp in 0xF900..0xFAFF ||
+        cp in 0xFF00..0xFFEF || cp in 0x20000..0x2FA1F
 
     private fun shapeLine(
         text: String,
@@ -353,44 +397,76 @@ class HarfBuzzTextEngine(
         if (text.isEmpty()) return ShapedLine(emptyList(), 0f)
         val glyphs = ArrayList<ShapedGlyph>()
         var advance = 0f
-        for (run in splitRuns(text)) {
-            val shaped = shapeRun(run.text, size, run.face, rtl)
+        for (run in splitRuns(text, rtl)) {
+            val shaped = shapeRun(run.text, size, run.face, run.rtl)
             glyphs.addAll(shaped.glyphs)
             advance += shaped.advance
         }
         return ShapedLine(glyphs, advance)
     }
 
-    private data class TextRun(val face: Face, val text: String)
+    private data class TextRun(val face: Face, val text: String, val rtl: Boolean = false)
 
-    private fun splitRuns(text: String): List<TextRun> {
+    /**
+     * Splits a line into runs that share a fallback face, bidi level and script.
+     * Clusters are kept intact so combining marks, variation selectors and ZWJ
+     * emoji sequences are never handed to different fonts.
+     */
+    private fun splitRuns(text: String, baseRtl: Boolean): List<TextRun> {
         if (text.isEmpty()) return emptyList()
-        val result = ArrayList<TextRun>()
-        var runStart = 0
-        var runFace: Face? = null
+        val clusters = ArrayList<IntRange>()
         var index = 0
         while (index < text.length) {
-            val first = text[index].code
-            val step = if (first in 0xD800..0xDBFF && index + 1 < text.length &&
-                text[index + 1].code in 0xDC00..0xDFFF
-            ) 2 else 1
-            val codepoint = if (step == 2) {
-                0x10000 + ((first - 0xD800) shl 10) + (text[index + 1].code - 0xDC00)
-            } else {
-                first
+            val start = index
+            var end = nextScalar(text, index)
+            while (end < text.length && isClusterContinuation(text, start, end)) {
+                end = nextScalar(text, end)
             }
-            val selected = faceFor(codepoint) ?: faces.first()
-            if (runFace == null) {
-                runFace = selected
-            } else if (selected !== runFace) {
-                result.add(TextRun(runFace!!, text.substring(runStart, index)))
-                runStart = index
-                runFace = selected
-            }
-            index += step
+            clusters.add(start until end)
+            index = end
         }
-        runFace?.let { result.add(TextRun(it, text.substring(runStart))) }
-        return result
+        val runs = ArrayList<TextRun>()
+        val baseLevel = if (baseRtl) 1 else 0
+        var previousScript = 0
+        for (cluster in clusters) {
+            val codepoints = codepoints(text, cluster)
+            val face = faceForCluster(codepoints) ?: return emptyList()
+            val level = bidiLevel(codepoints, baseLevel)
+            var script = codepoints.firstOrNull()?.let(::scriptOf) ?: 0
+            if (script == 0 || script < 0) script = previousScript
+            previousScript = if (script > 0) script else previousScript
+            val runText = text.substring(cluster.first, cluster.last + 1)
+            val rtlRun = level == 1
+            val last = runs.lastOrNull()
+            if (last != null && last.face === face && last.rtl == rtlRun && scriptOfRun(last.text) == script) {
+                runs[runs.lastIndex] = last.copy(text = last.text + runText)
+            } else {
+                runs.add(TextRun(face, runText, rtlRun))
+            }
+        }
+        if (baseRtl) runs.reverse()
+        return runs
+    }
+
+    private fun scriptOfRun(text: String): Int {
+        var script = 0
+        var index = 0
+        while (index < text.length) {
+            val cp = codePointAt(text, index)
+            val next = scriptOf(cp)
+            if (next > 0) script = next
+            index += if (cp > 0xFFFF) 2 else 1
+        }
+        return script
+    }
+
+    private fun faceForCluster(codepoints: IntArray): Face? {
+        faces.firstOrNull { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
+            ?.let { return it }
+        colorFace()?.takeIf { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
+            ?.let { return it }
+        val base = codepoints.firstOrNull() ?: return faces.firstOrNull()
+        return faceFor(base)
     }
 
     private fun faceFor(codepoint: Int): Face? {
@@ -400,6 +476,87 @@ class HarfBuzzTextEngine(
         return colorFace()?.takeIf { face ->
             face.font.glyph(codepoint)?.let { it != 0 } == true
         } ?: faces.firstOrNull()
+    }
+
+    private fun isClusterContinuation(text: String, clusterStart: Int, index: Int): Boolean {
+        val previous = codePointAt(text, previousScalar(text, index))
+        val cp = codePointAt(text, index)
+        if (isCombining(cp) || cp in 0xFE00..0xFE0F || cp in 0xE0100..0xE01EF) return true
+        if (cp == 0x200D || previous == 0x200D) return true
+        if (cp in 0x1F3FB..0x1F3FF || cp == 0x20E3) return true
+        if (cp in 0xE0020..0xE007F) return true
+        if (cp in 0x1F1E6..0x1F1FF && previous in 0x1F1E6..0x1F1FF) {
+            return clusterStart == previousScalar(text, previousScalar(text, index))
+        }
+        if (previous == 0x000D && cp == 0x000A) return true
+        return false
+    }
+
+    private fun bidiLevel(codepoints: IntArray, baseLevel: Int): Int {
+        for (cp in codepoints) {
+            when (cp) {
+                in 0x0590..0x08FF, in 0xFB1D..0xFDFF, in 0xFE70..0xFEFF, in 0x10800..0x10FFF -> return 1
+                in 0x0041..0x005A, in 0x0061..0x007A, in 0x00C0..0x02FF,
+                in 0x0370..0x052F, in 0x0900..0x1FFF, in 0x2C00..0xD7FF,
+                in 0x1E00..0x1FFF -> return 0
+            }
+        }
+        return baseLevel
+    }
+
+    private fun isCombining(cp: Int): Boolean = cp in 0x0300..0x036F ||
+        cp in 0x1AB0..0x1AFF || cp in 0x1DC0..0x1DFF || cp in 0x20D0..0x20FF || cp in 0xFE20..0xFE2F
+
+    private fun scriptOf(cp: Int): Int = when (cp) {
+        in 0x0041..0x007A, in 0x00C0..0x024F, in 0x1E00..0x1EFF -> 1 // Latin
+        in 0x0370..0x03FF, in 0x1F00..0x1FFF -> 2 // Greek
+        in 0x0400..0x052F, in 0x2DE0..0x2DFF, in 0xA640..0xA69F -> 3 // Cyrillic
+        in 0x0590..0x05FF, in 0xFB1D..0xFB4F -> 4 // Hebrew
+        in 0x0600..0x06FF, in 0x0750..0x077F, in 0x08A0..0x08FF, in 0xFB50..0xFDFF, in 0xFE70..0xFEFF -> 5 // Arabic
+        in 0x0900..0x097F -> 6 // Devanagari
+        in 0x0E00..0x0E7F -> 7 // Thai
+        in 0x2E80..0x2FFF, in 0x3400..0x4DBF, in 0x4E00..0x9FFF, in 0xF900..0xFAFF, in 0x20000..0x2FA1F -> 8 // Han
+        in 0x3040..0x309F -> 9 // Hiragana
+        in 0x30A0..0x30FF -> 10 // Katakana
+        in 0x1100..0x11FF, in 0xAC00..0xD7AF -> 11 // Hangul
+        else -> 0
+    }
+
+    private fun nextScalar(text: String, index: Int): Int {
+        val first = text[index].code
+        return index + if (first in 0xD800..0xDBFF && index + 1 < text.length &&
+            text[index + 1].code in 0xDC00..0xDFFF
+        ) 2 else 1
+    }
+
+    private fun previousScalar(text: String, index: Int): Int {
+        if (index <= 0) return 0
+        val previous = text[index - 1].code
+        return if (previous in 0xDC00..0xDFFF && index >= 2 && text[index - 2].code in 0xD800..0xDBFF) {
+            index - 2
+        } else {
+            index - 1
+        }
+    }
+
+    private fun codePointAt(text: String, index: Int): Int {
+        val first = text[index].code
+        if (first in 0xD800..0xDBFF && index + 1 < text.length) {
+            val second = text[index + 1].code
+            if (second in 0xDC00..0xDFFF) return 0x10000 + ((first - 0xD800) shl 10) + (second - 0xDC00)
+        }
+        return first
+    }
+
+    private fun codepoints(text: String, range: IntRange): IntArray {
+        val result = ArrayList<Int>(4)
+        var index = range.first
+        while (index <= range.last) {
+            val cp = codePointAt(text, index)
+            result.add(cp)
+            index += if (cp > 0xFFFF) 2 else 1
+        }
+        return result.toIntArray()
     }
 
     private fun shapeRun(text: String, size: Float, face: Face, rtl: Boolean): ShapedLine {

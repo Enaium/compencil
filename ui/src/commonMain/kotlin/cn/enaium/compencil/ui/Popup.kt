@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
@@ -80,4 +81,34 @@ fun PopupLayout(
     }) {
         content()
     }
+}
+
+/** Configuration for a popup overlay. */
+data class PopupProperties(
+    val focusable: Boolean = false,
+    val dismissOnBackPress: Boolean = true,
+    val dismissOnClickOutside: Boolean = true,
+    val clippingEnabled: Boolean = true,
+    val scrimAlpha: Float = 0f,
+    val blurBehindRadius: Dp = 0.dp,
+)
+
+/** Places a popup with explicit [properties]. */
+@Composable
+fun PopupLayout(
+    anchor: Rect,
+    properties: PopupProperties,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    gap: Dp = 0.dp,
+    margin: Dp = 8.dp,
+    content: @Composable () -> Unit,
+) {
+    val overlay = if (properties.scrimAlpha > 0f || properties.blurBehindRadius.value > 0f) {
+        modifier
+            .background(Color.Black.withAlpha(properties.scrimAlpha.coerceIn(0f, 1f)))
+            .backdropBlur(properties.blurBehindRadius)
+    } else {
+        modifier
+    }
+    PopupLayout(anchor, overlay, gap, margin, content)
 }

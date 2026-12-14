@@ -141,3 +141,14 @@ fun Density(density: Float, fontScale: Float = 1f): Density {
         override val fontScale: Float = fontScale
     }
 }
+
+/** A two-dimensional offset expressed in density-independent pixels. */
+data class DpOffset(val x: Dp, val y: Dp) {
+    companion object {
+        val Zero: DpOffset = DpOffset(Dp.Zero, Dp.Zero)
+        val Unspecified: DpOffset = DpOffset(Dp.Unspecified, Dp.Unspecified)
+    }
+}
+
+/** A two-dimensional size expressed in density-independent pixels. */
+data class DpSize(val width: Dp, val height: Dp)

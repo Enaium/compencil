@@ -91,7 +91,7 @@ class SdlDisplayListRenderer(
     override fun resize(width: Int, height: Int) = Unit
 
     override fun render(displayList: DisplayList) {
-        if (displayList.commands.any { it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer }) {
+        if (displayList.commands.any { it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer || it is DrawCommand.DrawBackdropBlur }) {
             renderPathClips(displayList)
             return
         }
@@ -138,6 +138,7 @@ class SdlDisplayListRenderer(
                 is DrawCommand.PushClip -> pushClip(command.rect)
                 is DrawCommand.PushClipPath -> Unit
                 is DrawCommand.DrawLayer -> Unit
+                is DrawCommand.DrawBackdropBlur -> Unit
                 DrawCommand.PopClip -> popClip()
                 is DrawCommand.PushTransform -> {
                     matrixStack.add(matrix)

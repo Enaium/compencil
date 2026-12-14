@@ -63,6 +63,13 @@ internal object SdlJni {
         renderbufferTarget: Int,
         name: Int,
     )
+    @JvmStatic external fun glFramebufferTexture2D(
+        target: Int,
+        attachment: Int,
+        textureTarget: Int,
+        texture: Int,
+        level: Int,
+    )
     @JvmStatic external fun glCheckFramebufferStatus(target: Int): Int
     @JvmStatic external fun glBlitFramebuffer(
         sx0: Int,

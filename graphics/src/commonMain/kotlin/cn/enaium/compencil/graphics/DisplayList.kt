@@ -135,6 +135,14 @@ sealed interface DrawCommand {
 
     data object PopAlpha : DrawCommand
 
+    /** Blurs the pixels already rendered inside [bounds]. */
+    data class DrawBackdropBlur(
+        val bounds: Rect,
+        val sigmaX: Float,
+        val sigmaY: Float = sigmaX,
+        val tileMode: TileMode = TileMode.Clamp,
+    ) : DrawCommand
+
     /** An offscreen layer: [content] is composited through [filter] and [alpha]. */
     data class DrawLayer(
         val bounds: Rect,
@@ -179,6 +187,24 @@ class DisplayList internal constructor(
 ) {
 
     val isEmpty: Boolean get() = commands.isEmpty() && solidRects == null
+
+    /** Returns an equivalent list whose commands are translated by the given delta. */
+    fun translated(dx: Float, dy: Float): DisplayList = transformed(Matrix.translation(dx, dy))
+
+    /** Drops backdrop blur commands when a list is rasterized into a local layer. */
+    fun withoutBackdropBlur(): DisplayList =
+        if (commands.none { it is DrawCommand.DrawBackdropBlur }) this
+        else DisplayList(commands.filterNot { it is DrawCommand.DrawBackdropBlur })
+
+    /** Returns an equivalent list whose commands are transformed by [matrix]. */
+    fun transformed(matrix: Matrix): DisplayList {
+        if (matrix.isIdentity || isEmpty) return this
+        val out = ArrayList<DrawCommand>(commands.size + 2)
+        out.add(DrawCommand.PushTransform(matrix))
+        out.addAll(commands)
+        out.add(DrawCommand.PopTransform)
+        return DisplayList(out)
+    }
 
     companion object {
         val Empty = DisplayList(emptyList())
@@ -351,6 +377,17 @@ class DisplayListBuilder {
         if (alpha <= 0f || destination.width <= 0f || destination.height <= 0f) return
         endCompact()
         commands.add(DrawCommand.DrawImage(image, source, destination, alpha.coerceIn(0f, 1f), filterQuality))
+    }
+
+    fun drawBackdropBlur(
+        bounds: Rect,
+        sigmaX: Float,
+        sigmaY: Float = sigmaX,
+        tileMode: TileMode = TileMode.Clamp,
+    ) {
+        if (sigmaX <= 0f && sigmaY <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
+        endCompact()
+        commands.add(DrawCommand.DrawBackdropBlur(bounds, sigmaX.coerceAtLeast(0f), sigmaY.coerceAtLeast(0f), tileMode))
     }
 
     fun drawLayer(

@@ -36,6 +36,7 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
+import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.sampleBrush
 import cn.enaium.compencil.graphics.text.TextDecoration
@@ -161,6 +162,7 @@ private class Rasterizer(
                     command.alpha,
                 )
                 is DrawCommand.DrawLayer -> drawLayer(command)
+                is DrawCommand.DrawBackdropBlur -> drawBackdropBlur(command)
                 is DrawCommand.PushClip -> clips.add(Clip(command.rect, command.cornerRadius))
                 is DrawCommand.PushClipPath -> {
                     val clipped = command.path.transformed(matrix)
@@ -494,6 +496,25 @@ private class Rasterizer(
                 val coverage = sourceAlpha * multiplier * clipCoverage(x, y)
                 if (coverage <= 0f) continue
                 blend(row + x, Color.fromArgb(argb), coverage)
+            }
+        }
+    }
+
+    private fun drawBackdropBlur(command: DrawCommand.DrawBackdropBlur) {
+        val bounds = command.bounds.intersect(clipBounds()).intersect(surface)
+        if (bounds.isEmpty) return
+        if (command.sigmaX <= 0f && command.sigmaY <= 0f) return
+        val blurred = ImageBitmap(width, height, pixels.copyOf()).filtered(
+            ImageFilter.Blur(command.sigmaX, command.sigmaY, command.tileMode),
+        )
+        val x0 = max(0, floor(bounds.left).toInt())
+        val y0 = max(0, floor(bounds.top).toInt())
+        val x1 = min(width, ceil(bounds.right).toInt())
+        val y1 = min(height, ceil(bounds.bottom).toInt())
+        for (y in y0 until y1) {
+            val row = y * width
+            for (x in x0 until x1) {
+                pixels[row + x] = blurred.pixels[row + x]
             }
         }
     }

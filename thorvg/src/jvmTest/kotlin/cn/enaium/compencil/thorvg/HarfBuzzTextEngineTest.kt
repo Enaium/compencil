@@ -170,6 +170,39 @@ class HarfBuzzTextEngineTest {
     }
 
     @Test
+    fun wrapsCjkWithoutSpaces() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            val layout = engine.layout(request("中文排版").copy(maxWidth = 52))
+            assertTrue(layout.lines.size >= 2, "CJK line without spaces did not wrap: ${layout.lines.map { it.text }}")
+            assertTrue(layout.lines.all { it.text.isNotEmpty() })
+        }
+    }
+
+    @Test
+    fun keepsGraphemeClustersTogetherAcrossFallbackFaces() {
+        val latin = fixture(
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        val fallback = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(latin.readBytes(), listOf(fallback.readBytes())).use { engine ->
+            val layout = engine.layout(request("é 中文"))
+            assertTrue(layout.lines.isNotEmpty())
+            assertTrue(layout.mask.pixels.any { (it ushr 24) != 0 })
+        }
+    }
+
+    @Test
     fun desktopLoaderProvidesAnEngine() {
         val engine = loadDesktopHarfBuzzTextEngine()
         assumeTrue(engine != null, "no supported desktop font is installed")

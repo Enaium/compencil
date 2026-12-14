@@ -8,5 +8,9 @@
             android:name="cn.enaium.compencil.platform.sdl.AndroidFrameBenchmarkActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
+            android:name="cn.enaium.compencil.platform.sdl.AndroidBackdropTestActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>

@@ -150,11 +150,13 @@ jobs:
 
       - name: Verify signatures and resolve a separate consumer
         run: |
+          library_version="$(sed -n 's/^compencil = "\([^"]*\)"/\1/p' gradle/libs.versions.toml)"
+          test -n "$library_version"
           repository="$HOME/.m2/repository/cn/enaium/compencil"
-          test -f "$repository/ui/0.1.0/ui-0.1.0.module"
-          test -f "$repository/compencil-compiler/0.1.0/compencil-compiler-0.1.0.pom"
-          test -f "$repository/ui/0.1.0/ui-0.1.0.module.asc"
-          test -f "$repository/compencil-compiler/0.1.0/compencil-compiler-0.1.0.pom.asc"
+          test -f "$repository/ui/$library_version/ui-$library_version.module"
+          test -f "$repository/compencil-compiler/$library_version/compencil-compiler-$library_version.pom"
+          test -f "$repository/ui/$library_version/ui-$library_version.module.asc"
+          test -f "$repository/compencil-compiler/$library_version/compencil-compiler-$library_version.pom.asc"
           test "$(find "$repository" -name '*.asc' | wc -l)" -gt 0
 
           consumer="$RUNNER_TEMP/maven-consumer"
@@ -176,9 +178,9 @@ jobs:
           }
           rootProject.name = "compencil-maven-consumer"
           GRADLE
-          cat > "$consumer/build.gradle.kts" <<'GRADLE'
+          cat > "$consumer/build.gradle.kts" <<GRADLE
           plugins { java }
-          dependencies { implementation("cn.enaium.compencil:ui:0.1.0") }
+          dependencies { implementation("cn.enaium.compencil:ui:$library_version") }
           tasks.register("resolveCompencil") {
               doLast {
                   val files = configurations.getByName("runtimeClasspath").files

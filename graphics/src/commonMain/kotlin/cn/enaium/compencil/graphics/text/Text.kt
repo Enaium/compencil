@@ -73,6 +73,87 @@ enum class TextDecoration {
     LineThrough,
 }
 
+/** Controls how the requested line height is distributed across a paragraph. */
+class LineHeightStyle(
+    val alignment: Alignment = Alignment.Proportional,
+    val trim: Trim = Trim.None,
+    val mode: Mode = Mode.Fixed,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is LineHeightStyle && other.alignment == alignment && other.trim == trim && other.mode == mode
+
+    override fun hashCode(): Int = (alignment.hashCode() * 31 + trim.hashCode()) * 31 + mode.hashCode()
+
+    /** A mode that describes which lines participate in line-height calculation. */
+    class Mode private constructor(private val value: Int) {
+        override fun equals(other: Any?): Boolean = other is Mode && other.value == value
+        override fun hashCode(): Int = value
+        override fun toString(): String = when (value) {
+            0 -> "Fixed"
+            1 -> "Minimum"
+            2 -> "PerLine"
+            3 -> "Tight"
+            else -> "Mode($value)"
+        }
+
+        companion object {
+            val Fixed: Mode = Mode(0)
+            val Minimum: Mode = Mode(1)
+            val PerLine: Mode = Mode(2)
+            val Tight: Mode = Mode(3)
+        }
+    }
+
+    enum class Alignment { Top, Center, Bottom, Proportional }
+    enum class Trim { None, Top, Bottom, Both }
+
+    companion object {
+        fun Default(): LineHeightStyle = LineHeightStyle()
+    }
+}
+
+/** Variable-font axis settings that can be merged without rebuilding the whole list. */
+object FontVariation {
+
+    class Setting internal constructor(val axisName: String, val value: Float) {
+        override fun equals(other: Any?): Boolean = other is Setting && other.axisName == axisName && other.value == value
+        override fun hashCode(): Int = 31 * axisName.hashCode() + value.hashCode()
+        override fun toString(): String = "FontVariation.Setting($axisName=$value)"
+    }
+
+    class Settings(vararg settings: Setting) {
+        private val map = LinkedHashMap<String, Setting>()
+        val settings: List<Setting>
+
+        init {
+            settings.forEach { setting ->
+                require(!map.containsKey(setting.axisName)) { "Duplicate font variation axis ${setting.axisName}" }
+                map[setting.axisName] = setting
+            }
+            this.settings = map.values.toList()
+        }
+
+        fun merge(other: Settings?): Settings {
+            if (other == null) return this
+            val merged = LinkedHashMap(map)
+            other.settings.forEach { merged[it.axisName] = it }
+            return Settings(*merged.values.toTypedArray())
+        }
+
+        fun merge(vararg overrides: Setting): Settings = merge(Settings(*overrides))
+
+        override fun equals(other: Any?): Boolean = other is Settings && other.settings == settings
+        override fun hashCode(): Int = settings.hashCode()
+        override fun toString(): String = "FontVariation.Settings(${settings.joinToString()})"
+    }
+
+    fun weight(value: Int): Setting = Setting("wght", value.toFloat())
+    fun width(value: Float): Setting = Setting("wdth", value)
+    fun italic(value: Float): Setting = Setting("ital", value)
+    fun slant(value: Float): Setting = Setting("slnt", value)
+    fun opticalSize(value: Float): Setting = Setting("opsz", value)
+}
+
 /**
  * The visual and layout attributes of a text run.
  */
@@ -86,6 +167,8 @@ data class TextStyle(
     val overflow: TextOverflow = TextOverflow.Clip,
     val maxLines: Int = Int.MAX_VALUE,
     val decoration: TextDecoration = TextDecoration.None,
+    val lineHeightStyle: LineHeightStyle = LineHeightStyle(),
+    val fontVariationSettings: FontVariation.Settings? = null,
 )
 
 /** One laid-out line inside a [TextLayout]. */

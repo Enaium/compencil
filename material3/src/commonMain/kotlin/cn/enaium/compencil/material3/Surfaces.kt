@@ -36,6 +36,7 @@ import cn.enaium.compencil.graphics.text.sp
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.backdropBlur
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
@@ -467,6 +469,46 @@ private val DialogActionsPolicy = MeasurePolicy { scope, slots, constraints ->
         if (dismiss != null) {
             if (stacked) dismiss.placeFromEnd(0, confirm.height + gap)
             else dismiss.placeFromEnd(confirm.width + gap, (height - dismiss.height) / 2)
+        }
+    }
+}
+
+/**
+ * Platform-independent dialog configuration. Blur radii are retained in the
+ * API so hosts can implement them; the software retained-tree host uses the
+ * scrim alpha and window shape.
+ */
+data class DialogProperties(
+    val dismissOnBackPress: Boolean = true,
+    val dismissOnClickOutside: Boolean = true,
+    val usePlatformDefaultWidth: Boolean = true,
+    val decorFitsSystemWindows: Boolean = true,
+    val scrimAlpha: Float = 0.32f,
+    val windowShape: Shape = RoundedCornerShape(28.dp),
+    val blurBehindRadius: Dp = 0.dp,
+    val backgroundBlurRadius: Dp = 0.dp,
+)
+
+@Composable
+fun Dialog(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier.fillMaxSize()
+            .background(scheme.scrim.withAlpha(properties.scrimAlpha))
+            .backdropBlur(properties.backgroundBlurRadius)
+            .modal(onDismissRequest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.clip(properties.windowShape)
+                .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
+        ) {
+            content()
         }
     }
 }

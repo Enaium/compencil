@@ -36,7 +36,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlin.get()}")
     testRuntimeOnly(libs.junit.jupiter.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
-    compilerPluginJar("cn.enaium.compencil:compencil-compiler:0.1.0") { isTransitive = false }
+    compilerPluginJar("cn.enaium.compencil:compencil-compiler:${libs.versions.compencil.get()}") { isTransitive = false }
 }
 
 tasks.test {

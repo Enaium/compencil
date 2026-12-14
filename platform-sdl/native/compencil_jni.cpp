@@ -212,6 +212,7 @@ using DeleteRenderbuffers = void (*)(GlSizei, const GlUint*);
 using BindRenderbuffer = void (*)(GlEnum, GlUint);
 using RenderbufferStorage = void (*)(GlEnum, GlEnum, GlSizei, GlSizei);
 using FramebufferRenderbuffer = void (*)(GlEnum, GlEnum, GlEnum, GlUint);
+using FramebufferTexture2D = void (*)(GlEnum, GlEnum, GlEnum, GlUint, GlInt);
 using CheckFramebufferStatus = GlEnum (*)(GlEnum);
 using BlitFramebuffer = void (*)(GlInt, GlInt, GlInt, GlInt, GlInt, GlInt, GlInt, GlInt, GlEnum, GlEnum);
 using GenTextures = void (*)(GlSizei, GlUint*);
@@ -478,6 +479,14 @@ JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glFramebuffe
     if (!requireGl(env, reinterpret_cast<void*>(function), "glFramebufferRenderbuffer")) return;
     function(static_cast<GlEnum>(target), static_cast<GlEnum>(attachment),
              static_cast<GlEnum>(renderbufferTarget), static_cast<GlUint>(name));
+}
+
+JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glFramebufferTexture2D(
+    JNIEnv* env, jclass, jint target, jint attachment, jint textureTarget, jint texture, jint level) {
+    auto function = glFunction<FramebufferTexture2D>("glFramebufferTexture2D");
+    if (!requireGl(env, reinterpret_cast<void*>(function), "glFramebufferTexture2D")) return;
+    function(static_cast<GlEnum>(target), static_cast<GlEnum>(attachment), static_cast<GlEnum>(textureTarget),
+             static_cast<GlUint>(texture), static_cast<GlInt>(level));
 }
 
 JNIEXPORT jint JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glCheckFramebufferStatus(

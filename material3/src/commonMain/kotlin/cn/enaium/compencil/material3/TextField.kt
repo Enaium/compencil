@@ -53,6 +53,7 @@ import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.semantics
+import cn.enaium.compencil.ui.TextFieldState
 import cn.enaium.compencil.ui.textFieldContainer
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
@@ -93,6 +94,46 @@ fun OutlinedTextField(
 
 private val FieldHeight = MaterialSizeLimits(minHeight = 56.dp)
 private val FieldIconSize = MaterialSizeLimits(minHeight = 48.dp, minWidth = 48.dp)
+
+/** State-based Material 3 filled text field. */
+@Composable
+fun TextField(
+    state: TextFieldState,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: String? = null,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    MaterialField(
+        state.text,
+        { state.setTextAndPlaceCursorAtEnd(it) },
+        modifier, enabled, label, placeholder, singleLine, isError, leadingIcon, trailingIcon, outlined = false,
+    )
+}
+
+/** State-based Material 3 outlined text field. */
+@Composable
+fun OutlinedTextField(
+    state: TextFieldState,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: String? = null,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    MaterialField(
+        state.text,
+        { state.setTextAndPlaceCursorAtEnd(it) },
+        modifier, enabled, label, placeholder, singleLine, isError, leadingIcon, trailingIcon, outlined = true,
+    )
+}
 
 @Composable
 private fun MaterialField(

@@ -24,22 +24,29 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.DpSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.geometry.CornerRadius as GfxCornerRadius
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.graphics.Stroke
+import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.strokeOutline
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.transformed
 
@@ -204,6 +211,81 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     return
                 }
             }
+            is BackdropBlurElement -> {
+                if (element.radius.value > 0f) {
+                    val radius = with(node.density) { element.radius.toPx() }
+                    builder.drawBackdropBlur(bounds.intersect(clip), radius, radius)
+                }
+            }
+            is ScaleElement -> {
+                if (element.scaleX != 1f || element.scaleY != 1f) {
+                    val center = cn.enaium.compencil.geometry.Offset(
+                        bounds.left + bounds.width / 2f,
+                        bounds.top + bounds.height / 2f,
+                    )
+                    builder.pushTransform(
+                        cn.enaium.compencil.geometry.Matrix.scaleAroundPivot(
+                            element.scaleX, element.scaleY, center,
+                        ),
+                    )
+                    drawModifiers(node, builder, index + 1, bounds, clip)
+                    builder.popTransform()
+                } else {
+                    drawModifiers(node, builder, index + 1, bounds, clip)
+                }
+                return
+            }
+            is CapturedLayerElement -> {
+                val layerBounds = bounds.intersect(clip)
+                if (layerBounds.isEmpty) return
+                if (element.visible) {
+                    val inner = DisplayListBuilder()
+                    drawModifiers(node, inner, index + 1, bounds, layerBounds)
+                    val commands = inner.build()
+                    element.holder.commands = commands
+                    element.holder.bounds = layerBounds
+                    val transform = capturedTransform(layerBounds, element.offsetY, element.scale)
+                    builder.drawLayer(capturedBounds(layerBounds, transform), commands.transformed(transform), null, element.alpha)
+                } else {
+                    val commands = element.holder.commands
+                    if (commands != null && !commands.isEmpty) {
+                        val transform = capturedTransform(layerBounds, element.offsetY, element.scale)
+                        builder.drawLayer(capturedBounds(layerBounds, transform), commands.transformed(transform), null, element.alpha)
+                    }
+                }
+                return
+            }
+            is BlurElement -> {
+                val clipped = element.edgeTreatment.shape != null
+                val tileMode = if (clipped) TileMode.Clamp else TileMode.Decal
+                val sigmaX = with(node.density) { element.radiusX.toPx() }
+                val sigmaY = with(node.density) { element.radiusY.toPx() }
+                drawBlurLayer(node, builder, index, bounds, clip, element.edgeTreatment,
+                    ImageFilter.Blur(sigmaX, sigmaY, tileMode), 1f)
+                return
+            }
+            is SpecBlurElement -> {
+                val clipped = element.edgeTreatment.shape != null
+                val tileMode = if (clipped) TileMode.Clamp else TileMode.Decal
+                drawBlurLayer(node, builder, index, bounds, clip, element.edgeTreatment,
+                    ImageFilter.ProgressiveBlur(element.blurRadiusSpec, node.density.density, tileMode, element.grainIntensity),
+                    element.alpha)
+                return
+            }
+            is ProgressiveBlurElement -> {
+                val scope = BlurScopeImpl(
+                    node.density,
+                    DpSize(Dp(bounds.width / node.density.density), Dp(bounds.height / node.density.density)),
+                )
+                scope.reset()
+                element.block(scope)
+                val clipped = scope.edgeTreatment.shape != null
+                val tileMode = if (clipped) TileMode.Clamp else TileMode.Decal
+                drawBlurLayer(node, builder, index, bounds, clip, scope.edgeTreatment,
+                    ImageFilter.ProgressiveBlur(scope.blurRadiusSpec, node.density.density, tileMode, scope.grainIntensity),
+                    scope.alpha)
+                return
+            }
             is GraphicsLayerElement -> {
                 val layerBounds = bounds.intersect(clip)
                 if (layerBounds.isEmpty) return
@@ -216,8 +298,20 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 drawModifiers(node, builder, index + 1, bounds, clip)
                 if (!bounds.isEmpty) {
                     val outline = outlineOf(node, element.shape, bounds)
-                    builder.drawBorder(outline.bounds.translate(bounds.left, bounds.top), outline.cornerRadius(),
-                        element.color, with(node.density) { element.width.toPx() })
+                    val width = with(node.density) { element.width.toPx() }
+                    val brush = element.brush
+                    if (brush != null) {
+                        val path = outlinePath(outline)
+                        val stroke = path.strokeOutline(Stroke(width = width))
+                        builder.drawPath(
+                            stroke.transformed(Matrix.translation(bounds.left, bounds.top)),
+                            brush,
+                            1f,
+                        )
+                    } else {
+                        builder.drawBorder(outline.bounds.translate(bounds.left, bounds.top), outline.cornerRadius(),
+                            element.color, width)
+                    }
                 }
                 return
             }
@@ -227,6 +321,77 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
         node.drawContent(DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft))
     }
     for (child in node.children) drawNode(child, builder, clip)
+}
+
+private class BlurScopeImpl(
+    private val currentDensity: Density,
+    override val size: DpSize,
+) : BlurScope {
+    override val density: Float get() = currentDensity.density
+    override val fontScale: Float get() = currentDensity.fontScale
+    override var blurRadiusSpec: BlurRadiusSpec = BlurRadiusSpec.Uniform(Dp.Zero)
+    override var edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle
+    override var alpha: Float = 1f
+    override var grainIntensity: Float = 0f
+
+    fun reset() {
+        blurRadiusSpec = BlurRadiusSpec.Uniform(Dp.Zero)
+        edgeTreatment = BlurredEdgeTreatment.Rectangle
+        alpha = 1f
+        grainIntensity = 0f
+    }
+}
+
+private fun drawBlurLayer(
+    node: UiNode,
+    builder: DisplayListBuilder,
+    index: Int,
+    bounds: Rect,
+    clip: Rect,
+    edge: BlurredEdgeTreatment,
+    filter: ImageFilter,
+    alpha: Float,
+) {
+    val outline = edge.shape?.let { outlineOf(node, it, bounds) }
+    val area = outline?.bounds?.translate(bounds.left, bounds.top) ?: bounds
+    val layerBounds = area.intersect(clip)
+    if (layerBounds.isEmpty) return
+    val inner = DisplayListBuilder()
+    if (outline != null) {
+        builder.pushClip(area, outline.cornerRadius())
+        drawModifiers(node, inner, index + 1, bounds, layerBounds)
+        builder.drawLayer(layerBounds, inner.build(), filter, alpha)
+        builder.popClip()
+    } else {
+        drawModifiers(node, inner, index + 1, bounds, layerBounds)
+        builder.drawLayer(layerBounds, inner.build(), filter, alpha)
+    }
+}
+
+private fun capturedTransform(bounds: Rect, offsetY: Float, scale: Float): Matrix {
+    if (offsetY == 0f && scale == 1f) return Matrix()
+    val center = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
+    return Matrix.translation(0f, offsetY) * Matrix.scaleAroundPivot(scale, scale, center)
+}
+
+private fun capturedBounds(bounds: Rect, matrix: Matrix): Rect {
+    if (matrix.isIdentity) return bounds
+    val points = listOf(
+        matrix.map(Offset(bounds.left, bounds.top)),
+        matrix.map(Offset(bounds.right, bounds.top)),
+        matrix.map(Offset(bounds.right, bounds.bottom)),
+        matrix.map(Offset(bounds.left, bounds.bottom)),
+    )
+    return Rect(
+        points.minOf { it.x }, points.minOf { it.y },
+        points.maxOf { it.x }, points.maxOf { it.y },
+    )
+}
+
+private fun outlinePath(outline: Outline): Path = when (outline) {
+    is Outline.Rectangle -> Path().addRect(outline.rect)
+    is Outline.RoundedRectangle -> Path().addRoundRect(outline.rect, outline.cornerRadius)
+    is Outline.Arbitrary -> outline.path.copy()
 }
 
 private fun outlineOf(node: UiNode, shape: Shape, bounds: Rect): Outline =

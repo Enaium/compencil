@@ -329,6 +329,63 @@ class AnimationUiTest {
         }
     }
 
+    @Test
+    fun capturedVisibilityReplaysTheLastFrameAfterContentIsRemoved() {
+        val visible = mutableStateOf(true)
+        UiComposition().use { ui ->
+            ui.setContent {
+                CapturedAnimatedVisibility(visible.value, exit = fadeOut(tween(100, LinearEasing))) {
+                    Box(Modifier.size(20.dp).background(Color.Red)) {}
+                }
+            }
+            assertEquals(Color.Red, ui.draw().pixel(5, 5))
+            visible.value = false
+            assertEquals(Color.Red, ui.draw().pixel(5, 5))
+            val middle = ui.draw(50)
+            assertTrue(middle.pixel(5, 5).red in 128..255)
+            assertEquals(Color.White, ui.draw(220).pixel(5, 5))
+        }
+    }
+
+    @Test
+    fun capturedVisibilitySlidesItsLastFrame() {
+        val visible = mutableStateOf(true)
+        UiComposition().use { ui ->
+            ui.setContent {
+                CapturedAnimatedVisibility(visible.value, exit = slideOutVertically(24.dp, linear)) {
+                    Box(Modifier.size(12.dp).background(Color.Red)) {}
+                }
+            }
+            assertEquals(Color.Red, ui.draw().pixel(4, 4))
+            visible.value = false
+            ui.draw()
+            ui.draw(0)
+            val middle = ui.draw(50)
+            assertEquals(Color.White, middle.pixel(4, 4))
+            assertTrue(middle.pixel(4, 16).red > 0)
+        }
+    }
+
+    @Test
+    fun capturedVisibilityScalesItsLastFrame() {
+        val visible = mutableStateOf(true)
+        UiComposition().use { ui ->
+            ui.setContent {
+                CapturedAnimatedVisibility(visible.value, exit = scaleOut(0.5f, linear)) {
+                    Box(Modifier.size(20.dp).background(Color.Red)) {}
+                }
+            }
+            assertEquals(Color.Red, ui.draw().pixel(10, 10))
+            visible.value = false
+            ui.draw()
+            ui.draw(0)
+            val middle = ui.draw(50)
+            assertEquals(Color.White, middle.pixel(1, 1))
+            assertTrue(middle.pixel(10, 10).red > 0)
+            assertEquals(Color.White, ui.draw(220).pixel(10, 10))
+        }
+    }
+
     private fun UiComposition.draw(millis: Long? = null): SoftwareRenderer {
         if (millis != null) sendFrame(millis * 1_000_000L)
         val renderer = SoftwareRenderer(100, 60, Color.White)

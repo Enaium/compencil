@@ -1,4 +1,8 @@
 [versions]
+# Library modules and the standalone compiler artifact.
+compencil = "0.1.0"
+# Gradle Plugin Portal marker and plugin implementation.
+compencilGradlePlugin = "0.1.0"
 kotlin = "2.4.21"
 agp = "9.5.3"
 coroutines = "1.11.0"

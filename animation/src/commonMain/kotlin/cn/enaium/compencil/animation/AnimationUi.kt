@@ -34,17 +34,20 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
+import cn.enaium.compencil.ui.scale
 
 /** The animation used when a component becomes visible. */
 data class EnterTransition(
     val animationSpec: AnimationSpec = tween(300),
     val initialOffsetY: Dp = Dp.Zero,
+    val initialScale: Float = 1f,
 )
 
 /** The animation used when a component leaves the composition. */
 data class ExitTransition(
     val animationSpec: AnimationSpec = tween(200),
     val targetOffsetY: Dp = Dp.Zero,
+    val targetScale: Float = 1f,
 )
 
 fun fadeIn(animationSpec: AnimationSpec = tween(300)): EnterTransition =
@@ -62,6 +65,16 @@ fun slideOutVertically(
     targetOffsetY: Dp = 24.dp,
     animationSpec: AnimationSpec = tween(200),
 ): ExitTransition = ExitTransition(animationSpec, targetOffsetY)
+
+fun scaleIn(
+    initialScale: Float = 0.8f,
+    animationSpec: AnimationSpec = tween(300),
+): EnterTransition = EnterTransition(animationSpec, initialScale = initialScale)
+
+fun scaleOut(
+    targetScale: Float = 0.8f,
+    animationSpec: AnimationSpec = tween(200),
+): ExitTransition = ExitTransition(animationSpec, targetScale = targetScale)
 
 /**
  * Shows or hides [content] with a fade and an optional vertical slide.
@@ -82,7 +95,7 @@ fun AnimatedVisibility(
         animation.animateTo(visible, enter, exit)
     }
     if (animation.present) {
-        Box(modifier.alpha(animation.alpha).offset(y = animation.offsetY)) {
+        Box(modifier.alpha(animation.alpha).offset(y = animation.offsetY).scale(animation.scale)) {
             content()
         }
     }
@@ -97,26 +110,33 @@ private class VisibilityAnimation(initialVisible: Boolean) {
         private set
     var offsetY by mutableStateOf(Dp.Zero)
         private set
+    var scale by mutableStateOf(1f)
+        private set
 
     suspend fun animateTo(visible: Boolean, enter: EnterTransition, exit: ExitTransition) {
         if (!present) {
             if (!visible) return
             offsetY = enter.initialOffsetY
+            scale = enter.initialScale
             present = true
         }
         val startAlpha = alpha
         val startOffset = offsetY
+        val startScale = scale
         val endAlpha = if (visible) 1f else 0f
         val endOffset = if (visible) Dp.Zero else exit.targetOffsetY
-        if (startAlpha != endAlpha || startOffset != endOffset) {
+        val endScale = if (visible) 1f else exit.targetScale
+        if (startAlpha != endAlpha || startOffset != endOffset || startScale != endScale) {
             val spec = if (visible) enter.animationSpec else exit.animationSpec
             spec.animateFrames { fraction ->
                 alpha = (startAlpha + (endAlpha - startAlpha) * fraction).coerceIn(0f, 1f)
                 offsetY = startOffset + (endOffset - startOffset) * fraction
+                scale = startScale + (endScale - startScale) * fraction
             }
         }
         alpha = endAlpha
         offsetY = endOffset
+        scale = endScale
         present = visible
     }
 }

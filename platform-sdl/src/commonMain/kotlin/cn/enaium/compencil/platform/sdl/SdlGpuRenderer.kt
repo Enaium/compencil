@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
@@ -29,6 +30,7 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.SolidRectData
 import cn.enaium.sdl.*
 import kotlin.io.encoding.Base64
+import kotlin.math.ceil
 
 internal class SdlDeviceLost(message: String) : IllegalStateException(message)
 
@@ -72,6 +74,7 @@ private const val ROUND = 1
 private const val BORDER = 2
 private const val IMAGE = 3
 private const val GENERIC = 4
+private const val BACKDROP = 5
 
 private class GpuBatch(
     val kind: Int,
@@ -82,6 +85,7 @@ private class GpuBatch(
     val linear: Boolean = false,
     val blur: Boolean = false,
     val first: Int = 0,
+    val backdrop: DrawCommand.DrawBackdropBlur? = null,
 )
 
 private class SolidRectBatch(val count: Int, val opaque: Boolean, val clear: SDLColor?)
@@ -108,6 +112,7 @@ internal class SdlGpuRenderer private constructor(
     private val borderPipeline: SDLGPUGraphicsPipeline,
     private val imagePipeline: SDLGPUGraphicsPipeline,
     private val blurPipeline: SDLGPUGraphicsPipeline,
+    private val backdropCompositePipeline: SDLGPUGraphicsPipeline,
     private val nearest: SDLGPUSampler,
     private val linear: SDLGPUSampler,
 ) : SdlDeviceRenderer {
@@ -135,6 +140,12 @@ internal class SdlGpuRenderer private constructor(
     private val vertexBufferBytes = Array(4) { IntArray(4) }
     private val parameterTextures = arrayOfNulls<SDLGPUTexture>(4)
     private val parameterTextureHeights = IntArray(4) { 0 }
+    private var backdropA: SDLGPUTexture? = null
+    private var backdropB: SDLGPUTexture? = null
+    private var backdropTextureWidth = 0
+    private var backdropTextureHeight = 0
+    private var backdropVertexBuffer: SDLGPUBuffer? = null
+    private var backdropVertexBytes = 0
 
     private fun sourceTexture(image: ImageBitmap) = sourceTextures.get(image) { bitmap, owner ->
         upload(bitmap.width, bitmap.height, bitmap.rgba(), owner)
@@ -341,6 +352,7 @@ internal class SdlGpuRenderer private constructor(
         var roundUsed = 0
         var borderUsed = 0
         var imageUsed = 0
+        var backdropUsed = 0
         frame.forEachOrderedBatch(
             maxSpecialized = Int.MAX_VALUE,
             fast = { first, count, opaque ->
@@ -382,12 +394,19 @@ internal class SdlGpuRenderer private constructor(
             generic = { first, count, bitmap, useLinear ->
                 batches.add(GpuBatch(GENERIC, 0, count, image = bitmap, linear = useLinear, first = first))
             },
+            backdrop = { command ->
+                batches.add(GpuBatch(BACKDROP, 0, 0, first = backdropUsed, backdrop = command))
+                backdropUsed++
+            },
         )
 
         val fastBytes = if (fastUsed == 0) null else if (fastVertices.size == fastUsed * 4) fastVertices else fastVertices.copyOf(fastUsed * 4)
         val roundBytes = if (roundUsed == 0) null else if (roundVertices.size == roundUsed * 4) roundVertices else roundVertices.copyOf(roundUsed * 4)
         val borderBytes = if (borderUsed == 0) null else if (borderVertices.size == borderUsed * 4) borderVertices else borderVertices.copyOf(borderUsed * 4)
         val imageBytes = if (imageUsed == 0) null else if (imageVertices.size == imageUsed * 4) imageVertices else imageVertices.copyOf(imageUsed * 4)
+        val backdropBytes = if (backdropUsed == 0) null else buildBackdropVertices(batches, backdropUsed)
+        val backdropBuffer = if (backdropBytes != null) ensureBackdropBuffer(backdropBytes.size) else null
+        val backdropTextures = if (backdropUsed == 0) null else ensureBackdropTextures()
 
         // Frames made only of the specialized pipelines do not sample the parameter table.
         val parameters = if (batches.any { it.kind == GENERIC }) {
@@ -406,49 +425,68 @@ internal class SdlGpuRenderer private constructor(
             if (roundBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 1, roundBytes.size), roundBytes), "SDL_GPU rounded vertex upload")
             if (borderBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 2, borderBytes.size), borderBytes), "SDL_GPU border vertex upload")
             if (imageBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 3, imageBytes.size), imageBytes), "SDL_GPU image vertex upload")
-            cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, clear))).gpu("SDL_GPU render pass").use { pass ->
+            if (backdropBytes != null && backdropBuffer != null) {
+                gpuCheck(cmd.uploadToBuffer(backdropBuffer, backdropBytes), "SDL_GPU backdrop vertex upload")
+            }
+            var pass: SDLGPURenderPass? = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, clear)))
+                .gpu("SDL_GPU render pass")
+            try {
                 for (batch in batches) {
+                    if (batch.kind == BACKDROP) {
+                        val open = checkNotNull(pass) { "Missing render pass before backdrop blur" }
+                        open.end()
+                        pass = null
+                        val textures = checkNotNull(backdropTextures) { "Missing backdrop textures" }
+                        val buffer = checkNotNull(backdropBuffer) { "Missing backdrop vertex buffer" }
+                        applyBackdrop(cmd, batch.backdrop!!, batch.first, textures, buffer)
+                        pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, loadOp = SDLGPULoadOp.LOAD)))
+                            .gpu("SDL_GPU post-backdrop render pass")
+                        continue
+                    }
+                    val open = checkNotNull(pass) { "Missing render pass" }
                     when (batch.kind) {
                         FAST -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
-                            pass.bindGraphicsPipeline(if (batch.opaque) fastOpaquePipeline else fastPipeline)
-                            pass.bindVertexBuffers(vertexBuffer(slot, 0, 0) to batch.offset)
-                            pass.drawPrimitives(4, batch.count)
+                            open.bindGraphicsPipeline(if (batch.opaque) fastOpaquePipeline else fastPipeline)
+                            open.bindVertexBuffers(vertexBuffer(slot, 0, 0) to batch.offset)
+                            open.drawPrimitives(4, batch.count)
                         }
                         ROUND -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
-                            pass.bindGraphicsPipeline(roundPipeline)
-                            pass.bindVertexBuffers(vertexBuffer(slot, 1, 0) to batch.offset)
-                            pass.drawPrimitives(4, batch.count)
+                            open.bindGraphicsPipeline(roundPipeline)
+                            open.bindVertexBuffers(vertexBuffer(slot, 1, 0) to batch.offset)
+                            open.drawPrimitives(4, batch.count)
                         }
                         BORDER -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
-                            pass.bindGraphicsPipeline(borderPipeline)
-                            pass.bindVertexBuffers(vertexBuffer(slot, 2, 0) to batch.offset)
-                            pass.drawPrimitives(4, batch.count)
+                            open.bindGraphicsPipeline(borderPipeline)
+                            open.bindVertexBuffers(vertexBuffer(slot, 2, 0) to batch.offset)
+                            open.drawPrimitives(4, batch.count)
                         }
                         IMAGE -> {
                             writeViewport()
                             cmd.pushVertexUniformData(0, viewport)
-                            pass.bindGraphicsPipeline(if (batch.blur) blurPipeline else imagePipeline)
-                            pass.bindVertexBuffers(vertexBuffer(slot, 3, 0) to batch.offset)
-                            pass.bindGraphicsTextureSamplers(0, sourceTexture(batch.image!!) to if (batch.linear) linear else nearest)
-                            pass.drawPrimitives(4, batch.count)
+                            open.bindGraphicsPipeline(if (batch.blur) blurPipeline else imagePipeline)
+                            open.bindVertexBuffers(vertexBuffer(slot, 3, 0) to batch.offset)
+                            open.bindGraphicsTextureSamplers(0, sourceTexture(batch.image!!) to if (batch.linear) linear else nearest)
+                            open.drawPrimitives(4, batch.count)
                         }
                         else -> {
                             frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
                             cmd.pushVertexUniformData(0, instances)
-                            pass.bindGraphicsPipeline(pipeline)
+                            open.bindGraphicsPipeline(pipeline)
                             val parameterTexture = checkNotNull(parameters) { "parameter texture for a general draw" }
                             val image = batch.image?.let(::sourceTexture) ?: parameterTexture
-                            pass.bindGraphicsTextureSamplers(0, parameterTexture to nearest, image to if (batch.linear) linear else nearest)
-                            pass.drawPrimitives(4, batch.count)
+                            open.bindGraphicsTextureSamplers(0, parameterTexture to nearest, image to if (batch.linear) linear else nearest)
+                            open.drawPrimitives(4, batch.count)
                         }
                     }
                 }
+            } finally {
+                pass?.end()
             }
             // SDL takes ownership when submit is called, including submission failures.
             submitted = true
@@ -458,6 +496,131 @@ internal class SdlGpuRenderer private constructor(
         }
         sourceTextures.endFrame()
         hasRendered = true
+    }
+
+    private fun buildBackdropVertices(batches: List<GpuBatch>, count: Int): ByteArray {
+        val bytes = ByteArray((count + 1) * 96)
+        writeBackdropQuad(bytes, 0, Rect(0f, 0f, width.toFloat(), height.toFloat()),
+            Rect(0f, 0f, 1f, 1f))
+        var index = 0
+        val surface = Rect(0f, 0f, width.toFloat(), height.toFloat())
+        for (batch in batches) {
+            val command = batch.backdrop ?: continue
+            val bounds = command.bounds.intersect(surface)
+            writeBackdropQuad(bytes, (index + 1) * 24, bounds,
+                Rect(bounds.left / width, bounds.top / height, bounds.right / width, bounds.bottom / height))
+            index++
+        }
+        return bytes
+    }
+
+    private fun writeBackdropQuad(bytes: ByteArray, offset: Int, bounds: Rect, uv: Rect) {
+        val values = floatArrayOf(
+            bounds.left, bounds.top, bounds.right, bounds.bottom,
+            bounds.left, bounds.top, bounds.right, bounds.bottom,
+            uv.left, uv.top, uv.right, uv.bottom,
+            1f, 1f, 1f, 1f,
+            1f, 1f, 0f, 0f,
+            0f, 0f, 0f, 0f,
+        )
+        for (index in values.indices) writeFloat(bytes, offset + index, values[index])
+    }
+
+    private fun ensureBackdropBuffer(requiredBytes: Int): SDLGPUBuffer {
+        val current = backdropVertexBuffer
+        if (current != null && backdropVertexBytes >= requiredBytes) return current
+        // Recreating a buffer while a previously submitted frame still samples
+        // it would be a use-after-free. Growth is rare, so drain before reuse.
+        if (current != null) device.waitForIdle()
+        current?.close()
+        val capacity = maxOf(requiredBytes, 1024)
+        val next = device.createBuffer(SDLGPUBufferCreateInfo(
+            SDLGPUBufferUsage.VERTEX, capacity,
+        )).gpu("SDL_GPU backdrop vertex buffer")
+        backdropVertexBuffer = next
+        backdropVertexBytes = capacity
+        return next
+    }
+
+    private fun ensureBackdropTextures(): Pair<SDLGPUTexture, SDLGPUTexture> {
+        val currentA = backdropA
+        val currentB = backdropB
+        if (currentA != null && currentB != null && backdropTextureWidth == width && backdropTextureHeight == height) {
+            return currentA to currentB
+        }
+        if (currentA != null || currentB != null) device.waitForIdle()
+        currentA?.close()
+        currentB?.close()
+        val usage = SDLGPUTextureUsage.SAMPLE or SDLGPUTextureUsage.COLOR_TARGET
+        fun create(label: String): SDLGPUTexture = device.createTexture(SDLGPUTextureCreateInfo(
+            format = SDLGPUTextureFormat.R8G8B8A8_UNORM,
+            usage = usage,
+            width = width,
+            height = height,
+        )).gpu(label)
+        val a = create("SDL_GPU backdrop capture texture")
+        val b = try {
+            create("SDL_GPU backdrop blur texture")
+        } catch (error: Throwable) {
+            a.close()
+            throw error
+        }
+        backdropA = a
+        backdropB = b
+        backdropTextureWidth = width
+        backdropTextureHeight = height
+        return a to b
+    }
+
+    /**
+     * GPU-only backdrop effect: copy the current color target to a scratch
+     * texture, ping-pong the blur pipeline without leaving the GPU, then
+     * composite the result back through the no-blend pipeline.
+     */
+    private fun applyBackdrop(
+        cmd: SDLGPUCommandBuffer,
+        command: DrawCommand.DrawBackdropBlur,
+        quadIndex: Int,
+        textures: Pair<SDLGPUTexture, SDLGPUTexture>,
+        quadBuffer: SDLGPUBuffer,
+    ) {
+        val target = target ?: return
+        val bounds = command.bounds.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
+        if (bounds.isEmpty) return
+        gpuCheck(cmd.copyTextureToTexture(target, textures.first, width, height, 1),
+            "SDL_GPU backdrop capture")
+        var source = textures.first
+        var destination = textures.second
+        val passes = ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceIn(1, 6)
+        repeat(passes) {
+            val pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(destination, SDLColor(0, 0, 0, 0))))
+                .gpu("SDL_GPU backdrop blur pass")
+            try {
+                writeViewport()
+                cmd.pushVertexUniformData(0, viewport)
+                pass.bindGraphicsPipeline(blurPipeline)
+                pass.bindVertexBuffers(quadBuffer to 0)
+                pass.bindGraphicsTextureSamplers(0, source to linear)
+                pass.drawPrimitives(4)
+            } finally {
+                pass.end()
+            }
+            val previous = source
+            source = destination
+            destination = previous
+        }
+        val composite = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, loadOp = SDLGPULoadOp.LOAD)))
+            .gpu("SDL_GPU backdrop composite pass")
+        try {
+            writeViewport()
+            cmd.pushVertexUniformData(0, viewport)
+            composite.bindGraphicsPipeline(backdropCompositePipeline)
+            composite.bindVertexBuffers(quadBuffer to ((quadIndex + 1) * 96))
+            composite.bindGraphicsTextureSamplers(0, source to linear)
+            composite.drawPrimitives(4)
+        } finally {
+            composite.end()
+        }
     }
 
     override fun readPixels() = SdlFramePixels(width, height,
@@ -490,6 +653,9 @@ internal class SdlGpuRenderer private constructor(
         closed = true
         device.waitForIdle()
         target?.close()
+        backdropA?.close()
+        backdropB?.close()
+        backdropVertexBuffer?.close()
         resources.close()
     }
 
@@ -652,7 +818,28 @@ internal class SdlGpuRenderer private constructor(
                 val linear = resources.own(device.createSampler(SDLGPUSamplerCreateInfo(
                     minFilter=SDLGPUFilter.LINEAR,magFilter=SDLGPUFilter.LINEAR,
                 )).gpu("SDL_GPU linear sampler"))
-                return SdlGpuRenderer(driver.name,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,roundPipeline,borderPipeline,imagePipeline,blurPipeline,nearest,linear)
+                val backdropCompositePipeline = shader(SDLGPUShaderStage.VERTEX, 0, 1,
+                    DeviceShaders.imageVertexSpirv, DeviceShaders.imageVertexMetal).use { vert ->
+                    shader(SDLGPUShaderStage.FRAGMENT, 1, 0,
+                        DeviceShaders.imageFragmentSpirv, DeviceShaders.imageFragmentMetal).use { frag ->
+                        createPipeline(vert, frag, "SDL_GPU backdrop composite pipeline",
+                            SDLGPUVertexInputState(
+                                vertexBufferDescriptions = listOf(SDLGPUVertexBufferDescription(
+                                    slot = 0, pitch = 96, inputRate = SDLGPUVertexInputRate.INSTANCE, instanceStepRate = 1,
+                                )),
+                                vertexAttributes = listOf(
+                                    SDLGPUVertexAttribute(0, 0, SDLGPUVertexElementFormat.FLOAT4, 0),
+                                    SDLGPUVertexAttribute(1, 0, SDLGPUVertexElementFormat.FLOAT4, 16),
+                                    SDLGPUVertexAttribute(2, 0, SDLGPUVertexElementFormat.FLOAT4, 32),
+                                    SDLGPUVertexAttribute(3, 0, SDLGPUVertexElementFormat.FLOAT4, 48),
+                                    SDLGPUVertexAttribute(4, 0, SDLGPUVertexElementFormat.FLOAT4, 64),
+                                    SDLGPUVertexAttribute(5, 0, SDLGPUVertexElementFormat.FLOAT4, 80),
+                                ),
+                            ),
+                            SDLGPUBlendState())
+                    }
+                }
+                return SdlGpuRenderer(driver.name,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,roundPipeline,borderPipeline,imagePipeline,blurPipeline,backdropCompositePipeline,nearest,linear)
             } catch (error: Throwable) {
                 resources.close()
                 throw error

@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.sdl.SDL
@@ -38,8 +39,13 @@ private const val LINEAR = 0x2601
 private const val RGBA = 0x1908
 private const val UNSIGNED_BYTE = 0x1401
 private const val FRAMEBUFFER = 0x8D40
+private const val READ_FRAMEBUFFER = 0x8CA8
+private const val DRAW_FRAMEBUFFER = 0x8CA9
 private const val RENDERBUFFER = 0x8D41
+private const val COLOR_ATTACHMENT0 = 0x8CE0
 private const val COLOR_BUFFER_BIT = 0x4000
+private const val ONE = 1
+private const val ZERO = 0
 
 internal class OpenGlRenderer private constructor(
     private val window: SDLWindow,
@@ -50,9 +56,12 @@ internal class OpenGlRenderer private constructor(
     private val instancesLocation: Int,
     private val roundProgram: Int,
     private val imageProgram: Int,
+    private val blurProgram: Int,
     private val roundDataLocation: Int,
     private val imageDataLocation: Int,
     private val imageSamplerLocation: Int,
+    private val blurDataLocation: Int,
+    private val blurSamplerLocation: Int,
     private val framebuffer: Int,
     private val colorBuffer: Int,
     private val windowFramebuffer: Int,
@@ -68,6 +77,13 @@ internal class OpenGlRenderer private constructor(
     private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
     private val sourceTextures = resources.own(SourceTextureCache<Texture>())
+    private var backdropTextureA: Texture? = null
+    private var backdropTextureB: Texture? = null
+    private var backdropFramebufferA = 0
+    private var backdropFramebufferB = 0
+    private var backdropWidth = 0
+    private var backdropHeight = 0
+    private val backdropData = FloatArray(4 + 24)
 
     override fun resize(width: Int, height: Int) {
         if (width == this.width && height == this.height) return
@@ -175,11 +191,124 @@ internal class OpenGlRenderer private constructor(
             gl.drawArraysInstanced(0x0005, 0, 4, count)
         }
 
+        fun ensureBackdropTargets() {
+            if (backdropWidth == width && backdropHeight == height &&
+                backdropTextureA != null && backdropTextureB != null &&
+                backdropFramebufferA != 0 && backdropFramebufferB != 0) return
+            releaseBackdropTargets()
+            fun createTarget(): Pair<Texture, Int> {
+                val names = IntArray(1)
+                val framebuffers = IntArray(1)
+                try {
+                    gl.genTextures(1, names)
+                    gl.bindTexture(TEXTURE_2D, names[0])
+                    gl.texParameteri(TEXTURE_2D, 0x2802, 0x812F)
+                    gl.texParameteri(TEXTURE_2D, 0x2803, 0x812F)
+                    filter(LINEAR)
+                    gl.texImage2D(TEXTURE_2D, 0, 0x8058, width, height, 0, RGBA, UNSIGNED_BYTE,
+                        ByteArray(width * height * 4))
+                    gl.genFramebuffers(1, framebuffers)
+                    gl.bindFramebuffer(FRAMEBUFFER, framebuffers[0])
+                    gl.framebufferTexture2D(FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, names[0], 0)
+                    check(gl.checkFramebufferStatus(FRAMEBUFFER) == 0x8CD5) {
+                        "Incomplete OpenGL backdrop framebuffer"
+                    }
+                    return Texture(names[0], LINEAR) to framebuffers[0]
+                } catch (error: Throwable) {
+                    if (framebuffers[0] != 0) gl.deleteFramebuffers(1, framebuffers)
+                    if (names[0] != 0) gl.deleteTextures(1, names)
+                    throw error
+                }
+            }
+            val a = createTarget()
+            val b = try {
+                createTarget()
+            } catch (error: Throwable) {
+                gl.deleteFramebuffers(1, intArrayOf(a.second))
+                gl.deleteTextures(1, intArrayOf(a.first.name))
+                throw error
+            }
+            backdropTextureA = a.first
+            backdropFramebufferA = a.second
+            backdropTextureB = b.first
+            backdropFramebufferB = b.second
+            backdropWidth = width
+            backdropHeight = height
+            gl.bindFramebuffer(FRAMEBUFFER, framebuffer)
+        }
+
+        fun setBackdropQuad(bounds: Rect, uv: Rect) {
+            backdropData[0] = width.toFloat()
+            backdropData[1] = height.toFloat()
+            val values = floatArrayOf(
+                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                uv.left, uv.top, uv.right, uv.bottom,
+                1f, 1f, 1f, 1f,
+                1f, 1f, 0f, 0f,
+                0f, 0f, 0f, 0f,
+            )
+            values.copyInto(backdropData, 4)
+        }
+
+        fun drawBackdropQuad(texture: Texture, program: Int, dataLocation: Int, samplerLocation: Int) {
+            gl.useProgram(program)
+            gl.activeTexture(TEXTURE0 + 1)
+            gl.bindTexture(TEXTURE_2D, texture.name)
+            filter(LINEAR)
+            gl.uniform1i(samplerLocation, 1)
+            gl.uniform4fv(dataLocation, 1 + 6, backdropData)
+            gl.drawArraysInstanced(0x0005, 0, 4, 1)
+        }
+
+        // Copy the current color attachment into a texture FBO, run the blur
+        // program in ping-pong passes, and composite the result back on the GPU.
+        fun drawBackdrop(command: cn.enaium.compencil.graphics.DrawCommand.DrawBackdropBlur) {
+            val bounds = command.bounds.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
+            if (bounds.isEmpty) return
+            ensureBackdropTargets()
+            val a = checkNotNull(backdropTextureA)
+            val b = checkNotNull(backdropTextureB)
+            gl.bindFramebuffer(READ_FRAMEBUFFER, framebuffer)
+            gl.bindFramebuffer(DRAW_FRAMEBUFFER, backdropFramebufferA)
+            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, COLOR_BUFFER_BIT, NEAREST)
+            var source = a
+            var destination = b
+            var destinationFramebuffer = backdropFramebufferB
+            val passes = maxOf(1, kotlin.math.ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceAtMost(6))
+            repeat(passes) {
+                gl.bindFramebuffer(FRAMEBUFFER, destinationFramebuffer)
+                gl.viewport(0, 0, width, height)
+                gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
+                setBackdropQuad(Rect(0f, 0f, width.toFloat(), height.toFloat()), Rect(0f, 0f, 1f, 1f))
+                drawBackdropQuad(source, blurProgram, blurDataLocation, blurSamplerLocation)
+                val previous = source
+                source = destination
+                destination = previous
+                destinationFramebuffer = if (destinationFramebuffer == backdropFramebufferA) backdropFramebufferB
+                else backdropFramebufferA
+            }
+            gl.bindFramebuffer(FRAMEBUFFER, framebuffer)
+            gl.viewport(0, 0, width, height)
+            gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
+            setBackdropQuad(
+                bounds,
+                Rect(bounds.left / width, bounds.top / height, bounds.right / width, bounds.bottom / height),
+            )
+            drawBackdropQuad(source, imageProgram, imageDataLocation, imageSamplerLocation)
+            gl.blendFuncSeparate(0x0302, 0x0303, 1, 0x0303)
+            gl.activeTexture(TEXTURE0 + 1)
+        }
+
         frame.forEachOrderedBatch(
             fast = { first, count, _ -> drawGeneric(first, count, null, false) },
             rounded = ::drawRounded,
             fastImage = { first, count, image, linear, _ -> drawImage(first, count, image, linear) },
             generic = ::drawGeneric,
+            backdrop = { command ->
+                bound = 0
+                drawBackdrop(command)
+            },
         )
         gl.checkError("display-list draw")
         sourceTextures.endFrame()
@@ -209,7 +338,23 @@ internal class OpenGlRenderer private constructor(
         gl.checkError("window blit")
         if (!SDL.glSwapWindow(window.id)) deviceFailure("OpenGL window swap")
     }
-    override fun close() = resources.close()
+    private fun releaseBackdropTargets() {
+        backdropTextureA?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        backdropTextureB?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        if (backdropFramebufferA != 0) gl.deleteFramebuffers(1, intArrayOf(backdropFramebufferA))
+        if (backdropFramebufferB != 0) gl.deleteFramebuffers(1, intArrayOf(backdropFramebufferB))
+        backdropTextureA = null
+        backdropTextureB = null
+        backdropFramebufferA = 0
+        backdropFramebufferB = 0
+        backdropWidth = 0
+        backdropHeight = 0
+    }
+
+    override fun close() {
+        releaseBackdropTargets()
+        resources.close()
+    }
 
     companion object {
         fun configure(es: Boolean) {
@@ -269,12 +414,15 @@ internal class OpenGlRenderer private constructor(
                 val program = compile(DeviceShaders.vertexSource, DeviceShaders.fragmentSource, "display list")
                 val roundProgram = compile(DeviceShaders.roundVertexSource, DeviceShaders.roundFragmentSource, "rounded rectangle")
                 val imageProgram = compile(DeviceShaders.imageVertexSource, DeviceShaders.imageFragmentSource, "image")
+                val blurProgram = compile(DeviceShaders.imageVertexSource, DeviceShaders.blurFragmentSource, "blur")
                 fun uniform(program: Int, name: String) =
                     gl.getUniformLocation(program,name).also { check(it>=0) { "Missing GL uniform $name" } }
                 val instancesLocation = uniform(program,"instances[0]")
                 val roundDataLocation = uniform(roundProgram,"data[0]")
                 val imageDataLocation = uniform(imageProgram,"data[0]")
                 val imageSamplerLocation = uniform(imageProgram,"image")
+                val blurDataLocation = uniform(blurProgram,"data[0]")
+                val blurSamplerLocation = uniform(blurProgram,"image")
                 gl.useProgram(program)
                 gl.uniform1i(uniform(program,"parameters"),0)
                 gl.uniform1i(uniform(program,"image"),1)
@@ -302,8 +450,9 @@ internal class OpenGlRenderer private constructor(
                 val driver = checkNotNull(gl.getString(0x1F01)) { "Missing GL_RENDERER" }
                 val name = if (es) "$version ($driver)" else "OpenGL $version ($driver)"
                 return OpenGlRenderer(window, gl, resources, name,
-                    program, instancesLocation, roundProgram, imageProgram, roundDataLocation,
-                    imageDataLocation, imageSamplerLocation, framebuffer[0], colorBuffer[0], drawable[0])
+                    program, instancesLocation, roundProgram, imageProgram, blurProgram, roundDataLocation,
+                    imageDataLocation, imageSamplerLocation, blurDataLocation, blurSamplerLocation,
+                    framebuffer[0], colorBuffer[0], drawable[0])
             } catch (error: Throwable) {
                 resources.close()
                 throw error

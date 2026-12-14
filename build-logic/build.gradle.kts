@@ -26,7 +26,21 @@ plugins {
 }
 
 group = "cn.enaium.compencil"
-version = "0.1.0"
+version = libs.versions.compencilGradlePlugin.get()
+
+val compilerArtifactVersion = libs.versions.compencil.get()
+val generatedPluginResources = layout.buildDirectory.dir("generated/compencilPluginResources")
+val generatePluginResources = tasks.register("generateCompencilPluginResources") {
+    inputs.property("compilerArtifactVersion", compilerArtifactVersion)
+    outputs.dir(generatedPluginResources)
+    doLast {
+        val file = generatedPluginResources.get()
+            .file("cn/enaium/compencil/gradle/compencil-plugin.properties").asFile
+        file.parentFile.mkdirs()
+        file.writeText("compilerArtifactVersion=$compilerArtifactVersion\n")
+    }
+}
+sourceSets["main"].resources.srcDir(generatePluginResources)
 
 repositories {
     google()

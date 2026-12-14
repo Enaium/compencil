@@ -148,6 +148,8 @@ internal class ScrollDrag(private val consume: (Float) -> Float) {
 
     var reverseHorizontal: Boolean = false
 
+    internal val isActive: Boolean get() = tracking || job?.isActive == true
+
     fun stop() {
         job?.cancel()
         job = null

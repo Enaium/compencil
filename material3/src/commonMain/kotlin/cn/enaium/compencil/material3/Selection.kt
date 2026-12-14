@@ -53,6 +53,7 @@ import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
+import kotlin.math.roundToInt
 
 data class CheckboxColors(
     val checkedColor: Color,
@@ -258,7 +259,10 @@ fun Slider(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
 ) {
+    require(steps >= 0) { "steps must be non-negative" }
     val scheme = MaterialTheme.colorScheme
     val density = cn.enaium.compencil.ui.LocalDensity.current
     val range = valueRange.endInclusive - valueRange.start
@@ -275,11 +279,16 @@ fun Slider(
             if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
                 val width = change.size.width.toFloat()
                 if (width > sideInset * 2) {
-                    val updated = ((change.localPosition.x - sideInset) / (width - sideInset * 2)).coerceIn(0f, 1f)
+                    var updated = ((change.localPosition.x - sideInset) / (width - sideInset * 2)).coerceIn(0f, 1f)
+                    if (steps > 0) {
+                        val intervals = steps + 1
+                        updated = (updated * intervals).roundToInt() / intervals.toFloat()
+                    }
                     onValueChange(valueRange.start + updated * range)
                     change.consume()
                 }
             }
+            if (change.type == PointerEventType.Release) onValueChangeFinished?.invoke()
         }.hoverable(enabled, source).focusable(enabled, source)
     } else Modifier
     Box(

@@ -22,19 +22,42 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class ModalDialogTest {
     @Composable
     private fun Action(label: String, click: () -> Unit) {
         Box(Modifier.size(100.dp, 30.dp).clickable(onClick = click).focusable().semantics { this.label = label }) {}
+    }
+
+    @Test
+    fun dialogBackgroundBlurMixesThePageBehindIt() {
+        val renderer = SoftwareRenderer(40, 20, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.size(20.dp, 20.dp).background(Color.Red)) {}
+                    Box(Modifier.size(20.dp, 20.dp).offset(x = 20.dp).background(Color.Blue)) {}
+                    Dialog({}, DialogProperties(backgroundBlurRadius = 4.dp)) {
+                        Box(Modifier.size(1.dp)) {}
+                    }
+                }
+            }
+            renderer.render(ui.render(40, 20))
+            val mixed = Color.fromArgb(renderer.pixels[10 * 40 + 20])
+            assertTrue(mixed.red in 1..254 && mixed.blue in 1..254, "dialog backdrop was not blurred: $mixed")
+        }
+        renderer.close()
     }
 
     @Test

@@ -46,6 +46,11 @@ class Scene {
         this.records.append(x, y, w, h, tl, tr, br, bl, previous, 0, 0, 0);
     }
     popClip() { this.clipIndex = this.clipStack.pop(); }
+    backdrop(x, y, width, height, sigma) {
+        if (width <= 0 || height <= 0 || sigma <= 0) return;
+        this.batches.push({first: 0, count: 0, id: -1, linear: false,
+            backdrop: {x, y, width, height, sigma}});
+    }
     solid(argb, alpha) {
         this.tint = color(argb); this.tint[3] *= alpha;
         this.brush = [0, 0, 0, 0]; this.coords = [0, 0, 0, 0];
@@ -77,7 +82,7 @@ class Scene {
         vertex(0, 0, u, v); vertex(w, 0, uEnd, v); vertex(0, h, u, vEnd);
         vertex(0, h, u, vEnd); vertex(w, 0, uEnd, v); vertex(w, h, uEnd, vEnd);
         const previous = this.batches[this.batches.length - 1];
-        if (previous && previous.id === id && previous.linear === linear) previous.count += 6;
+        if (previous && !previous.backdrop && previous.id === id && previous.linear === linear) previous.count += 6;
         else this.batches.push({ first, count: 6, id, linear });
     }
     beginPath() {

@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.dp
@@ -175,6 +176,9 @@ class LazyStaggeredGridState(
     internal var spacing = 0
     internal var estimate = 48
     internal var backward = false
+    internal var cacheAheadPx = 0
+    internal var cacheBehindPx = 0
+    internal val isScrolling: Boolean get() = drag.isActive
     internal val packer = StaggeredPacker()
     internal val drag = ScrollDrag(::consume)
     private var pendingScrollTo: Pair<Int, Int>? = null
@@ -237,13 +241,11 @@ class LazyStaggeredGridState(
         applyPendingScroll()
         val max = (packer.total() - viewportMain).coerceAtLeast(0)
         if (scrollOffset > max) scrollOffset = max
-        val start = packer.firstVisible(scrollOffset)
-        val prefetch = (lanes * 2).coerceAtLeast(1)
-        val from = (start - prefetch).coerceAtLeast(0)
-        val limit = scrollOffset + viewportMain + prefetch
+        val start = packer.firstVisible((scrollOffset - cacheBehindPx).coerceAtLeast(0))
+        val limit = scrollOffset + viewportMain + cacheAheadPx
         var to = start
         while (to < count && packer.offset(to) < limit) to++
-        return from until to
+        return start until to
     }
 
     internal fun updateVisible(scroll: Int) {
@@ -272,6 +274,7 @@ private fun StaggeredGrid(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
     userScrollEnabled: Boolean,
+    cacheWindow: LazyLayoutCacheWindow,
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
     val holder = rememberSaveableStateHolder()
@@ -279,6 +282,7 @@ private fun StaggeredGrid(
     val items = LazyIntervals().apply(content)
     val policy = StaggeredPolicy(
         state, items, padding, horizontal, cells, verticalItemSpacing, horizontalArrangement, verticalArrangement,
+        cacheWindow,
     )
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyHorizontalStaggeredGrid" else "LazyVerticalStaggeredGrid", policy)
     currentUiScope.composition.enableNodeRecycling()
@@ -319,10 +323,11 @@ fun LazyVerticalStaggeredGrid(
     verticalItemSpacing: Dp = Dp.Zero,
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     userScrollEnabled: Boolean = true,
+    cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyStaggeredGridScope.() -> Unit,
 ) = StaggeredGrid(
     modifier, state, contentPadding, false, columns, verticalItemSpacing, horizontalArrangement,
-    VerticalArrangement.Top, userScrollEnabled, content,
+    VerticalArrangement.Top, userScrollEnabled, cacheWindow, content,
 )
 
 @Composable
@@ -334,10 +339,11 @@ fun LazyHorizontalStaggeredGrid(
     horizontalItemSpacing: Dp = Dp.Zero,
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     userScrollEnabled: Boolean = true,
+    cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyStaggeredGridScope.() -> Unit,
 ) = StaggeredGrid(
     modifier, state, contentPadding, true, rows, horizontalItemSpacing, HorizontalArrangement.Start,
-    verticalArrangement, userScrollEnabled, content,
+    verticalArrangement, userScrollEnabled, cacheWindow, content,
 )
 
 private class StaggeredPolicy(
@@ -349,9 +355,20 @@ private class StaggeredPolicy(
     private val itemSpacing: Dp,
     private val horizontalArrangement: HorizontalArrangement,
     private val verticalArrangement: VerticalArrangement,
+    private val cacheWindow: LazyLayoutCacheWindow,
 ) : MeasurePolicy {
     private var windowStart = 0
     private var windowEnd = 0
+
+    private fun updateCacheWindow(density: Density) {
+        with(cacheWindow) {
+            with(density) {
+                val viewport = state.viewportMain.coerceAtLeast(1)
+                state.cacheAheadPx = if (isNonScrollCachingEnabled || state.isScrolling) calculateAheadWindow(viewport) else 0
+                state.cacheBehindPx = calculateBehindWindow(viewport)
+            }
+        }
+    }
 
     @Composable
     fun windowIndices(items: LazyIntervals): List<Int> {
@@ -373,6 +390,7 @@ private class StaggeredPolicy(
         state.laneCount = lanes
         state.spacing = gap
         state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + gap).coerceAtLeast(1)
+        updateCacheWindow(density)
         state.packer.configure(items.count, lanes, state.estimate, gap)
         state.applyPendingScroll()
         val range = state.window()
@@ -440,6 +458,7 @@ private class StaggeredPolicy(
                 widest
             } else (crossMax - crossPadding).coerceAtLeast(0)
             state.applyPendingScroll()
+            updateCacheWindow(scope.density)
             val maxScroll = (contentMain - state.viewportMain).coerceAtLeast(0)
             if (state.scrollOffset > maxScroll) state.scrollOffset = maxScroll
             val scroll = state.scrollOffset
