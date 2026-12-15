@@ -271,6 +271,7 @@ public abstract interface class cn/enaium/compencil/coil/disk/DiskCache$Snapshot
 }
 
 public abstract interface class cn/enaium/compencil/coil/fetch/FetchResult {
+	public abstract fun getDiskCacheKey ()Ljava/lang/String;
 }
 
 public abstract interface class cn/enaium/compencil/coil/fetch/Fetcher {
@@ -282,15 +283,19 @@ public abstract interface class cn/enaium/compencil/coil/fetch/Fetcher$Factory {
 }
 
 public final class cn/enaium/compencil/coil/fetch/ImageFetchResult : cn/enaium/compencil/coil/fetch/FetchResult {
-	public fun <init> (Lcn/enaium/compencil/coil/Image;ZLcn/enaium/compencil/coil/decode/DataSource;)V
+	public fun <init> (Lcn/enaium/compencil/coil/Image;ZLcn/enaium/compencil/coil/decode/DataSource;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/Image;ZLcn/enaium/compencil/coil/decode/DataSource;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDataSource ()Lcn/enaium/compencil/coil/decode/DataSource;
+	public fun getDiskCacheKey ()Ljava/lang/String;
 	public final fun getImage ()Lcn/enaium/compencil/coil/Image;
 	public final fun isSampled ()Z
 }
 
 public final class cn/enaium/compencil/coil/fetch/SourceFetchResult : cn/enaium/compencil/coil/fetch/FetchResult {
-	public fun <init> (Lcn/enaium/compencil/coil/decode/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/coil/decode/DataSource;)V
+	public fun <init> (Lcn/enaium/compencil/coil/decode/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/coil/decode/DataSource;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/decode/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/coil/decode/DataSource;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDataSource ()Lcn/enaium/compencil/coil/decode/DataSource;
+	public fun getDiskCacheKey ()Ljava/lang/String;
 	public final fun getMimeType ()Ljava/lang/String;
 	public final fun getSource ()Lcn/enaium/compencil/coil/decode/ImageSource;
 }

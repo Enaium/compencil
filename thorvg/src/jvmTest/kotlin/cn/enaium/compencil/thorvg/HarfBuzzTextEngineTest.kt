@@ -24,7 +24,9 @@ package cn.enaium.compencil.thorvg
 
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
+import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.text.sp
 import java.io.File
@@ -199,6 +201,53 @@ class HarfBuzzTextEngineTest {
             val layout = engine.layout(request("é 中文"))
             assertTrue(layout.lines.isNotEmpty())
             assertTrue(layout.mask.pixels.any { (it ushr 24) != 0 })
+        }
+    }
+
+    @Test
+    fun maxLinesEllipsisTruncatesTheMaskAndReportsAbsoluteOffsets() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            val layout = engine.layout(
+                request("alpha beta gamma delta epsilon zeta")
+                    .copy(maxWidth = 110, style = TextStyle(fontSize = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)),
+            )
+            assertTrue(layout.lines.size == 1, "maxLines was ignored: ${layout.lines.map { it.text }}")
+            assertTrue(layout.lines.single().text.endsWith("…"), "ellipsis missing: ${layout.lines.single().text}")
+            assertTrue(layout.height <= layout.lineHeight, "mask height grew past one line: ${layout.height}")
+            val wrapped = engine.layout(
+                request("alpha beta gamma delta epsilon zeta").copy(maxWidth = 110),
+            )
+            assertTrue(wrapped.lines.size > 1, "test input did not wrap")
+            assertTrue(wrapped.lines.drop(1).all { it.sourceStart > 0 }, "wrapped lines reported local offsets: ${wrapped.lines.map { it.sourceStart }}")
+        }
+    }
+
+    @Test
+    fun rtlStartAlignmentUsesTheRightEdge() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            val layout = engine.layout(
+                TextMeasureRequest(
+                    text = "مرحبا",
+                    style = TextStyle(fontSize = 24.sp, textAlign = TextAlign.Start),
+                    maxWidth = 200,
+                    maxHeight = 100,
+                    density = Density.Default,
+                    layoutDirection = LayoutDirection.Rtl,
+                ),
+            )
+            val line = layout.lines.single()
+            assertTrue(line.left > 0, "RTL Start alignment stayed on the left: ${line.left}")
+            assertTrue(line.left + line.width <= layout.width, "RTL line exceeded the alignment box")
         }
     }
 

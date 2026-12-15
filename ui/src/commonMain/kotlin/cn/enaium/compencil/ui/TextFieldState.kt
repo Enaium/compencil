@@ -110,6 +110,18 @@ class TextFieldBuffer internal constructor(
     internal fun rawBoundary(displayOffset: Int): Int =
         mapping[displayOffset.coerceIn(0, mapping.lastIndex)]
 
+    /**
+     * Maps a raw-text offset to the first display offset that refers to it.
+     * The output mapping is monotonic, so the first matching boundary is the
+     * caret position before any synthetic formatting characters appended at
+     * the same raw offset.
+     */
+    internal fun displayBoundary(rawOffset: Int): Int {
+        val target = rawOffset.coerceAtLeast(0)
+        val index = mapping.indexOfFirst { it >= target }
+        return if (index < 0) mapping.lastIndex else index
+    }
+
     internal fun displayToRawMapping(): IntArray = mapping.copyOf()
 }
 
@@ -317,13 +329,28 @@ fun BasicTextField(
         with(outputTransformation) { buffer.transformOutput() }
         buffer
     }
+    val suppressedText = remember { mutableStateOf<String?>(null) }
+    val suppressedSelection = remember { mutableStateOf<TextRange?>(null) }
+    val suppressSelection =
+        suppressedText.value == state.text && suppressedSelection.value == state.selection
+    val displaySelection = when {
+        suppressSelection -> null
+        outputBuffer == null -> state.selection
+        else -> TextRange(
+            outputBuffer.displayBoundary(state.selection.start),
+            outputBuffer.displayBoundary(state.selection.end),
+        )
+    }
     val displayText = outputBuffer?.asCharSequence()?.toString() ?: state.text
     BasicTextField(
         value = displayText,
         onValueChange = { proposed ->
             val rawProposed: String
+            val rawCaret: Int
             if (outputBuffer == null) {
                 rawProposed = proposed
+                val span = editSpan(state.text, proposed)
+                rawCaret = span.start + span.insertedLength
             } else {
                 val mapping = outputBuffer.displayToRawMapping()
                 val old = displayText
@@ -338,13 +365,19 @@ fun BasicTextField(
                 val rawStart = outputBuffer.rawBoundary(prefix)
                 val rawEnd = outputBuffer.rawBoundary(oldEnd)
                 rawProposed = state.text.replaceRange(rawStart.coerceIn(0, state.text.length), rawEnd.coerceIn(0, state.text.length), inserted)
+                rawCaret = rawStart + inserted.length
             }
-            val buffer = TextFieldBuffer(rawProposed, TextRange(rawProposed.length), state.text)
+            val buffer = TextFieldBuffer(rawProposed, TextRange(rawCaret), state.text)
             if (inputTransformation != null) with(inputTransformation) { buffer.transformInput() }
             state.edit {
                 replace(0, length, buffer.asCharSequence().toString())
-                placeCursorAtEnd()
+                selection = TextRange(
+                    buffer.selection.start.coerceIn(0, length),
+                    buffer.selection.end.coerceIn(0, length),
+                )
             }
+            suppressedText.value = state.text
+            suppressedSelection.value = state.selection
         },
         modifier = when (val limits = lineLimits) {
             is TextFieldLineLimits.MultiLine -> modifier.heightIn(limits.minHeight, limits.maxHeight)
@@ -357,7 +390,19 @@ fun BasicTextField(
         cursorColor = cursorColor,
         textColor = textColor,
         placeholder = placeholder,
-        selection = if (outputBuffer == null) state.selection else TextRange(displayText.length),
+        selection = displaySelection,
         keyboardActionHandler = keyboardActionHandler?.let { handler -> { handler.onKeyboardAction() } },
     )
+}
+
+
+private data class EditSpan(val start: Int, val insertedLength: Int)
+
+private fun editSpan(old: String, new: String): EditSpan {
+    var prefix = 0
+    val common = minOf(old.length, new.length)
+    while (prefix < common && old[prefix] == new[prefix]) prefix++
+    var suffix = 0
+    while (suffix < common - prefix && old[old.length - 1 - suffix] == new[new.length - 1 - suffix]) suffix++
+    return EditSpan(prefix, new.length - prefix - suffix)
 }

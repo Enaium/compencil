@@ -20,6 +20,7 @@ package cn.enaium.compencil.koin.compose
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.DisposableEffect
+import cn.enaium.compencil.runtime.remember
 import org.koin.core.Koin
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.scope.Scope
@@ -34,7 +35,8 @@ fun KoinScope(
     scopeDefinition: Koin.() -> Scope,
     content: @Composable () -> Unit,
 ) {
-    val scope = scopeDefinition(getKoin())
+    val koin = getKoin()
+    val scope = remember(koin) { scopeDefinition(koin) }
     OnKoinScope(scope, content)
 }
 

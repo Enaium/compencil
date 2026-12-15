@@ -25,4 +25,6 @@ features:
     details: Render through Vulkan, Metal, OpenGL, GLES, WebGPU, or WebGL, with a portable software fallback.
   - title: Two design systems
     details: Start with Material 3 or Fluent 2, or build your own design system on Foundation.
+  - title: Utilities included
+    details: Add Navigation, Koin, Coil, and Paging as independently versioned Kotlin Multiplatform artifacts.
 ---

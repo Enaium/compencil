@@ -63,7 +63,7 @@ fun restoreAndroidSavedState(): SavedState? {
  */
 fun saveActiveSdlStateToAndroidFile() {
     val path = getenv(AndroidSavedStatePathEnv)?.toKString() ?: return
-    val state = SdlApplication.activeInstance?.saveSavedState() ?: return
+    val state = SdlApplication.activeInstance?.saveSavedStateBlocking() ?: return
     runCatching {
         writeSavedStateFile(path, SavedStateCodec.encode(state))
     }

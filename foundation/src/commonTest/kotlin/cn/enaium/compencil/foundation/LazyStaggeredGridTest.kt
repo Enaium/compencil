@@ -74,6 +74,34 @@ class LazyStaggeredGridTest {
     }
 
     @Test
+    fun staggeredGridKeepsTheFirstItemWithNoAheadWindow() {
+        val state = LazyStaggeredGridState()
+        val composition = UiComposition()
+        try {
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                LazyVerticalStaggeredGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.size(200.dp, 200.dp),
+                    state = state,
+                    cacheWindow = LazyLayoutCacheWindow(
+                        aheadFraction = 0f,
+                        isNonScrollCachingEnabled = false,
+                    ),
+                ) {
+                    items(1) { index ->
+                        Box(Modifier.fillMaxWidth().height(20.dp)) { }
+                    }
+                }
+            }
+            composition.render(200, 200)
+            assertEquals(listOf(0), state.layoutInfo.visibleItems.map { it.index })
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
     fun staggeredGridVirtualizesAndScrolls() {
         val state = LazyStaggeredGridState()
         val composed = HashSet<Int>()

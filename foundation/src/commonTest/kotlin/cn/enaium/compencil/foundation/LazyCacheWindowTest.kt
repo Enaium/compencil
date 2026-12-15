@@ -57,6 +57,7 @@ class LazyCacheWindowTest {
             val visible = state.layoutInfo.visibleItems.size
             assertTrue(visible > 0)
             assertTrue(composed.size > visible, "composed=${composed.size}, visible=$visible")
+            assertTrue(composed.size >= 20, "ahead window was clamped: composed=${composed.size}")
         }
     }
 }

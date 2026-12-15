@@ -22,13 +22,16 @@ import cn.enaium.compencil.coil.decode.DataSource
 import cn.enaium.compencil.coil.decode.ImageSource
 
 /** The result of a fetcher. */
-sealed interface FetchResult
+sealed interface FetchResult {
+    val diskCacheKey: String?
+}
 
 /** Encoded bytes that must be passed through a [Decoder]. */
 class SourceFetchResult(
     val source: ImageSource,
     val mimeType: String?,
     val dataSource: DataSource,
+    override val diskCacheKey: String? = null,
 ) : FetchResult
 
 /** A fetcher-produced image that does not need decoding. */
@@ -36,4 +39,5 @@ class ImageFetchResult(
     val image: Image,
     val isSampled: Boolean,
     val dataSource: DataSource,
+    override val diskCacheKey: String? = null,
 ) : FetchResult

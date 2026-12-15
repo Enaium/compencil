@@ -1,0 +1,71 @@
+---
+title: Utilities
+description: Optional Kotlin Multiplatform libraries for navigation, dependency injection, images, and paging.
+---
+
+# Utilities
+
+Compencil's utility libraries add common application infrastructure without
+changing the core runtime or renderer. They are optional Kotlin Multiplatform
+artifacts under the `cn.enaium.compencil` group.
+
+| Library | Artifacts | Upstream compatibility |
+| --- | --- | --- |
+| Navigation | `navigation-runtime`, `navigation-ui` | Navigation 3-style API |
+| Koin | `koin-core`, `koin-compose`, `koin-compose-viewmodel` | Koin 4.2.2 |
+| Coil | `coil-core`, `coil`, `coil-compose`, `coil-network-core`, `coil-network-cache-control` | Coil 3.7 |
+| Paging | `paging-common`, `paging-compose`, `paging-testing` | AndroidX Paging 3.5.3 |
+
+Utility artifacts have independent version numbers from the core libraries.
+Replace `<version>` with the version published on Maven Central:
+
+| Version catalog entry | Artifact version |
+| --- | --- |
+| `navigationUtilities` | `<version>` |
+| `koinUtilities` | `<version>` |
+| `coilUtilities` | `<version>` |
+| `pagingUtilities` | `<version>` |
+
+## Add a utility
+
+Use the root artifact coordinate for Kotlin Multiplatform dependencies. Gradle
+metadata selects the matching target publication; do not append a platform
+suffix manually.
+
+```kotlin
+commonMain.dependencies {
+    implementation("cn.enaium.compencil:navigation-runtime:<version>")
+    implementation("cn.enaium.compencil:navigation-ui:<version>")
+}
+```
+
+The utility libraries use the same Kotlin, Android, JVM, JS, Wasm, and native
+target matrix as the core modules unless a library-specific note says otherwise.
+UI-facing utilities also need the Compencil compiler plugin:
+
+```kotlin
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+    id("cn.enaium.compencil.compiler") version "<version>"
+}
+```
+
+## Explore the utilities
+
+- [Navigation](/guide/utilities-navigation) provides a back stack, entry
+  resolution, scenes, dialogs, and `NavDisplay`.
+- [Koin](/guide/utilities-koin) connects Koin 4.2.2 to Compencil compositions
+  and ViewModels.
+- [Coil](/guide/utilities-coil) loads images through the Coil 3.7 request
+  pipeline and `AsyncImage`.
+- [Paging](/guide/utilities-paging) connects Paging 3.5.3 to Compencil lazy
+  layouts through `LazyPagingItems`.
+
+The repository samples run on the same targets as the core samples:
+
+```bash
+./gradlew :utilities:navigation:navigation-sample:jvmRun
+./gradlew :utilities:koin:koin-sample:jvmRun
+./gradlew :utilities:coil:coil-sample:jvmRun
+./gradlew :utilities:paging:paging-sample:jvmRun
+```

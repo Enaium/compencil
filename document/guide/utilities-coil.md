@@ -1,0 +1,105 @@
+---
+title: Coil
+description: Load images with the Coil 3.7 request pipeline and AsyncImage.
+---
+
+# Coil
+
+[![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/coil?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/coil)
+
+The Coil utility ports the Coil 3.7 image request pipeline, caches, fetchers,
+decoders, and Compose integration. Public APIs use the
+`cn.enaium.compencil.coil` package family.
+
+## Add the dependencies
+
+```kotlin
+commonMain.dependencies {
+    implementation("cn.enaium.compencil:coil:<version>")
+    implementation("cn.enaium.compencil:coil-compose:<version>")
+
+    // Optional networking and HTTP Cache-Control support.
+    implementation("cn.enaium.compencil:coil-network-core:<version>")
+    implementation("cn.enaium.compencil:coil-network-cache-control:<version>")
+}
+```
+
+Artifacts:
+
+- `coil-core` contains the request pipeline, caches, fetchers, and decoders.
+- `coil` provides the singleton `ImageLoader` and platform context helpers.
+- `coil-compose` provides `AsyncImage` and `AsyncImagePainter`.
+- `coil-network-core` provides `NetworkClient`, `NetworkFetcher`, and HTTP
+  request types. No HTTP transport is bundled; applications provide one.
+- `coil-network-cache-control` adds HTTP `Cache-Control` cache strategy support.
+
+## Configure an image loader
+
+```kotlin
+import cn.enaium.compencil.coil.ImageLoader
+import cn.enaium.compencil.coil.network.networkFetcher
+
+val loader = ImageLoader.Builder(context)
+    .diskCache(
+        directory = "/path/to/coil-cache",
+        maxSizeBytes = 100L * 1024 * 1024,
+    )
+    .networkFetcher { applicationHttpClient }
+    .build()
+```
+
+`NetworkClient` is a small coroutine interface:
+
+```kotlin
+class AppNetworkClient : NetworkClient {
+    override suspend fun <T> executeRequest(
+        request: NetworkRequest,
+        block: suspend (NetworkResponse) -> T,
+    ): T {
+        // Convert NetworkRequest to your Ktor/OkHttp/URLSession request.
+        // Return block(response) with status, headers, and a response body.
+    }
+}
+```
+
+The singleton overload of `AsyncImage` uses `SingletonImageLoader` and
+`LocalPlatformContext`. Pass `imageLoader = loader` when an application needs an
+explicit loader.
+
+## Render an image
+
+```kotlin
+import cn.enaium.compencil.coil.compose.AsyncImage
+import cn.enaium.compencil.ui.ContentScale
+
+AsyncImage(
+    model = imageUrlOrBitmap,
+    contentDescription = "Cover image",
+    imageLoader = loader,
+    modifier = Modifier.fillMaxWidth().height(240.dp),
+    contentScale = ContentScale.Crop,
+    onLoading = { status = "Loading" },
+    onSuccess = { status = "Loaded ${it.result.image.width} x ${it.result.image.height}" },
+    onError = { status = it.result.throwable.message ?: "Error" },
+)
+```
+
+Models can be an `ImageRequest`, an `ImageBitmap`, a `ByteArray`, a data URI, or
+any type supported by the configured fetchers. Use `ImageRequest.Builder` for
+per-request size, cache policy, and HTTP options.
+
+## Platform notes
+
+Disk cache uses `kotlinx-io` on JVM, Android, Kotlin/Native, and Node.js. Browser
+JavaScript and Wasm targets intentionally report disk cache as unsupported
+because they do not expose a synchronous file-system contract. `wasmWasi`,
+`tvosX64`, and `watchosArm32` compile without a default raster decoder; pass a
+custom decoder if those targets need image decoding.
+
+## Sample
+
+The sample exercises an in-memory bitmap and a base64 PNG data URI:
+
+```bash
+./gradlew :utilities:coil:coil-sample:jvmRun
+```

@@ -236,7 +236,7 @@ class LazyColumnTest {
             composed.clear()
             repeat(3) { ui.render(80, 400) }
             assertEquals(20, state.layoutInfo.visibleItems.size)
-            assertTrue(composed.max() in 900_000_020..900_000_027)
+            assertTrue(composed.max() in 900_000_020..900_000_040, "prefetched $composed")
         } finally { ui.close() }
     }
 

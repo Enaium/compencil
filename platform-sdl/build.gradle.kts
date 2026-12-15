@@ -29,6 +29,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
+    id("cn.enaium.compencil.publish")
 }
 
 // The checked-in SPIR-V keeps normal builds independent of the host shader SDK.

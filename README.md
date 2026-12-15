@@ -6,6 +6,8 @@
 
 **A GPU-first, Compose-style declarative UI framework for Kotlin Multiplatform.**
 
+[![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/runtime)
+
 Compencil is an independent UI toolkit, not a repackaging of Jetpack Compose. It
 owns its declarative runtime, snapshot state, composition tree, layout system,
 input dispatcher, display list, renderers, and design systems. SDL3 provides the
@@ -27,11 +29,11 @@ and spacing. Its layout follows the
 
 ## Status
 
-The 0.1.0 release is a **developer preview**. It delivers an end-to-end vertical
+The 0.1.1 release is a **developer preview**. It delivers an end-to-end vertical
 slice: Composition runtime, retained UI tree, layout, input, text, display
 lists, GPU and software rendering, Material 3 and Fluent 2 galleries, and
 desktop/mobile/web hosts. API and component parity with Jetpack Compose is not
-complete; see the [release notes](docs/RELEASE_NOTES_0.1.0.md) and
+complete; see the [release notes](docs/RELEASE_NOTES_0.1.1.md) and
 [platform matrix](PLATFORM_MATRIX.md).
 
 Supported library targets include JVM, Android, JS, Wasm, macOS, Linux, Windows,
@@ -206,7 +208,8 @@ for distribution so the store can split native libraries per ABI.
 ## Documentation
 
 - [User guide](document/index.md)
-- [Release notes](docs/RELEASE_NOTES_0.1.0.md)
+- [Utilities guide](document/guide/utilities.md)
+- [Release notes](docs/RELEASE_NOTES_0.1.1.md)
 - [Platform matrix](PLATFORM_MATRIX.md)
 - [Architecture](ARCHITECTURE.md)
 - [Development and release guide](AGENTS.md)

@@ -174,6 +174,7 @@ class NetworkFetcher(
             source = ImageSource(bytes, mimeType),
             mimeType = mimeType,
             dataSource = dataSource,
+            diskCacheKey = diskCacheKey,
         )
 
     private fun newRequest(online: Boolean): NetworkRequest {

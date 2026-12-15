@@ -44,6 +44,7 @@ import cn.enaium.compencil.graphics.text.TextLayout
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -99,6 +100,22 @@ class SoftwareRenderer(
 
     /** Captures the current framebuffer as an image. */
     fun screenshot(): ImageBitmap = ImageBitmap(width, height, pixels.copyOf())
+}
+
+private fun Rect.transformedBounds(matrix: Matrix): Rect {
+    if (matrix.isIdentity) return this
+    val points = listOf(
+        matrix.map(Offset(left, top)),
+        matrix.map(Offset(right, top)),
+        matrix.map(Offset(right, bottom)),
+        matrix.map(Offset(left, bottom)),
+    )
+    return Rect(
+        points.minOf { it.x },
+        points.minOf { it.y },
+        points.maxOf { it.x },
+        points.maxOf { it.y },
+    )
 }
 
 private class Clip(
@@ -163,7 +180,11 @@ private class Rasterizer(
                 )
                 is DrawCommand.DrawLayer -> drawLayer(command)
                 is DrawCommand.DrawBackdropBlur -> drawBackdropBlur(command)
-                is DrawCommand.PushClip -> clips.add(Clip(command.rect, command.cornerRadius))
+                is DrawCommand.PushClip -> {
+                    val rect = command.rect.transformedBounds(matrix)
+                    val scale = hypot(matrix.a, matrix.b)
+                    clips.add(Clip(rect, command.cornerRadius.scaled(scale).clampedTo(rect)))
+                }
                 is DrawCommand.PushClipPath -> {
                     val clipped = command.path.transformed(matrix)
                     val polygons = clipped.flatten(0.3f)

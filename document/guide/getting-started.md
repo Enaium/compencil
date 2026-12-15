@@ -5,6 +5,8 @@ description: Add Compencil to a Kotlin Multiplatform project and render your fir
 
 # Getting started
 
+[![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/runtime)
+
 Compencil is a declarative UI framework. You describe the interface with
 `@Composable` functions and keep mutable UI values in snapshot state.
 
@@ -15,7 +17,7 @@ Compencil is a declarative UI framework. You describe the interface with
 - Gradle `9.9.3` or a compatible Gradle release
 - A window or browser host for the platforms you target
 
-Compencil `0.1.0` is a developer preview. The library modules and compiler
+Compencil `0.1.1` is a developer preview. The library modules and compiler
 plugin are published to Maven Central.
 
 ## Add Compencil to your project
@@ -25,7 +27,7 @@ Apply the Compencil compiler plugin in your Kotlin Multiplatform module:
 ```kotlin
 plugins {
     kotlin("multiplatform") version "2.4.21"
-    id("cn.enaium.compencil.compiler") version "0.1.0"
+    id("cn.enaium.compencil.compiler") version "<version>"
 }
 ```
 
@@ -38,12 +40,12 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation("cn.enaium.compencil:runtime:0.1.0")
-            implementation("cn.enaium.compencil:ui:0.1.0")
-            implementation("cn.enaium.compencil:foundation:0.1.0")
-            implementation("cn.enaium.compencil:material3:0.1.0")
-            implementation("cn.enaium.compencil:lifecycle-viewmodel:0.1.0")
-            implementation("cn.enaium.compencil:platform-sdl:0.1.0")
+            implementation("cn.enaium.compencil:runtime:<version>")
+            implementation("cn.enaium.compencil:ui:<version>")
+            implementation("cn.enaium.compencil:foundation:<version>")
+            implementation("cn.enaium.compencil:material3:<version>")
+            implementation("cn.enaium.compencil:lifecycle-viewmodel:<version>")
+            implementation("cn.enaium.compencil:platform-sdl:<version>")
         }
     }
 }
@@ -101,3 +103,4 @@ On macOS the host must run on the first thread. Give the launcher
 - Learn the [core concepts](/guide/core-concepts) behind state and recomposition.
 - Arrange content with [layout and modifiers](/guide/layout).
 - Build with [Material 3 and Fluent 2 components](/guide/components).
+- Add [Navigation, Koin, Coil, or Paging](/guide/utilities) when the application needs them.

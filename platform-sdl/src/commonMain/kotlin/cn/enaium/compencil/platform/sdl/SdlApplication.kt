@@ -132,8 +132,26 @@ class SdlApplication(
     private val renderMutex = Mutex()
     private var exitRequested = false
 
-    /** Saves the active composition's saved state for a host recreation. */
+    /** Saves the active composition's saved state. Call on the SDL thread. */
     fun saveSavedState(): SavedState? = activeComposition?.saveSavedState()
+
+    /**
+     * Saves composition state from a host thread by marshalling the capture to
+     * the SDL thread and waiting for the result. Returns null if the event loop
+     * is not accepting work or does not answer before the timeout.
+     */
+    internal fun saveSavedStateBlocking(): SavedState? {
+        if (!running) return null
+        return blockForResult {
+            withTimeoutOrNull(1_500) {
+                val result = CompletableDeferred<SavedState?>()
+                if (!saveRequests.trySend(SaveRequest(result)).isSuccess) {
+                    return@withTimeoutOrNull null
+                }
+                result.await()
+            }
+        }
+    }
 
     /** Synchronously reads the last completed frame, or null while no frame is available. */
     fun readPixels(): SdlFramePixels? {
@@ -164,6 +182,10 @@ class SdlApplication(
 
     private val backRequests = Channel<BackRequest>(Channel.UNLIMITED)
 
+    private class SaveRequest(val result: CompletableDeferred<SavedState?>)
+
+    private val saveRequests = Channel<SaveRequest>(Channel.UNLIMITED)
+
     /**
      * Dispatches a platform back intent on the window event-loop thread.
      *
@@ -182,6 +204,13 @@ class SdlApplication(
         while (true) {
             val request = backRequests.tryReceive().getOrNull() ?: break
             request.onResult(ui.dispatchBack(request.event))
+        }
+    }
+
+    private fun flushSaveRequests(ui: UiComposition) {
+        while (true) {
+            val request = saveRequests.tryReceive().getOrNull() ?: break
+            request.result.complete(ui.saveSavedState())
         }
     }
 
@@ -246,7 +275,11 @@ class SdlApplication(
             ui.windowInsets = windowInsets
             ui.systemAppearance = systemAppearanceProvider()
             ui.setContent(content)
-            backgroundRender = surface.renderer is SdlGpuRenderer
+            // SDL_GPU swapchain acquisition and presentation must run on the
+            // window-owning thread. Keep presentation and device recovery on
+            // the SDL loop; a background renderer is only safe for backends
+            // with an explicit cross-thread present contract.
+            backgroundRender = false
             val renderFrames = if (backgroundRender) Channel<RenderFrame>(Channel.CONFLATED) else null
             val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
             val renderJob = if (renderFrames != null) renderScope.launch {
@@ -285,6 +318,7 @@ class SdlApplication(
             try {
             while (!exitRequested) {
                 flushBackRequests(ui)
+                flushSaveRequests(ui)
                 var refreshChanged = false
                 var rendererReset = false
                 while (true) {
@@ -424,6 +458,7 @@ class SdlApplication(
                 renderFrames?.close()
                 renderJob?.let { job -> blockForResult { job.join() } }
                 renderScope.cancel()
+                flushSaveRequests(ui)
                 running = false
                 if (activeComposition === ui) activeComposition = null
                 backgroundRender = false

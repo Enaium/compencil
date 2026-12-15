@@ -54,5 +54,22 @@ subprojects {
 }
 
 apiValidation {
-    ignoredProjects.addAll(listOf("material", "fluent", "tiny", "compencil", "compiler-contract"))
+    val ignored = mutableListOf(
+        "material",
+        "fluent",
+        "tiny",
+        "compencil",
+        "compiler-contract",
+    )
+    if (providers.gradleProperty("compencilUtilities").orNull != "false") {
+        ignored += listOf(
+            "navigation-sample",
+            "koin-sample",
+            "coil-sample",
+            "paging-sample",
+            "navigation-benchmark",
+            "koin-benchmark",
+        )
+    }
+    ignoredProjects.addAll(ignored)
 }

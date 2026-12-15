@@ -18,9 +18,9 @@ No. SDL3 supplies windows and input; ThorVG supplies vector assets and
 real-font text. Rendering uses SDL_GPU/WebGPU/WebGL or the portable software
 rasterizer.
 
-## Is 0.1.0 production-ready?
+## Is 0.1.1 production-ready?
 
-No. 0.1.0 is a developer preview. The UI surface, platform coverage, and release
+No. 0.1.1 is a developer preview. The UI surface, platform coverage, and release
 engineering are still evolving. See the release notes for the supported scope
 and known limitations.
 
@@ -55,3 +55,9 @@ Fluent are consumers of the same lower layers; they are not required.
 Run the Material or Fluent gallery from the repository, or browse the component
 examples and screenshots in the source tree. The guides in this site focus on
 the application-facing API.
+
+## Are Navigation, Koin, Coil, and Paging available?
+
+Yes. They are optional utility libraries with independent versions. See the
+[utilities guide](/guide/utilities) for coordinates, supported behavior, and
+samples. They are not part of the core runtime artifact.

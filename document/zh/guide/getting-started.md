@@ -5,6 +5,8 @@ description: 将 Compencil 添加到 Kotlin Multiplatform 项目并渲染第一�
 
 # 开始使用
 
+[![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/runtime)
+
 Compencil 是一个声明式 UI 框架。你使用 `@Composable` 函数描述界面，并将可变 UI 状态保存在快照状态中。
 
 ## 环境要求
@@ -14,7 +16,7 @@ Compencil 是一个声明式 UI 框架。你使用 `@Composable` 函数描述界
 - Gradle `9.9.3` 或兼容版本
 - 目标平台对应的窗口或浏览器宿主
 
-Compencil `0.1.0` 是开发者预览版。库模块和编译器插件发布在 Maven Central。
+Compencil `0.1.1` 是开发者预览版。库模块和编译器插件发布在 Maven Central。
 
 ## 添加依赖
 
@@ -23,7 +25,7 @@ Compencil `0.1.0` 是开发者预览版。库模块和编译器插件发布在 M
 ```kotlin
 plugins {
     kotlin("multiplatform") version "2.4.21"
-    id("cn.enaium.compencil.compiler") version "0.1.0"
+    id("cn.enaium.compencil.compiler") version "<version>"
 }
 ```
 
@@ -35,12 +37,12 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation("cn.enaium.compencil:runtime:0.1.0")
-            implementation("cn.enaium.compencil:ui:0.1.0")
-            implementation("cn.enaium.compencil:foundation:0.1.0")
-            implementation("cn.enaium.compencil:material3:0.1.0")
-            implementation("cn.enaium.compencil:lifecycle-viewmodel:0.1.0")
-            implementation("cn.enaium.compencil:platform-sdl:0.1.0")
+            implementation("cn.enaium.compencil:runtime:<version>")
+            implementation("cn.enaium.compencil:ui:<version>")
+            implementation("cn.enaium.compencil:foundation:<version>")
+            implementation("cn.enaium.compencil:material3:<version>")
+            implementation("cn.enaium.compencil:lifecycle-viewmodel:<version>")
+            implementation("cn.enaium.compencil:platform-sdl:<version>")
         }
     }
 }
@@ -96,3 +98,4 @@ fun main() {
 - 了解[状态与重组](/zh/guide/core-concepts)。
 - 使用[布局与修饰符](/zh/guide/layout)组织内容。
 - 使用 [Material 3 和 Fluent 2 组件](/zh/guide/components)构建界面。
+- 需要时加入 [Navigation、Koin、Coil 或 Paging](/zh/guide/utilities)。

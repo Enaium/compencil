@@ -52,13 +52,14 @@ object ThorVg {
             TvgPixelBuffer(width, height).use { buffer ->
                 TvgCanvas.sw().use { canvas ->
                     canvas.setTarget(buffer).require("canvas.setTarget")
-                    val picture = TvgPicture()
-                    picture.loadData(data, "svg").require("picture.loadData")
-                    picture.size = TvgPoint(width.toFloat(), height.toFloat())
-                    canvas.add(picture).require("canvas.add")
-                    canvas.update().require("canvas.update")
-                    canvas.draw().require("canvas.draw")
-                    canvas.sync().require("canvas.sync")
+                    TvgPicture().use { picture ->
+                        picture.loadData(data, "svg").require("picture.loadData")
+                        picture.size = TvgPoint(width.toFloat(), height.toFloat())
+                        canvas.add(picture).require("canvas.add")
+                        canvas.update().require("canvas.update")
+                        canvas.draw().require("canvas.draw")
+                        canvas.sync().require("canvas.sync")
+                    }
                     ImageBitmap(width, height, buffer.readPixels())
                 }
             }
@@ -81,13 +82,14 @@ object ThorVg {
             TvgPixelBuffer(width, height).use { buffer ->
                 TvgCanvas.sw().use { canvas ->
                     canvas.setTarget(buffer).require("canvas.setTarget")
-                    val picture = TvgPicture()
-                    picture.loadData(data, format).require("picture.loadData")
-                    picture.size = TvgPoint(width.toFloat(), height.toFloat())
-                    canvas.add(picture).require("canvas.add")
-                    canvas.update().require("canvas.update")
-                    canvas.draw().require("canvas.draw")
-                    canvas.sync().require("canvas.sync")
+                    TvgPicture().use { picture ->
+                        picture.loadData(data, format).require("picture.loadData")
+                        picture.size = TvgPoint(width.toFloat(), height.toFloat())
+                        canvas.add(picture).require("canvas.add")
+                        canvas.update().require("canvas.update")
+                        canvas.draw().require("canvas.draw")
+                        canvas.sync().require("canvas.sync")
+                    }
                     ImageBitmap(width, height, buffer.readPixels())
                 }
             }

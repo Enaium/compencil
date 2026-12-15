@@ -195,11 +195,25 @@ class LazyListState(
     }
 }
 
+private val LazyListStateSaver = Saver<LazyListState, List<Any?>>(
+    save = { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset) },
+    restore = { saved ->
+        LazyListState(
+            (saved.getOrNull(0) as? Number)?.toInt() ?: 0,
+            (saved.getOrNull(1) as? Number)?.toInt() ?: 0,
+        )
+    },
+)
+
 @Composable
 fun rememberLazyListState(
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
-): LazyListState = remember {
+): LazyListState = rememberSaveable(
+    initialFirstVisibleItemIndex,
+    initialFirstVisibleItemScrollOffset,
+    saver = LazyListStateSaver,
+) {
     LazyListState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
 }
 
@@ -395,10 +409,7 @@ private class LazyPolicy(
         val last = state.lineAt(top + viewport - 1)
         val format = updateCacheWindow()
         val start = if (state.backward) maxOf(state.lineAt(top - format.second), 0) else first
-        val end = if (state.backward) last else minOf(
-            state.lineAt(top + viewport + format.first - 1),
-            (last.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-        )
+        val end = if (state.backward) last else state.lineAt(top + viewport + format.first - 1)
         return Window(start, end + 1)
     }
 

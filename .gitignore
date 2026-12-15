@@ -7,7 +7,7 @@ out/
 local.properties
 .kotlin/
 node_modules/
-kotlin-js-store/yarn.lock
+kotlin-js-store/
 captures/
 
 # Generated JNI binaries built from platform-sdl/native

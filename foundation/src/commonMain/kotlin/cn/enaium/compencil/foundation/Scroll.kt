@@ -83,8 +83,14 @@ class ScrollState(initial: Int = 0) {
     }
 }
 
+private val ScrollStateSaver = Saver<ScrollState, Int>(
+    save = { it.value },
+    restore = { ScrollState(it) },
+)
+
 @Composable
-fun rememberScrollState(initial: Int = 0): ScrollState = remember { ScrollState(initial) }
+fun rememberScrollState(initial: Int = 0): ScrollState =
+    rememberSaveable(initial, saver = ScrollStateSaver) { ScrollState(initial) }
 
 private class ScrollModifier(
     private val state: ScrollState,

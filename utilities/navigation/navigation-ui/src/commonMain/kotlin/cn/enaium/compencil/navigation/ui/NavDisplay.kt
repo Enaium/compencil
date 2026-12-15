@@ -23,14 +23,21 @@ import cn.enaium.compencil.navigation.runtime.NavEntryDecorator
 import cn.enaium.compencil.navigation.runtime.rememberDecoratedNavEntries
 import cn.enaium.compencil.navigation.runtime.rememberSaveableStateHolderNavEntryDecorator
 import cn.enaium.compencil.navigation.scene.NavigationBackHandler
+import cn.enaium.compencil.navigation.scene.OverlayScene
 import cn.enaium.compencil.navigation.scene.SceneDecoratorStrategy
 import cn.enaium.compencil.navigation.scene.SceneStrategy
 import cn.enaium.compencil.navigation.scene.SinglePaneSceneStrategy
 import cn.enaium.compencil.navigation.scene.rememberSceneState
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.key
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberCoroutineScope
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 private val DefaultSinglePaneSceneStrategy: SceneStrategy<Any> = SinglePaneSceneStrategy()
 
@@ -157,14 +164,38 @@ private fun <T : Any> RenderNavDisplay(
         onBack = onBack,
     )
     NavigationBackHandler(sceneState = sceneState, onBackCompleted = onBack)
+    val scope = rememberCoroutineScope()
+    val overlays = remember { mutableStateOf(sceneState.overlayScenes) }
+    val removing = remember { mutableStateOf(emptySet<Any>()) }
+
+    SideEffect {
+        val current = sceneState.overlayScenes
+        val currentKeys = current.mapTo(HashSet(current.size)) { it.key }
+        val removed = overlays.value.filter { it.key !in currentKeys && it.key !in removing.value }
+        val next = ArrayList<OverlayScene<T>>(current.size + removed.size)
+        next.addAll(current)
+        next.addAll(removed)
+        if (next != overlays.value) overlays.value = next
+        for (overlay in removed) {
+            removing.value = removing.value + overlay.key
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    overlay.onRemove()
+                } finally {
+                    overlays.value = overlays.value.filterNot { it.key == overlay.key }
+                    removing.value = removing.value - overlay.key
+                }
+            }
+        }
+    }
 
     Box(modifier = modifier, contentAlignment = contentAlignment) {
         val currentScene = sceneState.currentScene
         key(currentScene.key, currentScene::class) {
             currentScene.content()
         }
-        for (index in sceneState.overlayScenes.indices.reversed()) {
-            val overlay = sceneState.overlayScenes[index]
+        for (index in overlays.value.indices.reversed()) {
+            val overlay = overlays.value[index]
             key(overlay.key, overlay::class) {
                 overlay.content()
             }

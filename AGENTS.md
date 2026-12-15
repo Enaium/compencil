@@ -261,7 +261,7 @@ Portal details. Never print signing keys, passwords, or tokens.
 ## Release status and remaining gates
 
 Current release qualification: **CONDITIONAL PASS for a developer-preview
-0.1.0**, not production-ready. `docs/RELEASE_QUALIFICATION.md` is authoritative.
+0.1.1**, not production-ready. `docs/RELEASE_QUALIFICATION.md` is authoritative.
 
 Before a stable/production release:
 

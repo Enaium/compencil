@@ -213,9 +213,27 @@ class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset
     fun stopFling() = lineState.stopFling()
 }
 
+private val LazyGridStateSaver = Saver<LazyGridState, List<Any?>>(
+    save = { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset) },
+    restore = { saved ->
+        LazyGridState(
+            (saved.getOrNull(0) as? Number)?.toInt() ?: 0,
+            (saved.getOrNull(1) as? Number)?.toInt() ?: 0,
+        )
+    },
+)
+
 @Composable
-fun rememberLazyGridState(initialFirstVisibleItemIndex: Int = 0, initialFirstVisibleItemScrollOffset: Int = 0): LazyGridState =
-    remember { LazyGridState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset) }
+fun rememberLazyGridState(
+    initialFirstVisibleItemIndex: Int = 0,
+    initialFirstVisibleItemScrollOffset: Int = 0,
+): LazyGridState = rememberSaveable(
+    initialFirstVisibleItemIndex,
+    initialFirstVisibleItemScrollOffset,
+    saver = LazyGridStateSaver,
+) {
+    LazyGridState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
+}
 
 @Composable
 fun LazyVerticalGrid(

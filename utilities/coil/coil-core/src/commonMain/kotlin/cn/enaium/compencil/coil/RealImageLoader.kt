@@ -174,6 +174,7 @@ internal class RealImageLoader(
             )
         }
 
+        val fetchedDiskCacheKey = fetched.diskCacheKey
         val result = when (fetched) {
             is ImageFetchResult -> fetched.image to fetched.isSampled
             is SourceFetchResult -> {
@@ -210,6 +211,7 @@ internal class RealImageLoader(
                 is SourceFetchResult -> fetched.dataSource
             },
             memoryCacheKey = key.takeIf { request.memoryCachePolicy.writeEnabled },
+            diskCacheKey = fetchedDiskCacheKey,
             isSampled = result.second,
         )
     }

@@ -105,8 +105,8 @@ internal class RememberSceneStateBenchmark {
             ui.render(BENCHMARK_WIDTH, BENCHMARK_HEIGHT)
             val elapsed = System.nanoTime() - start
             val current = checkNotNull(scene).currentScene
-            check(current.entries.size == backStack.size) {
-                "Expected ${backStack.size} scene entries, got ${current.entries}"
+            check(current.entries.size == 1) {
+                "Expected one rendered scene entry, got ${current.entries}"
             }
             check(current.previousEntries.size == backStack.size - 1) {
                 "Unexpected previous entries: ${current.previousEntries}"

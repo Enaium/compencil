@@ -35,7 +35,9 @@ fun <T : Any> rememberDecoratedNavEntries(
 ): List<NavEntry<T>> {
     val keys = backStack.toList()
     val entries = remember(keys) { keys.map(entryProvider) }
-    return rememberDecoratedNavEntries(entries, entryDecorators)
+    return rememberDecoratedNavEntries(entries, entryDecorators) {
+        backStack.map { entryProvider(it).contentKey }
+    }
 }
 
 /**
@@ -46,9 +48,19 @@ fun <T : Any> rememberDecoratedNavEntries(
 fun <T : Any> rememberDecoratedNavEntries(
     entries: List<NavEntry<T>>,
     entryDecorators: List<NavEntryDecorator<T>> = emptyList(),
+): List<NavEntry<T>> = rememberDecoratedNavEntries(entries, entryDecorators) {
+    entries.map { it.contentKey }
+}
+
+@Composable
+internal fun <T : Any> rememberDecoratedNavEntries(
+    entries: List<NavEntry<T>>,
+    entryDecorators: List<NavEntryDecorator<T>>,
+    latestContentKeys: () -> List<Any>,
 ): List<NavEntry<T>> {
     val lifetime = remember { EntryLifetime() }
     val latestDecorators = rememberUpdatedState(entryDecorators)
+    val latestKeys = rememberUpdatedState(latestContentKeys)
     val removed = lifetime.activate(entries.map { it.contentKey })
     if (removed.isNotEmpty()) {
         SideEffect {
@@ -69,6 +81,7 @@ fun <T : Any> rememberDecoratedNavEntries(
                 entry.contentKey,
                 lifetime,
                 latestDecorators::value,
+                { latestKeys.value() },
             ),
         )
     }
@@ -81,6 +94,7 @@ private fun <T : Any> decorateEntry(
     contentKey: Any,
     lifetime: EntryLifetime,
     latestDecorators: () -> List<NavEntryDecorator<T>>,
+    latestContentKeys: () -> List<Any>,
 ): NavEntry<T> {
     var decorated = entry
     for (index in decorators.indices.reversed()) {
@@ -95,7 +109,7 @@ private fun <T : Any> decorateEntry(
                 lifetime.composed.add(contentKey)
                 onDispose {
                     lifetime.composed.remove(contentKey)
-                    lifetime.notifyPop(contentKey, latestDecorators())
+                    lifetime.notifyPop(contentKey, latestDecorators(), latestContentKeys)
                 }
             }
             content.Content()
@@ -123,9 +137,24 @@ private class EntryLifetime {
         return previous - active
     }
 
-    /** Runs decorator cleanup once for a key that has left the back stack. */
-    fun notifyPop(key: Any, decorators: List<NavEntryDecorator<*>>) {
-        if (key in active || !popped.add(key)) return
+    /**
+     * Runs decorator cleanup once for a key that has left the back stack.
+     *
+     * [latestContentKeys] is evaluated at disposal time so a pop and owner
+     * removal in the same frame are observable even when no recomposition
+     * updates [active] first.
+     */
+    fun notifyPop(
+        key: Any,
+        decorators: List<NavEntryDecorator<*>>,
+        latestContentKeys: (() -> List<Any>)? = null,
+    ) {
+        if (latestContentKeys != null) {
+            if (key in latestContentKeys()) return
+        } else if (key in active) {
+            return
+        }
+        if (!popped.add(key)) return
         decorators.asReversed().forEach { it.onPop(key) }
     }
 }

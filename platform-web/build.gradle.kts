@@ -22,6 +22,7 @@
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
+    id("cn.enaium.compencil.publish")
 }
 
 // Embed the lexical factory at Kotlin compile time. Both KLIBs carry the

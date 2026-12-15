@@ -33,11 +33,14 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.text.TextLine
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
+import cn.enaium.compencil.graphics.text.TextOverflow
+import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.harfbuzz.HarfBuzz
 import cn.enaium.harfbuzz.HbBlob
@@ -48,6 +51,7 @@ import cn.enaium.harfbuzz.HbFont
 import cn.enaium.harfbuzz.HbGlyphExtents
 import cn.enaium.harfbuzz.HbPaintOp
 import cn.enaium.harfbuzz.HbPathCommand
+import cn.enaium.harfbuzz.HbVariation
 import cn.enaium.harfbuzz.drawPath
 import cn.enaium.harfbuzz.hasColorPaint
 import cn.enaium.harfbuzz.hasColorSvg
@@ -142,88 +146,118 @@ class HarfBuzzTextEngine(
         val size = with(request.density) { style.fontSize.toPx() }.coerceAtLeast(1f)
         val maxWidth = if (request.maxWidth == Int.MAX_VALUE) Float.MAX_VALUE else request.maxWidth.toFloat()
         val rtl = request.layoutDirection == LayoutDirection.Rtl
+        val letterSpacing = with(request.density) { style.letterSpacing.toPx() }
         val builder = DisplayListBuilder()
         var colorBuilder: DisplayListBuilder? = null
         val lines = ArrayList<TextLine>()
         var maxAdvance = 0f
         var y = 0f
-        var lineHeight = 1
         val layout = selectFace(request.text) ?: return emptyLayout(request)
-        configure(layout, size)
-        val fallbackLayouts = faces.filter { it !== layout }.map { it.also { f -> configure(f, size) } }
-        val paragraphs = request.text.split('\n')
-        for (paragraph in paragraphs) {
-            val wrapped = wrap(paragraph, maxWidth, size, layout, fallbackLayouts, rtl)
+        configure(layout, size, style)
+        val fallbackLayouts = faces.filter { it !== layout }.map { it.also { f -> configure(f, size, style) } }
+        val ascent = (layout.font.extents.ascender / 64f).coerceAtLeast(1f)
+        val descent = (-layout.font.extents.descender / 64f).coerceAtLeast(0f)
+        val gap = layout.font.extents.lineGap / 64f
+        var lineHeight = (ascent + descent + gap).roundToInt().coerceAtLeast(1)
+        if (style.lineHeight.isSpecified) {
+            lineHeight = with(request.density) { style.lineHeight.toPx() }.roundToInt().coerceAtLeast(1)
+        }
+
+        val maxLines = style.maxLines.coerceAtLeast(1)
+        val allLines = ArrayList<SourceLine>()
+        var paragraphStart = 0
+        for (paragraph in request.text.split('\n')) {
+            val wrapped = wrap(paragraph, maxWidth, size, layout, fallbackLayouts, rtl, letterSpacing)
             if (wrapped.isEmpty()) {
-                lines.add(TextLine("", 0, y.roundToInt(), (y + lineHeight).roundToInt(), 0, 0, 0))
-                y += lineHeight
-                continue
+                allLines.add(SourceLine("", paragraphStart, paragraphStart))
+            } else {
+                wrapped.forEach { line ->
+                    allLines.add(
+                        SourceLine(
+                            line.text,
+                            paragraphStart + line.start,
+                            paragraphStart + line.end,
+                        ),
+                    )
+                }
             }
-            for (lineText in wrapped) {
-                val shaped = shapeLine(lineText, size, layout, fallbackLayouts, rtl)
-                val ascent = (layout.font.extents.ascender / 64f).coerceAtLeast(1f)
-                val descent = (-layout.font.extents.descender / 64f).coerceAtLeast(0f)
-                val gap = layout.font.extents.lineGap / 64f
-                lineHeight = (ascent + descent + gap).roundToInt().coerceAtLeast(1)
-                if (style.lineHeight.isSpecified) {
-                    lineHeight = with(request.density) { style.lineHeight.toPx() }.roundToInt().coerceAtLeast(1)
-                }
-                val alignWidth = if (maxWidth == Float.MAX_VALUE) shaped.advance else maxWidth
-                val left = when (style.textAlign) {
-                    TextAlign.Center -> ((alignWidth - shaped.advance) / 2f).coerceAtLeast(0f)
-                    TextAlign.End -> (alignWidth - shaped.advance).coerceAtLeast(0f)
-                    TextAlign.Start, TextAlign.Justify -> 0f
-                }
-                val baseline = y + ascent + if (style.lineHeight.isSpecified) {
-                    (lineHeight - (ascent + descent + gap)).coerceAtLeast(0f) / 2f
-                } else 0f
-                lines.add(TextLine(
-                    text = lineText,
+            paragraphStart += paragraph.length + 1
+        }
+        val visibleLines = if (allLines.size > maxLines) {
+            val kept = allLines.subList(0, maxLines).toMutableList()
+            if (style.overflow == TextOverflow.Ellipsis) {
+                val last = kept.last()
+                kept[kept.lastIndex] = last.copy(
+                    text = ellipsize(last.text, maxWidth, size, layout, fallbackLayouts, rtl, letterSpacing),
+                )
+            }
+            kept
+        } else {
+            allLines
+        }
+
+        for (line in visibleLines) {
+            val shaped = shapeLine(line.text, size, layout, fallbackLayouts, rtl, letterSpacing)
+            val alignWidth = if (maxWidth == Float.MAX_VALUE) shaped.advance else maxWidth
+            val left = when (style.textAlign) {
+                TextAlign.Center -> ((alignWidth - shaped.advance) / 2f).coerceAtLeast(0f)
+                TextAlign.End -> if (rtl) 0f else (alignWidth - shaped.advance).coerceAtLeast(0f)
+                TextAlign.Start, TextAlign.Justify -> if (rtl) (alignWidth - shaped.advance).coerceAtLeast(0f) else 0f
+            }
+            val baseline = y + ascent + if (style.lineHeight.isSpecified) {
+                (lineHeight - (ascent + descent + gap)).coerceAtLeast(0f) / 2f
+            } else {
+                0f
+            }
+            lines.add(
+                TextLine(
+                    text = line.text,
                     left = left.roundToInt(),
                     top = y.roundToInt(),
                     baseline = baseline.roundToInt(),
                     width = shaped.advance.roundToInt(),
-                    sourceStart = 0,
-                    sourceEnd = lineText.length,
-                ))
-                var pen = left
-                for (glyph in shaped.glyphs) {
-                    val x = pen + glyph.xOffset
-                    val scale = size / glyph.face.outline.upem
-                    val color = glyph.color
-                    if (color != null) {
-                        val extents = color.extents
-                        if (extents != null) {
-                            val leftX = x + extents.xBearing * scale
-                            val topY = baseline - glyph.yOffset - extents.yBearing * scale
-                            val rightX = leftX + extents.width * scale
-                            val bottomY = topY - extents.height * scale
-                            val destination = Rect(
-                                minOf(leftX, rightX),
-                                minOf(topY, bottomY),
-                                maxOf(leftX, rightX),
-                                maxOf(topY, bottomY),
-                            )
-                            if (!destination.isEmpty) {
-                                val images = colorBuilder ?: DisplayListBuilder().also { colorBuilder = it }
-                                images.drawImage(color.bitmap, destination)
-                            }
-                        }
-                    } else {
-                        val path = glyph.outline
-                        if (path != null) {
-                            val glyphY = baseline - glyph.yOffset
-                            val transformed = path.transformed(Matrix(scale, 0f, 0f, -scale, x, glyphY))
-                            if (!transformed.isEmpty) {
-                                builder.drawPath(transformed, Brush.Solid(Color.White), fillType = PathFillType.NonZero)
-                            }
+                    sourceStart = line.start,
+                    sourceEnd = line.end,
+                ),
+            )
+            var pen = left
+            for ((index, glyph) in shaped.glyphs.withIndex()) {
+                val x = pen + glyph.xOffset
+                val scale = size / glyph.face.outline.upem
+                val color = glyph.color
+                if (color != null) {
+                    val extents = color.extents
+                    if (extents != null) {
+                        val leftX = x + extents.xBearing * scale
+                        val topY = baseline - glyph.yOffset - extents.yBearing * scale
+                        val rightX = leftX + extents.width * scale
+                        val bottomY = topY - extents.height * scale
+                        val destination = Rect(
+                            minOf(leftX, rightX),
+                            minOf(topY, bottomY),
+                            maxOf(leftX, rightX),
+                            maxOf(topY, bottomY),
+                        )
+                        if (!destination.isEmpty) {
+                            val images = colorBuilder ?: DisplayListBuilder().also { colorBuilder = it }
+                            images.drawImage(color.bitmap, destination)
                         }
                     }
-                    pen += glyph.xAdvance
+                } else {
+                    val path = glyph.outline
+                    if (path != null) {
+                        val glyphY = baseline - glyph.yOffset
+                        val transformed = path.transformed(Matrix(scale, 0f, 0f, -scale, x, glyphY))
+                        if (!transformed.isEmpty) {
+                            builder.drawPath(transformed, Brush.Solid(Color.White), fillType = PathFillType.NonZero)
+                        }
+                    }
                 }
-                maxAdvance = maxOf(maxAdvance, shaped.advance)
-                y += lineHeight
+                pen += glyph.xAdvance
+                if (index != shaped.glyphs.lastIndex) pen += letterSpacing
             }
+            maxAdvance = maxOf(maxAdvance, shaped.advance)
+            y += lineHeight
         }
         val alignmentBox = rtl || style.textAlign != TextAlign.Start
         val width = if (request.maxWidth == Int.MAX_VALUE || !alignmentBox) {
@@ -245,7 +279,7 @@ class HarfBuzzTextEngine(
         return TextLayout(
             width = width,
             height = height,
-            lines = lines.take(style.maxLines.coerceAtLeast(1)),
+            lines = lines,
             mask = mask,
             lineHeight = lineHeight,
             decoration = style.decoration,
@@ -253,6 +287,8 @@ class HarfBuzzTextEngine(
             colorMask = colorMask,
         )
     }
+
+    private data class SourceLine(val text: String, val start: Int, val end: Int)
 
     private data class ShapedGlyph(
         val face: Face,
@@ -270,19 +306,27 @@ class HarfBuzzTextEngine(
         check(!closed) { "text engine is closed" }
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
         val face = selectFace(request.text) ?: return 0f to Unit
-        configure(face, size)
+        configure(face, size, request.style)
+        val letterSpacing = with(request.density) { request.style.letterSpacing.toPx() }
         val line = shapeLine(
             request.text.substringBefore('\n').substringBefore('\r'), size, face,
-            faces.filter { it !== face }.also { list -> list.forEach { configure(it, size) } },
+            faces.filter { it !== face }.also { list -> list.forEach { configure(it, size, request.style) } },
             request.layoutDirection == LayoutDirection.Rtl,
+            letterSpacing,
         )
         return line.advance to Unit
     }
 
-    private fun configure(face: Face, size: Float) {
+    private fun configure(face: Face, size: Float, style: TextStyle) {
         val scale = (size * 64f).roundToInt().coerceAtLeast(1)
         face.font.setScale(scale, scale)
         face.font.setPpem(size.roundToInt().coerceAtLeast(1), size.roundToInt().coerceAtLeast(1))
+        val variations = style.fontVariationSettings?.settings.orEmpty().mapNotNull { setting ->
+            runCatching { HbVariation.fromString("${setting.axisName}=${setting.value}") }.getOrNull()
+        }
+        face.font.setVariations(variations)
+        face.font.setSyntheticBold(if (style.fontWeight.value >= 600) 0.035f else 0f)
+        face.font.setSyntheticSlant(if (style.fontStyle == FontStyle.Italic) 0.2f else 0f)
     }
 
     private fun selectFace(text: String): Face? {
@@ -324,11 +368,12 @@ class HarfBuzzTextEngine(
         primary: Face,
         fallbacks: List<Face>,
         rtl: Boolean,
-    ): List<String> {
+        letterSpacing: Float,
+    ): List<SourceLine> {
         if (paragraph.isEmpty()) return emptyList()
-        if (maxWidth <= 0f) return listOf("")
-        if (maxWidth == Float.MAX_VALUE) return listOf(paragraph)
-        val result = ArrayList<String>()
+        if (maxWidth <= 0f) return listOf(SourceLine("", 0, 0))
+        if (maxWidth == Float.MAX_VALUE) return listOf(SourceLine(paragraph, 0, paragraph.length))
+        val result = ArrayList<SourceLine>()
         var start = 0
         while (start < paragraph.length) {
             while (start < paragraph.length && paragraph[start] == ' ') start++
@@ -346,7 +391,7 @@ class HarfBuzzTextEngine(
             while (low <= high) {
                 val middle = (low + high) ushr 1
                 val candidate = paragraph.substring(start, boundaries[middle]).trimEnd()
-                if (shapeLine(candidate, size, primary, fallbacks, rtl).advance <= maxWidth) {
+                if (shapeLine(candidate, size, primary, fallbacks, rtl, letterSpacing).advance <= maxWidth) {
                     best = boundaries[middle]
                     low = middle + 1
                 } else {
@@ -357,7 +402,8 @@ class HarfBuzzTextEngine(
                 best = boundaries.getOrElse(1) { paragraph.length }
             }
             if (best >= paragraph.length) {
-                result.add(paragraph.substring(start).trimEnd())
+                val text = paragraph.substring(start).trimEnd()
+                result.add(SourceLine(text, start, paragraph.length))
                 break
             }
             var breakAt = start
@@ -366,7 +412,8 @@ class HarfBuzzTextEngine(
                 if (position > start && isBreakOpportunity(paragraph, position)) breakAt = position
             }
             if (breakAt <= start) breakAt = best
-            result.add(paragraph.substring(start, breakAt).trimEnd())
+            val text = paragraph.substring(start, breakAt).trimEnd()
+            result.add(SourceLine(text, start, breakAt))
             start = breakAt
         }
         return result
@@ -387,12 +434,32 @@ class HarfBuzzTextEngine(
         cp in 0x3400..0x4DBF || cp in 0x4E00..0x9FFF || cp in 0xF900..0xFAFF ||
         cp in 0xFF00..0xFFEF || cp in 0x20000..0x2FA1F
 
+    private fun ellipsize(
+        text: String,
+        maxWidth: Float,
+        size: Float,
+        primary: Face,
+        fallbacks: List<Face>,
+        rtl: Boolean,
+        letterSpacing: Float,
+    ): String {
+        if (maxWidth == Float.MAX_VALUE) return text + "…"
+        var end = text.length
+        while (end > 0) {
+            val candidate = text.substring(0, end) + "…"
+            if (shapeLine(candidate, size, primary, fallbacks, rtl, letterSpacing).advance <= maxWidth) return candidate
+            end = previousScalar(text, end)
+        }
+        return "…"
+    }
+
     private fun shapeLine(
         text: String,
         size: Float,
         primary: Face,
         fallbacks: List<Face>,
         rtl: Boolean,
+        letterSpacing: Float,
     ): ShapedLine {
         if (text.isEmpty()) return ShapedLine(emptyList(), 0f)
         val glyphs = ArrayList<ShapedGlyph>()
@@ -401,6 +468,9 @@ class HarfBuzzTextEngine(
             val shaped = shapeRun(run.text, size, run.face, run.rtl)
             glyphs.addAll(shaped.glyphs)
             advance += shaped.advance
+        }
+        if (letterSpacing != 0f && glyphs.size > 1) {
+            advance += letterSpacing * (glyphs.size - 1)
         }
         return ShapedLine(glyphs, advance)
     }
@@ -560,7 +630,6 @@ class HarfBuzzTextEngine(
     }
 
     private fun shapeRun(text: String, size: Float, face: Face, rtl: Boolean): ShapedLine {
-        configure(face, size)
         val buffer = HbBuffer.create()
         try {
             buffer.addText(text)

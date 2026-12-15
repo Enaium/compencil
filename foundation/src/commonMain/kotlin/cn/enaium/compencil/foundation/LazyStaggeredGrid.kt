@@ -243,7 +243,7 @@ class LazyStaggeredGridState(
         if (scrollOffset > max) scrollOffset = max
         val start = packer.firstVisible((scrollOffset - cacheBehindPx).coerceAtLeast(0))
         val limit = scrollOffset + viewportMain + cacheAheadPx
-        var to = start
+        var to = (start + 1).coerceAtMost(count)
         while (to < count && packer.offset(to) < limit) to++
         return start until to
     }
@@ -255,11 +255,25 @@ class LazyStaggeredGridState(
     }
 }
 
+private val LazyStaggeredGridStateSaver = Saver<LazyStaggeredGridState, List<Any?>>(
+    save = { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset) },
+    restore = { saved ->
+        LazyStaggeredGridState(
+            (saved.getOrNull(0) as? Number)?.toInt() ?: 0,
+            (saved.getOrNull(1) as? Number)?.toInt() ?: 0,
+        )
+    },
+)
+
 @Composable
 fun rememberLazyStaggeredGridState(
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
-): LazyStaggeredGridState = remember {
+): LazyStaggeredGridState = rememberSaveable(
+    initialFirstVisibleItemIndex,
+    initialFirstVisibleItemScrollOffset,
+    saver = LazyStaggeredGridStateSaver,
+) {
     LazyStaggeredGridState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
 }
 

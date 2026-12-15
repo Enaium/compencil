@@ -25,6 +25,7 @@ package cn.enaium.compencil.platform.web
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
@@ -64,17 +65,14 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             nextId = 1
             generation = gpu.generation
         }
-        val requiresGpu = list.commands.any { it is DrawCommand.DrawBackdropBlur }
         if (gpu.begin(canvas.width, canvas.height) && renderGpu(list)) {
             software = null
             imageData = null
             bytes = null
             return
         }
-        // Backdrop blur is a GPU effect. Rendering the frame on the CPU while
-        // a WebGPU/WebGL2 device is initializing would contradict the backend
-        // contract, so leave the previous surface until the GPU is ready.
-        if (requiresGpu) return
+        // Keep a usable surface when the GPU is unavailable or permanently
+        // lost. The reference renderer implements backdrop blur and layers.
         renderSoftware(list)
     }
 
@@ -142,8 +140,9 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 is DrawCommand.PushAlpha -> { opacities.add(opacity); opacity *= command.alpha }
                 DrawCommand.PopAlpha -> opacity = opacities.removeLast()
                 is DrawCommand.PushClip -> {
-                    val r = command.rect
-                    val c = command.cornerRadius.clampedTo(r)
+                    val r = command.rect.transformedBounds(matrix)
+                    val scale = hypot(matrix.a, matrix.b)
+                    val c = command.cornerRadius.scaled(scale).clampedTo(r)
                     gpu.clip(r.left, r.top, r.width, r.height, c.topLeft, c.topRight, c.bottomRight, c.bottomLeft)
                 }
                 is DrawCommand.PushClipPath -> Unit
@@ -233,6 +232,20 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 }
             }
         }
+    }
+
+    private fun Rect.transformedBounds(matrix: Matrix): Rect {
+        val points = listOf(
+            matrix.map(Offset(left, top)),
+            matrix.map(Offset(right, top)),
+            matrix.map(Offset(right, bottom)),
+            matrix.map(Offset(left, bottom)),
+        )
+        val minX = points.minOf { it.x }
+        val minY = points.minOf { it.y }
+        val maxX = points.maxOf { it.x }
+        val maxY = points.maxOf { it.y }
+        return Rect(minX, minY, maxX, maxY)
     }
 
     private fun rect(r: Rect, corners: CornerRadius = CornerRadius.Zero, border: Float = 0f) {

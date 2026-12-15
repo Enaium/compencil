@@ -1,12 +1,11 @@
-# Compencil 0.1.0 Release Qualification
+# Compencil 0.1.1 Release Qualification
 
-**Status:** CONDITIONAL PASS for a developer-preview (`0.1.0`) release.
+**Status:** CONDITIONAL PASS for a developer-preview (`0.1.1`) release.
 **Not approved:** production-ready / Compose-parity claim.
 
-**Qualification base:** release-prep tree after `dd7a82e8e5` (window-scoped
-back handling), the manual release workflows, and the all-platform tiny sample;
-the final code tree is `f5472952931bcd79c5376fd064050b3c96fd1a90`.
-**Date:** 2026-12-13.
+**Qualification base:** release-prep tree after `4496c08` (type-safe projects and
+utilities layout) plus the 0.1.1 documentation and review fixes.
+**Date:** 2026-12-15.
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
 
@@ -14,10 +13,11 @@ Compose is a behavioral reference, not an ABI source.
 
 The release is a coherent end-to-end vertical slice: composition, retained UI
 tree, layout, input, text, display lists, GPU and software renderers, Material 3
-and Fluent 2 galleries, Android/iOS/web/desktop hosts, and a working K2 compiler
-contract. The review found and fixed 20 correctness defects across runtime,
-layout/RTL, graphics, and platform lifecycle. The remaining gaps are known
-architecture and release-engineering work, not isolated regressions.
+and Fluent 2 galleries, Android/iOS/web/desktop hosts, a working K2 compiler
+contract, and independently versioned utility libraries. The 0.1.1 review fixed
+correctness defects across runtime, layout, text, graphics, platform lifecycle,
+and release publication. The remaining gaps are known architecture and
+release-engineering work, not isolated regressions.
 
 | Gate | Result | Reason |
 | --- | --- | --- |
@@ -166,6 +166,32 @@ JVM tests and compiled web/native sources.
     repository signing/Central secrets from the local Gradle configuration.
     Gradle Plugin Portal publication is outside CI.
 
+## 0.1.1 Review Fixes
+
+- Build and release: `apiValidation` ignores utility projects only when they
+  are included, so `-PcompencilUtilities=false` configures. A shared
+  `cn.enaium.compencil.publish` convention now publishes `thorvg`,
+  `platform-sdl`, and `platform-web`; these were missing from the core
+  publication set even though published modules depended on them.
+- Text: output-transformed text fields map the raw caret through the display
+  mapping, preserve node-owned selection after edits, and use the transformed
+  buffer selection. HarfBuzz honors font variations, synthetic weight/slant,
+  letter spacing, `maxLines`, ellipsis, RTL start/end alignment and absolute
+  source offsets, and computes line height before the first paragraph.
+- Graphics: the web clip rectangle uses `Rect(right, bottom)` semantics and
+  follows the active transform/radius; the software renderer transforms
+  rectangle clips; the linear wavy progress indicator clips its animated wave
+  to its bounds; ThorVG pictures are released after canvas drawing.
+- Platform: SDL GPU presentation and device recovery run on the window thread;
+  host-thread saved-state capture is marshalled through the event loop and
+  pending requests are flushed on shutdown.
+- Utilities: `SinglePaneScene.entries` contains only the rendered entry;
+  overlay removal keeps content composed through `onRemove`; decorator cleanup
+  checks the live back stack at disposal; `KoinScope` remembers its definition;
+  Coil propagates the disk cache key into success results.
+- Documentation: bilingual utility guides, release notes, VitePress navigation,
+  and 0.1.1 version references were updated.
+
 ## Verification Evidence
 
 ### Tests
@@ -184,6 +210,21 @@ The release-prep back-handling changes add 15 dispatcher/composition tests;
 gallery tests cover details returning to their catalogs. A local signed
 `publishToMavenLocal` run produced 316 POMs and 1,748 `.asc` files, and a
 separate consumer resolved the published `ui` module.
+
+### 0.1.1 verification (2026-12-15)
+
+The 0.1.1 release-prep tree passed:
+
+- `./gradlew jvmTest :compiler-contract:test apiCheck
+  :platform-web:wasmJsBrowserTest :runtime:wasmWasiNodeTest
+  :renderer:wasmWasiNodeTest`
+- `./gradlew apiDump` followed by `apiCheck`, including the utility API baselines
+- `./gradlew apiCheck -PcompencilUtilities=false` plus the three Android sample
+  debug builds
+- targeted `:ui:jvmTest` text-field tests, `:foundation:jvmTest` lazy tests,
+  `:thorvg:jvmTest` HarfBuzz wrapping/RTL/offset tests, and
+  navigation/Koin/Coil JVM tests
+- `npm run build` for the VitePress site
 
 The new regression coverage includes:
 
@@ -263,7 +304,7 @@ equivalent render cost.
 
 ## Known Limitations
 
-These are explicitly outside the 0.1.0 release gate:
+These are explicitly outside the 0.1.1 release gate:
 
 - **Snapshot concurrency:** snapshots are thread-confined and background state
   writes invalidate the owning recomposer, but a recomposer still has one
@@ -302,7 +343,7 @@ These are explicitly outside the 0.1.0 release gate:
 
 ## Release Decision
 
-Ship `0.1.0` only as a developer preview. Promote it to production only after:
+Ship `0.1.1` only as a developer preview. Promote it to production only after:
 
 1. a signed Central upload is verified from a separate consuming build;
 2. cross-thread state mutation is qualified against the remaining multi-writer

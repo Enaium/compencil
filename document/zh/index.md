@@ -25,4 +25,6 @@ features:
     details: 通过 Vulkan、Metal、OpenGL、GLES、WebGPU 或 WebGL 渲染，并提供可移植的软件回退。
   - title: 两套设计系统
     details: 可直接使用 Material 3 或 Fluent 2，也可以基于 Foundation 构建自己的设计系统。
+  - title: 内置实用库
+    details: 以独立版本的 Kotlin Multiplatform 构件提供 Navigation、Koin、Coil 和 Paging。
 ---

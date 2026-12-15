@@ -63,7 +63,7 @@ class SinglePaneSceneStrategy<T : Any> : SceneStrategy<T> {
             key = entries.last().contentKey,
             entry = entries.last(),
             previousEntries = entries.dropLast(1),
-            entries = entries,
+            entries = listOf(entries.last()),
         )
     }
 }

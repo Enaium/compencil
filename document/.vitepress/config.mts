@@ -20,6 +20,16 @@ const enSidebar = [
     ],
   },
   {
+    text: 'Utilities',
+    items: [
+      { text: 'Overview', link: '/guide/utilities' },
+      { text: 'Navigation', link: '/guide/utilities-navigation' },
+      { text: 'Koin', link: '/guide/utilities-koin' },
+      { text: 'Coil', link: '/guide/utilities-coil' },
+      { text: 'Paging', link: '/guide/utilities-paging' },
+    ],
+  },
+  {
     text: 'Platforms',
     items: [
       { text: 'Windows and platforms', link: '/guide/platforms' },
@@ -45,6 +55,16 @@ const zhSidebar = [
       { text: '文本、图片与图标', link: '/zh/guide/text-graphics' },
       { text: '动画', link: '/zh/guide/animation' },
       { text: '输入与返回键', link: '/zh/guide/input-back' },
+    ],
+  },
+  {
+    text: '实用库',
+    items: [
+      { text: '概览', link: '/zh/guide/utilities' },
+      { text: 'Navigation', link: '/zh/guide/utilities-navigation' },
+      { text: 'Koin', link: '/zh/guide/utilities-koin' },
+      { text: 'Coil', link: '/zh/guide/utilities-coil' },
+      { text: 'Paging', link: '/zh/guide/utilities-paging' },
     ],
   },
   {
@@ -77,6 +97,7 @@ export default defineConfig({
     },
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
+      { text: 'Utilities', link: '/guide/utilities' },
       { text: 'GitHub', link: 'https://github.com/Enaium/compencil' },
     ],
     sidebar: enSidebar,
@@ -98,6 +119,7 @@ export default defineConfig({
         logo: '/compencil.svg',
         nav: [
           { text: '指南', link: '/zh/guide/getting-started' },
+          { text: '实用库', link: '/zh/guide/utilities' },
           { text: 'GitHub', link: 'https://github.com/Enaium/compencil' },
         ],
         sidebar: zhSidebar,

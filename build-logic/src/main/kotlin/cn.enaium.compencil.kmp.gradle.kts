@@ -20,13 +20,7 @@
  * SOFTWARE.
  */
 
-import com.vanniktech.maven.publish.JavadocJar
-import com.vanniktech.maven.publish.KotlinMultiplatform
-import com.vanniktech.maven.publish.MavenPublishBaseExtension
-import com.vanniktech.maven.publish.SourcesJar
 import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.gradle.api.publish.PublishingExtension
-import org.gradle.plugins.signing.SigningExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -44,70 +38,7 @@ if (!project.path.startsWith(":samples") &&
     !project.path.startsWith(":benchmarks") &&
     project.name != "testing"
 ) {
-    apply(plugin = "com.vanniktech.maven.publish")
-    val signingKey = providers.gradleProperty("signingInMemoryKey")
-        .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY"))
-    val signingKeyId = providers.gradleProperty("signingInMemoryKeyId")
-        .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY_ID"))
-    val signingPassword = providers.gradleProperty("signingInMemoryKeyPassword")
-        .orElse(providers.environmentVariable("SIGNING_IN_MEMORY_KEY_PASSWORD"))
-    val hasSigningKey = signingKey.isPresent
-
-    val utilityLicense = project.path.startsWith(":utilities:")
-    extensions.configure<MavenPublishBaseExtension> {
-        configure(KotlinMultiplatform(
-            javadocJar = JavadocJar.Empty(),
-            sourcesJar = SourcesJar.Sources(),
-        ))
-        coordinates("cn.enaium.compencil", project.name, project.version.toString())
-        pom {
-            name.set("Compencil ${project.name}")
-            description.set("Compencil Kotlin Multiplatform module ${project.name}.")
-            url.set("https://github.com/Enaium/compencil")
-            licenses {
-                license {
-                    name.set(if (utilityLicense) "Apache-2.0" else "MIT")
-                    url.set(
-                        if (utilityLicense) {
-                            "https://www.apache.org/licenses/LICENSE-2.0"
-                        } else {
-                            "https://opensource.org/license/mit"
-                        },
-                    )
-                    distribution.set("repo")
-                }
-            }
-            developers {
-                developer {
-                    id.set("Enaium")
-                    name.set("Enaium")
-                }
-            }
-            scm {
-                url.set("https://github.com/Enaium/compencil")
-                connection.set("scm:git:git@github.com:Enaium/compencil.git")
-                developerConnection.set("scm:git:git@github.com:Enaium/compencil.git")
-            }
-        }
-        publishToMavenCentral(automaticRelease = false)
-        if (hasSigningKey) {
-            signAllPublications()
-        }
-    }
-    if (hasSigningKey) {
-        extensions.configure<SigningExtension> {
-            useInMemoryPgpKeys(signingKeyId.orNull, signingKey.get(), signingPassword.orNull)
-        }
-    }
-
-    extensions.configure<PublishingExtension> {
-        repositories {
-            maven {
-                name = "staging"
-                url = rootProject.layout.buildDirectory.dir("staging-repo").get().asFile.toURI()
-            }
-        }
-    }
+    apply(plugin = "cn.enaium.compencil.publish")
 }
 
 kotlin {

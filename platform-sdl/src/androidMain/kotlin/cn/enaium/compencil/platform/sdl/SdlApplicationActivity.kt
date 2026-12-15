@@ -147,7 +147,7 @@ abstract class SdlApplicationActivity :
 
     /** Keeps ViewModels and saved state alive across configuration changes. */
     override fun onRetainNonConfigurationInstance(): Any? =
-        RetainedState(viewModelStore, application?.saveSavedState())
+        RetainedState(viewModelStore, application?.saveSavedStateBlocking())
 
     private data class RetainedState(
         val store: ViewModelStore,

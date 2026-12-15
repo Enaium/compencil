@@ -24,5 +24,9 @@ interface OverlayScene<T : Any> : Scene<T> {
 
     val overlaidEntries: List<NavEntry<T>>
 
+    /**
+     * Suspends removal so an exit animation can run while this overlay's
+     * content is still composed.
+     */
     suspend fun onRemove() {}
 }

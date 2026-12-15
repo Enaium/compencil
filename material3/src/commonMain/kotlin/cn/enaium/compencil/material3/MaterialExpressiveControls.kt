@@ -48,6 +48,7 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.clipToBounds
 import cn.enaium.compencil.ui.drawArc
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
@@ -195,32 +196,36 @@ fun LinearWavyProgressIndicator(
     val indeterminate = !raw.isFinite()
     val value = if (indeterminate) 0f else raw.coerceIn(0f, 1f)
     val phase = rememberRepeatingPhase(1200).value
-    Canvas(modifier.fillMaxWidth().height(WavyProgressIndicatorDefaults.LinearContainerHeight)) {
+    Canvas(modifier.clipToBounds().fillMaxWidth().height(WavyProgressIndicatorDefaults.LinearContainerHeight)) {
         val centerY = size.height / 2f
         val trackPx = trackStroke.width.takeIf { it > 0f } ?: with(density) { 4.dp.toPx() }
         drawLine(cn.enaium.compencil.geometry.Offset(0f, centerY), cn.enaium.compencil.geometry.Offset(size.width, centerY), trackColor, trackPx)
-        val endX = size.width * value
-        if (endX <= 0f) return@Canvas
+        val segmentWidth = size.width * 0.3f
+        val startX = if (indeterminate) {
+            val travel = size.width + segmentWidth
+            (phase * travel) % travel - segmentWidth
+        } else {
+            0f
+        }
+        val endX = if (indeterminate) startX + segmentWidth else size.width * value
+        if (!indeterminate && endX <= 0f) return@Canvas
         val waveLength = with(density) { wavelength.toPx() }.coerceAtLeast(1f)
         val amp = (if (indeterminate) 1f else amplitude(if (value == 0f) 0f else value)).coerceIn(0f, 1f) *
             (size.height * 0.5f)
         val path = Path()
         val steps = 32
         for (i in 0..steps) {
-            val x = endX * i / steps
+            val fraction = i / steps.toFloat()
+            val x = startX + (endX - startX) * fraction
             val wave = sin(((x / waveLength) + if (indeterminate) phase else 0f) * 2f * PI).toFloat()
             val y = centerY + wave * amp
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(path, color)
-        if (indeterminate) {
-            val start = ((phase * size.width) % size.width)
-            drawLine(cn.enaium.compencil.geometry.Offset(start, centerY),
-                cn.enaium.compencil.geometry.Offset((start + size.width * 0.2f).coerceAtMost(size.width), centerY),
-                color, trackPx)
-        }
         val stopRadius = with(density) { stopSize.toPx() } / 2f
-        if (stopRadius > 0f) drawCircle(cn.enaium.compencil.geometry.Offset(size.width - stopRadius, centerY), stopRadius, color)
+        if (!indeterminate && stopRadius > 0f) {
+            drawCircle(cn.enaium.compencil.geometry.Offset(size.width - stopRadius, centerY), stopRadius, color)
+        }
     }
 }
 
@@ -269,7 +274,11 @@ fun CircularWavyProgressIndicator(
     Canvas(modifier.size(WavyProgressIndicatorDefaults.CircularContainerSize)) {
         val width = stroke.width.takeIf { it > 0f } ?: with(density) { 4.dp.toPx() }
         drawArc(0f, 360f, trackColor, width)
-        if (value > 0f) drawArc(-90f, 360f * value, color, width)
+        if (indeterminate) {
+            drawArc(-90f + phase * 360f, 90f, color, width)
+        } else if (value > 0f) {
+            drawArc(-90f, 360f * value, color, width)
+        }
     }
 }
 
