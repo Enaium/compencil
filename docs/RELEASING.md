@@ -56,11 +56,11 @@ validation. Gradle Plugin Portal publication remains a separate manual process.
 ## Build the staging repository
 
 Every library module applies `com.vanniktech.maven.publish` through
-`build-logic/src/main/kotlin/cn.enaium.compencil.kmp.gradle.kts`. The plugin owns the
-Maven publications, POMs, sources jars, empty javadoc jars, signing, and Central
-upload tasks. Samples, benchmarks, and the dependency-only `testing` aggregator
-are excluded. A plain `staging` repository is also registered for offline
-verification.
+`buildSrc/src/main/kotlin/cn.enaium.compencil.kmp.gradle.kts`. The internal
+convention owns the Maven publications, POMs, sources jars, empty javadoc jars,
+signing, and Central upload tasks. Samples, benchmarks, and the dependency-only
+`testing` aggregator are excluded. A plain `staging` repository is also
+registered for offline verification.
 
 ```bash
 ./gradlew publishAllPublicationsToStagingRepository
@@ -124,11 +124,15 @@ Verify `.asc` files next to every `.jar`, `.aar`, `.klib`, `.module` and `.pom`.
 
 ## Publish Gradle plugins
 
-The Gradle integration lives in the included `build-logic` build and is
-published separately to the official Gradle Plugin Portal. It exposes:
+Only the consumer-facing compiler integration is published to the official
+Gradle Plugin Portal. It lives in the included `build-logic` build:
 
 - `cn.enaium.compencil.compiler` — Kotlin compiler plugin integration.
-- `cn.enaium.compencil.kmp` — the shared Kotlin Multiplatform convention plugin.
+
+The internal `cn.enaium.compencil.kmp` and `cn.enaium.compencil.publish`
+convention plugins live in the root `buildSrc` build and are intentionally not
+published. This keeps repository build conventions out of the public plugin
+namespace.
 
 Plugin metadata (display name, description, tags, website and VCS URL) is
 declared in `build-logic/build.gradle.kts`; the plugin version comes from

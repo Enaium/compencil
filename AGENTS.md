@@ -247,7 +247,8 @@ Manual publication:
 ```
 
 Gradle Plugin Portal publication is independent and outside CI. Publish the
-compiler artifact first, then the plugins:
+compiler artifact first, then the compiler Gradle plugin. Internal `kmp` and
+`publish` conventions live in `buildSrc` and are not published:
 
 ```bash
 ./gradlew -p build-logic validatePlugins

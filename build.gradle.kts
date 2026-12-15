@@ -23,10 +23,10 @@
 import org.gradle.api.tasks.testing.Test
 
 plugins {
-    alias(libs.plugins.kotlin.multiplatform) apply false
-    alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.android.kmp.library) apply false
-    alias(libs.plugins.android.application) apply false
+    id("org.jetbrains.kotlin.multiplatform") apply false
+    id("org.jetbrains.kotlin.jvm") apply false
+    id("com.android.kotlin.multiplatform.library") apply false
+    id("com.android.application") apply false
     id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2"
 }
 

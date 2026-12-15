@@ -50,8 +50,6 @@ repositories {
 
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
-    implementation("com.android.tools.build:gradle:${libs.versions.agp.get()}")
-    implementation("com.vanniktech:gradle-maven-publish-plugin:${libs.versions.vanniktech.get()}")
 }
 
 gradlePlugin {
@@ -65,12 +63,5 @@ gradlePlugin {
         tags.add("kotlin")
         tags.add("multiplatform")
         tags.add("compose")
-    }
-    plugins.named("cn.enaium.compencil.kmp") {
-        displayName = "Compencil KMP"
-        description = "Convention plugin for Compencil Kotlin Multiplatform modules."
-        tags.add("kotlin")
-        tags.add("multiplatform")
-        tags.add("convention")
     }
 }

@@ -169,10 +169,12 @@ JVM tests and compiled web/native sources.
 ## 0.1.1 Review Fixes
 
 - Build and release: `apiValidation` ignores utility projects only when they
-  are included, so `-PcompencilUtilities=false` configures. A shared
-  `cn.enaium.compencil.publish` convention now publishes `thorvg`,
-  `platform-sdl`, and `platform-web`; these were missing from the core
-  publication set even though published modules depended on them.
+  are included, so `-PcompencilUtilities=false` configures. The internal
+  `cn.enaium.compencil.publish` convention in `buildSrc` now publishes
+  `thorvg`, `platform-sdl`, and `platform-web`; these were missing from the
+  core publication set even though published modules depended on them. Internal
+  `kmp` and `publish` conventions were moved to `buildSrc` so only the compiler
+  plugin is published to the Gradle Plugin Portal.
 - Text: output-transformed text fields map the raw caret through the display
   mapping, preserve node-owned selection after edits, and use the transformed
   buffer selection. HarfBuzz honors font variations, synthetic weight/slant,

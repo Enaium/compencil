@@ -21,7 +21,7 @@
  */
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("org.jetbrains.kotlin.jvm")
     application
 }
 

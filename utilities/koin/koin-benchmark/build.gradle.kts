@@ -16,7 +16,7 @@
  */
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("org.jetbrains.kotlin.jvm")
     id("cn.enaium.compencil.compiler")
     application
 }
