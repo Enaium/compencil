@@ -22,6 +22,11 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.AnimatedVisibility
+import cn.enaium.compencil.animation.EnterTransition
+import cn.enaium.compencil.animation.ExitTransition
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
@@ -63,6 +68,7 @@ import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.rotate
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.width
@@ -94,6 +100,31 @@ fun TagPicker(
     val density = LocalDensity.current
     val popupWidth = with(density) { anchor.value.width.toDp() }.coerceIn(180.dp, 360.dp)
     val published = remember { mutableStateOf(false) }
+    val labelColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val containerColor = animateColorAsState(
+        if (enabled) colors.neutralBackground1 else Color.Transparent,
+        ControlMotion,
+    ).value
+    val strokeColor = animateColorAsState(
+        when {
+            !enabled -> colors.neutralStrokeDisabled
+            source.isFocused.value -> colors.strokeFocus
+            else -> colors.neutralStroke1
+        },
+        ControlMotion,
+    ).value
+    val chevronColor = animateColorAsState(
+        if (enabled) colors.neutralForeground3 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val placeholderColor = animateColorAsState(
+        if (enabled) colors.neutralForeground3 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val chevronRotation = animateFloatAsState(if (open.value) 180f else 0f, ControlMotion).value.coerceIn(0f, 180f)
     SideEffect { selected.value = selectedOptions }
     fun toggle(option: String) {
         val next = if (option in selected.value) selected.value - option else selected.value + option
@@ -113,13 +144,15 @@ fun TagPicker(
         host.show {
             Box(Modifier.fillMaxSize().modal { open.value = false }) {
                 PopupLayout(anchor = anchor.value, gap = 4.dp) {
-                    MenuPopover(Modifier.width(popupWidth)) {
-                        MenuList {
-                            if (options.isEmpty()) {
-                                Text("No options", Modifier.padding(8.dp), color = colors.neutralForeground3,
-                                    style = typography.body1)
-                            } else for (option in options) {
-                                Option(option, option in selected.value, { toggle(option) })
+                    FluentAppear(scaleFrom = 0.96f, offsetFromY = 4.dp) {
+                        MenuPopover(Modifier.width(popupWidth)) {
+                            MenuList {
+                                if (options.isEmpty()) {
+                                    Text("No options", Modifier.padding(8.dp), color = colors.neutralForeground3,
+                                        style = typography.body1)
+                                } else for (option in options) {
+                                    Option(option, option in selected.value, { toggle(option) })
+                                }
                             }
                         }
                     }
@@ -132,12 +165,11 @@ fun TagPicker(
         onDispose { if (published.value) host?.dismiss() }
     }
     Column(modifier) {
-        if (label != null) Text(label, Modifier.padding(bottom = 2.dp), style = typography.body1,
-            color = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled)
+        if (label != null) Text(label, Modifier.padding(bottom = 2.dp), style = typography.body1, color = labelColor)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 32.dp).onPlaced { anchor.value = it }
-                .background(if (enabled) colors.neutralBackground1 else Color.Transparent, shape)
-                .border(1.dp, if (source.isFocused.value) colors.strokeFocus else colors.neutralStroke1, shape)
+                .background(containerColor, shape)
+                .border(1.dp, strokeColor, shape)
                 .clickable(enabled, source) { open.value = !open.value }
                 .hoverable(enabled, source).focusable(enabled, source)
                 .semantics {
@@ -152,21 +184,26 @@ fun TagPicker(
         ) {
             FlowRow(Modifier.weight(1f), horizontalArrangement = HorizontalArrangement.spacedBy(4.dp)) {
                 if (selected.value.isEmpty()) {
-                    Text(placeholder, style = typography.body1, color = colors.neutralForeground3)
+                    Text(placeholder, style = typography.body1, color = placeholderColor)
                 } else for (tag in selected.value) {
                     Tag(tag, dismissible = true, onDismiss = { toggle(tag) })
                 }
             }
-            Canvas(Modifier.size(12.dp)) {
+            Canvas(Modifier.size(12.dp).rotate(chevronRotation)) {
                 val unit = size.width / 12f
-                val ink = colors.neutralForeground3
-                drawLine(Offset(2f * unit, 4f * unit), Offset(6f * unit, 8f * unit), ink, unit)
-                drawLine(Offset(6f * unit, 8f * unit), Offset(10f * unit, 4f * unit), ink, unit)
+                drawLine(Offset(2f * unit, 4f * unit), Offset(6f * unit, 8f * unit), chevronColor, unit)
+                drawLine(Offset(6f * unit, 8f * unit), Offset(10f * unit, 4f * unit), chevronColor, unit)
             }
         }
-        if (host == null && open.value) {
-            Box(Modifier.padding(top = 4.dp).widthIn(min = 180.dp, max = 360.dp)) {
-                MenuPopover { MenuList { for (option in options) Option(option, option in selected.value, { toggle(option) }) } }
+        if (host == null) {
+            AnimatedVisibility(
+                visible = open.value,
+                enter = EnterTransition(FluentEnterMotion, initialOffsetY = 4.dp, initialScale = 0.96f),
+                exit = ExitTransition(FluentExitMotion, targetScale = 0.96f),
+            ) {
+                Box(Modifier.padding(top = 4.dp).widthIn(min = 180.dp, max = 360.dp)) {
+                    MenuPopover { MenuList { for (option in options) Option(option, option in selected.value, { toggle(option) }) } }
+                }
             }
         }
     }

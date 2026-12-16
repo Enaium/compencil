@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
@@ -35,10 +36,12 @@ import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -52,9 +55,14 @@ fun MenuItemCheckbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val progress = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     MenuItem(onClick = { onCheckedChange(!checked) }, modifier = modifier, enabled = enabled) {
         Box(Modifier.size(16.dp), Alignment.Center) {
-            if (checked) Icon(Icons.Check, null, Modifier.size(14.dp))
+            Icon(
+                Icons.Check,
+                null,
+                Modifier.size(14.dp).alpha(progress).scale(0.8f + 0.2f * progress),
+            )
         }
         Text(text)
     }
@@ -69,9 +77,14 @@ fun MenuItemRadio(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val progress = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     MenuItem(onClick = onSelect, modifier = modifier, enabled = enabled) {
         Box(Modifier.size(16.dp), Alignment.Center) {
-            if (selected) Icon(Icons.Check, null, Modifier.size(14.dp))
+            Icon(
+                Icons.Check,
+                null,
+                Modifier.size(14.dp).alpha(progress).scale(0.8f + 0.2f * progress),
+            )
         }
         Text(text)
     }

@@ -35,6 +35,7 @@ import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.geometry.Dp
@@ -71,7 +72,7 @@ fun Checkbox(
     val shape = RoundedCornerShape(2.dp)
     val source = remember { MutableInteractionSource() }
     val hovered = source.isHovered.value
-    val focused = source.isFocused.value
+    val focus = animatedFocus(source, enabled)
     val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
     val background = when {
         !enabled -> Color.Transparent
@@ -89,9 +90,19 @@ fun Checkbox(
     }
     val fill = animateColorAsState(background, ControlMotion).value
     val stroke = animateColorAsState(borderColor, ControlMotion).value
+    val labelColor = animateColorAsState(
+        colors.selectionLabelColor(enabled, checked, source),
+        ControlMotion,
+    ).value
+    val markTint = animateColorAsState(
+        if (enabled) colors.neutralForegroundInverted else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
     SelectionLayout(
         modifier
-            .let { if (focused && enabled) it.border(2.dp, colors.strokeFocus, shape) else it }
+            .let { base ->
+                if (enabled && focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
+            }
             .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
             .hoverable(enabled, source)
             .focusable(enabled, source)
@@ -101,11 +112,10 @@ fun Checkbox(
                 if (label != null) this.label = label
                 disabled = !enabled
             },
-        label, colors.selectionLabelColor(enabled, checked, source), 16.dp,
+        label, labelColor, 16.dp,
     ) {
         Box(Modifier.size(16.dp).clip(shape).background(fill, shape).border(1.dp, stroke, shape), Alignment.Center) {
-            if (position > 0f) Icon(Icons.Check, null, Modifier.size(12.dp * position),
-                tint = if (enabled) colors.neutralForegroundInverted else colors.neutralForegroundDisabled)
+            if (position > 0f) Icon(Icons.Check, null, Modifier.size(12.dp * position), tint = markTint)
         }
     }
 }
@@ -145,7 +155,7 @@ fun RadioButton(
 ) {
     val colors = FluentTheme.colors
     val source = remember { MutableInteractionSource() }
-    val focused = source.isFocused.value
+    val focus = animatedFocus(source, enabled)
     val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
     val borderColor = when {
         !enabled -> colors.neutralStrokeDisabled
@@ -157,9 +167,18 @@ fun RadioButton(
         else -> colors.neutralStrokeAccessible
     }
     val stroke = animateColorAsState(borderColor, ControlMotion).value
+    val labelColor = animateColorAsState(
+        colors.selectionLabelColor(enabled, selected, source),
+        ControlMotion,
+    ).value
+    val dotColor = if (enabled) stroke else colors.neutralForegroundDisabled
     SelectionLayout(
         modifier
-            .let { if (focused && enabled) it.border(2.dp, colors.strokeFocus, RoundedCornerShape(2.dp)) else it }
+            .let { base ->
+                if (enabled && focus > 0f) {
+                    base.border(2.dp, colors.strokeFocus.withAlpha(focus), RoundedCornerShape(2.dp))
+                } else base
+            }
             .clickable(enabled, source) { onClick?.invoke() }
             .hoverable(enabled, source)
             .focusable(enabled, source)
@@ -169,11 +188,10 @@ fun RadioButton(
                 this.selected = selected
                 disabled = !enabled
             },
-        label, colors.selectionLabelColor(enabled, selected, source), 16.dp,
+        label, labelColor, 16.dp,
     ) {
         Box(Modifier.size(16.dp).border(1.dp, stroke, CircleShape), Alignment.Center) {
-            if (position > 0f) Box(Modifier.size(10.dp * position).clip(CircleShape)
-                .background(if (enabled) stroke else colors.neutralForegroundDisabled)) {}
+            if (position > 0f) Box(Modifier.size(10.dp * position).clip(CircleShape).background(dotColor)) {}
         }
     }
 }
@@ -188,7 +206,7 @@ fun Switch(
 ) {
     val colors = FluentTheme.colors
     val source = remember { MutableInteractionSource() }
-    val focused = source.isFocused.value
+    val focus = animatedFocus(source, enabled)
     val trackShape = RoundedCornerShape(50)
     val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
     val track = when {
@@ -207,9 +225,19 @@ fun Switch(
     }
     val fill = animateColorAsState(track, ControlMotion).value
     val stroke = animateColorAsState(outline, ControlMotion).value
+    val labelColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val thumb = if (enabled) lerp(colors.neutralStrokeAccessible, colors.neutralForegroundInverted, position)
+    else colors.neutralForegroundDisabled
     SelectionLayout(
         modifier
-            .let { if (focused && enabled) it.border(2.dp, colors.strokeFocus, RoundedCornerShape(2.dp)) else it }
+            .let { base ->
+                if (enabled && focus > 0f) {
+                    base.border(2.dp, colors.strokeFocus.withAlpha(focus), RoundedCornerShape(2.dp))
+                } else base
+            }
             .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
             .hoverable(enabled, source)
             .focusable(enabled, source)
@@ -219,12 +247,10 @@ fun Switch(
                 toggleableState = checked
                 disabled = !enabled
             },
-        label, if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled, 20.dp,
+        label, labelColor, 20.dp,
     ) {
         Box(Modifier.size(40.dp, 20.dp).clip(trackShape).background(fill, trackShape).border(1.dp, stroke, trackShape)
             .padding(horizontal = 3.dp), contentAlignment = Alignment.horizontal(2f * position - 1f)) {
-            val thumb = if (enabled) lerp(colors.neutralStrokeAccessible, colors.neutralForegroundInverted, position)
-                else colors.neutralForegroundDisabled
             Box(Modifier.size(14.dp).clip(CircleShape).background(thumb)) {}
         }
     }
@@ -248,15 +274,36 @@ fun Slider(
     val range = valueRange.endInclusive - valueRange.start
     val fraction = if (range == 0f) 0f else ((value - valueRange.start) / range).coerceIn(0f, 1f)
     val source = remember { MutableInteractionSource() }
+    val dragging = remember { mutableStateOf(false) }
+    val displayFraction = animatedSliderFraction(fraction, dragging.value)
+    val focus = animatedFocus(source, enabled)
+    val active = animateFloatAsState(
+        if (enabled && (source.isPressed.value || source.isHovered.value || source.isFocused.value)) 1f else 0f,
+        ControlMotion,
+    ).value.coerceIn(0f, 1f)
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
-            if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
-                val width = change.size.width.toFloat()
-                if (width > inset * 2) {
-                    val updated = ((change.localPosition.x - inset) / (width - inset * 2)).coerceIn(0f, 1f)
-                    onValueChange(valueRange.start + updated * range)
-                    change.consume()
+            when (change.type) {
+                PointerEventType.Press -> {
+                    dragging.value = true
+                    val width = change.size.width.toFloat()
+                    if (width > inset * 2) {
+                        val updated = ((change.localPosition.x - inset) / (width - inset * 2)).coerceIn(0f, 1f)
+                        onValueChange(valueRange.start + updated * range)
+                        change.consume()
+                    }
                 }
+                PointerEventType.Move -> if (change.pressed) {
+                    dragging.value = true
+                    val width = change.size.width.toFloat()
+                    if (width > inset * 2) {
+                        val updated = ((change.localPosition.x - inset) / (width - inset * 2)).coerceIn(0f, 1f)
+                        onValueChange(valueRange.start + updated * range)
+                        change.consume()
+                    }
+                }
+                PointerEventType.Release -> dragging.value = false
+                else -> Unit
             }
         }.hoverable(enabled, source).focusable(enabled, source)
     } else Modifier
@@ -267,16 +314,22 @@ fun Slider(
             disabled = !enabled
         },
     ) {
-        val trackColor = if (enabled) colors.neutralStroke1 else colors.neutralBackgroundDisabled
-        val activeColor = when {
-            !enabled -> colors.neutralForegroundDisabled
-            source.isPressed.value -> colors.compoundBrandPressed
-            source.isHovered.value || source.isFocused.value -> colors.compoundBrandHover
-            else -> colors.brandBackground
-        }
+        val trackColor = animateColorAsState(
+            if (enabled) colors.neutralStroke1 else colors.neutralBackgroundDisabled,
+            ControlMotion,
+        ).value
+        val activeColor = animateColorAsState(
+            when {
+                !enabled -> colors.neutralForegroundDisabled
+                source.isPressed.value -> colors.compoundBrandPressed
+                source.isHovered.value || source.isFocused.value -> colors.compoundBrandHover
+                else -> colors.brandBackground
+            },
+            ControlMotion,
+        ).value
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
-            val thumbX = inset + (size.width - inset * 2) * fraction
+            val thumbX = inset + (size.width - inset * 2) * displayFraction
             drawRoundRect(Rect(0f, centerY - railHeight / 2f, size.width, centerY + railHeight / 2f),
                 CornerRadius.all(railHeight / 2f), cn.enaium.compencil.graphics.Brush.Solid(trackColor))
             drawRoundRect(
@@ -289,9 +342,17 @@ fun Slider(
         // a 4px inset neutral ring and a brand-colored center.
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
-            val thumbX = inset + (size.width - inset * 2) * fraction
-            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), thumbRadius, colors.neutralBackground1)
-            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), innerRadius, activeColor)
+            val thumbX = inset + (size.width - inset * 2) * displayFraction
+            val thumbScale = 1f + 0.1f * active
+            if (focus > 0f) {
+                drawCircle(
+                    cn.enaium.compencil.geometry.Offset(thumbX, centerY),
+                    thumbRadius * thumbScale + 2f,
+                    colors.strokeFocus.withAlpha(focus),
+                )
+            }
+            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), thumbRadius * thumbScale, colors.neutralBackground1)
+            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), innerRadius * thumbScale, activeColor)
         }
     }
 }

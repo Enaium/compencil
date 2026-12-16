@@ -22,6 +22,9 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateContentSize
+import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
@@ -40,13 +43,17 @@ import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
+import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
+import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
+import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
@@ -73,16 +80,46 @@ fun Textarea(
     val typography = FluentTheme.typography
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val source = remember { MutableInteractionSource() }
-    val borderColor = when {
-        !enabled -> colors.neutralStrokeDisabled
-        isError -> colors.fieldErrorBorder
-        else -> colors.neutralStroke1
-    }
+    val focused = enabled && source.isFocused.value
+    val borderColor = animateColorAsState(
+        when {
+            !enabled -> colors.neutralStrokeDisabled
+            isError && !focused -> colors.fieldErrorBorder
+            else -> colors.neutralStroke1
+        },
+        ControlMotion,
+    ).value
+    val labelColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val backgroundColor = animateColorAsState(
+        if (enabled) colors.neutralBackground1 else Color.Transparent,
+        ControlMotion,
+    ).value
+    val textColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val bottomColor = animateColorAsState(
+        when {
+            focused -> colors.brandForeground
+            isError -> colors.fieldErrorBorder
+            else -> colors.neutralStrokeAccessible
+        },
+        ControlMotion,
+    ).value
+    val bottomHeight = animateDpAsState(if (focused) 2.dp else 1.dp, ControlMotion).value
+    val validationColor = animateColorAsState(
+        if (isError) colors.fieldErrorForeground else colors.neutralForeground3,
+        ControlMotion,
+    ).value
     Column(modifier) {
-        if (label != null) Text(label, Modifier.padding(bottom = 4.dp), color = colors.neutralForeground1, style = typography.body1)
+        if (label != null) Text(label, Modifier.padding(bottom = 4.dp), color = labelColor, style = typography.body1)
         Box(
             Modifier.fillMaxWidth().textFieldContainer().heightIn(min = (minLines * 20 + 12).dp)
-                .background(if (enabled) colors.neutralBackground1 else Color.Transparent, shape)
+                .clip(shape)
+                .background(backgroundColor, shape)
                 .border(1.dp, borderColor, shape)
         ) {
             BasicTextField(
@@ -97,14 +134,15 @@ fun Textarea(
                 singleLine = false,
                 interactionSource = source,
                 cursorColor = colors.brandBackground,
-                textColor = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+                textColor = textColor,
                 placeholder = placeholder,
             )
+            if (enabled) {
+                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomHeight).background(bottomColor))
+            }
         }
         if (validationMessage != null) {
-            Text(validationMessage, Modifier.padding(top = 4.dp),
-                color = if (isError) colors.fieldErrorForeground else colors.neutralForeground3,
-                style = typography.caption1)
+            Text(validationMessage, Modifier.padding(top = 4.dp), color = validationColor, style = typography.caption1)
         }
     }
 }
@@ -149,7 +187,10 @@ fun CardFooter(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 
 @Composable
 fun MessageBarGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(8.dp)) { content() }
+    Column(
+        modifier.fillMaxWidth().animateContentSize(ControlMotion),
+        verticalArrangement = VerticalArrangement.spacedBy(8.dp),
+    ) { content() }
 }
 
 @Composable
@@ -163,31 +204,49 @@ fun InteractionTag(
     val colors = FluentTheme.colors
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val source = remember { MutableInteractionSource() }
+    val focus = animatedFocus(source, !disabled)
+    val background = animateColorAsState(
+        if (!disabled && source.isHovered.value) colors.neutralBackgroundHover else colors.neutralBackground2,
+        ControlMotion,
+    ).value
+    val textColor = animateColorAsState(
+        if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground1,
+        ControlMotion,
+    ).value
     Row(
         modifier
-            .background(if (source.isHovered.value) colors.neutralBackgroundHover else colors.neutralBackground2, shape)
+            .background(background, shape)
             .border(1.dp, colors.neutralStroke1, shape)
+            .let { base ->
+                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
+            }
             .hoverable(!disabled, source)
             .focusable(!disabled, source)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.Center,
         horizontalArrangement = HorizontalArrangement.spacedBy(4.dp),
     ) {
-        Text(text, style = FluentTheme.typography.caption1,
-            color = if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground1)
+        Text(text, style = FluentTheme.typography.caption1, color = textColor)
         if (dismissible) {
+            val dismissSource = remember { MutableInteractionSource() }
+            val dismissBackground = animateColorAsState(
+                if (!disabled && dismissSource.isHovered.value) colors.neutralBackgroundHover else Color.Transparent,
+                ControlMotion,
+            ).value
+            val dismissTint = animateColorAsState(
+                if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground2,
+                ControlMotion,
+            ).value
             Box(
                 Modifier.size(12.dp)
+                    .background(dismissBackground, RoundedCornerShape(2.dp))
                     .semantics { role = SemanticsRole.Button; label = "Remove $text" }
-                    .clickable(!disabled) { onDismiss?.invoke() },
+                    .clickable(!disabled, dismissSource) { onDismiss?.invoke() }
+                    .hoverable(!disabled, dismissSource)
+                    .focusable(!disabled, dismissSource),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Close,
-                    null,
-                    Modifier.size(12.dp),
-                    tint = if (disabled) colors.neutralForegroundDisabled else colors.neutralForeground2,
-                )
+                Icon(Icons.Close, null, Modifier.size(12.dp), tint = dismissTint)
             }
         }
     }

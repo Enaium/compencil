@@ -25,7 +25,6 @@ package cn.enaium.compencil.fluent2
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.ImageVector
 import cn.enaium.compencil.animation.animateColorAsState
-import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
@@ -54,8 +53,6 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.size
-
-internal val ControlMotion = tween(150)
 
 enum class FluentButtonAppearance {
     Primary,
@@ -110,7 +107,7 @@ private fun ActionButton(
     val source = remember { MutableInteractionSource() }
     val hovered = source.isHovered.value
     val pressed = source.isPressed.value
-    val focused = source.isFocused.value
+    val focus = animatedFocus(source, enabled)
     val shape = RoundedCornerShape(if (segment) 0.dp else radii.small)
 
     val background: Color
@@ -175,7 +172,9 @@ private fun ActionButton(
         .clip(shape)
         .background(containerColor, shape)
         .let { base -> if (segment || stroke.isTransparent) base else base.border(1.dp, stroke, shape) }
-        .let { base -> if (focused && enabled) base.border(2.dp, colors.strokeFocus, shape) else base }
+        .let { base ->
+            if (enabled && focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
+        }
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
         .focusable(enabled, source)
@@ -253,8 +252,11 @@ fun CompoundButton(
         Column {
             Text(label)
             val caption = FluentTheme.typography.caption1
-            Text(secondaryText, style = caption.copy(lineHeight = caption.fontSize),
-                color = if (enabled) FluentTheme.colors.neutralForeground2 else FluentTheme.colors.neutralForegroundDisabled)
+            val secondary = animateColorAsState(
+                if (enabled) FluentTheme.colors.neutralForeground2 else FluentTheme.colors.neutralForegroundDisabled,
+                ControlMotion,
+            ).value
+            Text(secondaryText, style = caption.copy(lineHeight = caption.fontSize), color = secondary)
         }
     }
 }
@@ -293,7 +295,10 @@ fun SplitButton(
 ) {
     val colors = FluentTheme.colors
     val shape = RoundedCornerShape(FluentTheme.radii.small)
-    val stroke = if (enabled) colors.neutralStroke1 else colors.neutralStrokeDisabled
+    val stroke = animateColorAsState(
+        if (enabled) colors.neutralStroke1 else colors.neutralStrokeDisabled,
+        ControlMotion,
+    ).value
     val height = if (FluentTheme.density == FluentDensity.Compact) 24.dp else 32.dp
     Row(modifier.clip(shape).border(1.dp, stroke, shape)) {
         ActionButton(onClick, Modifier, enabled, FluentButtonAppearance.Secondary, segment = true, content = content)

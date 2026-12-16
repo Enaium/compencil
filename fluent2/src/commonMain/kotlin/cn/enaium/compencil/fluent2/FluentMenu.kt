@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.ImageVector
 import cn.enaium.compencil.geometry.Alignment
@@ -97,7 +98,9 @@ private fun MenuOverlay(
 ) {
     Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
         PopupLayout(anchor = anchor, gap = offset) {
-            Box(modifier) { content() }
+            FluentAppear(offsetFromY = 4.dp) {
+                Box(modifier) { content() }
+            }
         }
     }
 }
@@ -140,13 +143,19 @@ fun MenuItem(
 ) {
     val colors = FluentTheme.colors
     val source = remember { MutableInteractionSource() }
-    val background = when {
-        !enabled -> Color.Transparent
-        source.isPressed.value -> colors.neutralBackgroundPressed
-        source.isHovered.value || source.isFocused.value -> colors.neutralBackgroundHover
-        else -> Color.Transparent
-    }
-    val foreground = if (enabled) colors.neutralForeground2 else colors.neutralForegroundDisabled
+    val background = animateColorAsState(
+        when {
+            !enabled -> Color.Transparent
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            source.isHovered.value || source.isFocused.value -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val foreground = animateColorAsState(
+        if (enabled) colors.neutralForeground2 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     Row(
         modifier

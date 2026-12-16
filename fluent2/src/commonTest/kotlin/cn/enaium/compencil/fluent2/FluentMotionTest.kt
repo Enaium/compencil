@@ -30,16 +30,23 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.SemanticsNode
+import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FluentMotionTest {
@@ -111,9 +118,15 @@ class FluentMotionTest {
             progress.value = 0.25f
             ui.layoutDirection = LayoutDirection.Rtl
             draw()
+            assertNotEquals(red, pixel(76, 4))
+            ui.sendFrame(400_000_000L)
+            ui.sendFrame(475_000_000L)
+            draw()
+            assertTrue(ui.recomposer.frameClock.hasAwaiters())
+            ui.sendFrame(560_000_000L)
+            draw()
             assertNotEquals(red, pixel(74, 4))
             assertEquals(red, pixel(76, 4))
-            assertTrue(ui.recomposer.frameClock.hasAwaiters())
             spinning.value = false
             draw()
             assertFalse(ui.recomposer.frameClock.hasAwaiters())
@@ -177,5 +190,157 @@ class FluentMotionTest {
             click()
             assertFalse(checked.value)
         }
+    }
+
+    @Test
+    fun sliderExternalValueAnimatesAndPressedDragSnapsToThePointer() {
+        val value = mutableStateOf(0.2f)
+        val colors = lightFluentColorScheme()
+        UiComposition().use { ui ->
+            ui.setContent {
+                FluentTheme(colorScheme = colors) {
+                    Slider(value.value, { value.value = it })
+                }
+            }
+            val renderer = SoftwareRenderer(120, 32, Color.White)
+            fun draw() = renderer.render(ui.render(120, 32))
+            fun pixel(x: Int): Int = renderer.pixels[16 * 120 + x]
+            draw()
+            assertEquals(colors.neutralStroke1.toArgb(), pixel(60))
+            value.value = 0.8f
+            draw()
+            assertEquals(colors.neutralStroke1.toArgb(), pixel(60))
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            draw()
+            assertEquals(colors.brandBackground.toArgb(), pixel(60))
+            ui.sendFrame(170_000_000L)
+            draw()
+            assertEquals(colors.brandBackground.toArgb(), pixel(60))
+            value.value = 0.2f
+            draw()
+            assertEquals(colors.brandBackground.toArgb(), pixel(60))
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(10f, 16f)))
+            draw()
+            assertEquals(0f, value.value)
+            assertEquals(colors.neutralStroke1.toArgb(), pixel(60))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(10f, 16f)))
+        }
+    }
+
+    @Test
+    fun dialogScrimAndSurfaceFadeAndScaleInOnFrames() {
+        val show = mutableStateOf(false)
+        UiComposition().use { ui ->
+            ui.setContent {
+                FluentTheme {
+                    if (show.value) {
+                        Dialog(onDismissRequest = {}) {
+                            Box(Modifier.size(40.dp).background(Color.Red)) {}
+                        }
+                    }
+                }
+            }
+            val renderer = SoftwareRenderer(200, 100, Color.White)
+            fun render() = renderer.render(ui.render(200, 100))
+            fun pixel(x: Int, y: Int): Color = Color.fromArgb(renderer.pixels[y * 200 + x])
+            render()
+            assertEquals(Color.White, pixel(100, 50))
+            show.value = true
+            render()
+            assertEquals(Color.White, pixel(100, 50))
+            ui.sendFrame(0L)
+            ui.sendFrame(100_000_000L)
+            render()
+            val mid = pixel(100, 50)
+            assertNotEquals(Color.Red, mid)
+            assertNotEquals(Color.White, mid)
+            ui.sendFrame(250_000_000L)
+            render()
+            assertEquals(Color.Red, pixel(100, 50))
+            assertNotEquals(Color.White, pixel(4, 4))
+            assertFalse(ui.recomposer.frameClock.hasAwaiters())
+        }
+    }
+
+    @Test
+    fun accordionExpansionAnimatesHeightAndRetainsPanelThroughCollapse() {
+        val expanded = mutableStateOf(false)
+        UiComposition().use { ui ->
+            ui.setContent {
+                FluentTheme {
+                    Accordion {
+                        AccordionItem(expanded.value, { expanded.value = it }) {
+                            AccordionHeader("Shipping")
+                            AccordionPanel { Text("Carrier details") }
+                        }
+                    }
+                }
+            }
+            ui.render(400, 300)
+            assertNull(ui.findLabel("Carrier details"))
+            expanded.value = true
+            ui.render(400, 300)
+            val entering = assertNotNull(ui.findLabel("Carrier details"))
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            ui.render(400, 300)
+            val mid = assertNotNull(ui.findLabel("Carrier details"))
+            ui.sendFrame(250_000_000L)
+            ui.render(400, 300)
+            val expandedPanel = assertNotNull(ui.findLabel("Carrier details"))
+            assertTrue(mid.bounds.height > entering.bounds.height, "panel did not grow: ${entering.bounds} -> ${mid.bounds}")
+            assertTrue(expandedPanel.bounds.height > mid.bounds.height, "panel did not finish growing")
+            expanded.value = false
+            ui.render(400, 300)
+            assertNotNull(ui.findLabel("Carrier details"))
+            ui.sendFrame(300_000_000L)
+            ui.sendFrame(350_000_000L)
+            ui.render(400, 300)
+            assertNotNull(ui.findLabel("Carrier details"))
+            ui.sendFrame(500_000_000L)
+            ui.render(400, 300)
+            assertNull(ui.findLabel("Carrier details"))
+        }
+    }
+
+    @Test
+    fun toastHostAnimatesEntryAndRetainsToastUntilExitCompletes() {
+        val state = ToastHostState()
+        UiComposition().use { ui ->
+            ui.setContent {
+                FluentTheme {
+                    ToastHost(state) { Box(Modifier.fillMaxSize()) {} }
+                }
+            }
+            ui.render(320, 200)
+            val id = state.showToast("Saved")
+            ui.render(320, 200)
+            ui.render(320, 200)
+            assertNotNull(ui.findLabel("Saved"))
+            ui.sendFrame(0L)
+            ui.sendFrame(100_000_000L)
+            ui.sendFrame(240_000_000L)
+            ui.render(320, 200)
+            assertNotNull(ui.findLabel("Saved"))
+            state.dismissToast(id)
+            ui.render(320, 200)
+            assertNotNull(ui.findLabel("Saved"))
+            ui.sendFrame(300_000_000L)
+            ui.sendFrame(350_000_000L)
+            ui.render(320, 200)
+            assertNotNull(ui.findLabel("Saved"))
+            ui.sendFrame(500_000_000L)
+            ui.render(320, 200)
+            assertNull(ui.findLabel("Saved"))
+        }
+    }
+
+    private fun UiComposition.findLabel(label: String): SemanticsNode? {
+        fun SemanticsNode.descendants(): Sequence<SemanticsNode> = sequence {
+            yield(this@descendants)
+            for (child in children) yieldAll(child.descendants())
+        }
+        return semanticsTree()?.let { root -> root.descendants().firstOrNull { it.properties.label == label } }
     }
 }

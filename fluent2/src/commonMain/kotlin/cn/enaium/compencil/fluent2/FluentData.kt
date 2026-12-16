@@ -285,6 +285,14 @@ private fun SortIndicator(direction: FluentTableSortDirection?) {
     val colors = FluentTheme.colors
     val inactive = colors.neutralForeground3
     val active = colors.neutralForeground1
+    val upColor = animateColorAsState(
+        if (direction == FluentTableSortDirection.Ascending) active else inactive,
+        ControlMotion,
+    ).value
+    val downColor = animateColorAsState(
+        if (direction == FluentTableSortDirection.Descending) active else inactive,
+        ControlMotion,
+    ).value
     Canvas(Modifier.size(16.dp)) {
         val unit = size.width / 16f
         val stroke = 1.5f * unit
@@ -294,14 +302,8 @@ private fun SortIndicator(direction: FluentTableSortDirection?) {
             drawLine(Offset(4f * unit, tailY * unit), Offset(8f * unit, tipY * unit), color, stroke)
             drawLine(Offset(8f * unit, tipY * unit), Offset(12f * unit, tailY * unit), color, stroke)
         }
-        chevron(
-            up = true,
-            color = if (direction == FluentTableSortDirection.Ascending) active else inactive,
-        )
-        chevron(
-            up = false,
-            color = if (direction == FluentTableSortDirection.Descending) active else inactive,
-        )
+        chevron(up = true, color = upColor)
+        chevron(up = false, color = downColor)
     }
 }
 
@@ -465,8 +467,12 @@ fun TreeItemLayout(
         else -> Color.Transparent
     }
     val fill = animateColorAsState(background, ControlMotion).value
-    val foreground = if (selected) colors.neutralForeground1 else colors.neutralForeground2
+    val foreground = animateColorAsState(
+        if (selected) colors.neutralForeground1 else colors.neutralForeground2,
+        ControlMotion,
+    ).value
     val chevronProgress = animateFloatAsState(if (expanded) 1f else 0f, ControlMotion).value
+    val focusProgress = animatedFocus(source, true)
     val focusShape = RoundedCornerShape(FluentTheme.radii.small)
     val click = state?.onClick
 
@@ -479,8 +485,8 @@ fun TreeItemLayout(
     if (click != null) {
         rowModifier = rowModifier.clickable(interactionSource = source, onClick = click)
     }
-    if (source.isFocused.value) {
-        rowModifier = rowModifier.border(2.dp, colors.strokeFocus, focusShape)
+    if (focusProgress > 0f) {
+        rowModifier = rowModifier.border(2.dp, colors.strokeFocus.withAlpha(focusProgress), focusShape)
     }
 
     Row(
@@ -496,9 +502,13 @@ fun TreeItemLayout(
             },
         verticalAlignment = Alignment.Center,
     ) {
+        val indicatorColor = animateColorAsState(
+            if (selected) colors.brandBackground else Color.Transparent,
+            ControlMotion,
+        ).value
         Box(
             Modifier.width(3.dp).height(TreeRowHeightDp.dp)
-                .background(if (selected) colors.brandBackground else Color.Transparent),
+                .background(indicatorColor),
         ) {}
         Box(
             Modifier
@@ -525,11 +535,15 @@ fun TreeItemLayout(
             }
         }
         if (icon != null) {
+            val iconTint = animateColorAsState(
+                if (selected) colors.brandForeground else colors.neutralForeground3,
+                ControlMotion,
+            ).value
             Icon(
                 icon,
                 contentDescription = null,
                 modifier = Modifier.padding(start = 4.dp, end = 8.dp).size(20.dp),
-                tint = if (selected) colors.brandForeground else colors.neutralForeground3,
+                tint = iconTint,
             )
         } else {
             Box(Modifier.width(8.dp)) {}

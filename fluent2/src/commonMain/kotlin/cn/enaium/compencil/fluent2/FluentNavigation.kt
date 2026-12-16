@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.ImageVector
@@ -35,6 +37,7 @@ import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
@@ -45,6 +48,7 @@ import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalLayoutDirection
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
@@ -55,6 +59,7 @@ import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.align
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
@@ -66,6 +71,7 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
@@ -228,19 +234,36 @@ fun AccordionHeader(
     val item = LocalAccordionItem.current
     val expanded = item?.expanded?.value ?: false
     val enabled = item?.enabled?.value ?: true
+    val interactive = enabled && item != null
     val source = remember { MutableInteractionSource() }
+    val focus = animatedFocus(source, interactive)
     val rotation = animateFloatAsState(if (expanded) 90f else 0f, ControlMotion).value
-    val foreground = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled
+    val foreground = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val background = animateColorAsState(
+        when {
+            !interactive -> Color.Transparent
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            source.isHovered.value -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     Row(
         modifier
             .fillMaxWidth()
             .height(44.dp)
             .clip(shape)
-            .let { base -> if (source.isFocused.value && enabled) base.border(2.dp, colors.strokeFocus, shape) else base }
-            .clickable(enabled && item != null, source) { item?.toggle?.invoke() }
-            .hoverable(enabled && item != null, source)
-            .focusable(enabled && item != null, source)
+            .background(background, shape)
+            .let { base ->
+                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
+            }
+            .clickable(interactive, source) { item?.toggle?.invoke() }
+            .hoverable(interactive, source)
+            .focusable(interactive, source)
             .semantics {
                 role = SemanticsRole.Button
                 disabled = !enabled
@@ -278,8 +301,9 @@ fun AccordionHeader(
 /**
  * The collapsible body of an [AccordionItem].
  *
- * The panel composes nothing while its item is collapsed, uses 12dp horizontal
- * margins, and adds 12dp of bottom padding before the item divider.
+ * The panel composes nothing once its item settles collapsed, animates its
+ * height while opening and closing, uses 12dp horizontal margins, and adds
+ * 12dp of bottom padding before the item divider.
  */
 @Composable
 fun AccordionPanel(
@@ -287,14 +311,20 @@ fun AccordionPanel(
     content: @Composable () -> Unit,
 ) {
     val item = LocalAccordionItem.current
-    if (item != null && !item.expanded.value) return
-    val colors = FluentTheme.colors
-    Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-        CompositionLocalProvider(
-            LocalContentColor provides colors.neutralForeground1,
-            LocalTextStyle provides FluentTheme.typography.body1,
-            content = content,
-        )
+    val panel: @Composable () -> Unit = {
+        val colors = FluentTheme.colors
+        Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            CompositionLocalProvider(
+                LocalContentColor provides colors.neutralForeground1,
+                LocalTextStyle provides FluentTheme.typography.body1,
+                content = content,
+            )
+        }
+    }
+    if (item == null) {
+        panel()
+    } else {
+        FluentDisclosure(expanded = item.expanded.value) { panel() }
     }
 }
 
@@ -357,26 +387,33 @@ fun BreadcrumbButton(
     val source = remember { MutableInteractionSource() }
     val interactive = !current
     val shape = RoundedCornerShape(FluentTheme.radii.small)
+    val focus = animatedFocus(source, interactive)
     val hovered = interactive && source.isHovered.value
     val pressed = interactive && source.isPressed.value
-    val background = when {
-        pressed -> colors.neutralBackgroundPressed
-        hovered -> colors.neutralBackgroundHover
-        else -> Color.Transparent
-    }
-    val foreground = when {
-        current -> colors.neutralForeground1
-        pressed -> colors.brandBackgroundPressed
-        hovered -> colors.brandForeground
-        else -> colors.neutralForeground2
-    }
+    val background = animateColorAsState(
+        when {
+            pressed -> colors.neutralBackgroundPressed
+            hovered -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val foreground = animateColorAsState(
+        when {
+            current -> colors.neutralForeground1
+            pressed -> colors.brandBackgroundPressed
+            hovered -> colors.brandForeground
+            else -> colors.neutralForeground2
+        },
+        ControlMotion,
+    ).value
     Row(
         modifier
             .height(32.dp)
             .clip(shape)
             .background(background, shape)
             .let { base ->
-                if (interactive && source.isFocused.value) base.border(2.dp, colors.strokeFocus, shape) else base
+                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
             }
             .clickable(interactive, source, onClick = onClick)
             .hoverable(interactive, source)
@@ -459,26 +496,34 @@ fun Tab(
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val isSelected = selected
+    val focus = animatedFocus(source, enabled)
+    val indicator = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     val hovered = enabled && source.isHovered.value
-    val background = when {
-        !enabled -> Color.Transparent
-        source.isPressed.value -> colors.neutralBackgroundPressed
-        hovered -> colors.neutralBackgroundHover
-        else -> Color.Transparent
-    }
-    val foreground = when {
-        !enabled -> colors.neutralForegroundDisabled
-        selected -> colors.neutralForeground1
-        hovered -> colors.neutralForeground1
-        else -> colors.neutralForeground2
-    }
+    val background = animateColorAsState(
+        when {
+            !enabled -> Color.Transparent
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            hovered -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val foreground = animateColorAsState(
+        when {
+            !enabled -> colors.neutralForegroundDisabled
+            selected -> colors.neutralForeground1
+            hovered -> colors.neutralForeground1
+            else -> colors.neutralForeground2
+        },
+        ControlMotion,
+    ).value
     Box(
         modifier
             .height(32.dp)
             .clip(shape)
             .background(background, shape)
             .let { base ->
-                if (enabled && source.isFocused.value) base.border(2.dp, colors.strokeFocus, shape) else base
+                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
             }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
@@ -503,12 +548,13 @@ fun Tab(
                 content = content,
             )
         }
-        if (selected) {
+        if (selected || indicator > 0f) {
             Box(
                 Modifier.align(Alignment.BottomCenter)
                     .padding(horizontal = 8.dp)
                     .width(32.dp)
                     .height(2.dp)
+                    .alpha(indicator)
                     .background(colors.brandBackground, RoundedCornerShape(1.dp)),
             ) {}
         }
@@ -614,25 +660,32 @@ private fun ToolbarAction(
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val accessibilityLabel = label
     val isChecked = checked
-    val background = when {
-        !enabled -> Color.Transparent
-        source.isPressed.value -> colors.neutralBackgroundPressed
-        source.isHovered.value -> colors.neutralBackgroundHover
-        checked -> colors.neutralBackgroundSelected
-        else -> Color.Transparent
-    }
-    val foreground = when {
-        !enabled -> colors.neutralForegroundDisabled
-        checked || source.isHovered.value || source.isPressed.value -> colors.neutralForeground1
-        else -> colors.neutralForeground2
-    }
+    val focus = animatedFocus(source, enabled)
+    val background = animateColorAsState(
+        when {
+            !enabled -> Color.Transparent
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            source.isHovered.value -> colors.neutralBackgroundHover
+            checked -> colors.neutralBackgroundSelected
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val foreground = animateColorAsState(
+        when {
+            !enabled -> colors.neutralForegroundDisabled
+            checked || source.isHovered.value || source.isPressed.value -> colors.neutralForeground1
+            else -> colors.neutralForeground2
+        },
+        ControlMotion,
+    ).value
     Row(
         modifier
             .height(32.dp)
             .clip(shape)
             .background(background, shape)
             .let { base ->
-                if (enabled && source.isFocused.value) base.border(2.dp, colors.strokeFocus, shape) else base
+                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
             }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
@@ -669,7 +722,8 @@ private fun ToolbarAction(
  * container. The 320dp panel is drawn over a 40% (light) or 50% (dark) black
  * scrim. Clicking the scrim or pressing Escape calls [onDismissRequest]; the
  * modal also traps focus and restores the previous focus when it leaves the
- * composition. Nothing is composed while [open] is false.
+ * composition. Opening slides the panel in from the leading edge; closing
+ * animates it out before removing it from composition.
  */
 @Composable
 fun OverlayDrawer(
@@ -678,16 +732,33 @@ fun OverlayDrawer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (!open) return
+    val progress = remember { AnimatableFloat(if (open) 1f else 0f) }
+    val present = remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (open) {
+            present.value = true
+            progress.animateTo(1f, FluentEnterMotion)
+        } else if (present.value) {
+            progress.animateTo(0f, FluentExitMotion)
+            present.value = false
+        }
+    }
+    if (!present.value && !open) return
     val colors = FluentTheme.colors
-    val scrim = Color.Black.withAlpha(if (colors.isLight) 0.4f else 0.5f)
+    val value = progress.value.value.coerceIn(0f, 1f)
+    val baseScrim = if (colors.isLight) 0.4f else 0.5f
+    val rtl = LocalLayoutDirection.current.isRtl
+    val slide = DrawerWidth * (1f - value)
+    val scrim = Color.Black.withAlpha(baseScrim * value)
     Box(
         Modifier.fillMaxSize()
             .background(scrim)
             .modal(onDismissRequest)
             .semantics { role = SemanticsRole.Dialog },
     ) {
-        DrawerSurface(modifier, colors.neutralBackground1, consumePress = true, content = content)
+        Box(Modifier.offset(x = if (rtl) slide else -slide)) {
+            DrawerSurface(modifier, colors.neutralBackground1, consumePress = true, content = content)
+        }
     }
 }
 
@@ -806,19 +877,36 @@ fun NavItem(
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val height = if (FluentTheme.density == FluentDensity.Compact) 32.dp else 36.dp
     val isSelected = selected
-    val background = when {
-        !enabled -> Color.Transparent
-        source.isPressed.value -> colors.neutralBackgroundPressed
-        selected -> colors.neutralBackgroundSelected
-        source.isHovered.value -> colors.neutralBackgroundHover
-        else -> Color.Transparent
-    }
-    val foreground = when {
-        !enabled -> colors.neutralForegroundDisabled
-        selected -> colors.neutralForeground1
-        source.isHovered.value -> colors.neutralForeground1
-        else -> colors.neutralForeground2
-    }
+    val focus = animatedFocus(source, enabled)
+    val indicator = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
+    val background = animateColorAsState(
+        when {
+            !enabled -> Color.Transparent
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            selected -> colors.neutralBackgroundSelected
+            source.isHovered.value -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val foreground = animateColorAsState(
+        when {
+            !enabled -> colors.neutralForegroundDisabled
+            selected -> colors.neutralForeground1
+            source.isHovered.value -> colors.neutralForeground1
+            else -> colors.neutralForeground2
+        },
+        ControlMotion,
+    ).value
+    val iconTint = animateColorAsState(
+        when {
+            !enabled -> colors.neutralForegroundDisabled
+            selected -> colors.brandForeground
+            source.isHovered.value -> colors.neutralForeground1
+            else -> colors.neutralForeground2
+        },
+        ControlMotion,
+    ).value
     Row(
         modifier
             .fillMaxWidth()
@@ -826,7 +914,7 @@ fun NavItem(
             .clip(shape)
             .background(background, shape)
             .let { base ->
-                if (enabled && source.isFocused.value) base.border(2.dp, colors.strokeFocus, shape) else base
+                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
             }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
@@ -842,10 +930,10 @@ fun NavItem(
     ) {
         Box(
             Modifier.width(3.dp).height(20.dp)
-                .background(if (selected) colors.brandBackground else Color.Transparent, RoundedCornerShape(1.5.dp)),
+                .background(colors.brandBackground.withAlpha(indicator), RoundedCornerShape(1.5.dp)),
         ) {}
         if (icon != null) {
-            Icon(icon, null, Modifier.size(20.dp), if (selected) colors.brandForeground else foreground)
+            Icon(icon, null, Modifier.size(20.dp), iconTint)
         }
         CompositionLocalProvider(
             LocalContentColor provides foreground,
@@ -861,7 +949,7 @@ fun NavItem(
  *
  * The header matches [NavItem] metrics. A trailing 20dp chevron points down
  * while collapsed and rotates to point up while expanded. [content] is
- * indented beneath the header and composes only while [expanded] is true.
+ * indented beneath the header and reveals or collapses with height animation.
  */
 @Composable
 fun NavCategory(
@@ -877,18 +965,25 @@ fun NavCategory(
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val height = if (FluentTheme.density == FluentDensity.Compact) 32.dp else 36.dp
+    val focus = animatedFocus(source, enabled)
     val rotation = animateFloatAsState(if (expanded) 180f else 0f, ControlMotion).value
-    val background = when {
-        !enabled -> Color.Transparent
-        source.isPressed.value -> colors.neutralBackgroundPressed
-        source.isHovered.value -> colors.neutralBackgroundHover
-        else -> Color.Transparent
-    }
-    val foreground = when {
-        !enabled -> colors.neutralForegroundDisabled
-        source.isHovered.value -> colors.neutralForeground1
-        else -> colors.neutralForeground2
-    }
+    val background = animateColorAsState(
+        when {
+            !enabled -> Color.Transparent
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            source.isHovered.value -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val foreground = animateColorAsState(
+        when {
+            !enabled -> colors.neutralForegroundDisabled
+            source.isHovered.value -> colors.neutralForeground1
+            else -> colors.neutralForeground2
+        },
+        ControlMotion,
+    ).value
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth()
@@ -896,7 +991,7 @@ fun NavCategory(
                 .clip(shape)
                 .background(background, shape)
                 .let { base ->
-                    if (enabled && source.isFocused.value) base.border(2.dp, colors.strokeFocus, shape) else base
+                    if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
                 }
                 .clickable(enabled, source) { onExpandedChange(!expanded) }
                 .hoverable(enabled, source)
@@ -922,7 +1017,7 @@ fun NavCategory(
             }
             ChevronGlyph(rotation, foreground, direction = ChevronDirection.Down)
         }
-        if (expanded) {
+        FluentDisclosure(expanded = expanded) {
             Column(
                 Modifier.fillMaxWidth().padding(start = 26.dp),
                 verticalArrangement = VerticalArrangement.spacedBy(2.dp),

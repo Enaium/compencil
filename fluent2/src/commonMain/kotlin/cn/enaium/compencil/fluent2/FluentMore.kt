@@ -22,6 +22,9 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.LazyRow
 import cn.enaium.compencil.foundation.rememberLazyListState
 import cn.enaium.compencil.geometry.Alignment
@@ -69,12 +72,15 @@ fun Alert(
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = FluentTheme.colors
-    val (background, foreground, border) = when (intent) {
+    val (backgroundTarget, foregroundTarget, borderTarget) = when (intent) {
         FluentAlertIntent.Info -> Triple(colors.neutralBackground3, colors.brandForeground, colors.neutralStroke1)
         FluentAlertIntent.Success -> Triple(colors.statusSuccessBackground, colors.statusSuccessForeground, colors.statusSuccessBorder)
         FluentAlertIntent.Warning -> Triple(colors.statusWarningBackground, colors.statusWarningForeground, colors.statusWarningBorder)
         FluentAlertIntent.Error -> Triple(colors.statusDangerBackground, colors.statusDangerForeground, colors.statusDangerBorder)
     }
+    val background = animateColorAsState(backgroundTarget, ControlMotion).value
+    val foreground = animateColorAsState(foregroundTarget, ControlMotion).value
+    val border = animateColorAsState(borderTarget, ControlMotion).value
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     Row(
         modifier.fillMaxWidth().background(background, shape).border(1.dp, border, shape)
@@ -118,31 +124,47 @@ fun ListItem(
     val colors = FluentTheme.colors
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(FluentTheme.radii.small)
-    val fill = when {
-        selected -> colors.neutralBackgroundSelected
-        source.isHovered.value && enabled -> colors.neutralBackgroundHover
-        else -> Color.Transparent
-    }
+    val fill = animateColorAsState(
+        when {
+            selected && source.isPressed.value -> colors.neutralBackgroundPressed
+            selected -> colors.neutralBackgroundSelected
+            source.isPressed.value && enabled -> colors.neutralBackgroundPressed
+            source.isHovered.value && enabled -> colors.neutralBackgroundHover
+            else -> Color.Transparent
+        },
+        ControlMotion,
+    ).value
+    val indicator = animateColorAsState(
+        if (selected) colors.brandBackground else Color.Transparent,
+        ControlMotion,
+    ).value
+    val startPadding = animateDpAsState(if (selected) 10.dp else 8.dp, ControlMotion).value
+    val primaryColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val secondaryColor = animateColorAsState(
+        if (enabled) colors.neutralForeground2 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
     Box(
         modifier.height(44.dp).clip(shape).background(fill, shape)
             .let { if (onClick != null) it.clickable(enabled, source, onClick = onClick) else it }
             .hoverable(enabled, source).focusable(enabled && onClick != null, source),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (selected) {
-            Box(Modifier.width(2.dp).fillMaxHeight().background(colors.brandBackground)) {}
-        }
+        Box(Modifier.width(2.dp).fillMaxHeight().background(indicator)) {}
         Row(
-            Modifier.fillMaxSize().padding(start = if (selected) 10.dp else 8.dp, end = 8.dp),
+            Modifier.fillMaxSize().padding(start = startPadding, end = 8.dp),
             verticalAlignment = Alignment.Center,
             horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
         ) {
             leading?.invoke()
             Column(Modifier.weight(1f)) {
                 Text(primaryText, style = if (selected) FluentTheme.typography.body1Strong else FluentTheme.typography.body1,
-                    color = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled)
+                    color = primaryColor)
                 if (secondaryText != null) Text(secondaryText, style = FluentTheme.typography.caption1,
-                    color = if (enabled) colors.neutralForeground2 else colors.neutralForegroundDisabled)
+                    color = secondaryColor)
             }
             trailing?.invoke()
         }
@@ -175,10 +197,15 @@ fun Carousel(
         Row(horizontalArrangement = HorizontalArrangement.spacedBy(4.dp), verticalAlignment = Alignment.Center) {
             for (index in 0 until itemCount) {
                 val source = remember(index) { MutableInteractionSource() }
+                val active = animateFloatAsState(if (index == selectedIndex) 1f else 0f, ControlMotion).value
+                val dotWidth = 8.dp + 16.dp * active.coerceIn(0f, 1f)
+                val dotColor = animateColorAsState(
+                    if (index == selectedIndex) colors.brandBackground else colors.neutralStroke1,
+                    ControlMotion,
+                ).value
                 Box(
-                    Modifier.size(if (index == selectedIndex) 24.dp else 8.dp, 8.dp)
-                        .background(if (index == selectedIndex) colors.brandBackground else colors.neutralStroke1,
-                            RoundedCornerShape(50))
+                    Modifier.size(dotWidth, 8.dp)
+                        .background(dotColor, RoundedCornerShape(50))
                         .clickable { state.scrollToItem(index); onSelectedIndexChange?.invoke(index) }
                         .hoverable(interactionSource = source)
                         .semantics {

@@ -22,6 +22,11 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.AnimatedVisibility
+import cn.enaium.compencil.animation.EnterTransition
+import cn.enaium.compencil.animation.ExitTransition
+import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
@@ -52,6 +57,7 @@ import cn.enaium.compencil.ui.PopupLayout
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
@@ -62,8 +68,10 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.ui.widthIn
@@ -108,7 +116,9 @@ private fun PopoverOverlay(
 ) {
     Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
         PopupLayout(anchor = anchor, gap = 4.dp) {
-            PopoverSurface(modifier) { content() }
+            FluentAppear(offsetFromY = 4.dp) {
+                PopoverSurface(modifier) { content() }
+            }
         }
     }
 }
@@ -142,10 +152,10 @@ fun PopoverSurface(modifier: Modifier = Modifier, content: @Composable () -> Uni
  * focus delay.
  *
  * The tooltip is published through [cn.enaium.compencil.ui.LocalPopupHost] as a
- * non-modal overlay and disappears as soon as the pointer or focus leaves the
- * trigger. Without a host the tooltip is drawn below the trigger inline; that
- * fallback keeps the trigger's measured size but can be overlapped by later
- * siblings, so wrapping the application root in
+ * non-modal overlay and starts dismissing as soon as the pointer or focus
+ * leaves the trigger. Without a host the tooltip is drawn below the trigger
+ * inline; that fallback keeps the trigger's measured size but can be overlapped
+ * by later siblings, so wrapping the application root in
  * [cn.enaium.compencil.ui.PopupHost] is recommended.
  */
 @Composable
@@ -183,7 +193,9 @@ fun Tooltip(
             val overlay: @Composable () -> Unit = remember(anchor.value, text) {
                 {
                     Box(Modifier.fillMaxSize()) {
-                        PopupLayout(anchor = anchor.value, gap = 4.dp) { TooltipSurface(text) }
+                        PopupLayout(anchor = anchor.value, gap = 4.dp) {
+                            FluentAppear(scaleFrom = 0.94f) { TooltipSurface(text) }
+                        }
                     }
                 }
             }
@@ -234,7 +246,13 @@ private fun InlineTooltip(
 ) {
     Layout(modifier, InlineTooltipPolicy) {
         children()
-        if (visible) TooltipSurface(text)
+        AnimatedVisibility(
+            visible = visible,
+            enter = EnterTransition(FluentEnterMotion, initialScale = 0.94f),
+            exit = ExitTransition(FluentExitMotion, targetScale = 0.94f),
+        ) {
+            TooltipSurface(text)
+        }
     }
 }
 
@@ -274,8 +292,10 @@ fun TeachingPopover(
 ) {
     val host = cn.enaium.compencil.ui.LocalPopupHost.current
     val slot: @Composable () -> Unit = {
-        TeachingPopoverSurface(modifier) {
-            TeachingPopoverBody(title, body, primaryAction, secondaryAction) { content() }
+        FluentAppear(offsetFromY = 4.dp) {
+            TeachingPopoverSurface(modifier) {
+                TeachingPopoverBody(title, body, primaryAction, secondaryAction) { content() }
+            }
         }
     }
     if (host == null) {
@@ -423,10 +443,23 @@ val LocalToastHost = staticCompositionLocalOf<ToastHostState?> { null }
  */
 @Composable
 fun ToastHost(state: ToastHostState, content: @Composable () -> Unit) {
+    val displayed = remember { mutableStateOf<List<ToastData>>(emptyList()) }
+    val live = state.toasts
+    SideEffect {
+        val current = displayed.value
+        val merged = ArrayList<ToastData>(maxOf(current.size, live.size))
+        for (entry in current) {
+            merged += live.firstOrNull { it.id == entry.id } ?: entry
+        }
+        for (toast in live) {
+            if (merged.none { it.id == toast.id }) merged += toast
+        }
+        if (merged != current) displayed.value = merged
+    }
     CompositionLocalProvider(LocalToastHost provides state) {
         Box(Modifier.fillMaxSize()) {
             content()
-            if (state.toasts.isNotEmpty()) {
+            if (displayed.value.isNotEmpty()) {
                 Box(
                     Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.BottomEnd,
@@ -435,11 +468,15 @@ fun ToastHost(state: ToastHostState, content: @Composable () -> Unit) {
                         horizontalAlignment = Alignment.CenterEnd,
                         verticalArrangement = VerticalArrangement.spacedBy(8.dp),
                     ) {
-                        for (toast in state.toasts) {
+                        for (toast in displayed.value) {
+                            val visible = live.any { it.id == toast.id }
                             key(toast.id) {
-                                Toast(
-                                    title = toast.title,
-                                    intent = toast.intent,
+                                AnimatedToast(
+                                    toast = toast,
+                                    visible = visible,
+                                    onHidden = {
+                                        displayed.value = displayed.value.filterNot { it.id == toast.id }
+                                    },
                                     onDismiss = { state.dismissToast(toast.id) },
                                 )
                             }
@@ -448,6 +485,37 @@ fun ToastHost(state: ToastHostState, content: @Composable () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AnimatedToast(
+    toast: ToastData,
+    visible: Boolean,
+    onHidden: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val progress = remember { AnimatableFloat(0f) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            progress.animateTo(1f, FluentEnterMotion)
+        } else {
+            progress.animateTo(0f, FluentExitMotion)
+            onHidden()
+        }
+    }
+    val value = progress.value.value.coerceIn(0f, 1f)
+    Box(
+        Modifier
+            .alpha(value)
+            .offset(y = 8.dp * (1f - value))
+            .scale(0.96f + 0.04f * value),
+    ) {
+        Toast(
+            title = toast.title,
+            intent = toast.intent,
+            onDismiss = onDismiss,
+        )
     }
 }
 
@@ -471,20 +539,37 @@ fun Toast(
 ) {
     val colors = FluentTheme.colors
     val shape = RoundedCornerShape(FluentTheme.radii.small)
-    val iconColor = when (intent) {
-        FluentToastIntent.Info -> colors.neutralForeground3
-        FluentToastIntent.Success -> colors.statusSuccessForeground
-        FluentToastIntent.Warning -> colors.statusWarningForeground
-        FluentToastIntent.Error -> colors.statusDangerForeground
-    }
+    val source = remember { MutableInteractionSource() }
+    val background = animateColorAsState(
+        when {
+            onDismiss == null -> colors.neutralBackground1
+            source.isPressed.value -> colors.neutralBackgroundPressed
+            source.isHovered.value -> colors.neutralBackgroundHover
+            else -> colors.neutralBackground1
+        },
+        ControlMotion,
+    ).value
+    val iconColor = animateColorAsState(
+        when (intent) {
+            FluentToastIntent.Info -> colors.neutralForeground3
+            FluentToastIntent.Success -> colors.statusSuccessForeground
+            FluentToastIntent.Warning -> colors.statusWarningForeground
+            FluentToastIntent.Error -> colors.statusDangerForeground
+        },
+        ControlMotion,
+    ).value
     val interaction = modifier
         .width(292.dp)
         .heightIn(min = 44.dp)
         .shadow(8.dp, shape, colors.shadow)
-        .background(colors.neutralBackground1, shape)
+        .background(background, shape)
         .border(1.dp, colors.neutralStroke1, shape)
         .clip(shape)
-        .let { base -> onDismiss?.let { dismiss -> base.clickable(onClick = dismiss) } ?: base }
+        .let { base ->
+            onDismiss?.let { dismiss ->
+                base.clickable(interactionSource = source, onClick = dismiss).hoverable(interactionSource = source)
+            } ?: base
+        }
         .padding(12.dp)
     Row(
         interaction,

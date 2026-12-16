@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
@@ -90,15 +92,39 @@ fun TextField(
     val typography = FluentTheme.typography
     val radii = FluentTheme.radii
     val source = remember { MutableInteractionSource() }
-    val focused = source.isFocused.value
+    val focused = enabled && source.isFocused.value
     val shape = RoundedCornerShape(radii.small)
-    val borderColor = when {
+    val borderTarget = when {
         !enabled -> colors.neutralStrokeDisabled
         isError && !focused -> colors.fieldErrorBorder
         else -> colors.neutralStroke1
     }
-    val labelColor = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled
-    val iconColor = if (enabled) colors.neutralForeground3 else colors.neutralForegroundDisabled
+    val borderColor = animateColorAsState(borderTarget, ControlMotion).value
+    val labelColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val iconColor = animateColorAsState(
+        if (enabled) colors.neutralForeground3 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
+    val backgroundColor = animateColorAsState(
+        if (enabled) colors.neutralBackground1 else Color.Transparent,
+        ControlMotion,
+    ).value
+    val bottomColor = animateColorAsState(
+        when {
+            focused -> colors.brandForeground
+            isError -> colors.fieldErrorBorder
+            else -> colors.neutralStrokeAccessible
+        },
+        ControlMotion,
+    ).value
+    val bottomHeight = animateDpAsState(if (focused) 2.dp else 1.dp, ControlMotion).value
+    val textColor = animateColorAsState(
+        if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+        ControlMotion,
+    ).value
     Column(modifier) {
         if (label != null) {
             Text(
@@ -113,7 +139,7 @@ fun TextField(
                 .fillMaxWidth()
                 .textFieldContainer()
                 .clip(shape)
-                .background(if (enabled) colors.neutralBackground1 else Color.Transparent, shape),
+                .background(backgroundColor, shape),
         ) {
             Row(Modifier.fillMaxWidth().border(1.dp, borderColor, shape).padding(
                 start = if (leadingIcon == null) 13.dp else 11.dp,
@@ -136,7 +162,7 @@ fun TextField(
                         singleLine = singleLine,
                         interactionSource = source,
                         cursorColor = colors.brandBackground,
-                        textColor = if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
+                        textColor = textColor,
                         placeholder = placeholder,
                     )
                 }
@@ -146,12 +172,14 @@ fun TextField(
                 }
             }
             if (enabled) {
-                val bottom = if (focused) colors.brandForeground else if (isError) borderColor else colors.neutralStrokeAccessible
-                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (focused) 2.dp else 1.dp).background(bottom))
+                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomHeight).background(bottomColor))
             }
         }
         if (validationMessage != null) {
-            val ink = if (isError) colors.fieldErrorForeground else colors.neutralForeground3
+            val ink = animateColorAsState(
+                if (isError) colors.fieldErrorForeground else colors.neutralForeground3,
+                ControlMotion,
+            ).value
             Row(Modifier.padding(top = 2.dp), horizontalArrangement = HorizontalArrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.TopStart) {
                 if (isError) StatusIcon(FluentMessageBarIntent.Error, ink, colors.neutralBackground1,

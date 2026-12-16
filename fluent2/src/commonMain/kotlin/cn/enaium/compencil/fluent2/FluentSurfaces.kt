@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.foundation.FlowRow
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.graphics.Path
@@ -65,11 +66,12 @@ fun Card(
     val colors = FluentTheme.colors
     val radii = FluentTheme.radii
     val shape = RoundedCornerShape(radii.small)
+    val background = animateColorAsState(colors.neutralBackground1, ControlMotion).value
     Column(
         modifier
             .shadow(4.dp, shape)
             .clip(shape)
-            .background(colors.neutralBackground1, shape)
+            .background(background, shape)
             .padding(12.dp),
         verticalArrangement = VerticalArrangement.spacedBy(12.dp),
     ) {
@@ -94,12 +96,15 @@ fun MessageBar(
     content: @Composable () -> Unit,
 ) {
     val colors = FluentTheme.colors
-    val (background, iconColor, border) = when (intent) {
+    val (backgroundTarget, iconTarget, borderTarget) = when (intent) {
         FluentMessageBarIntent.Info -> Triple(colors.neutralBackground3, colors.brandForeground, colors.neutralStroke1)
         FluentMessageBarIntent.Success -> Triple(colors.statusSuccessBackground, colors.statusSuccessForeground, colors.statusSuccessBorder)
         FluentMessageBarIntent.Warning -> Triple(colors.statusWarningBackground, colors.statusWarningForeground, colors.statusWarningBorder)
         FluentMessageBarIntent.Error -> Triple(colors.statusDangerBackground, colors.statusDangerForeground, colors.statusDangerBorder)
     }
+    val background = animateColorAsState(backgroundTarget, ControlMotion).value
+    val iconColor = animateColorAsState(iconTarget, ControlMotion).value
+    val border = animateColorAsState(borderTarget, ControlMotion).value
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     Row(
         modifier
@@ -197,5 +202,6 @@ fun Divider(
     modifier: Modifier = Modifier,
     color: Color = FluentTheme.colors.neutralStroke2,
 ) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(color)) {}
+    val stroke = animateColorAsState(color, ControlMotion).value
+    Box(modifier.fillMaxWidth().height(1.dp).background(stroke)) {}
 }

@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.rememberRepeatingPhase
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
@@ -49,9 +51,12 @@ fun ProgressBar(
 ) {
     val colors = FluentTheme.colors
     val phase = if (value == null) rememberRepeatingPhase(1400).value else 0f
+    val animatedValue = animateFloatAsState(value?.coerceIn(0f, 1f) ?: 0f, ControlMotion).value
+    val trackColor = animateColorAsState(colors.neutralStroke2, ControlMotion).value
+    val barColor = animateColorAsState(color, ControlMotion).value
     Canvas(modifier.fillMaxWidth().height(4.dp)) {
         val radius = size.height * 0.5f
-        drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, colors.neutralStroke2)
+        drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, trackColor)
         val start: Float
         val end: Float
         if (value == null) {
@@ -60,12 +65,12 @@ fun ProgressBar(
             end = (1.35f * t).coerceAtMost(1f)
         } else {
             start = 0f
-            end = value.coerceIn(0f, 1f)
+            end = animatedValue.coerceIn(0f, 1f)
         }
         if (end > start) {
             val left = size.width * (if (layoutDirection.isRtl) 1f - end else start)
             val right = size.width * (if (layoutDirection.isRtl) 1f - start else end)
-            drawRoundRect(Rect(left, 0f, right, size.height), minOf(radius, (right - left) / 2f), color)
+            drawRoundRect(Rect(left, 0f, right, size.height), minOf(radius, (right - left) / 2f), barColor)
         }
     }
 }
@@ -77,11 +82,13 @@ fun Spinner(
 ) {
     val colors = FluentTheme.colors
     val phase = rememberRepeatingPhase(1100).value
+    val trackColor = animateColorAsState(colors.neutralStroke2, ControlMotion).value
+    val arcColor = animateColorAsState(color, ControlMotion).value
     Canvas(modifier) {
         val width = with(density) { 2.5f.dp.toPx() }
         val start = phase * 360f - 90f
-        drawArc(start + 240f, 120f, colors.neutralStroke2, width)
-        drawArc(start, 240f, color, width)
+        drawArc(start + 240f, 120f, trackColor, width)
+        drawArc(start, 240f, arcColor, width)
     }
 }
 
@@ -95,15 +102,17 @@ fun CounterBadge(
 ) {
     val shape = RoundedCornerShape(8.dp)
     val text = if (count > max) "$max+" else count.toString()
+    val background = animateColorAsState(backgroundColor, ControlMotion).value
+    val content = animateColorAsState(contentColor, ControlMotion).value
     Box(
         modifier
             .height(16.dp)
             .clip(shape)
-            .background(backgroundColor)
+            .background(background)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = contentColor, style = FluentTheme.typography.caption1)
+        Text(text, color = content, style = FluentTheme.typography.caption1)
     }
 }
 
@@ -112,5 +121,6 @@ fun Badge(
     modifier: Modifier = Modifier,
     color: Color = FluentTheme.colors.statusDangerForeground,
 ) {
-    Box(modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color)) {}
+    val fill = animateColorAsState(color, ControlMotion).value
+    Box(modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(fill)) {}
 }

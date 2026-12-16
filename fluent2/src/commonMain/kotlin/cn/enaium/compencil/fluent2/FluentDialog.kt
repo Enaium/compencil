@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.fluent2
 
+import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
@@ -31,6 +32,8 @@ import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.text.sp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.HorizontalArrangement
@@ -40,6 +43,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
@@ -47,6 +51,7 @@ import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.widthIn
 
@@ -61,13 +66,23 @@ fun Dialog(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val appear = remember { AnimatableFloat(0f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, FluentEnterMotion)
+    }
+    val progress = appear.value.value.coerceIn(0f, 1f)
     Box(
         modifier.fillMaxSize()
-            .background(Color.Black.withAlpha(0.4f))
+            .background(Color.Black.withAlpha(0.4f * progress))
             .modal(onDismissRequest),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() }) {
+        Box(
+            Modifier
+                .alpha(progress)
+                .scale(0.92f + 0.08f * progress)
+                .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
+        ) {
             content()
         }
     }
