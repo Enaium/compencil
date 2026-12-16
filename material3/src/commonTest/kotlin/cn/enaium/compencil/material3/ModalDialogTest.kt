@@ -31,6 +31,7 @@ import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -58,6 +59,32 @@ class ModalDialogTest {
             assertTrue(mixed.red in 1..254 && mixed.blue in 1..254, "dialog backdrop was not blurred: $mixed")
         }
         renderer.close()
+    }
+
+    @Test
+    fun dialogPropertiesCanDisableBackAndOutsideDismissal() {
+        UiComposition().use { ui ->
+            var dismissed = 0
+            ui.setContent {
+                MaterialTheme {
+                    Dialog(
+                        onDismissRequest = { dismissed++ },
+                        properties = DialogProperties(
+                            dismissOnBackPress = false,
+                            dismissOnClickOutside = false,
+                        ),
+                    ) {
+                        Box(Modifier.size(20.dp)) {}
+                    }
+                }
+            }
+            ui.render(200, 200)
+            assertFalse(ui.dispatchBack())
+            assertEquals(0, dismissed)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(5f, 5f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(5f, 5f)))
+            assertEquals(0, dismissed)
+        }
     }
 
     @Test

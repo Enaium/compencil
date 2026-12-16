@@ -711,13 +711,14 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
     private var preparedSlant: Float? = null
     private var preparedVariations: List<HbVariation>? = null
 
-    /** Clears cached outlines when synthetic weight, slant, or variation axes change. */
+    /** Clears cached glyph artwork when synthetic style or variation axes change. */
     fun prepare(bold: Float, slant: Float, variations: List<HbVariation>) {
         if (preparedBold == bold && preparedSlant == slant && preparedVariations == variations) return
         preparedBold = bold
         preparedSlant = slant
         preparedVariations = variations
         cache.clear()
+        colorCache.clear()
     }
 
     fun color(glyph: Int): ColorGlyphImage? {

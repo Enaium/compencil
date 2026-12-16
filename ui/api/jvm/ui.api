@@ -1268,6 +1268,7 @@ public final class cn/enaium/compencil/ui/SemanticsElement : cn/enaium/compencil
 
 public final class cn/enaium/compencil/ui/SemanticsKt {
 	public static final fun modal (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun modal (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ZZ)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/SemanticsNode {

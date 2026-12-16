@@ -53,13 +53,7 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
         synchronized(lock) {
             if (state == LifecycleState.DESTROYED || state == target) return
             state = target
-            // Copy the keys so a callback can remove or add observers without
-            // invalidating iteration.
-            val snapshot = observers.keys.toList()
-            for (observer in snapshot) {
-                val entry = observers[observer] ?: continue
-                entry.sync(target)
-            }
+            reconcileObservers()
         }
     }
 
@@ -67,9 +61,8 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
         if (observer !is LifecycleEventObserver && observer !is DefaultLifecycleObserver) return
         synchronized(lock) {
             if (observer in observers) return
-            val entry = ObserverState(observer)
-            observers[observer] = entry
-            entry.sync(state, added = true)
+            observers[observer] = ObserverState(observer)
+            reconcileObservers()
         }
     }
 
@@ -77,30 +70,50 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
         synchronized(lock) { observers.remove(observer) }
     }
 
-    private inner class ObserverState(private val observer: LifecycleObserver) {
+    /**
+     * Brings every live observer to the registry's latest state. Callbacks may
+     * request new lifecycle transitions; each step re-reads [state] so nested
+     * requests cannot leave an observer ahead of the registry.
+     */
+    private fun reconcileObservers() {
+        while (true) {
+            for (entry in observers.values.toList()) {
+                while (observers[entry.observer] === entry &&
+                    entry.observerState != LifecycleState.DESTROYED
+                ) {
+                    val target = state
+                    if (entry.observerState == target) break
+                    if (!entry.step(target)) break
+                }
+            }
+            val settled = observers.values.all {
+                it.observerState == LifecycleState.DESTROYED || it.observerState == state
+            }
+            if (settled) return
+        }
+    }
 
-        private var observerState = LifecycleState.INITIALIZED
+    private inner class ObserverState(val observer: LifecycleObserver) {
 
-        fun sync(target: LifecycleState, added: Boolean = false) {
-            if (observerState == LifecycleState.DESTROYED) return
+        var observerState = LifecycleState.INITIALIZED
+
+        fun step(target: LifecycleState): Boolean {
+            if (observerState == LifecycleState.DESTROYED) return false
             if (target == LifecycleState.DESTROYED) {
-                if (observerState != LifecycleState.DESTROYED) {
-                    observerState = LifecycleState.DESTROYED
-                    dispatch(LifecycleEvent.ON_DESTROY)
-                }
-                return
+                observerState = LifecycleState.DESTROYED
+                dispatch(LifecycleEvent.ON_DESTROY)
+                return true
             }
-            if (added && target == LifecycleState.INITIALIZED) return
-            while (observerState != target) {
-                val event = if (observerState.isAtLeast(target)) {
-                    downFrom(observerState)
-                } else {
-                    upFrom(observerState)
-                }
-                val next = event.targetState ?: return
-                observerState = next
-                dispatch(event)
+            if (observerState == target) return false
+            val event = if (observerState.isAtLeast(target)) {
+                downFrom(observerState)
+            } else {
+                upFrom(observerState)
             }
+            val next = event.targetState ?: return false
+            observerState = next
+            dispatch(event)
+            return true
         }
 
         private fun dispatch(event: LifecycleEvent) {

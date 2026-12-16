@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
@@ -30,8 +31,10 @@ import cn.enaium.compencil.runtime.Saver
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberSaveable
+import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.drawArc
+import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.PointerEventType
@@ -57,7 +60,7 @@ class SliderState(
         require(trackRange.start < trackRange.endInclusive) { "trackRange must be increasing" }
     }
 
-    private var rawValue = coerce(value)
+    private var rawValue by mutableStateOf(coerce(value))
 
     var value: Float
         get() = rawValue
@@ -235,14 +238,86 @@ fun Slider(
     thumb: (@Composable (SliderState) -> Unit)? = null,
     track: (@Composable (SliderState) -> Unit)? = null,
 ) {
-    Slider(
-        value = state.value,
-        onValueChange = { state.value = it; onValueChange(it) },
-        modifier = modifier,
-        enabled = enabled,
-        valueRange = state.trackRange,
-        onValueChangeFinished = onValueChangeFinished,
-    )
+    val density = LocalDensity.current
+    val handleWidth = with(density) { 4.dp.toPx() }
+    val sideInset = handleWidth / 2f
+    val fraction = state.coercedValueAsFraction
+    val interaction = if (enabled) {
+        Modifier.pointerInput { change ->
+            when (change.type) {
+                PointerEventType.Press, PointerEventType.Move -> if (
+                    change.type == PointerEventType.Press || change.pressed
+                ) {
+                    val width = change.size.width.toFloat()
+                    if (width > sideInset * 2) {
+                        val updated = ((change.localPosition.x - sideInset) / (width - sideInset * 2))
+                            .coerceIn(0f, 1f)
+                        state.commitFraction(updated)
+                        state.isDragging = true
+                        onValueChange(state.value)
+                        change.consume()
+                    }
+                }
+                PointerEventType.Release -> {
+                    state.isDragging = false
+                    onValueChangeFinished?.invoke()
+                }
+                else -> Unit
+            }
+        }.hoverable(enabled, interactionSource).focusable(enabled, interactionSource)
+    } else Modifier
+    Box(
+        modifier = modifier.fillMaxWidth().height(44.dp).then(interaction).semantics {
+            role = SemanticsRole.Slider
+            stateDescription = "${(fraction * 100).toInt()}%"
+            disabled = !enabled
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (track != null) {
+            track(state)
+        } else {
+            val alpha = if (enabled) 1f else 0.38f
+            Canvas(Modifier.fillMaxSize()) {
+                val centerY = size.height / 2f
+                val trackHeight = with(density) { 16.dp.toPx() }
+                val gap = with(density) { 6.dp.toPx() }
+                val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+                val activeEnd = (thumbX - gap - handleWidth / 2f).coerceAtLeast(0f)
+                val inactiveStart = (thumbX + gap + handleWidth / 2f).coerceAtMost(size.width)
+                if (activeEnd > 0f) {
+                    drawRoundRect(
+                        Rect(0f, centerY - trackHeight / 2f, activeEnd, centerY + trackHeight / 2f),
+                        trackHeight / 2f,
+                        colors.activeTrackColor.withAlpha(alpha),
+                    )
+                }
+                if (inactiveStart < size.width) {
+                    drawRoundRect(
+                        Rect(inactiveStart, centerY - trackHeight / 2f, size.width, centerY + trackHeight / 2f),
+                        trackHeight / 2f,
+                        colors.inactiveTrackColor.withAlpha(alpha),
+                    )
+                }
+            }
+        }
+        if (thumb != null) {
+            thumb(state)
+        } else {
+            val alpha = if (enabled) 1f else 0.38f
+            Canvas(Modifier.fillMaxSize()) {
+                val centerY = size.height / 2f
+                val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+                val halfHeight = with(density) { 22.dp.toPx() }
+                val corner = with(density) { 2.dp.toPx() }
+                drawRoundRect(
+                    Rect(thumbX - handleWidth / 2f, centerY - halfHeight, thumbX + handleWidth / 2f, centerY + halfHeight),
+                    corner,
+                    colors.thumbColor.withAlpha(alpha),
+                )
+            }
+        }
+    }
 }
 
 @Composable

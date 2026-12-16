@@ -69,6 +69,7 @@ jobs:
           :samples:material:android:assembleDebug
           :samples:fluent:android:assembleDebug
           :samples:tiny:android:assembleDebug
+          :samples:text:android:assembleDebug
 
       - name: Build browser distributions
         run: >
@@ -79,6 +80,8 @@ jobs:
           :samples:fluent:wasmJsBrowserDistribution
           :samples:tiny:jsBrowserDistribution
           :samples:tiny:wasmJsBrowserDistribution
+          :samples:text:jsBrowserDistribution
+          :samples:text:wasmJsBrowserDistribution
 
       - name: Run headless WASI checks
         run: >
@@ -130,12 +133,15 @@ jobs:
             echo "SIGNING_KEY_EOF"
           } >> "$GITHUB_ENV"
 
-      - name: Compile tiny iOS and native targets
+      - name: Compile sample iOS and native targets
         run: >
           ./gradlew --no-daemon --stacktrace
           :samples:tiny:compileKotlinIosSimulatorArm64
           :samples:tiny:compileKotlinLinuxX64
           :samples:tiny:compileKotlinMingwX64
+          :samples:text:compileKotlinIosSimulatorArm64
+          :samples:text:compileKotlinLinuxX64
+          :samples:text:compileKotlinMingwX64
 
       - name: Link macOS distributions
         run: >
@@ -145,6 +151,7 @@ jobs:
           :samples:fluent:linkDebugExecutableMacosArm64
           :samples:fluent:linkDebugExecutableMacosX64
           :samples:tiny:linkDebugExecutableMacosArm64
+          :samples:text:linkDebugExecutableMacosArm64
 
       - name: Publish signed artifacts to Maven Local
         run: |

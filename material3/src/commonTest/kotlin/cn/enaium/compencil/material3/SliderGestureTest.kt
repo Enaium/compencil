@@ -22,11 +22,20 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -44,6 +53,72 @@ class SliderGestureTest {
             ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(80f, 22f)))
             assertTrue(value.value > 0.6f, "pressed drag must update the slider, got ${value.value}")
             ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(80f, 22f)))
+        }
+    }
+
+    @Test
+    fun statefulSliderUsesCustomColors() {
+        UiComposition().use { ui ->
+            val state = SliderState(0.5f)
+            ui.setContent {
+                MaterialTheme {
+                    Slider(
+                        state = state,
+                        onValueChange = {},
+                        colors = SliderColors(
+                            thumbColor = Color.Red,
+                            activeTrackColor = Color.Green,
+                            inactiveTrackColor = Color.Blue,
+                        ),
+                    )
+                }
+            }
+            val colors = SoftwareRenderer(120, 44, Color.White).use { renderer ->
+                renderer.render(ui.render(120, 44))
+                renderer.pixels.map { Color.fromArgb(it) }.toSet()
+            }
+            assertTrue(Color.Green in colors, "custom active track color was ignored")
+            assertTrue(Color.Blue in colors, "custom inactive track color was ignored")
+            assertTrue(Color.Red in colors, "custom thumb color was ignored")
+        }
+    }
+
+    @Test
+    fun statefulSliderInvokesCustomSlotsAndUpdatesState() {
+        UiComposition().use { ui ->
+            val state = SliderState(0.2f)
+            var thumbUses = 0
+            var trackUses = 0
+            var latest = -1f
+            ui.setContent {
+                MaterialTheme {
+                    Slider(
+                        state = state,
+                        onValueChange = { latest = it },
+                        thumb = {
+                            thumbUses++
+                            Box(Modifier.size(10.dp).background(Color.Yellow)) {}
+                        },
+                        track = {
+                            trackUses++
+                            Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Magenta)) {}
+                        },
+                    )
+                }
+            }
+            val colors = SoftwareRenderer(120, 44, Color.White).use { renderer ->
+                renderer.render(ui.render(120, 44))
+                renderer.pixels.map { Color.fromArgb(it) }.toSet()
+            }
+            assertTrue(thumbUses > 0, "custom thumb was not composed")
+            assertTrue(trackUses > 0, "custom track was not composed")
+            assertTrue(Color.Yellow in colors)
+            assertTrue(Color.Magenta in colors)
+
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(82f, 22f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(82f, 22f)))
+            assertTrue(state.value > 0.6f, "stateful slider did not update: ${state.value}")
+            assertEquals(state.value, latest)
         }
     }
 }

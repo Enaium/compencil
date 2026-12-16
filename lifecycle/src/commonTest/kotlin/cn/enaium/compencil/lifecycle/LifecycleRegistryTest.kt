@@ -71,6 +71,22 @@ class LifecycleRegistryTest {
     }
 
     @Test
+    fun nestedTransitionFromObserverConvergesToLatestState() {
+        val owner = TestOwner()
+        val events = mutableListOf<LifecycleEvent>()
+        val observer = LifecycleEventObserver { _, event ->
+            events.add(event)
+            if (event == LifecycleEvent.ON_CREATE) {
+                owner.lifecycle.setCurrentState(LifecycleState.STARTED)
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        owner.lifecycle.setCurrentState(LifecycleState.RESUMED)
+        assertEquals(LifecycleState.STARTED, owner.lifecycle.currentState)
+        assertEquals(listOf(LifecycleEvent.ON_CREATE, LifecycleEvent.ON_START), events)
+    }
+
+    @Test
     fun defaultObserverGetsNamedCallbacks() {
         val owner = TestOwner()
         val callbacks = mutableListOf<String>()

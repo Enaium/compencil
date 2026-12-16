@@ -198,6 +198,7 @@ internal class InputDispatcher(
     fun dismissTopModal(): Boolean {
         val modal = modals.lastOrNull()?.node ?: return false
         val element = modal.modifier.elements().filterIsInstance<ModalElement>().firstOrNull() ?: return false
+        if (!element.dismissOnBackPress) return false
         element.onDismissRequest()
         return true
     }
@@ -299,7 +300,9 @@ internal class InputDispatcher(
         if (current != null && current.node in path && inScope(current.node)) {
             current.node.clickableElement()?.takeIf { it.enabled }?.onClick?.invoke()
         } else if (scrim != null && path.firstOrNull() === scrim) {
-            scrim.modifier.elements().filterIsInstance<ModalElement>().firstOrNull()?.onDismissRequest?.invoke()
+            scrim.modifier.elements().filterIsInstance<ModalElement>().firstOrNull()
+                ?.takeIf { it.dismissOnClickOutside }
+                ?.onDismissRequest?.invoke()
         }
     }
 

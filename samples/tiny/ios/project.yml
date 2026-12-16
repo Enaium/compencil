@@ -45,7 +45,7 @@ targets:
           - TinySample
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
-          - $(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework
+          - $(SRCROOT)/build
         LD_RUNPATH_SEARCH_PATHS:
           - $(inherited)
           - "@executable_path/Frameworks"
@@ -53,10 +53,51 @@ targets:
       - name: Build Kotlin iOS framework
         basedOnDependencyAnalysis: false
         script: |
+          set -e
           cd "$SRCROOT/../../.."
-          ./gradlew --console=plain :samples:tiny:linkDebugFrameworkIosSimulatorArm64
+          if [ "$CONFIGURATION" = "Release" ]; then
+            gradle_configuration="Release"
+            framework_kind="releaseFramework"
+          else
+            gradle_configuration="Debug"
+            framework_kind="debugFramework"
+          fi
+          framework_destination="$SRCROOT/build"
+          rm -rf "$framework_destination/TinySample.framework"
+          mkdir -p "$framework_destination"
+          if [ "$PLATFORM_NAME" = "iphoneos" ]; then
+            ./gradlew --console=plain ":samples:tiny:link${gradle_configuration}FrameworkIosArm64"
+            cp -R "$SRCROOT/../build/bin/iosArm64/$framework_kind/TinySample.framework" "$framework_destination/"
+          elif [ "$PLATFORM_NAME" = "iphonesimulator" ]; then
+            build_arm64=0
+            build_x64=0
+            case "$ARCHS" in *arm64*) build_arm64=1 ;; esac
+            case "$ARCHS" in *x86_64*) build_x64=1 ;; esac
+            if [ "$build_arm64" = 0 ] && [ "$build_x64" = 0 ]; then build_arm64=1; fi
+            tasks=""
+            if [ "$build_arm64" = 1 ]; then
+              tasks="$tasks :samples:tiny:link${gradle_configuration}FrameworkIosSimulatorArm64"
+            fi
+            if [ "$build_x64" = 1 ]; then
+              tasks="$tasks :samples:tiny:link${gradle_configuration}FrameworkIosX64"
+            fi
+            ./gradlew --console=plain $tasks
+            arm64_framework="$SRCROOT/../build/bin/iosSimulatorArm64/$framework_kind/TinySample.framework"
+            x64_framework="$SRCROOT/../build/bin/iosX64/$framework_kind/TinySample.framework"
+            if [ "$build_arm64" = 1 ] && [ "$build_x64" = 1 ]; then
+              cp -R "$arm64_framework" "$framework_destination/"
+              lipo -create "$arm64_framework/TinySample" "$x64_framework/TinySample" -output "$framework_destination/TinySample.framework/TinySample"
+            elif [ "$build_arm64" = 1 ]; then
+              cp -R "$arm64_framework" "$framework_destination/"
+            else
+              cp -R "$x64_framework" "$framework_destination/"
+            fi
+          else
+            echo "Unsupported iOS platform: $PLATFORM_NAME" >&2
+            exit 1
+          fi
     dependencies:
-      - framework: ../build/bin/iosSimulatorArm64/debugFramework/TinySample.framework
+      - framework: build/TinySample.framework
         embed: true
         codeSign: true
 schemes:

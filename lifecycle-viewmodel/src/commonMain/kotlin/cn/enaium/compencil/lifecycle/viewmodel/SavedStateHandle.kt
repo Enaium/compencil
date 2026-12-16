@@ -191,11 +191,18 @@ class SavedStateHandle internal constructor(
 
         /** Returns whether [value] can be stored in saved state. */
         fun validateValue(value: Any?): Boolean = when (value) {
-            null, is String, is Number, is Boolean, is Char,
-            is Map<*, *>, is SavedStateHandle, is SavedStateContainer -> true
+            null, is String, is CharSequence, is Boolean, is Char,
+            is Byte, is Short, is Int, is Long, is Float, is Double,
+            is ByteArray, is ShortArray, is IntArray, is LongArray,
+            is FloatArray, is DoubleArray, is BooleanArray, is CharArray,
+            is SavedStateHandle, is SavedStateContainer -> true
             is Array<*> -> value.all(::validateValue)
-            is Iterable<*> -> value.all(::validateValue)
-            else -> true
+            is List<*> -> value.all(::validateValue)
+            is Set<*> -> value.all(::validateValue)
+            is Map<*, *> -> value.entries.all { (key, entryValue) ->
+                validateValue(key) && validateValue(entryValue)
+            }
+            else -> false
         }
     }
 }

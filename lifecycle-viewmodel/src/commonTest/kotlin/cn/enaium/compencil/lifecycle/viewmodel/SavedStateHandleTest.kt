@@ -107,6 +107,14 @@ class SavedStateHandleTest {
     }
 
     @Test
+    fun validateValueRejectsUnsupportedNestedValues() {
+        assertTrue(SavedStateHandle.validateValue(mapOf("numbers" to intArrayOf(1, 2, 3))))
+        assertTrue(SavedStateHandle.validateValue(listOf("one", 2, true)))
+        assertFalse(SavedStateHandle.validateValue(Any()))
+        assertFalse(SavedStateHandle.validateValue(listOf("ok", Any())))
+    }
+
+    @Test
     fun creationExtrasCreateAHandleOnce() {
         val supplied = SavedStateHandle(mapOf("value" to 9))
         val extras = MutableCreationExtras()

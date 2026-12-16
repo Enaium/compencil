@@ -96,7 +96,21 @@ class SemanticsConfiguration {
     )
 }
 
-internal class ModalElement(val onDismissRequest: () -> Unit) : ModifierElement
+internal class ModalElement(
+    val onDismissRequest: () -> Unit,
+    val dismissOnBackPress: Boolean = true,
+    val dismissOnClickOutside: Boolean = true,
+) : ModifierElement
 
 /** Restricts focus, semantics, and pointer dispatch to the topmost modal subtree. */
 fun Modifier.modal(onDismissRequest: () -> Unit): Modifier = then(ModalElement(onDismissRequest))
+
+/**
+ * Restricts focus, semantics, and pointer dispatch to the topmost modal subtree,
+ * with independent control over back and outside-press dismissal.
+ */
+fun Modifier.modal(
+    onDismissRequest: () -> Unit,
+    dismissOnBackPress: Boolean,
+    dismissOnClickOutside: Boolean,
+): Modifier = then(ModalElement(onDismissRequest, dismissOnBackPress, dismissOnClickOutside))

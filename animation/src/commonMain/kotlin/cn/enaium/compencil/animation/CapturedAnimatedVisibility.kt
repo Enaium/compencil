@@ -23,6 +23,7 @@
 package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
@@ -47,6 +48,35 @@ class MutableTransitionState<T>(initialState: T) {
  * composition as soon as visibility becomes false, so callers can release the
  * data it reads immediately.
  */
+private data class CapturedVisibilityVisual(
+    val alpha: Float,
+    val offsetY: Float,
+    val scale: Float,
+    val settled: Boolean,
+)
+
+@Composable
+private fun capturedVisibilityVisual(
+    visible: Boolean,
+    enter: EnterTransition,
+    exit: ExitTransition,
+): CapturedVisibilityVisual {
+    val density = LocalDensity.current
+    val targetAlpha = if (visible) 1f else 0f
+    val targetOffsetY = if (visible) 0f else with(density) { exit.targetOffsetY.toPx() }
+    val targetScale = if (visible) 1f else exit.targetScale
+    val spec = if (visible) enter.animationSpec else exit.animationSpec
+    val alpha = animateFloatAsState(targetAlpha, spec).value
+    val offsetY = animateFloatAsState(targetOffsetY, spec).value
+    val scale = animateFloatAsState(targetScale, spec).value
+    return CapturedVisibilityVisual(
+        alpha = alpha,
+        offsetY = offsetY,
+        scale = scale,
+        settled = alpha == targetAlpha && offsetY == targetOffsetY && scale == targetScale,
+    )
+}
+
 @Composable
 fun CapturedAnimatedVisibility(
     visible: Boolean,
@@ -56,22 +86,40 @@ fun CapturedAnimatedVisibility(
     label: String = "CapturedAnimatedVisibility",
     content: @Composable () -> Unit,
 ) {
+    val visual = capturedVisibilityVisual(visible, enter, exit)
+    CapturedVisibilityContent(visible, visual, modifier, content)
+}
+
+@Composable
+fun CapturedAnimatedVisibility(
+    visibleState: MutableTransitionState<Boolean>,
+    modifier: Modifier = Modifier,
+    enter: EnterTransition = fadeIn(),
+    exit: ExitTransition = fadeOut(),
+    label: String = "CapturedAnimatedVisibility",
+    content: @Composable () -> Unit,
+) {
+    val visible = visibleState.targetState
+    val visual = capturedVisibilityVisual(visible, enter, exit)
+    SideEffect {
+        if (visual.settled && visibleState.currentState != visible) {
+            visibleState.currentState = visible
+        }
+    }
+    CapturedVisibilityContent(visible, visual, modifier, content)
+}
+
+@Composable
+private fun CapturedVisibilityContent(
+    visible: Boolean,
+    visual: CapturedVisibilityVisual,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     val holder = remember { CapturedLayerHolder() }
     val lastWidth = remember { mutableStateOf(0) }
     val lastHeight = remember { mutableStateOf(0) }
-    val alpha = animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = if (visible) enter.animationSpec else exit.animationSpec,
-    ).value
     val density = LocalDensity.current
-    val offsetY = animateFloatAsState(
-        targetValue = if (visible) 0f else with(density) { exit.targetOffsetY.toPx() },
-        animationSpec = if (visible) enter.animationSpec else exit.animationSpec,
-    ).value
-    val scale = animateFloatAsState(
-        targetValue = if (visible) 1f else exit.targetScale,
-        animationSpec = if (visible) enter.animationSpec else exit.animationSpec,
-    ).value
     val keepSize = !visible && (lastWidth.value > 0 || lastHeight.value > 0)
     val sizeModifier = if (keepSize) {
         with(density) {
@@ -84,22 +132,9 @@ fun CapturedAnimatedVisibility(
                 if (frame.width > 0) lastWidth.value = frame.width.toInt()
                 if (frame.height > 0) lastHeight.value = frame.height.toInt()
             }
-            .capturedLayer(holder, visible, alpha, offsetY, scale)
+            .capturedLayer(holder, visible, visual.alpha, visual.offsetY, visual.scale)
             .then(sizeModifier),
     ) {
         if (visible) content()
     }
-}
-
-@Composable
-fun CapturedAnimatedVisibility(
-    visibleState: MutableTransitionState<Boolean>,
-    modifier: Modifier = Modifier,
-    enter: EnterTransition = fadeIn(),
-    exit: ExitTransition = fadeOut(),
-    label: String = "CapturedAnimatedVisibility",
-    content: @Composable () -> Unit,
-) {
-    visibleState.currentState = visibleState.targetState
-    CapturedAnimatedVisibility(visibleState.targetState, modifier, enter, exit, label, content)
 }

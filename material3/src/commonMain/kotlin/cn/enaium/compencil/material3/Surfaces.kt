@@ -501,7 +501,11 @@ fun Dialog(
         modifier.fillMaxSize()
             .background(scheme.scrim.withAlpha(properties.scrimAlpha))
             .backdropBlur(properties.backgroundBlurRadius)
-            .modal(onDismissRequest),
+            .modal(
+                onDismissRequest = onDismissRequest,
+                dismissOnBackPress = properties.dismissOnBackPress,
+                dismissOnClickOutside = properties.dismissOnClickOutside,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(

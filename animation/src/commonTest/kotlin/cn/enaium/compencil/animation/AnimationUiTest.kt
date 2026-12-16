@@ -367,6 +367,60 @@ class AnimationUiTest {
     }
 
     @Test
+    fun animatedContentHonorsTransitionSpec() {
+        val first = mutableStateOf(true)
+        UiComposition().use { ui ->
+            ui.setContent {
+                AnimatedContent(
+                    targetState = first.value,
+                    animationSpec = tween(100, LinearEasing),
+                    transitionSpec = {
+                        fadeIn(tween(100, LinearEasing)) togetherWith
+                            slideOutVertically(24.dp, tween(100, LinearEasing))
+                    },
+                ) { state ->
+                    Box(Modifier.size(20.dp).background(if (state) Color.Red else Color.Blue)) {}
+                }
+            }
+            assertEquals(Color.Red, ui.draw().pixel(4, 4))
+            first.value = false
+            ui.draw()
+            ui.draw(0)
+            val middle = ui.draw(50)
+            val shifted = middle.pixel(4, 24)
+            assertTrue(shifted.red > 200 && shifted.blue in 1..254, "exit transition did not slide: $shifted")
+            val end = ui.draw(150)
+            assertEquals(Color.Blue, end.pixel(4, 4))
+        }
+    }
+
+    @Test
+    fun mutableTransitionStateStaysBusyUntilExitCompletes() {
+        val visible = MutableTransitionState(true)
+        UiComposition().use { ui ->
+            ui.setContent {
+                CapturedAnimatedVisibility(visible, exit = fadeOut(tween(100, LinearEasing))) {
+                    Box(Modifier.size(20.dp).background(Color.Red)) {}
+                }
+            }
+            ui.draw()
+            assertTrue(visible.isIdle)
+            visible.targetState = false
+            ui.draw()
+            assertFalse(visible.isIdle)
+            assertTrue(visible.currentState)
+            ui.draw(0)
+            ui.draw(50)
+            assertFalse(visible.isIdle)
+            assertTrue(visible.currentState)
+            ui.draw(150)
+            ui.draw()
+            assertTrue(visible.isIdle)
+            assertFalse(visible.currentState)
+        }
+    }
+
+    @Test
     fun capturedVisibilityScalesItsLastFrame() {
         val visible = mutableStateOf(true)
         UiComposition().use { ui ->

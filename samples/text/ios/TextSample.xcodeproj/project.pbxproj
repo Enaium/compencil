@@ -7,19 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		3073FA742F798F2E669A5C5E /* TextSample.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8315603F6A71C929D404BC92 /* TextSample.framework */; };
-		4995C390D03C63860D659ABF /* TextSample.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8315603F6A71C929D404BC92 /* TextSample.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		4CFD15159185EBCD0C8BB70C /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9041049AB8EF0556D3D646F6 /* main.swift */; };
+		05A0DBA4A8E61AAF9A185A5A /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80E716995B03835F39418443 /* main.swift */; };
+		0AF83FB8C365D0BC20316581 /* TextSample.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C6FAA9868D125CDB6A1E69FF /* TextSample.framework */; };
+		5BEFB0D501CA66D38BEF80DC /* TextSample.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C6FAA9868D125CDB6A1E69FF /* TextSample.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		D34B7EC7F53B01C3CE7525EB /* Embed Frameworks */ = {
+		21DF34913B568AA487C63F50 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				4995C390D03C63860D659ABF /* TextSample.framework in Embed Frameworks */,
+				5BEFB0D501CA66D38BEF80DC /* TextSample.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -27,67 +27,67 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		8315603F6A71C929D404BC92 /* TextSample.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TextSample.framework; path = ../build/bin/iosSimulatorArm64/debugFramework/TextSample.framework; sourceTree = "<group>"; };
-		9041049AB8EF0556D3D646F6 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
-		BC75375653704A93DAD372AC /* TextDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TextDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		80E716995B03835F39418443 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		A6048AEE40A02E45A55938C3 /* TextDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TextDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C6FAA9868D125CDB6A1E69FF /* TextSample.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TextSample.framework; path = build/TextSample.framework; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		3AAB8CAECB14B26DA3C40FE0 /* Frameworks */ = {
+		B1F73D1EF5C29363CECCD2E7 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3073FA742F798F2E669A5C5E /* TextSample.framework in Frameworks */,
+				0AF83FB8C365D0BC20316581 /* TextSample.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		1E140F94572686B97BAAE15A /* Products */ = {
+		234F05D307B24D73B944C662 = {
 			isa = PBXGroup;
 			children = (
-				BC75375653704A93DAD372AC /* TextDemo.app */,
+				D2BC253FDA7FD10D25B74A9C /* Sources */,
+				601B9E1C22E48AE3D4BFC3B2 /* Frameworks */,
+				5C0A170D73F90346BF546D28 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5C0A170D73F90346BF546D28 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A6048AEE40A02E45A55938C3 /* TextDemo.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		58A0990A3B6E7F69B8B5D696 /* Sources */ = {
+		601B9E1C22E48AE3D4BFC3B2 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				9041049AB8EF0556D3D646F6 /* main.swift */,
-			);
-			path = Sources;
-			sourceTree = "<group>";
-		};
-		74AB8D3A9177D941BBCD9276 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				8315603F6A71C929D404BC92 /* TextSample.framework */,
+				C6FAA9868D125CDB6A1E69FF /* TextSample.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		C2118B207D073E250B762FCD = {
+		D2BC253FDA7FD10D25B74A9C /* Sources */ = {
 			isa = PBXGroup;
 			children = (
-				58A0990A3B6E7F69B8B5D696 /* Sources */,
-				74AB8D3A9177D941BBCD9276 /* Frameworks */,
-				1E140F94572686B97BAAE15A /* Products */,
+				80E716995B03835F39418443 /* main.swift */,
 			);
+			path = Sources;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		FEE7AFB6C9E580207CB8EBAE /* TextDemo */ = {
+		443752626649406CC882C2A2 /* TextDemo */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = D91686FF230089C6FE0AE6CB /* Build configuration list for PBXNativeTarget "TextDemo" */;
+			buildConfigurationList = D82FEE5E1942A2B56738DF9D /* Build configuration list for PBXNativeTarget "TextDemo" */;
 			buildPhases = (
-				D81E26F2808687367EC13059 /* Build Kotlin iOS framework */,
-				D68F7506D615407E24859FAB /* Sources */,
-				3AAB8CAECB14B26DA3C40FE0 /* Frameworks */,
-				D34B7EC7F53B01C3CE7525EB /* Embed Frameworks */,
+				E5414F1B0A3260526E81FB51 /* Build Kotlin iOS framework */,
+				8B48E765B695B985B5E5CE46 /* Sources */,
+				B1F73D1EF5C29363CECCD2E7 /* Frameworks */,
+				21DF34913B568AA487C63F50 /* Embed Frameworks */,
 			);
 			buildRules = (
 			);
@@ -97,13 +97,13 @@
 			packageProductDependencies = (
 			);
 			productName = TextDemo;
-			productReference = BC75375653704A93DAD372AC /* TextDemo.app */;
+			productReference = A6048AEE40A02E45A55938C3 /* TextDemo.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		0758E6D39FBBCDDF505ECF3E /* Project object */ = {
+		691741C7DFE932DA27EDFC1D /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
@@ -111,27 +111,27 @@
 				TargetAttributes = {
 				};
 			};
-			buildConfigurationList = C58DC51E14B929AEB04A7B92 /* Build configuration list for PBXProject "TextSample" */;
+			buildConfigurationList = 0ACE9B300C76DFB6FC3265C2 /* Build configuration list for PBXProject "TextSample" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
 				en,
 			);
-			mainGroup = C2118B207D073E250B762FCD;
+			mainGroup = 234F05D307B24D73B944C662;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 1E140F94572686B97BAAE15A /* Products */;
+			productRefGroup = 5C0A170D73F90346BF546D28 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				FEE7AFB6C9E580207CB8EBAE /* TextDemo */,
+				443752626649406CC882C2A2 /* TextDemo */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		D81E26F2808687367EC13059 /* Build Kotlin iOS framework */ = {
+		E5414F1B0A3260526E81FB51 /* Build Kotlin iOS framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -148,141 +148,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "cd \"$SRCROOT/../../..\"\n./gradlew --console=plain :samples:text:linkDebugFrameworkIosSimulatorArm64\n";
+			shellScript = "set -e\ncd \"$SRCROOT/../../..\"\nif [ \"$CONFIGURATION\" = \"Release\" ]; then\n  gradle_configuration=\"Release\"\n  framework_kind=\"releaseFramework\"\nelse\n  gradle_configuration=\"Debug\"\n  framework_kind=\"debugFramework\"\nfi\nframework_destination=\"$SRCROOT/build\"\nrm -rf \"$framework_destination/TextSample.framework\"\nmkdir -p \"$framework_destination\"\nif [ \"$PLATFORM_NAME\" = \"iphoneos\" ]; then\n  ./gradlew --console=plain \":samples:text:link${gradle_configuration}FrameworkIosArm64\"\n  cp -R \"$SRCROOT/../build/bin/iosArm64/$framework_kind/TextSample.framework\" \"$framework_destination/\"\nelif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then\n  build_arm64=0\n  build_x64=0\n  case \"$ARCHS\" in *arm64*) build_arm64=1 ;; esac\n  case \"$ARCHS\" in *x86_64*) build_x64=1 ;; esac\n  if [ \"$build_arm64\" = 0 ] && [ \"$build_x64\" = 0 ]; then build_arm64=1; fi\n  tasks=\"\"\n  if [ \"$build_arm64\" = 1 ]; then\n    tasks=\"$tasks :samples:text:link${gradle_configuration}FrameworkIosSimulatorArm64\"\n  fi\n  if [ \"$build_x64\" = 1 ]; then\n    tasks=\"$tasks :samples:text:link${gradle_configuration}FrameworkIosX64\"\n  fi\n  ./gradlew --console=plain $tasks\n  arm64_framework=\"$SRCROOT/../build/bin/iosSimulatorArm64/$framework_kind/TextSample.framework\"\n  x64_framework=\"$SRCROOT/../build/bin/iosX64/$framework_kind/TextSample.framework\"\n  if [ \"$build_arm64\" = 1 ] && [ \"$build_x64\" = 1 ]; then\n    cp -R \"$arm64_framework\" \"$framework_destination/\"\n    lipo -create \"$arm64_framework/TextSample\" \"$x64_framework/TextSample\" -output \"$framework_destination/TextSample.framework/TextSample\"\n  elif [ \"$build_arm64\" = 1 ]; then\n    cp -R \"$arm64_framework\" \"$framework_destination/\"\n  else\n    cp -R \"$x64_framework\" \"$framework_destination/\"\n  fi\nelse\n  echo \"Unsupported iOS platform: $PLATFORM_NAME\" >&2\n  exit 1\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		D68F7506D615407E24859FAB /* Sources */ = {
+		8B48E765B695B985B5E5CE46 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4CFD15159185EBCD0C8BB70C /* main.swift in Sources */,
+				05A0DBA4A8E61AAF9A185A5A /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		3DA44D2968730DC29D98E11B /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				ENABLE_BITCODE = NO;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework",
-					"\"../build/bin/iosSimulatorArm64/debugFramework\"",
-				);
-				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				OTHER_LDFLAGS = (
-					"-framework",
-					TextSample,
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = cn.enaium.compencil.samples.text.ios;
-				PRODUCT_MODULE_NAME = TextDemo;
-				PRODUCT_NAME = TextSample;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		9E9090A483F45097D0FD8210 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				ENABLE_BITCODE = NO;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework",
-					"\"../build/bin/iosSimulatorArm64/debugFramework\"",
-				);
-				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				OTHER_LDFLAGS = (
-					"-framework",
-					TextSample,
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = cn.enaium.compencil.samples.text.ios;
-				PRODUCT_MODULE_NAME = TextDemo;
-				PRODUCT_NAME = TextSample;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		FB327CD2DADA7604C809DCCA /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ANALYZER_NONNULL = YES;
-				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
-				CLANG_CXX_LIBRARY = "libc++";
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_ENABLE_OBJC_WEAK = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_COMMA = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
-				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INFINITE_RECURSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
-				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
-				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
-				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
-				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu11;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-			};
-			name = Release;
-		};
-		FDEF7BA382831E2B737749FE /* Debug */ = {
+		152C083EFEFF613B920FF2BD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -345,28 +227,146 @@
 			};
 			name = Debug;
 		};
+		366F5188A7F43AE0033635B1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/build",
+					"\"build\"",
+				);
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					TextSample,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cn.enaium.compencil.samples.text.ios;
+				PRODUCT_MODULE_NAME = TextDemo;
+				PRODUCT_NAME = TextSample;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7AA5B83EEB9964CBF75EB393 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/build",
+					"\"build\"",
+				);
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					TextSample,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cn.enaium.compencil.samples.text.ios;
+				PRODUCT_MODULE_NAME = TextDemo;
+				PRODUCT_NAME = TextSample;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E83A81E96E161E8F87DA654A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		C58DC51E14B929AEB04A7B92 /* Build configuration list for PBXProject "TextSample" */ = {
+		0ACE9B300C76DFB6FC3265C2 /* Build configuration list for PBXProject "TextSample" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				FDEF7BA382831E2B737749FE /* Debug */,
-				FB327CD2DADA7604C809DCCA /* Release */,
+				152C083EFEFF613B920FF2BD /* Debug */,
+				E83A81E96E161E8F87DA654A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		D91686FF230089C6FE0AE6CB /* Build configuration list for PBXNativeTarget "TextDemo" */ = {
+		D82FEE5E1942A2B56738DF9D /* Build configuration list for PBXNativeTarget "TextDemo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				9E9090A483F45097D0FD8210 /* Debug */,
-				3DA44D2968730DC29D98E11B /* Release */,
+				366F5188A7F43AE0033635B1 /* Debug */,
+				7AA5B83EEB9964CBF75EB393 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 0758E6D39FBBCDDF505ECF3E /* Project object */;
+	rootObject = 691741C7DFE932DA27EDFC1D /* Project object */;
 }

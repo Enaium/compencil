@@ -27,7 +27,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		8315603F6A71C929D404BC92 /* TinySample.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TinySample.framework; path = ../build/bin/iosSimulatorArm64/debugFramework/TinySample.framework; sourceTree = "<group>"; };
+		8315603F6A71C929D404BC92 /* TinySample.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TinySample.framework; path = build/TinySample.framework; sourceTree = "<group>"; };
 		9041049AB8EF0556D3D646F6 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		BC75375653704A93DAD372AC /* TinyDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TinyDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -148,7 +148,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "cd \"$SRCROOT/../../..\"\n./gradlew --console=plain :samples:tiny:linkDebugFrameworkIosSimulatorArm64\n";
+			shellScript = "set -e\ncd \"$SRCROOT/../../..\"\nif [ \"$CONFIGURATION\" = \"Release\" ]; then\n  gradle_configuration=\"Release\"\n  framework_kind=\"releaseFramework\"\nelse\n  gradle_configuration=\"Debug\"\n  framework_kind=\"debugFramework\"\nfi\nframework_destination=\"$SRCROOT/build\"\nrm -rf \"$framework_destination/TinySample.framework\"\nmkdir -p \"$framework_destination\"\nif [ \"$PLATFORM_NAME\" = \"iphoneos\" ]; then\n  ./gradlew --console=plain \":samples:tiny:link${gradle_configuration}FrameworkIosArm64\"\n  cp -R \"$SRCROOT/../build/bin/iosArm64/$framework_kind/TinySample.framework\" \"$framework_destination/\"\nelif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then\n  build_arm64=0\n  build_x64=0\n  case \"$ARCHS\" in *arm64*) build_arm64=1 ;; esac\n  case \"$ARCHS\" in *x86_64*) build_x64=1 ;; esac\n  if [ \"$build_arm64\" = 0 ] && [ \"$build_x64\" = 0 ]; then build_arm64=1; fi\n  tasks=\"\"\n  if [ \"$build_arm64\" = 1 ]; then\n    tasks=\"$tasks :samples:tiny:link${gradle_configuration}FrameworkIosSimulatorArm64\"\n  fi\n  if [ \"$build_x64\" = 1 ]; then\n    tasks=\"$tasks :samples:tiny:link${gradle_configuration}FrameworkIosX64\"\n  fi\n  ./gradlew --console=plain $tasks\n  arm64_framework=\"$SRCROOT/../build/bin/iosSimulatorArm64/$framework_kind/TinySample.framework\"\n  x64_framework=\"$SRCROOT/../build/bin/iosX64/$framework_kind/TinySample.framework\"\n  if [ \"$build_arm64\" = 1 ] && [ \"$build_x64\" = 1 ]; then\n    cp -R \"$arm64_framework\" \"$framework_destination/\"\n    lipo -create \"$arm64_framework/TinySample\" \"$x64_framework/TinySample\" -output \"$framework_destination/TinySample.framework/TinySample\"\n  elif [ \"$build_arm64\" = 1 ]; then\n    cp -R \"$arm64_framework\" \"$framework_destination/\"\n  else\n    cp -R \"$x64_framework\" \"$framework_destination/\"\n  fi\nelse\n  echo \"Unsupported iOS platform: $PLATFORM_NAME\" >&2\n  exit 1\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -173,8 +173,8 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework",
-					"\"../build/bin/iosSimulatorArm64/debugFramework\"",
+					"$(SRCROOT)/build",
+					"\"build\"",
 				);
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -204,8 +204,8 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework",
-					"\"../build/bin/iosSimulatorArm64/debugFramework\"",
+					"$(SRCROOT)/build",
+					"\"build\"",
 				);
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;

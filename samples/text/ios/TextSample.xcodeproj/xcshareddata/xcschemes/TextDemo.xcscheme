@@ -16,7 +16,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FEE7AFB6C9E580207CB8EBAE"
+               BlueprintIdentifier = "443752626649406CC882C2A2"
                BuildableName = "TextDemo.app"
                BlueprintName = "TextDemo"
                ReferencedContainer = "container:TextSample.xcodeproj">
@@ -33,7 +33,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FEE7AFB6C9E580207CB8EBAE"
+            BlueprintIdentifier = "443752626649406CC882C2A2"
             BuildableName = "TextDemo.app"
             BlueprintName = "TextDemo"
             ReferencedContainer = "container:TextSample.xcodeproj">
@@ -56,7 +56,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FEE7AFB6C9E580207CB8EBAE"
+            BlueprintIdentifier = "443752626649406CC882C2A2"
             BuildableName = "TextDemo.app"
             BlueprintName = "TextDemo"
             ReferencedContainer = "container:TextSample.xcodeproj">
@@ -75,7 +75,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FEE7AFB6C9E580207CB8EBAE"
+            BlueprintIdentifier = "443752626649406CC882C2A2"
             BuildableName = "TextDemo.app"
             BlueprintName = "TextDemo"
             ReferencedContainer = "container:TextSample.xcodeproj">
