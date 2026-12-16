@@ -125,6 +125,12 @@ private class Clip(
     val fillType: PathFillType = PathFillType.NonZero,
 )
 
+/** Directed edge crossing used by the scanline path filler. */
+private class PathCrossing(val x: Float, val direction: Int)
+
+/** Vertical sub-scanlines per pixel row; horizontal coverage is analytic. */
+private const val PATH_SUBSAMPLES = 16
+
 private class Rasterizer(
     private val width: Int,
     private val height: Int,
@@ -329,17 +335,64 @@ private class Rasterizer(
         val x1 = min(width, ceil(bounds.right).toInt())
         val y0 = max(0, floor(bounds.top).toInt())
         val y1 = min(height, ceil(bounds.bottom).toInt())
+        val rowWidth = x1 - x0
+        if (rowWidth <= 0) return
+        val rowCoverage = FloatArray(rowWidth)
+        val crossings = ArrayList<PathCrossing>()
+        val rowWeight = 1f / PATH_SUBSAMPLES
+        val clipLeft = x0.toFloat()
+        val clipRight = x1.toFloat()
         for (y in y0 until y1) {
+            rowCoverage.fill(0f)
+            for (subscanline in 0 until PATH_SUBSAMPLES) {
+                val sy = y + (subscanline + 0.5f) / PATH_SUBSAMPLES
+                crossings.clear()
+                for (polygon in polygons) {
+                    val count = polygon.size / 2
+                    if (count < 3) continue
+                    var previous = count - 1
+                    for (index in 0 until count) {
+                        val x1Edge = polygon[previous * 2]
+                        val y1Edge = polygon[previous * 2 + 1]
+                        val x2Edge = polygon[index * 2]
+                        val y2Edge = polygon[index * 2 + 1]
+                        if ((y1Edge <= sy) != (y2Edge <= sy)) {
+                            val x = x1Edge + (sy - y1Edge) * (x2Edge - x1Edge) / (y2Edge - y1Edge)
+                            crossings.add(PathCrossing(x, if (y2Edge > y1Edge) 1 else -1))
+                        }
+                        previous = index
+                    }
+                }
+                if (crossings.isEmpty()) continue
+                crossings.sortBy { it.x }
+                var winding = 0
+                var inside = false
+                var spanStart = 0f
+                for (crossing in crossings) {
+                    val wasInside = inside
+                    winding += crossing.direction
+                    inside = if (fillType == PathFillType.NonZero) winding != 0 else (winding and 1) != 0
+                    if (!wasInside && inside) {
+                        spanStart = crossing.x
+                    } else if (wasInside && !inside) {
+                        val left = max(spanStart, clipLeft)
+                        val right = min(crossing.x, clipRight)
+                        if (right > left) {
+                            val first = floor(left).toInt().coerceIn(x0, x1 - 1)
+                            val last = ceil(right).toInt().coerceIn(x0, x1)
+                            for (pixelX in first until last) {
+                                val overlap = min(right, (pixelX + 1).toFloat()) - max(left, pixelX.toFloat())
+                                if (overlap > 0f) rowCoverage[pixelX - x0] += overlap * rowWeight
+                            }
+                        }
+                    }
+                }
+            }
             val row = y * width
-            for (x in x0 until x1) {
-                var coverage = 0f
-                val px = x.toFloat()
-                val py = y.toFloat()
-                if (insidePolygons(polygons, fillType, px + 0.25f, py + 0.25f)) coverage += 0.25f
-                if (insidePolygons(polygons, fillType, px + 0.75f, py + 0.25f)) coverage += 0.25f
-                if (insidePolygons(polygons, fillType, px + 0.25f, py + 0.75f)) coverage += 0.25f
-                if (insidePolygons(polygons, fillType, px + 0.75f, py + 0.75f)) coverage += 0.25f
+            for (offset in 0 until rowWidth) {
+                val coverage = rowCoverage[offset].coerceAtMost(1f)
                 if (coverage <= 0f) continue
+                val x = x0 + offset
                 val total = coverage * multiplier * clipCoverage(x, y)
                 if (total <= 0f) continue
                 val color = sampleBrush(brush, x + 0.5f, y + 0.5f)

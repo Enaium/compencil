@@ -24,6 +24,8 @@ package cn.enaium.compencil.thorvg
 
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.graphics.text.FontStyle
+import cn.enaium.compencil.graphics.text.FontWeight
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.graphics.text.TextOverflow
@@ -32,6 +34,7 @@ import cn.enaium.compencil.graphics.text.sp
 import java.io.File
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -248,6 +251,61 @@ class HarfBuzzTextEngineTest {
             val line = layout.lines.single()
             assertTrue(line.left > 0, "RTL Start alignment stayed on the left: ${line.left}")
             assertTrue(line.left + line.width <= layout.width, "RTL line exceeded the alignment box")
+        }
+    }
+
+    @Test
+    fun weightAndItalicStylesChangeOutlinesAfterNormalCaching() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            fun mask(style: TextStyle): IntArray = engine.layout(
+                TextMeasureRequest(
+                    text = "Typography",
+                    style = style,
+                    maxWidth = Int.MAX_VALUE,
+                    maxHeight = Int.MAX_VALUE,
+                    density = Density(1f, 1f),
+                    layoutDirection = LayoutDirection.Ltr,
+                ),
+            ).mask.pixels
+            val normal = mask(TextStyle(fontSize = 20.sp))
+            val bold = mask(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold))
+            val italic = mask(TextStyle(fontSize = 20.sp, fontStyle = FontStyle.Italic))
+            assertFalse(normal.contentEquals(bold), "bold reused cached regular outlines")
+            assertFalse(normal.contentEquals(italic), "italic reused cached upright outlines")
+        }
+    }
+
+    @Test
+    fun smallGlyphMasksRetainSmoothEdgeCoverage() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            val layout = engine.layout(
+                TextMeasureRequest(
+                    text = "The quick brown fox",
+                    style = TextStyle(fontSize = 10.sp),
+                    maxWidth = Int.MAX_VALUE,
+                    maxHeight = Int.MAX_VALUE,
+                    density = Density(1f, 1f),
+                    layoutDirection = LayoutDirection.Ltr,
+                ),
+            )
+            val coverageLevels = layout.mask.pixels
+                .map { (it ushr 24) and 0xFF }
+                .filter { it != 0 }
+                .toSet()
+            assertTrue(
+                coverageLevels.size > 32,
+                "small glyph edges collapsed to ${coverageLevels.size} coverage levels",
+            )
         }
     }
 

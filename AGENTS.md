@@ -46,6 +46,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
+| `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
 | `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
 | `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |

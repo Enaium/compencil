@@ -99,6 +99,18 @@ the same source across Android, JVM, JS, Wasm, native desktops, and iOS:
 
 Both macOS launchers supply `-XstartOnFirstThread` for SDL's Cocoa window.
 
+The text sample is a scrollable typography showcase for the shared text API:
+sizes, weights, colors, decorations, alignment, wrapping, scripts, and the
+Material 3 type scale. It targets the same platform matrix:
+
+```bash
+./gradlew :samples:text:runJvm
+./gradlew :samples:text:jsBrowserDevelopmentRun
+./gradlew :samples:text:wasmJsBrowserDevelopmentRun
+./gradlew :samples:text:linkDebugExecutableMacosArm64
+./gradlew :samples:text:android:assembleDebug
+```
+
 The Koin utility sample demonstrates constructor injection and ViewModel
 resolution through Compencil. Utility projects live under `utilities/` and use
 the `:utilities` Gradle path prefix.
@@ -180,6 +192,7 @@ the APKs with the regular Android tasks:
 ./gradlew :samples:material:android:assembleDebug \
   :samples:fluent:android:assembleDebug \
   :samples:tiny:android:assembleDebug \
+  :samples:text:android:assembleDebug \
   :utilities:navigation:navigation-sample:android:assembleDebug \
   :utilities:koin:koin-sample:android:assembleDebug \
   :utilities:coil:coil-sample:android:assembleDebug \

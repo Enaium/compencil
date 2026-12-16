@@ -17,14 +17,14 @@ artifacts under the `cn.enaium.compencil` group.
 | Paging | `paging-common`, `paging-compose`, `paging-testing` | AndroidX Paging 3.5.3 |
 
 Utility artifacts have independent version numbers from the core libraries.
-Replace `<version>` with the version published on Maven Central:
+The badges below show the latest version published on Maven Central:
 
 | Version catalog entry | Artifact version |
 | --- | --- |
-| `navigationUtilities` | `<version>` |
-| `koinUtilities` | `<version>` |
-| `coilUtilities` | `<version>` |
-| `pagingUtilities` | `<version>` |
+| `navigationUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/navigation-runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/navigation-runtime) |
+| `koinUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/koin-core?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/koin-core) |
+| `coilUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/coil-core?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/coil-core) |
+| `pagingUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/paging-common?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/paging-common) |
 
 ## Add a utility
 

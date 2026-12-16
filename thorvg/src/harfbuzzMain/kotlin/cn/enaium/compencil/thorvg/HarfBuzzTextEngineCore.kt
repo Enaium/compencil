@@ -324,9 +324,29 @@ class HarfBuzzTextEngine(
         val variations = style.fontVariationSettings?.settings.orEmpty().mapNotNull { setting ->
             runCatching { HbVariation.fromString("${setting.axisName}=${setting.value}") }.getOrNull()
         }
+        val bold = syntheticBold(style.fontWeight.value)
+        val slant = if (style.fontStyle == FontStyle.Italic) 0.2f else 0f
         face.font.setVariations(variations)
-        face.font.setSyntheticBold(if (style.fontWeight.value >= 600) 0.035f else 0f)
-        face.font.setSyntheticSlant(if (style.fontStyle == FontStyle.Italic) 0.2f else 0f)
+        face.font.setSyntheticBold(bold)
+        face.font.setSyntheticSlant(slant)
+        // Outlines are drawn from a separate upem-scaled font. Apply the same
+        // style state there and invalidate cached paths when it changes.
+        face.outlineFont.setVariations(variations)
+        face.outlineFont.setSyntheticBold(bold)
+        face.outlineFont.setSyntheticSlant(slant)
+        face.outline.prepare(bold, slant, variations)
+    }
+
+    private fun syntheticBold(weight: Int): Float = when {
+        weight <= 100 -> -0.015f
+        weight <= 200 -> -0.01f
+        weight <= 300 -> -0.005f
+        weight <= 400 -> 0f
+        weight <= 500 -> 0.01f
+        weight <= 600 -> 0.02f
+        weight <= 700 -> 0.03f
+        weight <= 800 -> 0.04f
+        else -> 0.05f
     }
 
     private fun selectFace(text: String): Face? {
@@ -687,6 +707,18 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
     val upem: Float = font.face.upem.toFloat().coerceAtLeast(1f)
     private val cache = HashMap<Int, Path?>()
     private val colorCache = HashMap<Int, ColorGlyphImage?>()
+    private var preparedBold: Float? = null
+    private var preparedSlant: Float? = null
+    private var preparedVariations: List<HbVariation>? = null
+
+    /** Clears cached outlines when synthetic weight, slant, or variation axes change. */
+    fun prepare(bold: Float, slant: Float, variations: List<HbVariation>) {
+        if (preparedBold == bold && preparedSlant == slant && preparedVariations == variations) return
+        preparedBold = bold
+        preparedSlant = slant
+        preparedVariations = variations
+        cache.clear()
+    }
 
     fun color(glyph: Int): ColorGlyphImage? {
         if (!isColor || glyph < 0) return null

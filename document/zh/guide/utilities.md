@@ -15,14 +15,14 @@ Compencil 的实用库提供常见应用基础设施，同时不改变核心运�
 | Coil | `coil-core`、`coil`、`coil-compose`、`coil-network-core`、`coil-network-cache-control` | Coil 3.7 |
 | Paging | `paging-common`、`paging-compose`、`paging-testing` | AndroidX Paging 3.5.3 |
 
-实用库版本与核心库独立声明。请将 `<version>` 替换为 Maven Central 上发布的版本：
+实用库版本与核心库独立声明。以下徽章显示 Maven Central 上最新发布的版本：
 
 | 版本目录条目 | 构件版本 |
 | --- | --- |
-| `navigationUtilities` | `<version>` |
-| `koinUtilities` | `<version>` |
-| `coilUtilities` | `<version>` |
-| `pagingUtilities` | `<version>` |
+| `navigationUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/navigation-runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/navigation-runtime) |
+| `koinUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/koin-core?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/koin-core) |
+| `coilUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/coil-core?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/coil-core) |
+| `pagingUtilities` | [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/paging-common?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/paging-common) |
 
 ## 添加依赖
 

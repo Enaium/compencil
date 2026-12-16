@@ -58,6 +58,7 @@ apiValidation {
         "material",
         "fluent",
         "tiny",
+        "text",
         "compencil",
         "compiler-contract",
     )
