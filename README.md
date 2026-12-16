@@ -29,11 +29,12 @@ and spacing. Its layout follows the
 
 ## Status
 
-The 0.1.1 release is a **developer preview**. It delivers an end-to-end vertical
+The 0.1.2 release is a **developer preview**. It delivers an end-to-end vertical
 slice: Composition runtime, retained UI tree, layout, input, text, display
-lists, GPU and software rendering, Material 3 and Fluent 2 galleries, and
-desktop/mobile/web hosts. API and component parity with Jetpack Compose is not
-complete; see the [release notes](docs/RELEASE_NOTES_0.1.1.md) and
+lists, GPU and software rendering, Material 3 and Fluent 2 galleries, a
+dedicated text showcase, and desktop/mobile/web hosts. API and component parity
+with Jetpack Compose is not complete; see the
+[release notes](docs/RELEASE_NOTES_0.1.2.md) and
 [platform matrix](PLATFORM_MATRIX.md).
 
 Supported library targets include JVM, Android, JS, Wasm, macOS, Linux, Windows,
@@ -222,7 +223,7 @@ for distribution so the store can split native libraries per ABI.
 
 - [User guide](document/index.md)
 - [Utilities guide](document/guide/utilities.md)
-- [Release notes](docs/RELEASE_NOTES_0.1.1.md)
+- [Release notes](docs/RELEASE_NOTES_0.1.2.md)
 - [Platform matrix](PLATFORM_MATRIX.md)
 - [Architecture](ARCHITECTURE.md)
 - [Development and release guide](AGENTS.md)
