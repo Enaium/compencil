@@ -44,7 +44,7 @@ class DeviceCapabilityTest {
                 surface.recover(SdlDeviceLost("Injected reset on the fallback device"))
                 surface.drawFrame(DisplayList.Empty, 32, 24)
                 val pixel = surface.renderer.readPixels().rgba
-                assertEquals(30, pixel[0].toInt())
+                assertEquals(255, pixel[0].toInt() and 255)
                 assertEquals(255, pixel[3].toInt() and 255)
                 assertFailsWith<SdlDeviceLost> { surface.recover(SdlDeviceLost("Repeated reset")) }
             }

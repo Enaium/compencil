@@ -239,6 +239,9 @@ class GraphicsLayerElement(
 /** Scales drawing around a node's center without changing its layout bounds. */
 class ScaleElement(val scaleX: Float, val scaleY: Float) : ModifierElement
 
+/** Rotates drawing around a node's center without changing its layout bounds. */
+class RotateElement(val degrees: Float) : ModifierElement
+
 /** Blurs whatever has already been painted behind this node. */
 class BackdropBlurElement(val radius: Dp) : ModifierElement
 
@@ -414,6 +417,9 @@ fun Modifier.scale(scale: Float): Modifier = scale(scale, scale)
 /** Scales drawing around the node's center without affecting measurement. */
 fun Modifier.scale(scaleX: Float, scaleY: Float): Modifier =
     then(ScaleElement(scaleX, scaleY))
+
+/** Rotates drawing around the node's center without affecting measurement. */
+fun Modifier.rotate(degrees: Float): Modifier = then(RotateElement(degrees))
 
 /** Blurs this subtree with independent horizontal and vertical radii. */
 fun Modifier.blur(

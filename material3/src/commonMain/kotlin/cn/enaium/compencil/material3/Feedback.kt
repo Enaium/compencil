@@ -27,6 +27,7 @@ import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.animation.rememberRepeatingPhase
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
@@ -45,6 +46,7 @@ import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
@@ -142,6 +144,7 @@ fun FilterChip(
     val outline = if (enabled) scheme.outline else scheme.onSurface.withAlpha(0.12f)
     val fill = selectedFill.withAlpha(selectedFill.alphaFloat * position)
     val container = contentColor.withAlpha(layer).compositeOver(fill)
+    val spacing = if (leadingIcon != null) 8.dp else 8.dp * position
     Row(
         modifier
             .then(ChipMinHeight)
@@ -153,15 +156,19 @@ fun FilterChip(
             .focusable(enabled, source)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.Center,
-        horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
+        horizontalArrangement = HorizontalArrangement.spacedBy(spacing),
     ) {
-        if (leadingIcon != null || selected) {
+        if (leadingIcon != null) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
-                if (leadingIcon != null) {
-                    leadingIcon()
-                } else {
-                    Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
+                leadingIcon()
+            }
+        } else if (selected || position > 0f) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                Icon(
+                    Icons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp * position).alpha(position),
+                )
             }
         }
         Text(label, style = MaterialTheme.typography.labelLarge, color = contentColor)
@@ -175,19 +182,21 @@ fun LinearProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val phase = if (progress == null) rememberRepeatingPhase(1600).value else 0f
+    val animated = animateFloatAsState(progress?.coerceIn(0f, 1f) ?: 0f, tween(350)).value
+    val current = progress?.let { animated }
+    val phase = if (current == null) rememberRepeatingPhase(1600).value else 0f
     Canvas(modifier.fillMaxWidth().height(4.dp)) {
         val radius = size.height * 0.5f
         drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, trackColor)
         val start: Float
         val end: Float
-        if (progress == null) {
+        if (current == null) {
             val t = (phase + 0.25f) % 1f
             start = FastOutSlowInEasing.transform((t - 0.3f) / 0.7f)
             end = FastOutSlowInEasing.transform(t / 0.7f)
         } else {
             start = 0f
-            end = progress.coerceIn(0f, 1f)
+            end = current
         }
         if (end > start) {
             val left = size.width * (if (layoutDirection.isRtl) 1f - end else start)
@@ -204,13 +213,15 @@ fun CircularProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val phase = if (progress == null) rememberRepeatingPhase(1400).value else 0f
+    val animated = animateFloatAsState(progress?.coerceIn(0f, 1f) ?: 0f, tween(350)).value
+    val current = progress?.let { animated }
+    val phase = if (current == null) rememberRepeatingPhase(1400).value else 0f
     Canvas(modifier) {
         val width = with(density) { 3.dp.toPx() }
         val start = phase * 360f - 90f
-        val sweep = if (progress == null) {
+        val sweep = if (current == null) {
             145f - 100f * cos(phase * 2f * PI.toFloat())
-        } else progress.coerceIn(0f, 1f) * 360f
+        } else current * 360f
         drawArc(start + sweep, 360f - sweep, trackColor, width)
         drawArc(start, sweep, color, width)
     }

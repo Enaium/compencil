@@ -91,6 +91,7 @@ private class GpuBatch(
 private class SolidRectBatch(val count: Int, val opaque: Boolean, val clear: SDLColor?)
 
 private val ByteToFloat = FloatArray(256) { it / 255f }
+private val DefaultClearColor = SDLColor(255, 255, 255, 255)
 
 private inline fun writeFloat(bytes: ByteArray, offset: Int, value: Float) {
     val bits = value.toBits()
@@ -306,7 +307,7 @@ internal class SdlGpuRenderer private constructor(
                 gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, 0, solidRectVertices.size), solidRectVertices),
                     "SDL_GPU solid rectangle upload")
             }
-            cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target!!, batch.clear ?: SDLColor(30, 30, 30, 255))))
+            cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target!!, batch.clear ?: DefaultClearColor)))
                 .gpu("SDL_GPU solid rectangle render pass").use { pass ->
                     if (batch.count > 0) {
                         writeViewport()
@@ -332,7 +333,7 @@ internal class SdlGpuRenderer private constructor(
         val slot = frameSlot
         frameSlot = (frameSlot + 1) % vertexBuffers.size
         val frame = DeviceFrame(displayList, width, height, table, enableFastBorders = true, enableGpuBlur = true)
-        var clear = SDLColor(30, 30, 30, 255)
+        var clear = DefaultClearColor
         while (frame.draws.isNotEmpty()) {
             val first = frame.draws.first()
             val fast = first.fast

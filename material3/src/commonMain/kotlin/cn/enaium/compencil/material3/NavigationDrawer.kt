@@ -22,20 +22,31 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.FastOutSlowInEasing
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.lerp
+import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
+import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalLayoutDirection
+import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
@@ -46,6 +57,7 @@ import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.clipToBounds
 import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.fillMaxHeight
 import cn.enaium.compencil.ui.fillMaxSize
@@ -54,6 +66,8 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.ui.offset
+import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
@@ -138,15 +152,16 @@ fun NavigationDrawerItem(
         },
         tween(150),
     ).value
-    val container = when {
-        !enabled -> scheme.onSurface.withAlpha(0.12f)
-        selected -> scheme.secondaryContainer
-        else -> Color.Transparent
+    val selection = animateFloatAsState(if (selected) 1f else 0f, tween(150)).value
+    val container = if (!enabled) {
+        scheme.onSurface.withAlpha(0.12f)
+    } else {
+        lerp(Color.Transparent, scheme.secondaryContainer, selection)
     }
-    val contentColor = when {
-        !enabled -> scheme.onSurface.withAlpha(0.38f)
-        selected -> scheme.onSecondaryContainer
-        else -> scheme.onSurfaceVariant
+    val contentColor = if (!enabled) {
+        scheme.onSurface.withAlpha(0.38f)
+    } else {
+        lerp(scheme.onSurfaceVariant, scheme.onSecondaryContainer, selection)
     }
     val overlay = contentColor.withAlpha(layer)
     Row(
@@ -209,14 +224,36 @@ fun ModalNavigationDrawer(
     drawerContent: @Composable () -> Unit,
     content: @Composable () -> Unit = {},
 ) {
+    val mounted = remember { mutableStateOf(open) }
+    val progress = remember { AnimatableFloat(if (open) 1f else 0f) }
+    LaunchedEffect(open) {
+        if (open) {
+            mounted.value = true
+            progress.animateTo(1f, tween(220, FastOutSlowInEasing))
+        } else if (mounted.value) {
+            progress.animateTo(0f, tween(180, FastOutSlowInEasing))
+            mounted.value = false
+        }
+    }
     Box(modifier.fillMaxSize()) {
         content()
-        if (open) {
-            Box(Modifier.fillMaxSize().background(scrimColor).modal(onDismissRequest)) {
+        if (mounted.value) {
+            val visible = progress.value.value.coerceIn(0f, 1f)
+            val drawerWidth = remember { mutableStateOf(0f) }
+            val slide = with(LocalDensity.current) { (drawerWidth.value * (1f - visible)).toDp() }
+            val rtl = LocalLayoutDirection.current.isRtl
+            Box(
+                Modifier.fillMaxSize()
+                    .background(scrimColor.withAlpha(scrimColor.alphaFloat * visible))
+                    .modal(onDismissRequest),
+            ) {
                 Box(
-                    Modifier.align(Alignment.CenterStart).pointerInput {
-                        if (it.type == PointerEventType.Press) it.consume()
-                    },
+                    Modifier.align(Alignment.CenterStart)
+                        .offset(x = if (rtl) slide else -slide)
+                        .onPlaced { if (drawerWidth.value != it.width) drawerWidth.value = it.width }
+                        .pointerInput {
+                            if (it.type == PointerEventType.Press) it.consume()
+                        },
                 ) {
                     drawerContent()
                 }
@@ -239,9 +276,50 @@ fun DismissibleNavigationDrawer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Row(modifier.fillMaxSize()) {
-        if (open) drawerContent()
-        Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+    val mounted = remember { mutableStateOf(open) }
+    val progress = remember { AnimatableFloat(if (open) 1f else 0f) }
+    LaunchedEffect(open) {
+        if (open) {
+            mounted.value = true
+            progress.animateTo(1f, tween(220, FastOutSlowInEasing))
+        } else if (mounted.value) {
+            progress.animateTo(0f, tween(180, FastOutSlowInEasing))
+            mounted.value = false
+        }
+    }
+    Layout(modifier.fillMaxSize().clipToBounds(), MeasurePolicy { scope, children, constraints ->
+        val isMounted = mounted.value
+        val drawer = if (isMounted) children[0].measure(constraints.loosen()) else null
+        val bounded = constraints.hasBoundedWidth
+        val drawerWidth = drawer?.width ?: 0
+        val reserved = if (bounded) {
+            (drawerWidth * progress.value.value.coerceIn(0f, 1f)).roundToIntCompat()
+        } else 0
+        val contentPlaceable = children[if (isMounted) 1 else 0].measure(
+            if (bounded) Constraints(
+                (constraints.maxWidth - reserved).coerceAtLeast(0),
+                (constraints.maxWidth - reserved).coerceAtLeast(0),
+                constraints.minHeight,
+                constraints.maxHeight,
+            ) else Constraints(0, constraints.maxWidth, constraints.minHeight, constraints.maxHeight),
+        )
+        val width = if (bounded) constraints.maxWidth
+        else constraints.constrainWidth(drawerWidth + contentPlaceable.width)
+        val height = if (constraints.hasBoundedHeight) constraints.maxHeight
+        else constraints.constrainHeight(maxOf(drawer?.height ?: 0, contentPlaceable.height))
+        scope.layout(width, height) { x, y ->
+            if (drawer != null) {
+                val drawerX = if (scope.layoutDirection.isRtl) width - reserved else reserved - drawerWidth
+                drawer.place(x + drawerX, y)
+            }
+            val contentX = if (scope.layoutDirection.isRtl) 0 else reserved
+            contentPlaceable.place(x + contentX, y)
+        }
+    }) {
+        if (mounted.value) {
+            Box(Modifier.fillMaxHeight()) { drawerContent() }
+        }
+        Box(Modifier.fillMaxHeight()) { content() }
     }
 }
 

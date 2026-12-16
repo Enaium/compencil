@@ -58,7 +58,9 @@ class WebApplicationHost(
         val canvas = document.createElement("canvas") as HTMLCanvasElement
         canvas.style.display = "block"
         canvas.style.setProperty("touch-action", "none")
+        canvas.style.setProperty("background-color", "#ffffff")
         document.body?.style?.margin = "0"
+        document.body?.style?.setProperty("background-color", "#ffffff")
         val surface = document.createElement("div") as HTMLElement
         surface.style.position = "relative"
         surface.style.display = "table"

@@ -58,7 +58,7 @@ class MaterialExpressiveTest {
         UiComposition().use { ui ->
             ui.density = Density(1f, 1f)
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     cn.enaium.compencil.ui.Column {
                         LinearWavyProgressIndicator(progress = { 0.5f }, modifier = cn.enaium.compencil.ui.Modifier.size(100.dp, 10.dp))
                         CircularWavyProgressIndicator(progress = { 0.5f }, modifier = cn.enaium.compencil.ui.Modifier.size(32.dp))

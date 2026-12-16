@@ -22,8 +22,10 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
@@ -156,26 +158,29 @@ fun ScrollableTab(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val position = animateFloatAsState(if (selected) 1f else 0f, AppBarMotion).value
-    val color = if (enabled) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f)
-    val active = if (enabled) scheme.onSurface else color
+    val layer = stateLayerAlpha(source, enabled)
+    val inactive = if (enabled) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f)
+    val active = if (enabled) scheme.onSurface else inactive
+    val contentColor = animateColorAsState(lerp(inactive, active, position), AppBarMotion).value
+    val indicatorColor = animateColorAsState(lerp(Color.Transparent, scheme.primary, position), AppBarMotion).value
+    val background = if (layer > 0f) scheme.onSurface.withAlpha(layer).compositeOver(Color.Transparent) else Color.Transparent
     Column(
         modifier
             .width(120.dp)
             .height(48.dp)
-            .background(if (source.isHovered.value && enabled) scheme.onSurface.withAlpha(0.08f) else Color.Transparent)
+            .background(background)
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
             .focusable(enabled, source),
         verticalArrangement = cn.enaium.compencil.ui.VerticalArrangement.Center,
         horizontalAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides active) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
             Row(verticalAlignment = Alignment.Center, horizontalArrangement = HorizontalArrangement.spacedBy(8.dp)) {
                 icon?.invoke()
-                if (text != null) Text(text, style = MaterialTheme.typography.titleSmall,
-                    color = if (selected) active else color)
+                if (text != null) Text(text, style = MaterialTheme.typography.titleSmall, color = contentColor)
             }
-            Box(Modifier.height(2.dp).width(56.dp).background(if (position > 0f) scheme.primary else Color.Transparent)) {}
+            Box(Modifier.height(2.dp).width(56.dp * position).background(indicatorColor)) {}
         }
     }
 }
@@ -205,10 +210,11 @@ fun SuggestionChip(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val color = if (enabled) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f)
+    val layer = stateLayerAlpha(source, enabled)
     Row(
         modifier
             .height(32.dp)
-            .background(color.withAlpha(if (source.isHovered.value) 0.08f else 0f))
+            .background(color.withAlpha(layer))
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
             .focusable(enabled, source)
@@ -233,11 +239,17 @@ fun InputChip(
 ) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val color = if (enabled) scheme.onSurface else scheme.onSurface.withAlpha(0.38f)
+    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val baseColor = if (enabled) scheme.onSurface else scheme.onSurface.withAlpha(0.38f)
+    val selectedFill = if (enabled) scheme.secondaryContainer else scheme.onSurface.withAlpha(0.12f)
+    val fill = selectedFill.withAlpha(selectedFill.alphaFloat * position)
+    val layer = stateLayerAlpha(source, enabled)
+    val container = baseColor.withAlpha(layer).compositeOver(fill)
+    val contentColor = if (enabled) lerp(scheme.onSurface, scheme.onSecondaryContainer, position) else baseColor
     Row(
         modifier
             .height(32.dp)
-            .background(if (selected) scheme.secondaryContainer else color.withAlpha(if (source.isHovered.value) 0.08f else 0f))
+            .background(container)
             .border(1.dp, scheme.outline, cn.enaium.compencil.graphics.RoundedCornerShape(8.dp))
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
@@ -247,7 +259,7 @@ fun InputChip(
         horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
     ) {
         avatar?.invoke()
-        Text(label, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = contentColor)
         trailingIcon?.invoke()
     }
 }

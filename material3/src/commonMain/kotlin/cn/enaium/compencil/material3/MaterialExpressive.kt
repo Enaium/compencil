@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
@@ -46,6 +48,7 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.semantics
+import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.width
 
@@ -61,6 +64,16 @@ fun SplitButton(
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val source = remember { MutableInteractionSource() }
+    val layer = stateLayerAlpha(source, enabled)
+    val menuContainer = animateColorAsState(
+        if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.12f),
+        ControlMotion,
+    ).value
+    val menuContent = animateColorAsState(
+        if (enabled) scheme.onPrimary else scheme.onSurface.withAlpha(0.38f),
+        ControlMotion,
+    ).value
+    val menuFill = menuContent.withAlpha(layer).compositeOver(menuContainer)
     Row(modifier.height(40.dp).clip(shape)) {
         Button(
             onClick = onClick,
@@ -75,7 +88,7 @@ fun SplitButton(
         ) {}
         Box(
             Modifier.width(40.dp).height(40.dp)
-                .background(if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.12f),
+                .background(menuFill,
                     RoundedCornerShape(CornerSize.Absolute(0.dp), CornerSize.Absolute(20.dp), CornerSize.Absolute(20.dp), CornerSize.Absolute(0.dp)))
                 .clickable(enabled, source, onClick = onMenuClick)
                 .hoverable(enabled, source)
@@ -83,7 +96,7 @@ fun SplitButton(
                 .semantics { role = SemanticsRole.Button; label = "More actions" },
             contentAlignment = Alignment.Center,
         ) {
-            CompositionLocalProvider(LocalContentColor provides if (enabled) scheme.onPrimary else scheme.onSurface.withAlpha(0.38f)) {
+            CompositionLocalProvider(LocalContentColor provides menuContent) {
                 Icon(Icons.MoreVert, null, Modifier.size(20.dp))
             }
         }
@@ -101,8 +114,11 @@ fun VerticalFloatingActionButton(
 ) {
     val shape = RoundedCornerShape(16.dp)
     val source = remember { MutableInteractionSource() }
+    val elevation = animateDpAsState(if (source.isPressed.value) 3.dp else 6.dp, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val fill = contentColor.withAlpha(layer).compositeOver(containerColor)
     Box(
-        modifier.size(56.dp).clip(shape).background(containerColor, shape)
+        modifier.size(56.dp).shadow(elevation, shape).clip(shape).background(fill, shape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source),

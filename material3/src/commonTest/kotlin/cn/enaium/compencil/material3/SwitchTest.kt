@@ -38,7 +38,7 @@ class SwitchTest {
         val composition = UiComposition()
         try {
             composition.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Box(Modifier.size(200.dp)) {
                         Switch(false, {})
                     }

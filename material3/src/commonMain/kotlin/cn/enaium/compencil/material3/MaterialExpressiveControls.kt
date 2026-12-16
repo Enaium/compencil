@@ -23,6 +23,7 @@
 package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.animation.AnimationSpec
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.rememberRepeatingPhase
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
@@ -129,20 +130,18 @@ fun ToggleButton(
     content: @Composable () -> Unit,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val container = when {
-        !enabled -> colors.disabledContainerColor
-        checked -> colors.checkedContainerColor
-        else -> colors.uncheckedContainerColor
-    }
-    val contentColor = when {
-        !enabled -> colors.disabledContentColor
-        checked -> colors.checkedContentColor
-        else -> colors.uncheckedContentColor
-    }
+    val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
+    val enabledPosition = animateFloatAsState(if (enabled) 1f else 0f, ControlMotion).value
+    val activeContainer = lerp(colors.uncheckedContainerColor, colors.checkedContainerColor, position)
+    val container = lerp(colors.disabledContainerColor, activeContainer, enabledPosition)
+    val activeContent = lerp(colors.uncheckedContentColor, colors.checkedContentColor, position)
+    val contentColor = lerp(colors.disabledContentColor, activeContent, enabledPosition)
+    val layer = stateLayerAlpha(source, enabled)
+    val fill = contentColor.withAlpha(layer).compositeOver(container)
     val base = modifier
         .height(buttonSize.height)
         .clip(shapes.shape)
-        .background(container, shapes.shape)
+        .background(fill, shapes.shape)
         .then(if (border != null) Modifier.border(border.width, border.color, shapes.shape) else Modifier)
         .clickable(enabled, source, onClick = { onCheckedChange(!checked) })
         .hoverable(enabled, source)
@@ -195,7 +194,10 @@ fun LinearWavyProgressIndicator(
     val raw = progress()
     val indeterminate = !raw.isFinite()
     val value = if (indeterminate) 0f else raw.coerceIn(0f, 1f)
-    val phase = rememberRepeatingPhase(1200).value
+    val animatedValue = animateFloatAsState(value, WavyProgressIndicatorDefaults.ProgressAnimationSpec).value
+        .coerceIn(0f, 1f)
+    val displayValue = if (indeterminate) 0f else animatedValue
+    val phase = if (indeterminate) rememberRepeatingPhase(1200).value else 0f
     Canvas(modifier.clipToBounds().fillMaxWidth().height(WavyProgressIndicatorDefaults.LinearContainerHeight)) {
         val centerY = size.height / 2f
         val trackPx = trackStroke.width.takeIf { it > 0f } ?: with(density) { 4.dp.toPx() }
@@ -207,17 +209,17 @@ fun LinearWavyProgressIndicator(
         } else {
             0f
         }
-        val endX = if (indeterminate) startX + segmentWidth else size.width * value
+        val endX = if (indeterminate) startX + segmentWidth else size.width * displayValue
         if (!indeterminate && endX <= 0f) return@Canvas
         val waveLength = with(density) { wavelength.toPx() }.coerceAtLeast(1f)
-        val amp = (if (indeterminate) 1f else amplitude(if (value == 0f) 0f else value)).coerceIn(0f, 1f) *
-            (size.height * 0.5f)
+        val amp = (if (indeterminate) 1f else amplitude(if (displayValue == 0f) 0f else displayValue))
+            .coerceIn(0f, 1f) * (size.height * 0.5f)
         val path = Path()
         val steps = 32
         for (i in 0..steps) {
             val fraction = i / steps.toFloat()
             val x = startX + (endX - startX) * fraction
-            val wave = sin(((x / waveLength) + if (indeterminate) phase else 0f) * 2f * PI).toFloat()
+            val wave = sin(((x / waveLength) + phase) * 2f * PI).toFloat()
             val y = centerY + wave * amp
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
@@ -270,14 +272,17 @@ fun CircularWavyProgressIndicator(
     val raw = progress()
     val indeterminate = !raw.isFinite()
     val value = if (indeterminate) 0f else raw.coerceIn(0f, 1f)
-    val phase = rememberRepeatingPhase(1200).value
+    val animatedValue = animateFloatAsState(value, WavyProgressIndicatorDefaults.ProgressAnimationSpec).value
+        .coerceIn(0f, 1f)
+    val displayValue = if (indeterminate) 0f else animatedValue
+    val phase = if (indeterminate) rememberRepeatingPhase(1200).value else 0f
     Canvas(modifier.size(WavyProgressIndicatorDefaults.CircularContainerSize)) {
         val width = stroke.width.takeIf { it > 0f } ?: with(density) { 4.dp.toPx() }
         drawArc(0f, 360f, trackColor, width)
         if (indeterminate) {
             drawArc(-90f + phase * 360f, 90f, color, width)
-        } else if (value > 0f) {
-            drawArc(-90f, 360f * value, color, width)
+        } else if (displayValue > 0f) {
+            drawArc(-90f, 360f * displayValue, color, width)
         }
     }
 }

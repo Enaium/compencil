@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
@@ -320,12 +322,18 @@ private fun SearchField(
     val textColor = if (enabled) scheme.onSurface else disabledColor
     val hintColor = if (enabled) scheme.onSurfaceVariant else disabledColor
     val showHint = input.isEmpty()
+    val layer = stateLayerAlpha(source, enabled)
+    val container = animateColorAsState(
+        if (enabled) scheme.onSurface.withAlpha(layer).compositeOver(scheme.surfaceContainerHigh)
+        else scheme.onSurface.withAlpha(0.04f),
+        tween(150),
+    ).value
     Row(
         modifier
             .fillMaxWidth()
             .height(SearchBarDefaults.InputFieldHeight)
             .clip(shape)
-            .background(if (enabled) scheme.surfaceContainerHigh else scheme.onSurface.withAlpha(0.04f), shape)
+            .background(container, shape)
             .clickable(enabled, source, onClick = onActivate)
             .hoverable(enabled, source)
             .focusable(enabled, source)
@@ -471,9 +479,11 @@ private fun SearchIconSlot(
 @Composable
 private fun SearchClearButton(onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
+    val layer = stateLayerAlpha(source, true)
     Box(
         Modifier.size(24.dp)
             .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.withAlpha(layer), CircleShape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source)
@@ -489,9 +499,11 @@ private fun SearchClearButton(onClick: () -> Unit) {
 @Composable
 private fun SearchBackButton(onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
+    val layer = stateLayerAlpha(source, true)
     Box(
         Modifier.size(SearchTouchSize)
             .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.withAlpha(layer), CircleShape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source)
@@ -508,9 +520,11 @@ private fun SearchBackButton(onClick: () -> Unit) {
 private fun SearchActionButton(enabled: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.withAlpha(0.38f)
+    val layer = stateLayerAlpha(source, enabled)
     Box(
         Modifier.size(SearchTouchSize)
             .clip(CircleShape)
+            .background(if (enabled) color.withAlpha(layer) else Color.Transparent, CircleShape)
             .let { base ->
                 if (enabled) base.clickable(interactionSource = source, onClick = onClick)
                     .hoverable(interactionSource = source)
@@ -538,13 +552,13 @@ private class SearchOverlayRegistration {
 private fun SearchOverlaySlot(expanded: Boolean, overlay: @Composable () -> Unit) {
     val host = LocalPopupHost.current
     if (host == null) {
-        if (expanded) overlay()
+        if (expanded) PopupAppear { overlay() }
         return
     }
     val registration = remember { SearchOverlayRegistration() }
     SideEffect {
         if (expanded) {
-            val entry: @Composable () -> Unit = { overlay() }
+            val entry: @Composable () -> Unit = { PopupAppear { overlay() } }
             registration.content = entry
             host.show(entry)
         } else {

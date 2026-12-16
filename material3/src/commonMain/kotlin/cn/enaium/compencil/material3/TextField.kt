@@ -22,13 +22,18 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.remember
@@ -38,6 +43,7 @@ import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
@@ -57,6 +63,8 @@ import cn.enaium.compencil.ui.TextFieldState
 import cn.enaium.compencil.ui.textFieldContainer
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Composable
 fun TextField(
@@ -147,46 +155,56 @@ private fun MaterialField(
     val focused = enabled && source.isFocused.value
     val floating = label != null && (focused || value.isNotEmpty())
     val disabledColor = scheme.onSurface.withAlpha(0.38f)
-    val labelColor = when {
-        !enabled -> disabledColor
-        isError -> scheme.error
-        focused -> scheme.primary
-        else -> scheme.onSurfaceVariant
-    }
-    val strokeColor = when {
-        outlined && !enabled -> scheme.onSurface.withAlpha(0.12f)
-        outlined && !focused && !isError -> scheme.outline
-        else -> labelColor
-    }
-    val stroke = if (focused) 2.dp else 1.dp
+    val labelColor = animateColorAsState(
+        when {
+            !enabled -> disabledColor
+            isError -> scheme.error
+            focused -> scheme.primary
+            else -> scheme.onSurfaceVariant
+        },
+        ControlMotion,
+    ).value
+    val strokeColor = animateColorAsState(
+        when {
+            outlined && !enabled -> scheme.onSurface.withAlpha(0.12f)
+            outlined && !focused && !isError -> scheme.outline
+            else -> labelColor
+        },
+        ControlMotion,
+    ).value
+    val stroke = animateDpAsState(if (focused) 2.dp else 1.dp, ControlMotion).value
     val body: @Composable () -> Unit = {
         val row = Modifier.fillMaxWidth().then(FieldHeight)
         Row(if (outlined) row.textFieldContainer() else row, verticalAlignment = Alignment.Center) {
             val iconColor = if (enabled) scheme.onSurfaceVariant else disabledColor
             FieldIcon(leadingIcon, iconColor)
             Spacer(Modifier.width(if (leadingIcon == null) 16.dp else 4.dp))
-            val filledLabel = !outlined && floating
-            val verticalPadding = if (filledLabel) 8.dp else 16.dp
             Column(Modifier.weight(1f)) {
-                Box {
-                    if (filledLabel && label != null) {
-                        Text(label, Modifier.padding(top = verticalPadding), color = labelColor, style = typography.bodySmall)
-                    }
-                }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                    val hint = if (!floating && label != null) label else placeholder
-                    Box {
-                        if (value.isEmpty() && hint != null) {
-                            Text(hint, Modifier.padding(top = if (filledLabel) 0.dp else verticalPadding,
-                                bottom = verticalPadding), color = if (hint == label) labelColor else iconColor, style = typography.bodyLarge,
-                                maxLines = if (singleLine) 1 else Int.MAX_VALUE)
+                if (outlined) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        val hint = if (label != null) (if (floating) placeholder else null) else placeholder
+                        Box {
+                            if (value.isEmpty() && hint != null) {
+                                Text(
+                                    hint,
+                                    Modifier.padding(top = 16.dp, bottom = 16.dp),
+                                    color = iconColor,
+                                    style = typography.bodyLarge,
+                                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                                )
+                            }
                         }
+                        val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }
+                            .padding(top = 16.dp, bottom = 16.dp).clipToBounds()
+                        BasicTextField(value, onValueChange, editor, enabled, typography.bodyLarge, singleLine, source,
+                            cursorColor = if (isError) scheme.error else scheme.primary,
+                            textColor = if (enabled) scheme.onSurface else disabledColor)
                     }
-                    val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }
-                        .padding(top = if (filledLabel) 0.dp else verticalPadding, bottom = verticalPadding).clipToBounds()
-                    BasicTextField(value, onValueChange, editor, enabled, typography.bodyLarge, singleLine, source,
-                        cursorColor = if (isError) scheme.error else scheme.primary,
-                        textColor = if (enabled) scheme.onSurface else disabledColor)
+                } else {
+                    FilledFieldContent(
+                        value, onValueChange, enabled, label, placeholder, singleLine, isError,
+                        labelColor, iconColor, floating, typography, scheme, source,
+                    )
                 }
             }
             Spacer(Modifier.width(if (trailingIcon == null) 16.dp else 4.dp))
@@ -194,7 +212,16 @@ private fun MaterialField(
         }
     }
     if (outlined) {
-        OutlinedFieldFrame(modifier, label, floating, labelColor, stroke, strokeColor, body)
+        OutlinedFieldFrame(
+            modifier,
+            label,
+            floating,
+            labelColor,
+            stroke,
+            strokeColor,
+            labelRestInset = if (leadingIcon == null) OutlinedFieldLabelRestInset else OutlinedFieldLabelLeadingInset,
+            body = body,
+        )
     } else {
         val shape = MaterialTheme.shapes.extraSmall
         val topShape = remember(shape) {
@@ -210,6 +237,77 @@ private fun MaterialField(
 }
 
 @Composable
+private fun FilledFieldContent(
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean,
+    label: String?,
+    placeholder: String?,
+    singleLine: Boolean,
+    isError: Boolean,
+    labelColor: Color,
+    iconColor: Color,
+    floating: Boolean,
+    typography: Typography,
+    scheme: ColorScheme,
+    source: MutableInteractionSource,
+) {
+    val progress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
+    val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, progress)
+    val contentTop = 16.dp + 8.dp * progress
+    val contentBottom = 16.dp - 8.dp * progress
+    val labelTop = 16.dp - 8.dp * progress
+    val labelY = with(LocalDensity.current) { labelTop.roundToPx() }
+    val hint = if (label != null) (if (floating) placeholder else null) else placeholder
+    val disabledColor = scheme.onSurface.withAlpha(0.38f)
+    Layout(
+        Modifier.fillMaxWidth(),
+        MeasurePolicy { scope, slots, constraints ->
+            val body = slots[0].measure(constraints)
+            val caption = if (label == null) null else slots[1].measure(constraints.loosen())
+            val width = body.width
+            val height = body.height
+            val captionX = if (caption == null) 0 else if (scope.layoutDirection.isRtl) width - caption.width else 0
+            scope.layout(width, height) { x, y ->
+                body.place(x, y)
+                if (caption != null) caption.place(x + captionX, y + labelY)
+            }
+        },
+    ) {
+        Box(
+            Modifier.fillMaxWidth().padding(top = contentTop, bottom = contentBottom),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box {
+                if (value.isEmpty() && hint != null) {
+                    Text(
+                        hint,
+                        color = iconColor,
+                        style = typography.bodyLarge,
+                        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    )
+                }
+            }
+            val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }.clipToBounds()
+            BasicTextField(
+                value,
+                onValueChange,
+                editor,
+                enabled,
+                typography.bodyLarge,
+                singleLine,
+                source,
+                cursorColor = if (isError) scheme.error else scheme.primary,
+                textColor = if (enabled) scheme.onSurface else disabledColor,
+            )
+        }
+        if (label != null) {
+            Text(label, color = labelColor, style = labelStyle)
+        }
+    }
+}
+
+@Composable
 private fun FieldIcon(icon: (@Composable () -> Unit)?, color: Color) {
     if (icon != null) {
         Box(Modifier.then(FieldIconSize), contentAlignment = Alignment.Center) {
@@ -220,50 +318,118 @@ private fun FieldIcon(icon: (@Composable () -> Unit)?, color: Color) {
 
 private class OutlineSlice(var x: Int = 0, var y: Int = 0, var frame: IntSize = IntSize.Zero)
 
+private val FieldLabelHorizontalPadding = 4.dp
+private val OutlinedFieldLabelRestTop = 16.dp
+private val OutlinedFieldLabelRestInset = 16.dp
+private val OutlinedFieldLabelLeadingInset = 52.dp
+
 @Composable
-private fun OutlinedFieldFrame(
+internal fun OutlinedFieldFrame(
     modifier: Modifier, label: String?, floating: Boolean, labelColor: Color, stroke: Dp,
-    strokeColor: Color, body: @Composable () -> Unit,
+    strokeColor: Color, labelRestInset: Dp, body: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.extraSmall
+    val typography = MaterialTheme.typography
+    val labelProgress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
+    val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, labelProgress)
+    val sliceCount = if (label == null) 1 else 3
     val slices = remember { Array(3) { OutlineSlice() } }
     Layout(modifier, MeasurePolicy { scope, slots, constraints ->
         val limits = constraints.loosen()
         val inset = with(scope.density) { 12.dp.roundToPx() }
-        val caption = if (label == null) null else slots[1].measure(limits.shrink(inset * 2, 0))
-        val headroom = (caption?.height ?: 0) / 2
+        val caption = if (label == null) null else slots[1 + sliceCount].measure(limits.shrink(inset * 2, 0))
+        val targetLineHeight = with(scope.density) {
+            val fontPx = max(1, typography.bodySmall.fontSize.toPx().roundToInt())
+            if (typography.bodySmall.lineHeight.isSpecified) {
+                max(fontPx, typography.bodySmall.lineHeight.toPx().roundToInt())
+            } else {
+                max(fontPx, (fontPx * 1.3f).roundToInt())
+            }
+        }
+        // Keep the field geometry stable while the animated caption changes size.
+        val headroom = if (caption == null) 0 else targetLineHeight / 2
         val field = slots[0].measure(constraints.shrink(0, headroom))
         val width = field.width
         val height = field.height
-        val gapWidth = if (floating) (caption?.width ?: 0).coerceAtMost((width - inset * 2).coerceAtLeast(0)) else 0
-        val gapX = (if (scope.layoutDirection.isRtl) width - inset - gapWidth else inset).coerceIn(0, width - gapWidth)
+        val captionWidth = caption?.width ?: 0
+        val gapProgress = (labelProgress * 2f).coerceAtMost(1f)
+        val gapWidth = if (caption == null) {
+            0
+        } else {
+            (captionWidth * gapProgress).roundToInt().coerceAtMost((width - inset * 2).coerceAtLeast(0))
+        }
+        val gapX = (if (scope.layoutDirection.isRtl) width - inset - gapWidth else inset)
+            .coerceIn(0, width - gapWidth)
         val gapEnd = gapX + gapWidth
-        val startIndex = if (label == null) 1 else 2
         // Clip only the border behind the floating caption so the container stays transparent.
-        val pieces = List(if (floating) 3 else 1) { i ->
+        val pieces = List(sliceCount) { i ->
             val slice = slices[i]
             slice.x = when (i) { 1 -> gapX; 2 -> gapEnd; else -> 0 }
             slice.y = if (i == 1) headroom.coerceAtMost(height / 2) else 0
             slice.frame = IntSize(width, height)
-            val end = if (floating && i == 0) gapX else if (i == 1) gapEnd else width
-            slots[startIndex + i].measure(Constraints.fixed(end - slice.x, height - slice.y))
+            val end = when (i) {
+                0 -> if (sliceCount > 1) gapX else width
+                1 -> gapEnd
+                else -> width
+            }
+            slots[1 + i].measure(
+                Constraints.fixed((end - slice.x).coerceAtLeast(0), (height - slice.y).coerceAtLeast(0)),
+            )
         }
+        val labelPadding = with(scope.density) { FieldLabelHorizontalPadding.roundToPx() }
+        val restInset = with(scope.density) { labelRestInset.roundToPx() }
+        val restTop = headroom + with(scope.density) { OutlinedFieldLabelRestTop.roundToPx() }
+        val labelX = if (scope.layoutDirection.isRtl) {
+            val restRight = width - restInset + labelPadding
+            val endRight = width - inset
+            val boxRight = (restRight + (endRight - restRight) * labelProgress).roundToInt()
+            boxRight - captionWidth
+        } else {
+            val restLeft = restInset - labelPadding
+            val endLeft = inset
+            (restLeft + (endLeft - restLeft) * labelProgress).roundToInt()
+        }
+        val labelY = (restTop * (1f - labelProgress)).roundToInt()
         scope.layout(width, constraints.constrainHeight(headroom + height)) { x, y ->
             field.place(x, y + headroom)
-            if (floating) caption?.place(x + gapX, y)
+            if (caption != null) caption.place(x + labelX, y + labelY)
             pieces.forEachIndexed { i, piece -> piece.place(x + slices[i].x, y + headroom + slices[i].y) }
         }
     }) {
         body()
-        if (label != null) {
-            Text(label, Modifier.padding(horizontal = 4.dp), color = labelColor, style = MaterialTheme.typography.bodySmall)
-        }
-        repeat(if (floating) 3 else 1) { i ->
+        repeat(sliceCount) { i ->
             val slice = slices[i]
             Layout(Modifier.clipToBounds(), MeasurePolicy { scope, slots, limits ->
                 val border = slots.single().measure(Constraints.fixed(slice.frame))
                 scope.layout(limits.maxWidth, limits.maxHeight) { x, y -> border.place(x - slice.x, y - slice.y) }
             }) { Box(Modifier.border(stroke, strokeColor, shape)) {} }
         }
+        if (label != null) {
+            Text(
+                label,
+                Modifier.padding(horizontal = FieldLabelHorizontalPadding),
+                color = labelColor,
+                style = labelStyle,
+            )
+        }
     }
+}
+
+private fun lerpSp(start: Sp, stop: Sp, fraction: Float): Sp =
+    if (start.isSpecified && stop.isSpecified) {
+        Sp(start.value + (stop.value - start.value) * fraction)
+    } else if (fraction >= 1f) {
+        stop
+    } else {
+        start
+    }
+
+private fun lerpTextStyle(start: TextStyle, stop: TextStyle, fraction: Float): TextStyle {
+    if (fraction <= 0f) return start
+    if (fraction >= 1f) return stop
+    return start.copy(
+        fontSize = lerpSp(start.fontSize, stop.fontSize, fraction),
+        letterSpacing = lerpSp(start.letterSpacing, stop.letterSpacing, fraction),
+        lineHeight = lerpSp(start.lineHeight, stop.lineHeight, fraction),
+    )
 }

@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
@@ -74,13 +76,16 @@ fun Card(
     elevation: Dp = CardDefaults.defaultElevation,
     content: @Composable () -> Unit,
 ) {
+    val animatedElevation = animateDpAsState(elevation, ControlMotion).value
+    val container = animateColorAsState(colors.containerColor, ControlMotion).value
+    val contentColor = animateColorAsState(colors.contentColor, ControlMotion).value
     Box(
         modifier
-            .shadow(elevation, shape)
+            .shadow(animatedElevation, shape)
             .clip(shape)
-            .background(colors.containerColor, shape),
+            .background(container, shape),
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
             content()
         }
     }
@@ -109,13 +114,16 @@ fun OutlinedCard(
     colors: CardColors = CardDefaults.outlinedCardColors(),
     content: @Composable () -> Unit,
 ) {
+    val container = animateColorAsState(colors.containerColor, ControlMotion).value
+    val contentColor = animateColorAsState(colors.contentColor, ControlMotion).value
+    val borderColor = animateColorAsState(MaterialTheme.colorScheme.outlineVariant, ControlMotion).value
     Box(
         modifier
             .clip(shape)
-            .background(colors.containerColor, shape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+            .background(container, shape)
+            .border(1.dp, borderColor, shape),
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
             content()
         }
     }

@@ -35,7 +35,7 @@ class TimePickerInteractionTest {
     fun dialPointerSelectsHourThenMinute() {
         UiComposition().use { ui ->
             val state = TimePickerState(9, 30, false)
-            ui.setContent { MaterialTheme { TimePicker(state) } }
+            ui.setContent { MaterialTheme(lightColorScheme()) { TimePicker(state) } }
             repeat(2) { ui.render(320, 420) }
             val dial = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == "Time dial" }
             checkNotNull(dial)

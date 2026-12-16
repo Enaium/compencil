@@ -56,7 +56,7 @@ import kotlin.math.sin
 /** Draws triangle geometry and textured glyphs into an existing SDL_Renderer supplied by the caller. */
 class SdlDisplayListRenderer(
     private val renderer: SDLRenderer,
-    private val clearColor: Color = Color(0xFF1E1E1EUL),
+    private val clearColor: Color = Color.White,
 ) : Renderer {
 
     override val name: String = "SDL ${renderer.name ?: "renderer"}"

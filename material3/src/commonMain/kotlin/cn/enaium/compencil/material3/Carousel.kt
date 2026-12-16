@@ -22,6 +22,9 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.FastOutSlowInEasing
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
@@ -142,15 +145,34 @@ fun HorizontalMultiBrowseCarousel(
     val metrics = remember { CarouselMetrics() }
     val scroll = remember { mutableStateOf<Float?>(null) }
     val dragging = remember { mutableStateOf(false) }
-    val observedScroll = scroll.value
+    val settling = remember { mutableStateOf(false) }
+    val settleRequest = remember { mutableStateOf(0) }
+    val settle = remember { AnimatableFloat(0f) }
+    val observedScroll = if (settling.value) settle.value.value else scroll.value
 
-    LaunchedEffect(state.currentIndex) {
-        if (metrics.initialized) scroll.value = metrics.rest(state.currentIndex)
+    LaunchedEffect(state.currentIndex, settleRequest.value, dragging.value) {
+        if (dragging.value || !metrics.initialized) return@LaunchedEffect
+        val target = metrics.rest(state.currentIndex)
+        val start = scroll.value ?: target
+        if (abs(target - start) < 0.5f) {
+            scroll.value = target
+            settling.value = false
+            return@LaunchedEffect
+        }
+        settle.snapTo(start)
+        settling.value = true
+        settle.animateTo(target, tween(260, FastOutSlowInEasing))
+        scroll.value = target
+        settling.value = false
     }
 
     val gesture = Modifier.pointerInput { change ->
         when (change.type) {
             PointerEventType.Press -> {
+                if (settling.value) {
+                    scroll.value = settle.value.value
+                    settling.value = false
+                }
                 dragging.value = true
                 if (scroll.value == null) scroll.value = metrics.rest(state.currentIndex)
             }
@@ -161,11 +183,12 @@ fun HorizontalMultiBrowseCarousel(
                 change.consume()
             }
             PointerEventType.Release -> if (dragging.value) {
-                dragging.value = false
                 val resolved = scroll.value ?: metrics.rest(state.currentIndex)
                 val target = metrics.nearest(resolved)
+                dragging.value = false
+                scroll.value = resolved
+                settleRequest.value += 1
                 state.scrollTo(target)
-                scroll.value = metrics.rest(target)
                 change.consume()
             }
             else -> Unit

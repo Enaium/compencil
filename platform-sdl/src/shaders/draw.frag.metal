@@ -432,8 +432,8 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> _73 [[textur
                     {
                         _10732 = (_4305.x < 0.0) ? _4196 : _4149;
                     }
-                    float2 _4343 = fast::max((abs(_4305) - _4299) + float2(_10732), float2(0.0));
-                    float _4354 = (length(_4343) + fast::min(fast::max(_4343.x, _4343.y), 0.0)) - _10732;
+                    float2 _4341 = (abs(_4305) - _4299) + float2(_10732);
+                    float _4354 = (length(fast::max(_4341, float2(0.0))) + fast::min(fast::max(_4341.x, _4341.y), 0.0)) - _10732;
                     float _1016 = -_4243;
                     float4 _1020 = _3807 + float4(_4243, _4243, _1016, _1016);
                     float4 _1026 = fast::max(float4(_4045, _4092, _4149, _4196) - float4(_4243), float4(0.0));
@@ -467,10 +467,10 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> _73 [[textur
                         }
                         _10735 = _10733;
                     }
-                    float2 _4413 = fast::max((abs(_4375) - _4369) + float2(_10735), float2(0.0));
+                    float2 _4411 = (abs(_4375) - _4369) + float2(_10735);
                     float _1034 = fwidth(_4354);
                     float _1036 = fast::max(_1034, 9.9999997473787516355514526367188e-05);
-                    float _1049 = fast::clamp(0.5 - (_4354 / _1036), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(_4413) + fast::min(fast::max(_4413.x, _4413.y), 0.0)) - _10735) / _1036), 0.0, 1.0));
+                    float _1049 = fast::clamp(0.5 - (_4354 / _1036), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(fast::max(_4411, float2(0.0))) + fast::min(fast::max(_4411.x, _4411.y), 0.0)) - _10735) / _1036), 0.0, 1.0));
                     if (_1049 > 0.0)
                     {
                         int _1056 = in.m_463 + 2;

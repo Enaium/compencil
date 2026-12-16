@@ -22,6 +22,11 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.AnimatedVisibility
+import cn.enaium.compencil.animation.EnterTransition
+import cn.enaium.compencil.animation.ExitTransition
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -45,6 +50,7 @@ import cn.enaium.compencil.ui.PopupLayout
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.LocalPopupHost
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.focusable
@@ -52,6 +58,7 @@ import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.widthIn
 import kotlinx.coroutines.delay
@@ -109,7 +116,9 @@ fun TooltipBox(
             val overlay: @Composable () -> Unit = remember(anchor.value, text) {
                 {
                     PopupLayout(anchor = anchor.value, gap = TooltipGap) {
-                        PlainTooltip(text)
+                        TooltipAppear {
+                            PlainTooltip(text)
+                        }
                     }
                 }
             }
@@ -209,7 +218,25 @@ private fun InlineTooltip(
 ) {
     Layout(modifier, InlineTooltipPolicy) {
         content()
-        if (visible) PlainTooltip(text)
+        AnimatedVisibility(
+            visible = visible,
+            enter = EnterTransition(tween(120), initialScale = 0.94f),
+            exit = ExitTransition(tween(90), targetScale = 0.94f),
+        ) {
+            PlainTooltip(text)
+        }
+    }
+}
+
+@Composable
+private fun TooltipAppear(content: @Composable () -> Unit) {
+    val progress = remember { AnimatableFloat(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(120))
+    }
+    val value = progress.value.value
+    Box(Modifier.alpha(value).scale(0.94f + 0.06f * value)) {
+        content()
     }
 }
 

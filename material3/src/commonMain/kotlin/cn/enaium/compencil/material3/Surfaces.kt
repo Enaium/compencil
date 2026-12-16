@@ -22,9 +22,12 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.animation.AnimatedVisibility
+import cn.enaium.compencil.animation.FastOutSlowInEasing
 import cn.enaium.compencil.animation.fadeOut
 import cn.enaium.compencil.animation.slideInVertically
+import cn.enaium.compencil.animation.slideOutVertically
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
@@ -38,6 +41,7 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
@@ -50,11 +54,14 @@ import cn.enaium.compencil.ui.Placeable
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
+import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.align
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.backdropBlur
 import cn.enaium.compencil.ui.border
@@ -62,13 +69,30 @@ import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.pointerInput
+import cn.enaium.compencil.ui.semantics
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
 import kotlinx.coroutines.delay
+
+/** Fades and scales popup content in while it is first composed. */
+@Composable
+internal fun PopupAppear(content: @Composable () -> Unit) {
+    val progress = remember { AnimatableFloat(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(160, FastOutSlowInEasing))
+    }
+    val value = progress.value.value
+    Box(Modifier.alpha(value).scale(0.94f + 0.06f * value)) {
+        content()
+    }
+}
 
 /**
  * Maps a container color to its matching content color in the current scheme.
@@ -298,7 +322,7 @@ fun SnackbarHost(
         AnimatedVisibility(
             visible = current != null,
             enter = slideInVertically(initialOffsetY = 24.dp, animationSpec = tween(200)),
-            exit = fadeOut(tween(150)),
+            exit = slideOutVertically(targetOffsetY = 24.dp, animationSpec = tween(150)),
         ) {
             holder.data?.let { data ->
                 Snackbar(
@@ -348,30 +372,38 @@ fun Snackbar(
         )
         if (data.actionLabel != null) {
             Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier
-                    .clickable { onAction?.invoke() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    data.actionLabel,
-                    color = scheme.inversePrimary,
-                    style = typography.labelLarge,
-                )
-            }
+            SnackbarAction(data.actionLabel) { onAction?.invoke() }
         } else if (data.withDismissAction && onDismiss != null) {
             Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier
-                    .clickable { onDismiss() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Text("Dismiss", color = scheme.inversePrimary, style = typography.labelLarge)
-            }
+            SnackbarAction("Dismiss") { onDismiss() }
         }
     }
 }
 
+
+@Composable
+private fun SnackbarAction(label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.extraSmall
+    val source = remember { MutableInteractionSource() }
+    val layer = stateLayerAlpha(source, true)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(scheme.inversePrimary.withAlpha(layer), shape)
+            .clickable(interactionSource = source, onClick = onClick)
+            .hoverable(interactionSource = source)
+            .focusable(interactionSource = source)
+            .semantics { role = SemanticsRole.Button }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Text(
+            label,
+            color = scheme.inversePrimary,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
 
 /**
  * A modal overlay covering its parent bounds with a scrim.
@@ -388,12 +420,22 @@ fun Dialog(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val appear = remember { AnimatableFloat(0f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, tween(160, FastOutSlowInEasing))
+    }
+    val progress = appear.value.value.coerceIn(0f, 1f)
     Box(
-        modifier.fillMaxSize().background(scheme.scrim.withAlpha(0.32f))
+        modifier.fillMaxSize().background(scheme.scrim.withAlpha(0.32f * progress))
             .modal(onDismissRequest),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() }) {
+        Box(
+            Modifier
+                .alpha(progress)
+                .scale(0.92f + 0.08f * progress)
+                .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
+        ) {
             content()
         }
     }
@@ -497,9 +539,14 @@ fun Dialog(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val appear = remember { AnimatableFloat(0f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, tween(160, FastOutSlowInEasing))
+    }
+    val progress = appear.value.value.coerceIn(0f, 1f)
     Box(
         modifier.fillMaxSize()
-            .background(scheme.scrim.withAlpha(properties.scrimAlpha))
+            .background(scheme.scrim.withAlpha(properties.scrimAlpha * progress))
             .backdropBlur(properties.backgroundBlurRadius)
             .modal(
                 onDismissRequest = onDismissRequest,
@@ -509,7 +556,9 @@ fun Dialog(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.clip(properties.windowShape)
+            Modifier.alpha(progress)
+                .scale(0.92f + 0.08f * progress)
+                .clip(properties.windowShape)
                 .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
         ) {
             content()

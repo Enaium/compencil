@@ -31,14 +31,13 @@ import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TinyTest {
     @Test
-    fun greetingIsRenderedOnAThemedBackground() {
+    fun greetingRendersOnTheDefaultWhiteBackground() {
         UiComposition().use { ui ->
             ui.density = Density(1f, 1f)
             ui.setContent { TinyApp() }
@@ -49,7 +48,7 @@ class TinyTest {
             SoftwareRenderer(480, 320, Color.Black).use { renderer ->
                 renderer.render(frame)
                 val background = renderer.pixels[0]
-                assertNotEquals(0xFF000000.toInt(), background, "the tiny app rendered a black root surface")
+                assertEquals(Color.White.toArgb(), background, "the tiny app did not render the default white background")
                 assertTrue(renderer.pixels.count { it != background } > 20, "the greeting text did not paint")
             }
 

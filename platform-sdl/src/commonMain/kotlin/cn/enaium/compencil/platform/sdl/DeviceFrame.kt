@@ -667,7 +667,7 @@ internal class DeviceFrame(
                 val clipRect = currentClip ?: Rect(0f, 0f, width.toFloat(), height.toFloat())
                 val clipRadii = currentClipRadii ?: CornerRadius.Zero
                 val edge = borderWidth
-                val parts = listOf(
+                val parts = if (radius > 0f) listOf(
                     Rect(out.left + radius, out.top, out.right - radius, out.top + edge),
                     Rect(out.left + radius, out.bottom - edge, out.right - radius, out.bottom),
                     Rect(out.left, out.top + radius, out.left + edge, out.bottom - radius),
@@ -676,6 +676,11 @@ internal class DeviceFrame(
                     Rect(out.right - radius, out.top, out.right, out.top + radius),
                     Rect(out.left, out.bottom - radius, out.left + radius, out.bottom),
                     Rect(out.right - radius, out.bottom - radius, out.right, out.bottom),
+                ) else listOf(
+                    Rect(out.left, out.top, out.right, out.top + edge),
+                    Rect(out.left, out.bottom - edge, out.right, out.bottom),
+                    Rect(out.left, out.top + edge, out.left + edge, out.bottom - edge),
+                    Rect(out.right - edge, out.top + edge, out.right, out.bottom - edge),
                 )
                 for (part in parts) {
                     val clipped = part.intersect(visible)

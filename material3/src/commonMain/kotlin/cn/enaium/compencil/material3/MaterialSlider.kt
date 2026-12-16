@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
@@ -204,8 +205,18 @@ object SliderDefaults {
         colors: SliderColors = colors(),
         enabled: Boolean = true,
     ) {
+        val active = animateFloatAsState(
+            if (enabled && (interactionSource.isPressed.value || interactionSource.isHovered.value)) 1f else 0f,
+            ControlMotion,
+        ).value
+        val layer = stateLayerAlpha(interactionSource, enabled)
         Canvas(cn.enaium.compencil.ui.Modifier.size(20.dp)) {
-            drawArc(0f, 360f, colors.thumbColor, size.width / 2f)
+            val radius = size.width / 2f
+            if (layer > 0f) {
+                drawArc(0f, 360f, colors.thumbColor.withAlpha(layer * 0.5f), radius)
+            }
+            val thumbRadius = radius * (0.86f + 0.14f * active)
+            drawArc(0f, 360f, colors.thumbColor, thumbRadius)
         }
     }
 
@@ -215,12 +226,13 @@ object SliderDefaults {
         enabled: Boolean = true,
         sliderState: SliderState,
     ) {
+        val fraction = animatedSliderFraction(sliderState.coercedValueAsFraction, sliderState.isDragging)
         Canvas(cn.enaium.compencil.ui.Modifier.fillMaxWidth().height(16.dp)) {
             drawLine(cn.enaium.compencil.geometry.Offset(0f, size.height / 2f),
                 cn.enaium.compencil.geometry.Offset(size.width, size.height / 2f),
                 colors.inactiveTrackColor, size.height)
             drawLine(cn.enaium.compencil.geometry.Offset(0f, size.height / 2f),
-                cn.enaium.compencil.geometry.Offset(size.width * sliderState.coercedValueAsFraction, size.height / 2f),
+                cn.enaium.compencil.geometry.Offset(size.width * fraction, size.height / 2f),
                 colors.activeTrackColor, size.height)
         }
     }
@@ -242,6 +254,12 @@ fun Slider(
     val handleWidth = with(density) { 4.dp.toPx() }
     val sideInset = handleWidth / 2f
     val fraction = state.coercedValueAsFraction
+    val displayFraction = animatedSliderFraction(fraction, state.isDragging)
+    val active = animateFloatAsState(
+        if (enabled && (state.isDragging || interactionSource.isPressed.value || interactionSource.isHovered.value)) 1f else 0f,
+        ControlMotion,
+    ).value
+    val layer = maxOf(stateLayerAlpha(interactionSource, enabled), 0.12f * active)
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
             when (change.type) {
@@ -282,7 +300,7 @@ fun Slider(
                 val centerY = size.height / 2f
                 val trackHeight = with(density) { 16.dp.toPx() }
                 val gap = with(density) { 6.dp.toPx() }
-                val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+                val thumbX = sideInset + (size.width - sideInset * 2) * displayFraction
                 val activeEnd = (thumbX - gap - handleWidth / 2f).coerceAtLeast(0f)
                 val inactiveStart = (thumbX + gap + handleWidth / 2f).coerceAtMost(size.width)
                 if (activeEnd > 0f) {
@@ -307,11 +325,25 @@ fun Slider(
             val alpha = if (enabled) 1f else 0.38f
             Canvas(Modifier.fillMaxSize()) {
                 val centerY = size.height / 2f
-                val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+                val thumbX = sideInset + (size.width - sideInset * 2) * displayFraction
                 val halfHeight = with(density) { 22.dp.toPx() }
                 val corner = with(density) { 2.dp.toPx() }
+                if (layer > 0f) {
+                    val haloWidth = with(density) { 20.dp.toPx() }
+                    drawRoundRect(
+                        Rect(thumbX - haloWidth / 2f, centerY - halfHeight, thumbX + haloWidth / 2f, centerY + halfHeight),
+                        haloWidth / 2f,
+                        colors.thumbColor.withAlpha(layer * alpha),
+                    )
+                }
+                val expanded = with(density) { 2.dp.toPx() } * active
                 drawRoundRect(
-                    Rect(thumbX - handleWidth / 2f, centerY - halfHeight, thumbX + handleWidth / 2f, centerY + halfHeight),
+                    Rect(
+                        thumbX - handleWidth / 2f - expanded,
+                        centerY - halfHeight,
+                        thumbX + handleWidth / 2f + expanded,
+                        centerY + halfHeight,
+                    ),
                     corner,
                     colors.thumbColor.withAlpha(alpha),
                 )
@@ -342,6 +374,12 @@ fun RangeSlider(
     val range = state.trackRange.endInclusive - state.trackRange.start
     val startFraction = if (range == 0f) 0f else ((state.startValue - state.trackRange.start) / range).coerceIn(0f, 1f)
     val endFraction = if (range == 0f) 1f else ((state.endValue - state.trackRange.start) / range).coerceIn(0f, 1f)
+    val displayedStart = animatedSliderFraction(startFraction, state.isDragging)
+    val displayedEnd = animatedSliderFraction(endFraction, state.isDragging)
+    val active = animateFloatAsState(
+        if (enabled && (state.isDragging || source.isPressed.value || source.isHovered.value)) 1f else 0f,
+        ControlMotion,
+    ).value
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
             if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
@@ -372,15 +410,26 @@ fun RangeSlider(
         },
     ) {
         val centerY = size.height / 2f
-        val startX = size.width * startFraction
-        val endX = size.width * endFraction
+        val startX = size.width * displayedStart
+        val endX = size.width * displayedEnd
         val trackPx = with(density) { trackHeight.toPx() }
         val handlePx = with(density) { handleWidth.toPx() }
         drawRoundRect(Rect(0f, centerY - trackPx / 2f, startX, centerY + trackPx / 2f), trackPx / 2f, inactiveColor)
         drawRoundRect(Rect(startX, centerY - trackPx / 2f, endX, centerY + trackPx / 2f), trackPx / 2f, activeColor)
         drawRoundRect(Rect(endX, centerY - trackPx / 2f, size.width, centerY + trackPx / 2f), trackPx / 2f, inactiveColor)
-        drawRoundRect(Rect(startX - handlePx / 2f, centerY - 22f, startX + handlePx / 2f, centerY + 22f), 2f, activeColor)
-        drawRoundRect(Rect(endX - handlePx / 2f, centerY - 22f, endX + handlePx / 2f, centerY + 22f), 2f, activeColor)
+        if (active > 0f) {
+            val haloPx = with(density) { 20.dp.toPx() }
+            val haloColor = activeColor.withAlpha(0.12f * active)
+            drawRoundRect(Rect(startX - haloPx / 2f, centerY - 22f, startX + haloPx / 2f, centerY + 22f),
+                haloPx / 2f, haloColor)
+            drawRoundRect(Rect(endX - haloPx / 2f, centerY - 22f, endX + haloPx / 2f, centerY + 22f),
+                haloPx / 2f, haloColor)
+        }
+        val expanded = with(density) { 2.dp.toPx() } * active
+        drawRoundRect(Rect(startX - handlePx / 2f - expanded, centerY - 22f,
+            startX + handlePx / 2f + expanded, centerY + 22f), 2f, activeColor)
+        drawRoundRect(Rect(endX - handlePx / 2f - expanded, centerY - 22f,
+            endX + handlePx / 2f + expanded, centerY + 22f), 2f, activeColor)
     }
 }
 

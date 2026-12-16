@@ -190,7 +190,7 @@ internal class SdlDeviceWindow private constructor(
 
 /** Presents the CPU reference framebuffer when the software backend is selected. */
 private class CpuWindowRenderer(private val sdl: SDLRenderer) : SdlDeviceRenderer {
-    private val cpu = SoftwareRenderer(0,0,Color(0xFF1E1E1EUL))
+    private val cpu = SoftwareRenderer(0,0,Color.White)
     private var texture: SDLTexture? = null
     private var bytes = ByteArray(0)
     override val name get() = cpu.name

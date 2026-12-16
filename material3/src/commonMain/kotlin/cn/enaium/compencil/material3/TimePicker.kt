@@ -22,9 +22,13 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.runtime.Composable
@@ -40,6 +44,7 @@ import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
@@ -51,7 +56,9 @@ import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
@@ -353,17 +360,24 @@ private fun TimeSegment(
     style: cn.enaium.compencil.graphics.text.TextStyle,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val layer = stateLayerAlpha(source, true)
+    val animatedColor = animateColorAsState(color, ControlMotion).value
+    val shape = MaterialTheme.shapes.small
     Text(
         text,
         modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .clip(shape)
+            .background(animatedColor.withAlpha(layer), shape)
+            .clickable(interactionSource = source, onClick = onClick)
+            .hoverable(interactionSource = source)
+            .focusable(true, source)
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics {
                 role = SemanticsRole.Button
                 this.onClick = onClick
             },
-        color = color,
+        color = animatedColor,
         style = style,
     )
 }
@@ -395,6 +409,8 @@ private fun ClockDial(
     } else {
         state.minute.toString().padStart(2, '0')
     }
+    val animatedAngle = animateFloatAsState(selectedAngle, ControlMotion).value
+    val animatedRadius = animateFloatAsState(selectedRadius, ControlMotion).value
 
     Box(Modifier.size(DialSize).semantics {
         role = SemanticsRole.Slider
@@ -444,7 +460,7 @@ private fun ClockDial(
             val centerX = size.width / 2f
             val centerY = size.height / 2f
             drawCircle(Offset(centerX, centerY), size.width / 2f, scheme.surfaceContainerHighest)
-            val selected = dialOffset(centerX, centerY, selectedRadius, selectedAngle)
+            val selected = dialOffset(centerX, centerY, animatedRadius, animatedAngle)
             drawLine(
                 Offset(centerX, centerY),
                 selected,
@@ -463,8 +479,8 @@ private fun ClockDial(
         )
         DialBubble(
             text = selectedValue,
-            angle = selectedAngle,
-            radius = selectedRadius,
+            angle = animatedAngle,
+            radius = animatedRadius,
             size = selectorSize,
         )
     }
@@ -580,11 +596,19 @@ private fun PeriodSegment(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val base = lerp(Color.Transparent, scheme.secondaryContainer, position)
+    val contentColor = lerp(scheme.onSurfaceVariant, scheme.onSecondaryContainer, position)
+    val fill = contentColor.withAlpha(layer).compositeOver(base)
     Box(
         modifier
             .height(52.dp)
-            .background(if (selected) scheme.secondaryContainer else cn.enaium.compencil.geometry.Color.Transparent)
-            .clickable(onClick = onClick)
+            .background(fill)
+            .clickable(interactionSource = source, onClick = onClick)
+            .hoverable(interactionSource = source)
+            .focusable(true, source)
             .semantics {
                 role = SemanticsRole.Button
                 this.selected = selected
@@ -594,7 +618,7 @@ private fun PeriodSegment(
     ) {
         Text(
             label,
-            color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+            color = contentColor,
             style = MaterialTheme.typography.labelLarge,
         )
     }

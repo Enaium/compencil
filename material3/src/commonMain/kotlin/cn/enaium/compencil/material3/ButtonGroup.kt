@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateFloatAsState
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
@@ -29,12 +31,11 @@ import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.ui.Constraints
-import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
-import cn.enaium.compencil.ui.Row
 
 /** Defaults for [ButtonGroup]. */
 object ButtonGroupDefaults {
@@ -83,35 +84,37 @@ fun ButtonGroup(
     expanded: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    if (expanded) {
-        Layout(modifier, ButtonGroupExpandedPolicy) { content() }
-    } else {
-        Row(
-            modifier,
-            horizontalArrangement = HorizontalArrangement.spacedBy(ButtonGroupDefaults.Spacing),
-            verticalAlignment = Alignment.Center,
-            content = content,
-        )
-    }
+    val progress = animateFloatAsState(if (expanded) 1f else 0f, tween(220)).value.coerceIn(0f, 1f)
+    Layout(modifier, buttonGroupPolicy(progress)) { content() }
 }
 
-private val ButtonGroupExpandedPolicy = MeasurePolicy { scope, children, constraints ->
+private fun buttonGroupPolicy(progress: Float): MeasurePolicy = MeasurePolicy { scope, children, constraints ->
     val gap = with(scope.density) { ButtonGroupDefaults.Spacing.roundToPx() }
     val gaps = gap * (children.size - 1).coerceAtLeast(0)
     val bounded = constraints.hasBoundedWidth
-    val available = if (bounded) (constraints.maxWidth - gaps).coerceAtLeast(0) else Constraints.Infinity
-    val itemWidth = if (bounded && children.isNotEmpty()) available / children.size else Constraints.Infinity
-    val placeables = children.map { child ->
-        child.measure(
-            if (bounded) {
-                Constraints(itemWidth, itemWidth, 0, constraints.maxHeight)
-            } else {
-                Constraints(0, Constraints.Infinity, 0, constraints.maxHeight)
-            },
-        )
+    val naturalLimits = Constraints(
+        0,
+        if (bounded) constraints.maxWidth else Constraints.Infinity,
+        0,
+        constraints.maxHeight,
+    )
+    val natural = children.map { it.measure(naturalLimits) }
+    val naturalWidth = natural.sumOf { it.width } + gaps
+    val expandedWidth = if (bounded) constraints.maxWidth else naturalWidth
+    val itemWidth = if (bounded && children.isNotEmpty()) (expandedWidth - gaps).toFloat() / children.size else 0f
+    val placeables = children.mapIndexed { index, child ->
+        if (!bounded) {
+            natural[index]
+        } else {
+            val width = (natural[index].width + (itemWidth - natural[index].width) * progress)
+                .roundToIntCompat()
+                .coerceAtLeast(0)
+            child.measure(Constraints(width, width, 0, constraints.maxHeight))
+        }
     }
     val contentWidth = placeables.sumOf { it.width } + gaps
-    val width = if (bounded) constraints.maxWidth else constraints.constrainWidth(contentWidth)
+    val animatedWidth = naturalWidth + (expandedWidth - naturalWidth) * progress
+    val width = constraints.constrainWidth(animatedWidth.roundToIntCompat())
     val height = constraints.constrainHeight(placeables.maxOfOrNull { it.height } ?: 0)
     scope.layout(width, height) { originX, originY ->
         var x = 0

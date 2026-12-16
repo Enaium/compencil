@@ -24,6 +24,7 @@ package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.animation.LinearEasing
 import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Recomposer
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -89,6 +90,71 @@ class MaterialThemeTest {
             darkMode.value = true
             recomposer.performRecompose()
             assertEquals(darkColorScheme().background, background)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun unthemedFallbackIsPlainWhiteAndBlack() {
+        val recomposer = Recomposer()
+        try {
+            var scheme: ColorScheme? = null
+            var themed: ColorScheme? = null
+            var textColor: Color? = null
+            val scope = recomposer.createScope {
+                scheme = MaterialTheme.colorScheme
+                textColor = cn.enaium.compencil.ui.LocalContentColor.current
+                MaterialTheme {
+                    themed = MaterialTheme.colorScheme
+                }
+            }
+            scope.recomposeNow()
+            val fallback = requireNotNull(scheme)
+            assertEquals(Color.White, fallback.background)
+            assertEquals(Color.White, fallback.surface)
+            assertEquals(Color.White, fallback.surfaceContainer)
+            assertEquals(Color.Black, fallback.onBackground)
+            assertEquals(Color.Black, fallback.onSurface)
+            assertNotEquals(lightColorScheme(), fallback)
+            assertEquals(Color.Black, textColor)
+            assertEquals(fallback, themed)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun materialThemeDefaultsInheritCurrentTokens() {
+        val recomposer = Recomposer()
+        try {
+            val dark = darkColorScheme()
+            val typography = Typography()
+            val shapes = Shapes()
+            var innerScheme: ColorScheme? = null
+            var innerTypography: Typography? = null
+            var innerShapes: Shapes? = null
+            var innerTextStyle: TextStyle? = null
+            var innerContentColor: Color? = null
+            val scope = recomposer.createScope {
+                MaterialTheme(dark, typography, shapes) {
+                    MaterialTheme {
+                        innerScheme = MaterialTheme.colorScheme
+                        innerTypography = MaterialTheme.typography
+                        innerShapes = MaterialTheme.shapes
+                        innerTextStyle = LocalTextStyle.current
+                        innerContentColor = cn.enaium.compencil.ui.LocalContentColor.current
+                    }
+                }
+            }
+            scope.recomposeNow()
+            assertSame(dark, innerScheme)
+            assertSame(typography, innerTypography)
+            assertSame(shapes, innerShapes)
+            assertEquals(typography.bodyLarge, innerTextStyle)
+            assertEquals(dark.onBackground, innerContentColor)
             scope.dispose()
         } finally {
             recomposer.close()

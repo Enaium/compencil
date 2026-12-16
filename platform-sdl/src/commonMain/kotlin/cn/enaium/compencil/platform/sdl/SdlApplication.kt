@@ -62,6 +62,27 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
+private fun Float.hasFractionalPart(): Boolean = isFinite() && this % 1f != 0f
+
+/**
+ * macOS trackpads report precise deltas as fractions of a scroll step
+ * (Cocoa passes `scrollingDeltaY * 0.1` through SDL). A discrete wheel sends
+ * integer steps. Detecting the fractional form keeps continuous trackpad
+ * gestures from being multiplied by the wheel-notch factor.
+ */
+internal fun isPreciseWheelDelta(x: Float, y: Float): Boolean =
+    x.hasFractionalPart() || y.hasFractionalPart()
+
+/**
+ * Converts one SDL wheel unit to device pixels.
+ *
+ * On macOS a precise trackpad unit is one tenth of a point, so it maps to ten
+ * pixels per density unit. Discrete wheel notches map to three text lines
+ * regardless of the pointing device.
+ */
+internal fun wheelPixelsPerStep(precise: Boolean, density: Float): Float =
+    (if (precise) 10f else 48f) * density
+
 /** Dispatches a back event to the active SDL application from a host UI thread. */
 fun dispatchActiveSdlBackBlocking(): Boolean =
     SdlApplication.activeInstance?.dispatchBackBlocking() == true
@@ -315,6 +336,9 @@ class SdlApplication(
             var paused = false
             var initialRaisePending = true
             var appearanceCountdown = 0
+            val cocoaWheelPrecision = SDL.getCurrentVideoDriver() == "cocoa"
+            var preciseWheel = false
+            var lastWheelNanos = 0L
             try {
             while (!exitRequested) {
                 flushBackRequests(ui)
@@ -362,7 +386,16 @@ class SdlApplication(
                             if (event.down && button == PointerButton.Primary) primaryPress = position
                         }
                         is SDLEvent.MouseWheel -> {
-                            val pixelsPerStep = 48f * ui.density.density
+                            val now = clock.elapsedNow().inWholeNanoseconds
+                            if (now - lastWheelNanos > 120_000_000L) preciseWheel = false
+                            lastWheelNanos = now
+                            if (cocoaWheelPrecision && isPreciseWheelDelta(event.x, event.y)) {
+                                preciseWheel = true
+                            }
+                            val pixelsPerStep = wheelPixelsPerStep(
+                                preciseWheel && cocoaWheelPrecision,
+                                ui.density.density,
+                            )
                             ui.pointerEvent(
                                 PointerEvent(
                                     PointerEventType.Scroll,

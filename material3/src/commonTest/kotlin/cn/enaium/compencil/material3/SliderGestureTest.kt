@@ -45,7 +45,7 @@ class SliderGestureTest {
     fun hoverMoveDoesNotDragAndPressedMoveUpdatesTheValue() {
         UiComposition().use { ui ->
             val value = mutableStateOf(0.2f)
-            ui.setContent { MaterialTheme { Slider(value.value, { value.value = it }) } }
+            ui.setContent { MaterialTheme(lightColorScheme()) { Slider(value.value, { value.value = it }) } }
             ui.render(120, 44)
             ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(80f, 22f)))
             assertEquals(0.2f, value.value)
@@ -61,7 +61,7 @@ class SliderGestureTest {
         UiComposition().use { ui ->
             val state = SliderState(0.5f)
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Slider(
                         state = state,
                         onValueChange = {},
@@ -91,7 +91,7 @@ class SliderGestureTest {
             var trackUses = 0
             var latest = -1f
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Slider(
                         state = state,
                         onValueChange = { latest = it },

@@ -22,11 +22,13 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon as MaterialIcon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -47,6 +49,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
@@ -56,6 +59,7 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.widthIn
@@ -169,9 +173,17 @@ object SegmentedButtonDefaults {
     /** An 18dp check icon shown for a selected multi-choice segment. */
     @Composable
     fun Icon(selected: Boolean, modifier: Modifier = Modifier) {
-        Box(modifier.size(18.dp), contentAlignment = Alignment.Center) {
-            if (selected) {
-                MaterialIcon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+        val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+        if (position > 0f) {
+            Box(
+                modifier.alpha(position).scale(0.7f + 0.3f * position),
+                contentAlignment = Alignment.Center,
+            ) {
+                MaterialIcon(
+                    Icons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp * position),
+                )
             }
         }
     }
@@ -226,8 +238,17 @@ fun SegmentedButton(
     val colors = SegmentedButtonDefaults.colors()
     val source = remember { MutableInteractionSource() }
     val multiSelect = LocalMultiSelectSegmentedRow.current
-    val container = colors.containerColor(enabled, selected)
-    val contentColor = colors.contentColor(enabled, selected)
+    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val container = lerp(
+        colors.containerColor(enabled, false),
+        colors.containerColor(enabled, true),
+        position,
+    )
+    val contentColor = lerp(
+        colors.contentColor(enabled, false),
+        colors.contentColor(enabled, true),
+        position,
+    )
     val layer = stateLayerAlpha(source, enabled)
     val fill = if (layer > 0f) contentColor.withAlpha(layer).compositeOver(container) else container
     val outline = if (enabled) colors.borderColor else colors.disabledBorderColor
@@ -258,10 +279,21 @@ fun SegmentedButton(
             LocalContentColor provides contentColor,
         ) {
             Row(
-                horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
+                horizontalArrangement = HorizontalArrangement.spacedBy(8.dp * position),
                 verticalAlignment = Alignment.Center,
             ) {
-                if (selected) SegmentedButtonDefaults.Icon(true)
+                if (selected || position > 0f) {
+                    Box(
+                        Modifier.alpha(position).scale(0.7f + 0.3f * position),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MaterialIcon(
+                            Icons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp * position),
+                        )
+                    }
+                }
                 content()
             }
         }

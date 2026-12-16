@@ -29,6 +29,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.material3.MaterialTheme
+import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.Box
@@ -58,7 +59,7 @@ class LazyScreenshotTest {
         try {
             composition.density = Density(1f, 1f)
             composition.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().padding(16.dp),

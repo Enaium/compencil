@@ -18,6 +18,7 @@
 package cn.enaium.compencil.navigation.sample
 
 import cn.enaium.compencil.material3.MaterialTheme
+import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.navigation.runtime.NavBackStack
 import cn.enaium.compencil.navigation.runtime.NavKey
 import cn.enaium.compencil.ui.SemanticsNode
@@ -33,7 +34,7 @@ class NavigationSampleTest {
         val backStack = NavBackStack<NavKey>(Home)
         UiComposition().use { ui ->
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     NavigationSampleContent(backStack)
                 }
             }

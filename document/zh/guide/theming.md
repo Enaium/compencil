@@ -7,6 +7,13 @@ description: 应用 Material 3 与 Fluent 2 主题，或创建自定义设计系
 
 主题向组件提供颜色、字体、形状、间距和密度 token。Compencil 将主题状态放在应用层，界面切换时不需要重建组合宿主。
 
+## 默认外观
+
+未使用设计系统主题时，Compencil 只渲染纯白窗口背景和黑色内容，与 Android 上不使用
+`MaterialTheme` 的 Compose 一致。Material 组件使用中性的黑白色 token；需要 Material 3
+配色时传入 `lightColorScheme()` 或 `darkColorScheme()`。不带参数调用 `MaterialTheme`
+会继承当前作用域中的 token。
+
 ## Material 3
 
 ```kotlin

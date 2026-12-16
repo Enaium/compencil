@@ -27,18 +27,25 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class MaterialMotionTest {
@@ -115,6 +122,9 @@ class MaterialMotionTest {
             assertEquals(red, pixel(44, 38))
             progress.value = 0.25f
             draw()
+            ui.sendFrame(400_000_000L)
+            ui.sendFrame(800_000_000L)
+            draw()
             assertEquals(red, pixel(23, 4))
             assertEquals(blue, pixel(25, 4))
             assertEquals(red, pixel(39, 17))
@@ -122,8 +132,14 @@ class MaterialMotionTest {
             assertFalse(ui.recomposer.frameClock.hasAwaiters())
             progress.value = 0f
             draw()
+            ui.sendFrame(900_000_000L)
+            ui.sendFrame(1_300_000_000L)
+            draw()
             assertFalse(renderer.pixels.contains(red))
             progress.value = 1f
+            draw()
+            ui.sendFrame(1_400_000_000L)
+            ui.sendFrame(1_800_000_000L)
             draw()
             assertFalse(renderer.pixels.contains(blue))
             assertEquals(Color.White.toArgb(), pixel(24, 32))
@@ -132,6 +148,183 @@ class MaterialMotionTest {
             assertTrue(ui.recomposer.frameClock.hasAwaiters())
             ui.setContent {}
             assertFalse(ui.recomposer.frameClock.hasAwaiters())
+        }
+    }
+
+    @Test
+    fun navigationSelectionAnimatesBetweenInactiveAndActiveColors() {
+        val selected = mutableStateOf(true)
+        val colors = lightColorScheme()
+        UiComposition().use { ui ->
+            ui.setContent {
+                MaterialTheme(colors) {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = selected.value,
+                            onClick = {},
+                            icon = {
+                                Box(Modifier.size(24.dp).background(LocalContentColor.current)) {}
+                            },
+                        )
+                    }
+                }
+            }
+            fun iconColor(): Color {
+                val brush = ui.render(240, 100).commands.filterIsInstance<DrawCommand.DrawRect>()
+                    .single { it.rect.width == 24f }.brush as Brush.Solid
+                return brush.color
+            }
+            assertEquals(colors.onSecondaryContainer, iconColor())
+            selected.value = false
+            ui.render(240, 100)
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            val mid = iconColor()
+            assertNotEquals(colors.onSecondaryContainer, mid)
+            assertNotEquals(colors.onSurfaceVariant, mid)
+            ui.sendFrame(160_000_000L)
+            assertEquals(colors.onSurfaceVariant, iconColor())
+        }
+    }
+
+    @Test
+    fun outlinedTextFieldLabelFloatsAndShrinksOnFocus() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val value = mutableStateOf("")
+            ui.setContent {
+                MaterialTheme(lightColorScheme()) {
+                    OutlinedTextField(
+                        value = value.value,
+                        onValueChange = { value.value = it },
+                        label = "Name",
+                        leadingIcon = { Box(Modifier.size(24.dp)) {} },
+                    )
+                }
+            }
+            fun label(): DrawCommand.DrawText = ui.render(240, 100).commands
+                .filterIsInstance<DrawCommand.DrawText>()
+                .single { it.layout.lines.singleOrNull()?.text == "Name" }
+            val initial = label()
+            assertEquals(52f, initial.origin.x)
+            val initialY = initial.origin.y
+            val initialHeight = initial.layout.height
+            val initialWidth = initial.layout.width
+            assertTrue(initialY > 0f)
+
+            val point = Offset(120f, initial.origin.y - 5f)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, point))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, point))
+            ui.render(240, 100)
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            val lifting = label()
+            assertTrue(
+                lifting.origin.y < initialY && lifting.origin.y > 0f,
+                "label did not animate upward: $initialY -> ${lifting.origin.y}",
+            )
+            assertTrue(
+                lifting.layout.height < initialHeight && lifting.layout.height > 16,
+                "label did not shrink smoothly: $initialHeight -> ${lifting.layout.height}",
+            )
+            assertTrue(lifting.layout.width < initialWidth, "label did not narrow while floating")
+            ui.sendFrame(160_000_000L)
+            val floating = label()
+            assertEquals(16f, floating.origin.x)
+            assertEquals(0f, floating.origin.y)
+            assertTrue(floating.layout.height < initialHeight)
+            assertTrue(floating.layout.width < initialWidth)
+
+            ui.clearFocus()
+            ui.render(240, 100)
+            ui.sendFrame(200_000_000L)
+            ui.sendFrame(275_000_000L)
+            val falling = label()
+            assertTrue(
+                falling.origin.y > 0f && falling.origin.y < initialY,
+                "label did not animate back down: ${falling.origin.y}",
+            )
+            assertTrue(
+                falling.layout.height > 16 && falling.layout.height < initialHeight,
+                "label did not grow back smoothly: ${falling.layout.height}",
+            )
+            ui.sendFrame(360_000_000L)
+            val collapsed = label()
+            assertEquals(52f, collapsed.origin.x)
+            assertEquals(initialY, collapsed.origin.y)
+            assertEquals(initialHeight, collapsed.layout.height)
+            assertEquals(initialWidth, collapsed.layout.width)
+            assertFalse(ui.recomposer.frameClock.hasAwaiters())
+        }
+    }
+
+    @Test
+    fun dropdownMenuFadesInAndKeepsContentUntilExitCompletes() {
+        val expanded = mutableStateOf(false)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(Modifier.fillMaxSize()) {
+                    DropdownMenu(expanded = expanded.value, onDismissRequest = {}) {
+                        DropdownMenuItem("Item", {})
+                    }
+                }
+            }
+            fun hasItem(): Boolean = ui.render(200, 120).commands
+                .filterIsInstance<DrawCommand.DrawText>()
+                .any { it.layout.lines.any { line -> line.text == "Item" } }
+            assertFalse(hasItem())
+            expanded.value = true
+            ui.render(200, 120)
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            assertTrue(hasItem(), "menu was not composed during enter animation")
+            ui.sendFrame(160_000_000L)
+            ui.render(200, 120)
+            expanded.value = false
+            ui.render(200, 120)
+            ui.sendFrame(200_000_000L)
+            ui.sendFrame(250_000_000L)
+            assertTrue(hasItem(), "menu was removed before its exit animation completed")
+            ui.sendFrame(350_000_000L)
+            assertFalse(hasItem(), "menu content was not removed after exit animation")
+        }
+    }
+
+    @Test
+    fun modalBottomSheetSlidesInAndOutThroughSheetState() {
+        val state = SheetState(SheetValue.Expanded)
+        val hide = mutableStateOf(false)
+        UiComposition().use { ui ->
+            ui.setContent {
+                ModalBottomSheet(onDismissRequest = {}, sheetState = state) {
+                    Box(Modifier.size(20.dp, 100.dp).background(Color.Red)) {}
+                }
+                LaunchedEffect(hide.value) {
+                    if (hide.value) state.hide()
+                }
+            }
+            val renderer = SoftwareRenderer(120, 200, Color.White)
+            fun redCount(): Int {
+                renderer.render(ui.render(120, 200))
+                return renderer.pixels.count { pixel ->
+                    val color = Color.fromArgb(pixel)
+                    color.red > 200 && color.green < 200 && color.blue < 200
+                }
+            }
+            assertEquals(0, redCount())
+            ui.sendFrame(0L)
+            ui.sendFrame(110_000_000L)
+            val entering = redCount()
+            ui.sendFrame(300_000_000L)
+            val expanded = redCount()
+            assertTrue(entering in 1 until expanded, "sheet did not slide in: entering=$entering expanded=$expanded")
+            hide.value = true
+            redCount()
+            ui.sendFrame(400_000_000L)
+            ui.sendFrame(490_000_000L)
+            assertTrue(redCount() > 0, "sheet disappeared before hide animation completed")
+            ui.sendFrame(700_000_000L)
+            assertEquals(0, redCount(), "sheet remained after hide animation")
         }
     }
 

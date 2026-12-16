@@ -24,6 +24,7 @@ import cn.enaium.compencil.material3.Button
 import cn.enaium.compencil.material3.Card
 import cn.enaium.compencil.material3.IconButton
 import cn.enaium.compencil.material3.MaterialTheme
+import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.material3.OutlinedButton
 import cn.enaium.compencil.material3.Scaffold
 import cn.enaium.compencil.material3.Surface
@@ -55,7 +56,7 @@ internal data object AboutDialog : NavKey
 /** A runnable Navigation sample with a home screen, detail screen and dialog overlay. */
 @Composable
 fun NavigationSample() {
-    MaterialTheme {
+    MaterialTheme(lightColorScheme()) {
         NavigationSampleContent(rememberNavBackStack(Home))
     }
 }

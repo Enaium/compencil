@@ -39,7 +39,7 @@ class CarouselInteractionTest {
         UiComposition().use { ui ->
             val state = CarouselState(4)
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     HorizontalMultiBrowseCarousel(state = state) { index ->
                         CarouselItem { Text("Item $index", Modifier.fillMaxSize()) }
                     }

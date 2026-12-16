@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
@@ -122,18 +124,23 @@ fun Button(
     val pressed = source.isPressed.value
     val layer = stateLayerAlpha(source, enabled)
     val focused = source.isFocused.value
-    val container = if (enabled) {
-        lerp(colors.containerColor, colors.contentColor, layer)
-    } else {
-        colors.disabledContainerColor
-    }
-    val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+    val elevationValue = animateDpAsState(if (pressed) 0.dp else elevation, ControlMotion).value
+    val focus = animateFloatAsState(if (focused && enabled) 1f else 0f, ControlMotion).value
+    val containerBase = animateColorAsState(
+        if (enabled) colors.containerColor else colors.disabledContainerColor,
+        ControlMotion,
+    ).value
+    val container = if (enabled) lerp(containerBase, colors.contentColor, layer) else containerBase
+    val contentColor = animateColorAsState(
+        if (enabled) colors.contentColor else colors.disabledContentColor,
+        ControlMotion,
+    ).value
     val interaction = modifier
-        .shadow(if (pressed) 0.dp else elevation, shape)
+        .shadow(elevationValue, shape)
         .clip(shape)
         .background(container, shape)
         .let { base ->
-            if (focused && enabled) base.border(2.dp, scheme.primary, shape) else base
+            if (focus > 0f) base.border(2.dp * focus, scheme.primary, shape) else base
         }
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
@@ -184,18 +191,25 @@ fun OutlinedButton(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused = source.isFocused.value
-    val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
-    val borderColor = when {
-        !enabled -> scheme.onSurface.withAlpha(0.12f)
-        focused -> scheme.primary
-        else -> scheme.outline
-    }
+    val contentColor = animateColorAsState(
+        if (enabled) colors.contentColor else colors.disabledContentColor,
+        ControlMotion,
+    ).value
+    val borderColor = animateColorAsState(
+        when {
+            !enabled -> scheme.onSurface.withAlpha(0.12f)
+            focused -> scheme.primary
+            else -> scheme.outline
+        },
+        ControlMotion,
+    ).value
+    val borderWidth = animateDpAsState(if (focused && enabled) 2.dp else 1.dp, ControlMotion).value
     val overlay = scheme.primary.withAlpha(stateLayerAlpha(source, enabled))
     val interaction = modifier
         .clip(shape)
         .background(colors.containerColor, shape)
         .let { base -> if (!overlay.isTransparent) base.background(overlay, shape) else base }
-        .border(if (focused) 2.dp else 1.dp, borderColor, shape)
+        .border(borderWidth, borderColor, shape)
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
         .focusable(enabled, source)
@@ -225,12 +239,16 @@ fun TextButton(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused = source.isFocused.value
-    val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+    val contentColor = animateColorAsState(
+        if (enabled) colors.contentColor else colors.disabledContentColor,
+        ControlMotion,
+    ).value
+    val focusWidth = animateDpAsState(if (focused && enabled) 2.dp else 0.dp, ControlMotion).value
     val overlay = scheme.primary.withAlpha(stateLayerAlpha(source, enabled))
     val interaction = modifier
         .clip(shape)
         .let { base -> if (!overlay.isTransparent) base.background(overlay, shape) else base }
-        .let { base -> if (focused && enabled) base.border(2.dp, scheme.primary, shape) else base }
+        .let { base -> if (focusWidth > 0.dp) base.border(focusWidth, scheme.primary, shape) else base }
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
         .focusable(enabled, source)
@@ -258,21 +276,24 @@ fun IconButton(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused = source.isFocused.value
+    val focusWidth = animateDpAsState(if (focused && enabled) 2.dp else 0.dp, ControlMotion).value
     val overlay = scheme.onSurface.withAlpha(stateLayerAlpha(source, enabled))
+    val contentColor = animateColorAsState(
+        if (enabled) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f),
+        ControlMotion,
+    ).value
     Box(
         modifier
             .size(40.dp)
             .clip(CircleShape)
             .let { base -> if (!overlay.isTransparent) base.background(overlay, CircleShape) else base }
-            .let { base -> if (focused && enabled) base.border(2.dp, scheme.primary, CircleShape) else base }
+            .let { base -> if (focusWidth > 0.dp) base.border(focusWidth, scheme.primary, CircleShape) else base }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
             .focusable(enabled, source),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (enabled) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f),
-        ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
             content()
         }
     }
@@ -288,13 +309,15 @@ fun FloatingActionButton(
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val pressed = source.isPressed.value
+    val elevation = animateDpAsState(if (source.isPressed.value) 3.dp else 6.dp, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val container = contentColor.withAlpha(layer).compositeOver(containerColor)
     Box(
         modifier
             .size(56.dp)
-            .shadow(if (pressed) 3.dp else 6.dp, shape)
+            .shadow(elevation, shape)
             .clip(shape)
-            .background(containerColor, shape)
+            .background(container, shape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source),
@@ -315,12 +338,15 @@ fun ExtendedFloatingActionButton(
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
+    val elevation = animateDpAsState(if (source.isPressed.value) 3.dp else 6.dp, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val container = contentColor.withAlpha(layer).compositeOver(containerColor)
     Box(
         modifier
             .height(56.dp)
-            .shadow(6.dp, MaterialTheme.shapes.large)
+            .shadow(elevation, MaterialTheme.shapes.large)
             .clip(MaterialTheme.shapes.large)
-            .background(containerColor, MaterialTheme.shapes.large)
+            .background(container, MaterialTheme.shapes.large)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source)

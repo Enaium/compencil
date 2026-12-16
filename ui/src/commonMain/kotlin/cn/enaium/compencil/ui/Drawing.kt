@@ -235,6 +235,24 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 }
                 return
             }
+            is RotateElement -> {
+                if (element.degrees != 0f) {
+                    val center = cn.enaium.compencil.geometry.Offset(
+                        bounds.left + bounds.width / 2f,
+                        bounds.top + bounds.height / 2f,
+                    )
+                    builder.pushTransform(
+                        cn.enaium.compencil.geometry.Matrix.rotationAroundPivot(
+                            element.degrees, center,
+                        ),
+                    )
+                    drawModifiers(node, builder, index + 1, bounds, clip)
+                    builder.popTransform()
+                } else {
+                    drawModifiers(node, builder, index + 1, bounds, clip)
+                }
+                return
+            }
             is CapturedLayerElement -> {
                 val layerBounds = bounds.intersect(clip)
                 if (layerBounds.isEmpty) return

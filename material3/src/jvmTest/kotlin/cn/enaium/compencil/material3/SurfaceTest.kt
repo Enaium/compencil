@@ -50,7 +50,7 @@ class SurfaceTest {
         for (direction in LayoutDirection.entries) UiComposition().use { ui ->
             ui.layoutDirection = direction
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(scheme) {
                     Box(Modifier.fillMaxSize().background(backdrop)) {
                         OutlinedTextField("Station", {}, label = "Stop", isError = true)
                     }
@@ -80,7 +80,7 @@ class SurfaceTest {
         try {
             composition.density = Density(1f, 1f)
             composition.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Box(Modifier.fillMaxSize().background(Color.White)) {
                         AlertDialog(
                             onDismissRequest = {},
@@ -92,6 +92,9 @@ class SurfaceTest {
                 }
             }
             val renderer = SoftwareRenderer(480, 360, Color.White)
+            composition.render(480, 360)
+            composition.sendFrame(0L)
+            composition.sendFrame(200_000_000L)
             renderer.render(composition.render(480, 360))
             var scrim = 0
             var surface = 0
@@ -115,7 +118,7 @@ class SurfaceTest {
         try {
             composition.density = Density(1f, 1f)
             composition.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Scaffold(
                         topBar = {
                             Text("Scaffold")

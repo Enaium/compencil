@@ -22,12 +22,19 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.AnimatedVisibility
+import cn.enaium.compencil.animation.animateFloatAsState
+import cn.enaium.compencil.animation.fadeIn
+import cn.enaium.compencil.animation.fadeOut
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
@@ -52,6 +59,7 @@ import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 
@@ -72,22 +80,41 @@ fun DropdownMenu(
     offset: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
-    if (!expanded) return
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-        PopupLayout(anchor = anchor, gap = offset) {
-            Surface(
-                modifier = modifier.semantics { role = SemanticsRole.Menu },
-                shape = MaterialTheme.shapes.extraSmall,
-                color = scheme.surfaceContainer,
-                contentColor = scheme.onSurface,
-                shadowElevation = 3.dp,
-            ) {
-                Layout(Modifier.padding(vertical = 8.dp), MenuColumnPolicy) {
-                    content()
+    AnimatedVisibility(
+        visible = expanded,
+        modifier = Modifier.fillMaxSize(),
+        enter = fadeIn(tween(120)),
+        exit = fadeOut(tween(90)),
+    ) {
+        Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
+            PopupLayout(anchor = anchor, gap = offset) {
+                MenuSurfaceScale(expanded) {
+                    Surface(
+                        modifier = modifier.semantics { role = SemanticsRole.Menu },
+                        shape = MaterialTheme.shapes.extraSmall,
+                        color = scheme.surfaceContainer,
+                        contentColor = scheme.onSurface,
+                        shadowElevation = 3.dp,
+                    ) {
+                        Layout(Modifier.padding(vertical = 8.dp), MenuColumnPolicy) {
+                            content()
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MenuSurfaceScale(expanded: Boolean, content: @Composable () -> Unit) {
+    val scale = remember { AnimatableFloat(0.86f) }
+    LaunchedEffect(expanded) {
+        scale.animateTo(if (expanded) 1f else 0.86f, tween(if (expanded) 140 else 90))
+    }
+    Box(Modifier.scale(scale.value.value)) {
+        content()
     }
 }
 
@@ -109,15 +136,10 @@ fun DropdownMenuItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val pressed = source.isPressed.value
-    val hovered = source.isHovered.value
-    val focused = source.isFocused.value
-    val stateAlpha = when {
-        !enabled -> 0f
-        pressed -> 0.12f
-        hovered || focused -> 0.08f
-        else -> 0f
-    }
+    val stateAlpha = maxOf(
+        stateLayerAlpha(source, enabled),
+        animateFloatAsState(if (enabled && source.isFocused.value) 0.08f else 0f, ControlMotion).value,
+    )
     val contentColor = if (enabled) scheme.onSurface else scheme.onSurface.withAlpha(0.38f)
     Box(
         modifier

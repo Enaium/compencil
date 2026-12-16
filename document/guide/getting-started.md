@@ -67,7 +67,7 @@ import cn.enaium.compencil.ui.*
 fun App() {
     var count by remember { mutableStateOf(0) }
 
-    MaterialTheme {
+    MaterialTheme(colorScheme = lightColorScheme()) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = VerticalArrangement.spacedBy(12.dp),
@@ -81,6 +81,10 @@ fun App() {
     }
 }
 ```
+
+`MaterialTheme` inherits the current tokens when called without arguments. Without
+a Material theme, Compencil uses a plain white background with black content;
+pass `lightColorScheme()` or `darkColorScheme()` to apply Material 3 colors.
 
 Start a desktop window with the SDL host:
 

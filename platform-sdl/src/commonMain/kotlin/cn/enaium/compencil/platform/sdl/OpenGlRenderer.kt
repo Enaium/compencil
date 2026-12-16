@@ -435,7 +435,7 @@ internal class OpenGlRenderer private constructor(
                 gl.bindVertexArray(vao[0])
                 gl.enable(0x0BE2) // GL_BLEND / straight-alpha source-over
                 gl.blendFuncSeparate(0x0302,0x0303,1,0x0303)
-                gl.clearColor(30f/255f,30f/255f,30f/255f,1f)
+                gl.clearColor(1f,1f,1f,1f)
                 val drawable = IntArray(1)
                 gl.getIntegerv(0x8CA6, drawable) // SDL may own a nonzero GL_DRAW_FRAMEBUFFER_BINDING on mobile devices.
                 val framebuffer = IntArray(1)

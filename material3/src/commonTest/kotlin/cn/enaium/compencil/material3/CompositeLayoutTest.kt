@@ -46,7 +46,7 @@ class CompositeLayoutTest {
         for (direction in LayoutDirection.entries) UiComposition().use { ui ->
             ui.layoutDirection = direction
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colors) {
                     Column {
                         ListItem({ Text("One") })
                         ListItem({ Text("Two") }, supportingContent = { Text("Subtitle") })
@@ -89,7 +89,7 @@ class CompositeLayoutTest {
             ui.layoutDirection = direction
             val saved = mutableStateOf(false)
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colors) {
                     NavigationBar {
                         NavigationBarItem(!saved.value, { saved.value = false },
                             icon = { Box(Modifier.size(24.dp).background(LocalContentColor.current)) {} }, label = "Home")
@@ -100,6 +100,10 @@ class CompositeLayoutTest {
             }
             val initial = ui.render(240, 100)
             saved.value = true
+            ui.render(240, 100)
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            ui.sendFrame(160_000_000L)
             val next = ui.render(240, 100)
             for ((frame, label) in listOf(initial to "Home", next to "Saved")) {
                 val pill = frame.commands.filterIsInstance<DrawCommand.DrawRoundRect>().single { it.brush == Brush.Solid(colors.secondaryContainer) }.rect
@@ -122,7 +126,7 @@ class CompositeLayoutTest {
         for (direction in LayoutDirection.entries) UiComposition().use { ui ->
             ui.layoutDirection = direction
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colors) {
                     AssistChip({}, "Suggest", enabled = false, leadingIcon = {
                         Box(Modifier.size(18.dp).background(LocalContentColor.current)) {}
                     })
@@ -154,7 +158,7 @@ class CompositeLayoutTest {
         UiComposition().use { ui ->
             val value = mutableStateOf("")
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colors) {
                     OutlinedTextField(value.value, { value.value = it }, label = "Name", placeholder = "Enter name",
                         isError = true, leadingIcon = { Box(Modifier.size(24.dp).background(LocalContentColor.current)) {} },
                         trailingIcon = { Box(Modifier.size(24.dp).background(LocalContentColor.current)) {} })
@@ -168,6 +172,10 @@ class CompositeLayoutTest {
             val point = Offset(120f, initialLabel.origin.y - 5f)
             ui.pointerEvent(PointerEvent(PointerEventType.Press, point))
             ui.pointerEvent(PointerEvent(PointerEventType.Release, point))
+            ui.render(240, 100)
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            ui.sendFrame(160_000_000L)
             val focused = ui.render(240, 100)
             val caption = focused.text("Name")
             val hint = focused.text("Enter name")
@@ -191,12 +199,15 @@ class CompositeLayoutTest {
         for (direction in LayoutDirection.entries) UiComposition().use { ui ->
             ui.layoutDirection = direction
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colors) {
                     AlertDialog({}, confirmButton = { Box(Modifier.size(140.dp, 40.dp).background(Color.Red)) {} },
                         dismissButton = { Box(Modifier.size(120.dp, 40.dp).background(Color.Blue)) {} },
                         title = { Text("Remove route?") }, text = { Text("Your saved route will be removed.") })
                 }
             }
+            ui.render(320, 360)
+            ui.sendFrame(0L)
+            ui.sendFrame(200_000_000L)
             fun actions(width: Int): Pair<Rect, Rect> {
                 val shapes = ui.render(width, 360).commands.filterIsInstance<DrawCommand.DrawRect>()
                 return shapes.single { it.brush == Brush.Solid(Color.Red) }.rect to shapes.single { it.brush == Brush.Solid(Color.Blue) }.rect

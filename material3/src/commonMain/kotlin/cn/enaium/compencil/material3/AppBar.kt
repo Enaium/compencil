@@ -152,10 +152,11 @@ private fun DestinationItem(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val inactive = if (enabled) scheme.onSurfaceVariant else scheme.onSurfaceVariant.withAlpha(0.38f)
-    val iconColor = if (enabled && selected) scheme.onSecondaryContainer else inactive
-    val labelColor = if (enabled && selected) scheme.onSurface else inactive
+    val selection = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val iconColor = lerp(inactive, if (enabled) scheme.onSecondaryContainer else inactive, selection)
+    val labelColor = lerp(inactive, if (enabled) scheme.onSurface else inactive, selection)
     val layer = stateLayerAlpha(source, enabled)
-    val fill = if (selected) scheme.secondaryContainer else Color.Transparent
+    val fill = lerp(Color.Transparent, scheme.secondaryContainer, selection)
     val indicator = iconColor.withAlpha(layer).compositeOver(fill)
     Column(
         modifier

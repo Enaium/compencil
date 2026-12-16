@@ -22,14 +22,23 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.FastOutSlowInEasing
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
+import cn.enaium.compencil.animation.animateFloatAsState
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.ImageVector
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.lerp
+import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
@@ -40,6 +49,9 @@ import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
+import cn.enaium.compencil.ui.alpha
+import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
@@ -411,8 +423,21 @@ private fun MonthGrid(state: DatePickerState, today: DatePickerDate) {
     val firstWeekday = dayOfWeek(year, month, 1)
     val currentDays = daysInMonth(year, month)
     val previousDays = daysInMonth(previousYear, previousMonth)
-
-    Column(verticalArrangement = VerticalArrangement.spacedBy(CellGap)) {
+    val gridKey = year * 12 + month
+    val lastKey = remember { mutableStateOf(gridKey) }
+    val appear = remember { AnimatableFloat(1f) }
+    LaunchedEffect(gridKey) {
+        if (lastKey.value != gridKey) {
+            lastKey.value = gridKey
+            appear.snapTo(0f)
+            appear.animateTo(1f, tween(180, FastOutSlowInEasing))
+        }
+    }
+    val visibility = appear.value.value.coerceIn(0f, 1f)
+    Column(
+        Modifier.alpha(visibility).offset(y = 8.dp * (1f - visibility)),
+        verticalArrangement = VerticalArrangement.spacedBy(CellGap),
+    ) {
         for (row in 0 until 6) {
             Row(horizontalArrangement = HorizontalArrangement.spacedBy(CellGap)) {
                 for (column in 0 until 7) {
@@ -466,29 +491,39 @@ private fun DayCell(
 ) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val hovered = source.isHovered.value
-    val textColor = when {
-        selected -> scheme.onPrimary
-        inMonth -> scheme.onSurface
-        else -> scheme.onSurfaceVariant
-    }
+    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val focused = source.isFocused.value
+    val baseColor = lerp(Color.Transparent, scheme.primary, position)
+    val fill = lerp(scheme.onSurface, scheme.onPrimary, position).withAlpha(layer).compositeOver(baseColor)
+    val textColor = lerp(
+        if (inMonth) scheme.onSurface else scheme.onSurfaceVariant,
+        scheme.onPrimary,
+        position,
+    )
+    val borderColor = animateColorAsState(
+        if (focused) scheme.primary else scheme.outline,
+        ControlMotion,
+    ).value
+    val borderWidth = animateDpAsState(
+        when {
+            focused -> 2.dp
+            today && position < 0.5f -> 1.dp
+            else -> 0.dp
+        },
+        ControlMotion,
+    ).value
     var cell = Modifier
         .size(CellSize)
-        .clip(cn.enaium.compencil.graphics.CircleShape)
-        .background(
-            when {
-                selected -> scheme.primary
-                hovered -> scheme.onSurface.withAlpha(0.08f)
-                else -> Color.Transparent
-            },
-            cn.enaium.compencil.graphics.CircleShape,
-        )
-    if (today && !selected) {
-        cell = cell.border(1.dp, scheme.outline, cn.enaium.compencil.graphics.CircleShape)
+        .clip(CircleShape)
+        .background(fill, CircleShape)
+    if (borderWidth > 0.dp) {
+        cell = cell.border(borderWidth, borderColor, CircleShape)
     }
     cell = cell
         .clickable(interactionSource = source, onClick = onClick)
         .hoverable(interactionSource = source)
+        .focusable(true, source)
         .semantics {
             role = SemanticsRole.Button
             this.selected = selected

@@ -54,7 +54,7 @@ import cn.enaium.compencil.ui.*
 @Composable
 fun App() {
     var count by remember { mutableStateOf(0) }
-    MaterialTheme {
+    MaterialTheme(colorScheme = lightColorScheme()) {
         Column(
             Modifier.fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)

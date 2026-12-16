@@ -22,6 +22,9 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.FastOutSlowInEasing
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
@@ -29,6 +32,7 @@ import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
@@ -38,11 +42,15 @@ import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.ui.offset
+import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.shadow
@@ -58,29 +66,39 @@ enum class SheetValue {
 }
 
 /**
- * The retained visibility of a [ModalBottomSheet].
+ * The retained visibility and motion state of a [ModalBottomSheet].
  *
- * The core animation layer has no height or sheet motion primitive, so [show]
- * and [hide] snap to the requested value instead of animating. Visibility is
- * the only state the sheet needs to produce its final layout.
+ * [show] and [hide] animate the sheet between hidden and expanded over the
+ * frame clock; [snapTo] moves immediately without animation.
  */
 class SheetState(initialValue: SheetValue = SheetValue.Expanded) {
 
+    private val animation = AnimatableFloat(if (initialValue == SheetValue.Expanded) 1f else 0f)
+
     var currentValue: SheetValue by mutableStateOf(initialValue)
         private set
+
+    internal val progress: Float get() = animation.value.value
+    internal val isMounted: Boolean
+        get() = currentValue == SheetValue.Expanded || progress > 0f
 
     val isVisible: Boolean get() = currentValue == SheetValue.Expanded
 
     fun snapTo(value: SheetValue) {
         currentValue = value
+        animation.snapTo(if (value == SheetValue.Expanded) 1f else 0f)
     }
 
     suspend fun show() {
-        snapTo(SheetValue.Expanded)
+        if (currentValue == SheetValue.Expanded && progress >= 1f) return
+        currentValue = SheetValue.Expanded
+        animation.animateTo(1f, tween(220, FastOutSlowInEasing))
     }
 
     suspend fun hide() {
-        snapTo(SheetValue.Hidden)
+        if (currentValue == SheetValue.Hidden && progress <= 0f) return
+        currentValue = SheetValue.Hidden
+        animation.animateTo(0f, tween(180, FastOutSlowInEasing))
     }
 }
 
@@ -98,9 +116,8 @@ fun rememberModalBottomSheetState(): SheetState = remember { SheetState() }
  * invokes [onDismissRequest]. The sheet is part of the retained tree, so place
  * it after the page content in a full-size root container.
  *
- * The sheet renders only while [sheetState] is visible; call [SheetState.hide]
- * or [SheetState.snapTo] to collapse it. No height animation is applied, so the
- * expanded layout is correct on the first frame.
+ * The sheet slides and fades into place while [SheetState.show] expands it and
+ * slides out while [SheetState.hide] collapses it.
  */
 @Composable
 fun ModalBottomSheet(
@@ -109,14 +126,24 @@ fun ModalBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable () -> Unit,
 ) {
-    if (!sheetState.isVisible) return
+    if (!sheetState.isMounted) return
     val scheme = MaterialTheme.colorScheme
+    val appear = remember { AnimatableFloat(0f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, tween(220, FastOutSlowInEasing))
+    }
+    val progress = minOf(sheetState.progress, appear.value.value).coerceIn(0f, 1f)
+    val density = LocalDensity.current
+    val sheetHeight = remember { mutableStateOf(0f) }
+    val offsetY = with(density) { (sheetHeight.value * (1f - progress)).toDp() }
     Box(
-        Modifier.fillMaxSize().background(scheme.scrim.withAlpha(0.32f)).modal(onDismissRequest),
+        Modifier.fillMaxSize()
+            .background(scheme.scrim.withAlpha(0.32f * progress))
+            .modal(onDismissRequest),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
-            Modifier.pointerInput {
+            Modifier.offset(y = offsetY).pointerInput {
                 if (it.type == PointerEventType.Press) it.consume()
             },
         ) {
@@ -125,6 +152,8 @@ fun ModalBottomSheet(
                 modifier
                     .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
                     .fillMaxWidth()
+                    .onPlaced { sheetHeight.value = it.height }
+                    .alpha(progress)
                     .shadow(1.dp, shape)
                     .clip(shape)
                     .background(BottomSheetDefaults.containerColor),
@@ -230,11 +259,18 @@ fun BottomSheetScaffold(
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Box(Modifier.fillMaxSize()) { content() }
-        if (scaffoldState.sheetState.isVisible) {
+        if (scaffoldState.sheetState.isMounted) {
             val shape = BottomSheetDefaults.shape
+            val progress = scaffoldState.sheetState.progress.coerceIn(0f, 1f)
+            val density = LocalDensity.current
+            val sheetHeight = remember { mutableStateOf(0f) }
+            val offsetY = with(density) { (sheetHeight.value * (1f - progress)).toDp() }
             Column(
-                Modifier.widthIn(max = BottomSheetDefaults.SheetMaxWidth)
+                Modifier.offset(y = offsetY)
+                    .alpha(progress)
+                    .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
                     .fillMaxWidth()
+                    .onPlaced { sheetHeight.value = it.height }
                     .shadow(1.dp, shape)
                     .clip(shape)
                     .background(BottomSheetDefaults.containerColor),

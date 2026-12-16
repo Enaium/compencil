@@ -110,6 +110,37 @@ class SdlDisplayListRendererTest {
         }
     }
 
+    @Test
+    fun defaultsToAWhiteClearColor() {
+        SDL.setHint("SDL_VIDEODRIVER", "dummy")
+        SDL.init(SDLInitFlags.VIDEO)
+        try {
+            val window = SDL.createWindow("renderer-default-clear", 8, 8, SDLWindowFlags.HIDDEN)
+            window.use {
+                val sdlRenderer = SDL.createRenderer(window, "software", 0)
+                sdlRenderer.use {
+                    SdlDisplayListRenderer(sdlRenderer).use { renderer ->
+                        renderer.render(DisplayListBuilder().build())
+                        val surface = requireNotNull(sdlRenderer.renderReadPixels(SDLRect(0, 0, 8, 8)))
+                        surface.use {
+                            assertTrue(surface.lock(), "SDL readback surface did not lock")
+                            try {
+                                val pixels = surface.pixels
+                                assertTrue((pixels[0].toInt() and 0xFF) == 255, "default clear did not render white")
+                                assertTrue((pixels[1].toInt() and 0xFF) == 255, "default clear did not render white")
+                                assertTrue((pixels[2].toInt() and 0xFF) == 255, "default clear did not render white")
+                            } finally {
+                                surface.unlock()
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            SDL.quit()
+        }
+    }
+
     private inline fun <T : AutoCloseable> T.use(block: (T) -> Unit) {
         try {
             block(this)

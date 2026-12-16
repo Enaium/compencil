@@ -82,8 +82,8 @@ float roundedDistance(vec2 p, vec4 rect, vec4 radii) {
     vec2 halfSize = (rect.zw - rect.xy) * 0.5;
     vec2 d = p - (rect.xy + halfSize);
     float r = d.y < 0.0 ? (d.x < 0.0 ? radii.x : radii.y) : (d.x < 0.0 ? radii.w : radii.z);
-    vec2 q = max(abs(d) - halfSize + r, 0.0);
-    return length(q) + min(max(q.x, q.y), 0.0) - r;
+    vec2 q = abs(d) - halfSize + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
 bool covers(vec2 samplePoint, int kind, int shape) {

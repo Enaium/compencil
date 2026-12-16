@@ -22,11 +22,18 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatedVisibility
+import cn.enaium.compencil.animation.scaleIn
+import cn.enaium.compencil.animation.scaleOut
+import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.SideEffect
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
@@ -70,7 +77,21 @@ fun BottomAppBar(
             ) {
                 content()
             }
-            floatingActionButton?.invoke()
+            val holder = remember { BottomAppBarFabHolder() }
+            SideEffect {
+                if (floatingActionButton != null) holder.content = floatingActionButton
+            }
+            AnimatedVisibility(
+                visible = floatingActionButton != null,
+                enter = scaleIn(initialScale = 0.8f, animationSpec = tween(150)),
+                exit = scaleOut(targetScale = 0.8f, animationSpec = tween(120)),
+            ) {
+                holder.content?.invoke()
+            }
         }
     }
+}
+
+private class BottomAppBarFabHolder {
+    var content: (@Composable () -> Unit)? by mutableStateOf(null)
 }

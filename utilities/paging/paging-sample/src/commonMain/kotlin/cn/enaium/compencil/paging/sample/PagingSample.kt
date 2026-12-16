@@ -30,6 +30,7 @@ import cn.enaium.compencil.material3.Button
 import cn.enaium.compencil.material3.Card
 import cn.enaium.compencil.material3.CircularProgressIndicator
 import cn.enaium.compencil.material3.MaterialTheme
+import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.material3.OutlinedButton
 import cn.enaium.compencil.material3.Scaffold
 import cn.enaium.compencil.material3.Surface
@@ -57,7 +58,7 @@ private const val TOTAL_ITEMS = 500
 /** Runnable demonstration of Paging 3 with a Compencil LazyColumn. */
 @Composable
 fun PagingSample() {
-    MaterialTheme {
+    MaterialTheme(lightColorScheme()) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,

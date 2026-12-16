@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.AnimatableFloat
+import cn.enaium.compencil.animation.FastOutSlowInEasing
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
@@ -64,6 +66,7 @@ class SwipeToDismissBoxState(
     var offset by mutableStateOf(0f)
         internal set
     internal var containerWidth by mutableStateOf(0f)
+    internal var animationTarget by mutableStateOf<Float?>(null)
 
     fun dismiss(direction: SwipeToDismissBoxValue) {
         if (direction == SwipeToDismissBoxValue.Settled) {
@@ -73,17 +76,21 @@ class SwipeToDismissBoxState(
         if (!confirmValueChange(direction)) return
         currentValue = direction
         targetValue = direction
-        offset = if (direction == SwipeToDismissBoxValue.StartToEnd) containerWidth.toFloat() else -containerWidth.toFloat()
+        animationTarget = if (direction == SwipeToDismissBoxValue.StartToEnd) {
+            containerWidth.toFloat()
+        } else {
+            -containerWidth.toFloat()
+        }
     }
 
     fun reset() {
         currentValue = SwipeToDismissBoxValue.Settled
         targetValue = SwipeToDismissBoxValue.Settled
-        offset = 0f
+        animationTarget = 0f
     }
 
     internal fun settle(newOffset: Float) {
-        offset = newOffset
+        animationTarget = newOffset
     }
 }
 
@@ -110,13 +117,28 @@ fun SwipeToDismissBox(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val widthDp = with(density) { state.offset.toDp() }
+    val settle = remember { AnimatableFloat(state.offset) }
+    val animationTarget = state.animationTarget
+    LaunchedEffect(animationTarget) {
+        val target = animationTarget ?: return@LaunchedEffect
+        settle.snapTo(state.offset)
+        settle.animateTo(target, tween(220, FastOutSlowInEasing))
+        state.offset = target
+        state.animationTarget = null
+    }
+    val displayedOffset = if (animationTarget != null) settle.value.value else state.offset
+    val widthDp = with(density) { displayedOffset.toDp() }
     Box(modifier.clipToBounds().onPlaced { state.containerWidth = it.width }) {
         Box(Modifier.fillMaxSize()) { backgroundContent() }
         Box(
             Modifier.offset(x = widthDp).pointerInput { change ->
                 when (change.type) {
-                    PointerEventType.Press -> Unit
+                    PointerEventType.Press -> {
+                        if (state.animationTarget != null) {
+                            state.offset = settle.value.value
+                            state.animationTarget = null
+                        }
+                    }
                     PointerEventType.Move -> if (change.pressed) {
                         val delta = change.position.x - change.previousPosition.x
                         val next = state.offset + delta
@@ -133,15 +155,17 @@ fun SwipeToDismissBox(
                             else -> SwipeToDismissBoxValue.Settled
                         }
                         if (value == SwipeToDismissBoxValue.Settled) {
-                            state.offset = 0f
+                            state.animationTarget = 0f
                         } else if (state.confirmValueChange(value)) {
                             state.currentValue = value
                             state.targetValue = value
-                            state.offset = if (value == SwipeToDismissBoxValue.StartToEnd) {
-                                state.containerWidth
-                            } else -state.containerWidth
+                            state.animationTarget = if (value == SwipeToDismissBoxValue.StartToEnd) {
+                                state.containerWidth.toFloat()
+                            } else {
+                                -state.containerWidth.toFloat()
+                            }
                         } else {
-                            state.offset = 0f
+                            state.animationTarget = 0f
                         }
                         change.consume()
                     }
@@ -173,13 +197,18 @@ fun PullToRefreshBox(
 ) {
     val density = LocalDensity.current
     val state = remember { PullToRefreshState() }
+    val dragging = remember { mutableStateOf(false) }
     val threshold = with(density) { 80.dp.toPx() }
     val animated = animateFloatAsState(if (isRefreshing) threshold.coerceAtLeast(1f) else state.distance,
         tween(220)).value
-    val offsetDp = with(density) { animated.toDp() }
+    val distance = if (dragging.value) state.distance else animated
+    val offsetDp = with(density) { distance.toDp() }
     Box(modifier.pointerInput { change ->
         when (change.type) {
-            PointerEventType.Press -> state.startY = change.position.y
+            PointerEventType.Press -> {
+                state.startY = change.position.y
+                dragging.value = true
+            }
             PointerEventType.Move -> if (change.pressed) {
                 val start = state.startY ?: change.position.y
                 val pull = change.position.y - start
@@ -187,6 +216,7 @@ fun PullToRefreshBox(
                 if (state.distance > 0f) change.consume()
             }
             PointerEventType.Release -> {
+                dragging.value = false
                 if (state.distance >= threshold) onRefresh()
                 state.distance = 0f
                 state.startY = null
@@ -197,7 +227,7 @@ fun PullToRefreshBox(
         Box(
             Modifier.fillMaxSize().offset(y = offsetDp),
         ) { content() }
-        if (animated > 0.5f) {
+        if (distance > 0.5f) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.TopCenter).offset(y = (offsetDp - 44.dp).coerceAtLeast(0.dp)),
             )

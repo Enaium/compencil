@@ -51,8 +51,8 @@ fragment main0_out main0(main0_in in [[stage_in]])
         }
         _417 = _415;
     }
-    float2 _310 = fast::max((abs(_272) - _266) + float2(_417), float2(0.0));
-    float _321 = (length(_310) + fast::min(fast::max(_310.x, _310.y), 0.0)) - _417;
+    float2 _308 = (abs(_272) - _266) + float2(_417);
+    float _321 = (length(fast::max(_308, float2(0.0))) + fast::min(fast::max(_308.x, _308.y), 0.0)) - _417;
     float _118 = -in.m_98.x;
     float4 _122 = in.m_105 + float4(in.m_98.x, in.m_98.x, _118, _118);
     float4 _128 = fast::max(in.m_106 - float4(in.m_98.x), float4(0.0));
@@ -86,7 +86,7 @@ fragment main0_out main0(main0_in in [[stage_in]])
         }
         _420 = _418;
     }
-    float2 _380 = fast::max((abs(_342) - _336) + float2(_420), float2(0.0));
+    float2 _378 = (abs(_342) - _336) + float2(_420);
     float _136 = fwidth(_321);
     float _138 = fast::max(_136, 9.9999997473787516355514526367188e-05);
     float2 _160 = (in.m_154.zw - in.m_154.xy) * 0.5;
@@ -121,7 +121,7 @@ fragment main0_out main0(main0_in in [[stage_in]])
     float2 _209 = (abs(_167) - _160) + float2(_423);
     float _223 = (length(fast::max(_209, float2(0.0))) + fast::min(fast::max(_209.x, _209.y), 0.0)) - _423;
     float _226 = fwidth(_223);
-    float _232 = (fast::clamp(0.5 - (_321 / _138), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(_380) + fast::min(fast::max(_380.x, _380.y), 0.0)) - _420) / _138), 0.0, 1.0))) * fast::clamp(0.5 - (_223 / fast::max(_226, 9.9999997473787516355514526367188e-05)), 0.0, 1.0);
+    float _232 = (fast::clamp(0.5 - (_321 / _138), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(fast::max(_378, float2(0.0))) + fast::min(fast::max(_378.x, _378.y), 0.0)) - _420) / _138), 0.0, 1.0))) * fast::clamp(0.5 - (_223 / fast::max(_226, 9.9999997473787516355514526367188e-05)), 0.0, 1.0);
     if (_232 <= 0.0)
     {
         discard_fragment();

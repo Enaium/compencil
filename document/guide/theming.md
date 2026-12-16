@@ -9,6 +9,14 @@ Themes provide color, typography, shape, spacing, and density tokens to
 components. Compencil keeps theme state at the application level so surfaces can
 switch without rebuilding the composition host.
 
+## Default appearance
+
+Without a design-system theme Compencil renders a plain white window background
+with black content, matching Compose on Android without a `MaterialTheme`.
+Material components fall back to neutral white and black tokens. Pass a scheme
+such as `lightColorScheme()` or `darkColorScheme()` to apply Material 3 colors.
+Calling `MaterialTheme` without arguments inherits the tokens already in scope.
+
 ## Material 3
 
 ```kotlin

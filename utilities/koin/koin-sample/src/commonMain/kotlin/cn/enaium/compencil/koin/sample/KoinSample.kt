@@ -26,6 +26,7 @@ import cn.enaium.compencil.lifecycle.viewmodel.ViewModel
 import cn.enaium.compencil.material3.Button
 import cn.enaium.compencil.material3.Card
 import cn.enaium.compencil.material3.MaterialTheme
+import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.material3.OutlinedButton
 import cn.enaium.compencil.material3.Scaffold
 import cn.enaium.compencil.material3.TopAppBar
@@ -81,7 +82,7 @@ internal class CounterViewModel(
 /** Runnable Koin sample using Compencil's Material 3 UI. */
 @Composable
 fun KoinSample() {
-    MaterialTheme {
+    MaterialTheme(lightColorScheme()) {
         KoinApplication(configuration = koinSampleConfiguration) {
             KoinSampleContent()
         }

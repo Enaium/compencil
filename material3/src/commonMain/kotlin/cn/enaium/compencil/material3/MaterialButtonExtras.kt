@@ -22,11 +22,14 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
+import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -82,8 +85,11 @@ fun SmallFloatingActionButton(
 ) {
     val shape = MaterialTheme.shapes.medium
     val source = remember { MutableInteractionSource() }
+    val elevation = animateDpAsState(if (source.isPressed.value) 3.dp else 6.dp, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val fill = contentColor.withAlpha(layer).compositeOver(containerColor)
     Box(
-        modifier.size(40.dp).shadow(6.dp, shape).clip(shape).background(containerColor, shape)
+        modifier.size(40.dp).shadow(elevation, shape).clip(shape).background(fill, shape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source),
@@ -101,8 +107,11 @@ fun LargeFloatingActionButton(
 ) {
     val shape = MaterialTheme.shapes.large
     val source = remember { MutableInteractionSource() }
+    val elevation = animateDpAsState(if (source.isPressed.value) 3.dp else 6.dp, ControlMotion).value
+    val layer = stateLayerAlpha(source, true)
+    val fill = contentColor.withAlpha(layer).compositeOver(containerColor)
     Box(
-        modifier.size(96.dp).shadow(6.dp, shape).clip(shape).background(containerColor, shape)
+        modifier.size(96.dp).shadow(elevation, shape).clip(shape).background(fill, shape)
             .clickable(interactionSource = source, onClick = onClick)
             .hoverable(interactionSource = source)
             .focusable(interactionSource = source),
@@ -116,8 +125,15 @@ fun FilledIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant(onClick, modifier, enabled, MaterialTheme.colorScheme.primary,
-    MaterialTheme.colorScheme.onPrimary, null, content)
+) = IconButtonVariant(
+    onClick = onClick,
+    modifier = modifier,
+    enabled = enabled,
+    container = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    borderColor = null,
+    content = content,
+)
 
 @Composable
 fun FilledTonalIconButton(
@@ -125,8 +141,15 @@ fun FilledTonalIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant(onClick, modifier, enabled, MaterialTheme.colorScheme.secondaryContainer,
-    MaterialTheme.colorScheme.onSecondaryContainer, null, content)
+) = IconButtonVariant(
+    onClick = onClick,
+    modifier = modifier,
+    enabled = enabled,
+    container = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    borderColor = null,
+    content = content,
+)
 
 @Composable
 fun OutlinedIconButton(
@@ -134,8 +157,15 @@ fun OutlinedIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant(onClick, modifier, enabled, Color.Transparent,
-    MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outline, content)
+) = IconButtonVariant(
+    onClick = onClick,
+    modifier = modifier,
+    enabled = enabled,
+    container = Color.Transparent,
+    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    borderColor = MaterialTheme.colorScheme.outline,
+    content = content,
+)
 
 @Composable
 fun IconToggleButton(
@@ -144,10 +174,18 @@ fun IconToggleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant({ onCheckedChange(!checked) }, modifier, enabled,
-    if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
-    if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-    null, content)
+) = IconButtonVariant(
+    onClick = { onCheckedChange(!checked) },
+    modifier = modifier,
+    enabled = enabled,
+    container = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    borderColor = null,
+    checked = checked,
+    uncheckedContainer = Color.Transparent,
+    uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    content = content,
+)
 
 @Composable
 private fun IconButtonVariant(
@@ -157,30 +195,40 @@ private fun IconButtonVariant(
     container: Color,
     contentColor: Color,
     borderColor: Color?,
+    checked: Boolean? = null,
+    uncheckedContainer: Color = container,
+    uncheckedContentColor: Color = contentColor,
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val layer = animateFloatAsState(
-        when {
-            !enabled -> 0f
-            source.isPressed.value -> 0.12f
-            source.isHovered.value -> 0.08f
-            else -> 0f
+    val position = animateFloatAsState(
+        when (checked) {
+            true -> 1f
+            false -> 0f
+            null -> 1f
         },
-        tween(150),
+        ControlMotion,
     ).value
-    val fill = if (enabled) container else MaterialTheme.colorScheme.onSurface.withAlpha(0.12f)
-    val overlay = MaterialTheme.colorScheme.onSurface.withAlpha(layer)
+    val layer = stateLayerAlpha(source, enabled)
+    val resolvedContainer = if (checked != null) lerp(uncheckedContainer, container, position) else container
+    val resolvedContent = if (checked != null) lerp(uncheckedContentColor, contentColor, position) else contentColor
+    val disabledContainer = MaterialTheme.colorScheme.onSurface.withAlpha(0.12f)
+    val disabledContent = MaterialTheme.colorScheme.onSurface.withAlpha(0.38f)
+    val fill = animateColorAsState(if (enabled) resolvedContainer else disabledContainer, ControlMotion).value
+    val contentTint = animateColorAsState(if (enabled) resolvedContent else disabledContent, ControlMotion).value
+    val overlay = contentTint.withAlpha(layer)
+    val focused = source.isFocused.value
+    val focusWidth = animateDpAsState(if (focused && enabled) 2.dp else 0.dp, ControlMotion).value
     Box(
         modifier.size(40.dp).clip(CircleShape)
             .background(if (overlay.isTransparent) fill else overlay.compositeOver(fill), CircleShape)
             .let { if (borderColor != null) it.border(1.dp, borderColor, CircleShape) else it }
+            .let { if (focusWidth > 0.dp) it.border(focusWidth, MaterialTheme.colorScheme.primary, CircleShape) else it }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source).focusable(enabled, source),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides if (enabled) contentColor else
-            MaterialTheme.colorScheme.onSurface.withAlpha(0.38f)) { content() }
+        CompositionLocalProvider(LocalContentColor provides contentTint) { content() }
     }
 }
 
@@ -191,10 +239,18 @@ fun FilledIconToggleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant({ onCheckedChange(!checked) }, modifier, enabled,
-    if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-    if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-    null, content)
+) = IconButtonVariant(
+    onClick = { onCheckedChange(!checked) },
+    modifier = modifier,
+    enabled = enabled,
+    container = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    borderColor = null,
+    checked = checked,
+    uncheckedContainer = MaterialTheme.colorScheme.surfaceContainerHigh,
+    uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    content = content,
+)
 
 @Composable
 fun FilledTonalIconToggleButton(
@@ -203,10 +259,18 @@ fun FilledTonalIconToggleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant({ onCheckedChange(!checked) }, modifier, enabled,
-    if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-    if (checked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-    null, content)
+) = IconButtonVariant(
+    onClick = { onCheckedChange(!checked) },
+    modifier = modifier,
+    enabled = enabled,
+    container = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    borderColor = null,
+    checked = checked,
+    uncheckedContainer = MaterialTheme.colorScheme.surfaceContainerHigh,
+    uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    content = content,
+)
 
 @Composable
 fun OutlinedIconToggleButton(
@@ -215,7 +279,15 @@ fun OutlinedIconToggleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
-) = IconButtonVariant({ onCheckedChange(!checked) }, modifier, enabled,
-    if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
-    if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-    MaterialTheme.colorScheme.outline, content)
+) = IconButtonVariant(
+    onClick = { onCheckedChange(!checked) },
+    modifier = modifier,
+    enabled = enabled,
+    container = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    borderColor = MaterialTheme.colorScheme.outline,
+    checked = checked,
+    uncheckedContainer = Color.Transparent,
+    uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    content = content,
+)

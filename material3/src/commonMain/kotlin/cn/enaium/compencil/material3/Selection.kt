@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
@@ -33,6 +34,7 @@ import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Canvas
@@ -99,11 +101,14 @@ fun Checkbox(
     val shape = RoundedCornerShape(2.dp)
     val fill = if (enabled) colors.checkedColor else colors.disabledCheckedColor
     val mark = if (enabled) colors.checkmarkColor else colors.disabledCheckmarkColor
-    val unchecked = when {
-        !enabled -> colors.disabledUncheckedColor
-        focused -> MaterialTheme.colorScheme.primary
-        else -> colors.uncheckedColor
-    }
+    val unchecked = animateColorAsState(
+        when {
+            !enabled -> colors.disabledUncheckedColor
+            focused -> MaterialTheme.colorScheme.primary
+            else -> colors.uncheckedColor
+        },
+        ControlMotion,
+    ).value
     val borderColor = lerp(unchecked, fill, position)
     val base = fill.withAlpha(fill.alphaFloat * position)
     val container = lerp(unchecked, mark, position).withAlpha(layer).compositeOver(base)
@@ -171,11 +176,14 @@ fun RadioButton(
     val layer = stateLayerAlpha(source, enabled)
     val focused = source.isFocused.value
     val dot = if (enabled) colors.selectedColor else colors.disabledSelectedColor
-    val unselected = when {
-        !enabled -> colors.disabledUnselectedColor
-        focused -> MaterialTheme.colorScheme.primary
-        else -> colors.unselectedColor
-    }
+    val unselected = animateColorAsState(
+        when {
+            !enabled -> colors.disabledUnselectedColor
+            focused -> MaterialTheme.colorScheme.primary
+            else -> colors.unselectedColor
+        },
+        ControlMotion,
+    ).value
     val borderColor = lerp(unselected, dot, position)
     Box(
         modifier
@@ -216,6 +224,7 @@ fun Switch(
     val scheme = MaterialTheme.colorScheme
     val trackShape = RoundedCornerShape(50)
     val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
+    val pressed = animateFloatAsState(if (source.isPressed.value) 1f else 0f, ControlMotion).value
     val layer = stateLayerAlpha(source, enabled)
     val track = if (enabled) {
         lerp(lerp(scheme.surfaceVariant, scheme.primary, position), scheme.onSurface, layer)
@@ -244,7 +253,7 @@ fun Switch(
         ) {
             Box(
                 Modifier
-                    .size(24.dp)
+                    .size(24.dp + 4.dp * pressed)
                     .clip(CircleShape)
                     .background(thumb),
             ) {}
@@ -268,17 +277,25 @@ fun Slider(
     val range = valueRange.endInclusive - valueRange.start
     val fraction = if (range == 0f) 0f else ((value - valueRange.start) / range).coerceIn(0f, 1f)
     val source = remember { MutableInteractionSource() }
+    val dragging = remember { mutableStateOf(false) }
+    val displayFraction = animatedSliderFraction(fraction, dragging.value)
     val handleWidth = with(density) { 4.dp.toPx() }
     val gap = with(density) { 6.dp.toPx() }
     val sideInset = handleWidth / 2f
     val trackHeight = with(density) { 16.dp.toPx() }
     val handleHalfHeight = with(density) { 22.dp.toPx() }
     val handleCorner = with(density) { 2.dp.toPx() }
+    val active = animateFloatAsState(
+        if (dragging.value || source.isHovered.value) 1f else 0f,
+        ControlMotion,
+    ).value
+    val layer = maxOf(stateLayerAlpha(source, enabled), 0.12f * active)
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
             if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
                 val width = change.size.width.toFloat()
                 if (width > sideInset * 2) {
+                    dragging.value = true
                     var updated = ((change.localPosition.x - sideInset) / (width - sideInset * 2)).coerceIn(0f, 1f)
                     if (steps > 0) {
                         val intervals = steps + 1
@@ -288,7 +305,10 @@ fun Slider(
                     change.consume()
                 }
             }
-            if (change.type == PointerEventType.Release) onValueChangeFinished?.invoke()
+            if (change.type == PointerEventType.Release) {
+                dragging.value = false
+                onValueChangeFinished?.invoke()
+            }
         }.hoverable(enabled, source).focusable(enabled, source)
     } else Modifier
     Box(
@@ -298,11 +318,17 @@ fun Slider(
             disabled = !enabled
         },
     ) {
-        val activeColor = if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.38f)
-        val inactiveColor = if (enabled) scheme.surfaceContainerHighest else scheme.onSurface.withAlpha(0.12f)
+        val activeColor = animateColorAsState(
+            if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.38f),
+            ControlMotion,
+        ).value
+        val inactiveColor = animateColorAsState(
+            if (enabled) scheme.surfaceContainerHighest else scheme.onSurface.withAlpha(0.12f),
+            ControlMotion,
+        ).value
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
-            val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+            val thumbX = sideInset + (size.width - sideInset * 2) * displayFraction
             val activeEnd = (thumbX - gap - handleWidth / 2f).coerceAtLeast(0f)
             val inactiveStart = (thumbX + gap + handleWidth / 2f).coerceAtMost(size.width)
             if (activeEnd > 0f) {
@@ -317,9 +343,23 @@ fun Slider(
         // Material 3 Expressive uses a 4x44dp vertical bar handle, not a circular thumb.
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
-            val thumbX = sideInset + (size.width - sideInset * 2) * fraction
+            val thumbX = sideInset + (size.width - sideInset * 2) * displayFraction
+            if (layer > 0f) {
+                val haloWidth = with(density) { 20.dp.toPx() }
+                drawRoundRect(
+                    Rect(thumbX - haloWidth / 2f, centerY - handleHalfHeight, thumbX + haloWidth / 2f, centerY + handleHalfHeight),
+                    haloWidth / 2f,
+                    activeColor.withAlpha(layer),
+                )
+            }
+            val expanded = with(density) { 2.dp.toPx() } * active
             drawRoundRect(
-                Rect(thumbX - handleWidth / 2f, centerY - handleHalfHeight, thumbX + handleWidth / 2f, centerY + handleHalfHeight),
+                Rect(
+                    thumbX - handleWidth / 2f - expanded,
+                    centerY - handleHalfHeight,
+                    thumbX + handleWidth / 2f + expanded,
+                    centerY + handleHalfHeight,
+                ),
                 handleCorner,
                 activeColor,
             )

@@ -66,7 +66,7 @@ class ModalDialogTest {
         UiComposition().use { ui ->
             var dismissed = 0
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(lightColorScheme()) {
                     Dialog(
                         onDismissRequest = { dismissed++ },
                         properties = DialogProperties(

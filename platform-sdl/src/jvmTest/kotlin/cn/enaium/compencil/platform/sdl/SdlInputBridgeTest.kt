@@ -49,6 +49,7 @@ class SdlInputBridgeTest {
         }
         var ownedEvent: SDLEventRaw? = null
         var pushed = false
+        var preciseScale = 48f
         try {
             app.run(WindowConfig("Wheel", 64, 40)) {
                 val raw = remember { requireNotNull(SDL.pollEventRaw()).also { ownedEvent = it } }
@@ -56,6 +57,7 @@ class SdlInputBridgeTest {
                 LaunchedEffect(Unit) {
                     try {
                         withFrameNanos { }
+                        if (SDL.getCurrentVideoDriver() == "cocoa") preciseScale = 10f
                         SdlJni.eventClear(raw.ptr, 128)
                         SdlJni.eventSetInt(raw.ptr, 0, SDLEventType.MOUSE_MOTION)
                         SdlJni.eventSetFloat(raw.ptr, 28, 8f)
@@ -63,17 +65,23 @@ class SdlInputBridgeTest {
                         if (!SDL.pushEvent(raw)) return@LaunchedEffect
                         SdlJni.eventClear(raw.ptr, 128)
                         SdlJni.eventSetInt(raw.ptr, 0, SDLEventType.MOUSE_WHEEL)
-                        SdlJni.eventSetFloat(raw.ptr, 24, 0.5f)
-                        SdlJni.eventSetFloat(raw.ptr, 28, -1.25f)
+                        SdlJni.eventSetFloat(raw.ptr, 24, 1f)
+                        SdlJni.eventSetFloat(raw.ptr, 28, -1f)
                         pushed = SDL.pushEvent(raw)
+                        withFrameNanos { }
+                        SdlJni.eventSetFloat(raw.ptr, 24, 0.5f)
+                        SdlJni.eventSetFloat(raw.ptr, 28, -0.25f)
+                        pushed = pushed && SDL.pushEvent(raw)
                         withFrameNanos { }
                     } finally { app.requestExit() }
                 }
             }
         } finally { ownedEvent?.close() }
         assertTrue(pushed)
-        assertEquals(24f, distanceX)
-        assertEquals(60f, distanceY)
+        // Cocoa precise trackpad deltas are tenths of a point; other SDL
+        // backends report scroll steps directly.
+        assertEquals(48f + 0.5f * preciseScale, distanceX)
+        assertEquals(48f + 0.25f * preciseScale, distanceY)
     }
 
     @Test
