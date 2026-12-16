@@ -127,6 +127,70 @@ class HarfBuzzTextEngineTest {
     }
 
     @Test
+    fun colorEmojiKeepDistinctAdvancesInMixedText() {
+        val engine = loadDesktopHarfBuzzTextEngine()
+        assumeTrue(engine != null, "no supported desktop font is installed")
+        engine!!.use {
+            val layout = it.layout(
+                TextMeasureRequest(
+                    text = "Emoji · 😀 🚀 🎨 ✨",
+                    style = TextStyle(fontSize = 36.sp),
+                    maxWidth = Int.MAX_VALUE,
+                    maxHeight = Int.MAX_VALUE,
+                    density = Density(1f, 1f),
+                    layoutDirection = LayoutDirection.Ltr,
+                ),
+            )
+            val colorMask = layout.colorMask
+            assumeTrue(colorMask != null, "the host has no color emoji font")
+            val occupied = (0 until colorMask!!.width).filter { x ->
+                (0 until colorMask.height).any { y ->
+                    (colorMask.pixels[y * colorMask.width + x] ushr 24) != 0
+                }
+            }
+            var runs = 0
+            var previous = -2
+            for (x in occupied) {
+                if (x > previous + 1) runs++
+                previous = x
+            }
+            assertTrue(runs >= 3, "emoji color glyphs overlapped: occupied runs=$runs")
+        }
+    }
+
+    @Test
+    fun explicitTightLineHeightDoesNotClipDescenders() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            fun bottomBelowBaseline(lineHeight: Int): Int {
+                val layout = engine.layout(
+                    TextMeasureRequest(
+                        text = "Typography",
+                        style = TextStyle(fontSize = 32.sp, lineHeight = lineHeight.sp),
+                        maxWidth = Int.MAX_VALUE,
+                        maxHeight = Int.MAX_VALUE,
+                        density = Density(1f, 1f),
+                        layoutDirection = LayoutDirection.Ltr,
+                    ),
+                )
+                val bottom = (0 until layout.mask.height).lastOrNull { y ->
+                    (0 until layout.mask.width).any { x ->
+                        (layout.mask.pixels[y * layout.mask.width + x] ushr 24) != 0
+                    }
+                } ?: error("no glyph ink")
+                return bottom - layout.baseline
+            }
+            val tight = bottomBelowBaseline(40)
+            val loose = bottomBelowBaseline(80)
+            assertTrue(tight >= loose - 1, "descenders clipped by tight line height: $tight < $loose")
+        }
+    }
+
+    @Test
     fun colorEmojiUseAColorMask() {
         val engine = loadDesktopHarfBuzzTextEngine()
         assumeTrue(engine != null, "no supported desktop font is installed")

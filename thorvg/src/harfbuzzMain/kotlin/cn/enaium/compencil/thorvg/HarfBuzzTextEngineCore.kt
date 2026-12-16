@@ -151,10 +151,12 @@ class HarfBuzzTextEngine(
         var colorBuilder: DisplayListBuilder? = null
         val lines = ArrayList<TextLine>()
         var maxAdvance = 0f
+        var maxInkBottom = 0f
         var y = 0f
         val layout = selectFace(request.text) ?: return emptyLayout(request)
         configure(layout, size, style)
         val fallbackLayouts = faces.filter { it !== layout }.map { it.also { f -> configure(f, size, style) } }
+        colorFace()?.let { configure(it, size, style) }
         val ascent = (layout.font.extents.ascender / 64f).coerceAtLeast(1f)
         val descent = (-layout.font.extents.descender / 64f).coerceAtLeast(0f)
         val gap = layout.font.extents.lineGap / 64f
@@ -241,6 +243,7 @@ class HarfBuzzTextEngine(
                         if (!destination.isEmpty) {
                             val images = colorBuilder ?: DisplayListBuilder().also { colorBuilder = it }
                             images.drawImage(color.bitmap, destination)
+                            maxInkBottom = maxOf(maxInkBottom, destination.bottom)
                         }
                     }
                 } else {
@@ -250,6 +253,7 @@ class HarfBuzzTextEngine(
                         val transformed = path.transformed(Matrix(scale, 0f, 0f, -scale, x, glyphY))
                         if (!transformed.isEmpty) {
                             builder.drawPath(transformed, Brush.Solid(Color.White), fillType = PathFillType.NonZero)
+                            maxInkBottom = maxOf(maxInkBottom, transformed.bounds().bottom)
                         }
                     }
                 }
@@ -265,8 +269,9 @@ class HarfBuzzTextEngine(
         } else {
             request.maxWidth.coerceAtLeast(1)
         }
-        val height = if (request.maxHeight == Int.MAX_VALUE) ceil(y).toInt().coerceAtLeast(1)
-        else minOf(request.maxHeight, ceil(y).toInt().coerceAtLeast(1))
+        val contentHeight = ceil(maxOf(y, maxInkBottom)).toInt().coerceAtLeast(1)
+        val height = if (request.maxHeight == Int.MAX_VALUE) contentHeight
+        else minOf(request.maxHeight, contentHeight)
         val raster = SoftwareRenderer(width, height, Color.Transparent)
         raster.render(builder.build())
         val mask = ImageBitmap(width, height, raster.pixels)
@@ -307,6 +312,7 @@ class HarfBuzzTextEngine(
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
         val face = selectFace(request.text) ?: return 0f to Unit
         configure(face, size, request.style)
+        colorFace()?.let { configure(it, size, request.style) }
         val letterSpacing = with(request.density) { request.style.letterSpacing.toPx() }
         val line = shapeLine(
             request.text.substringBefore('\n').substringBefore('\r'), size, face,

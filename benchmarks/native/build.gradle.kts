@@ -27,7 +27,7 @@ plugins {
 kotlin {
     jvmToolchain(21)
 
-    listOf(macosArm64(), macosX64()).forEach { target ->
+    listOf(macosArm64(), macosX64(), mingwX64()).forEach { target ->
         target.binaries.executable {
             entryPoint = "cn.enaium.compencil.benchmarks.main"
             baseName = "compencil-bouncing-native"
