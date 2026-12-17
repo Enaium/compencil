@@ -27,6 +27,27 @@ Use `pointerInput` for gestures that need press, move, release, or scroll data.
 Semantics actions mirror clickable controls so keyboard and accessibility users
 can activate them.
 
+## Interaction indication
+
+`clickable`, `combinedClickable`, `selectable`, and `toggleable` accept an
+optional `Indication`. Pass `DefaultIndication` for a pressed-state overlay, or
+implement `Indication.drawIndication` to draw application-specific feedback on
+top of the node content:
+
+```kotlin
+Box(
+    Modifier
+        .size(48.dp)
+        .background(MaterialTheme.colorScheme.primaryContainer)
+        .clickable(indication = DefaultIndication) { onSelect() },
+) {
+    Text("Select")
+}
+```
+
+Because the indication is drawn in the node's draw scope, it follows the active
+theme, clip, and alpha group without a separate overlay host.
+
 ## Focus and keyboard
 
 Focusables participate in tab order and keyboard activation. Text fields request

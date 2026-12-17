@@ -84,3 +84,5 @@ Button(onClick = {
 ```
 
 在布局或绘制中读取 `scale.value`。如果 alpha、位移或裁剪可以表达同样的效果，避免动画化会触发完整组合的属性。
+过渡动画需要绘制到布局边界外时，使用 `graphicsLayer { alpha, translation, scaleX, scaleY }` 更新合成属性；
+`Modifier.alpha` 按设计会裁剪到组件边界。

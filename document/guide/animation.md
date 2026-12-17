@@ -93,3 +93,6 @@ Button(onClick = {
 
 Read `scale.value` in layout or drawing. Avoid animating properties that force a
 full composition when alpha, translation, or clip can express the same effect.
+For reveal and slide transitions, update `graphicsLayer { alpha, translation,
+scaleX, scaleY }` when content must paint outside its layout bounds;
+`Modifier.alpha` clips to bounds by design.

@@ -58,6 +58,62 @@ Row(Modifier.fillMaxWidth()) {
 }
 ```
 
+## 自定义绘制与图层
+
+绘制修饰符会在修饰符链中的当前位置执行：
+
+```kotlin
+Box(
+    Modifier
+        .size(120.dp)
+        .drawBehind { drawRect(Color(0xFFE8DEF8)) }
+        .drawWithContent {
+            drawContent()
+            drawLine(
+                from = Offset(0f, size.height - 1f),
+                to = Offset(size.width, size.height - 1f),
+                color = Color.Black,
+                width = 2f,
+            )
+        },
+) {
+    Text("表面")
+}
+```
+
+- `drawBehind` 在内部修饰符链和内容之前绘制。
+- `drawWithContent` 接管内部绘制；只有块内调用 `drawContent()` 才会绘制节点和子内容。
+- `drawWithCache` 按尺寸、密度和布局方向缓存路径、画刷或绘制状态，并在观察到的快照状态变化时重建：
+
+```kotlin
+Box(
+    Modifier.size(48.dp).drawWithCache {
+        val outline = Path().addRoundRect(Rect(0f, 0f, size.width, size.height), CornerRadius.all(12f))
+        onDrawBehind { drawPath(outline, Color(0xFF6750A4)) }
+    },
+)
+```
+
+需要不改变布局的变换或合成效果时使用 `graphicsLayer`：
+
+```kotlin
+Box(
+    Modifier.graphicsLayer {
+        alpha = 0.85f
+        rotationZ = 6f
+        scaleX = 1.05f
+        scaleY = 1.05f
+        renderEffect = ImageFilter.blur(4f)
+        ambientShadowColor = MaterialTheme.colorScheme.shadow
+        spotShadowColor = MaterialTheme.colorScheme.shadow
+    },
+)
+```
+
+`Modifier.alpha` 会按 Compose 语义裁剪到组件边界；过渡动画需要绘制到边界外时使用 `graphicsLayer { alpha = ... }`。
+`Modifier.blur` 和 `Modifier.backdropBlur` 分别提供元素模糊与背景模糊；任意 `Shape`
+outline 都会被裁剪、边框、阴影和模糊边缘处理正确遵循。
+
 ## 约束与对齐
 
 布局遵循父级传入的有界约束。子项请求超过父级允许的尺寸时会被限制。使用 `fillMaxSize` 占满可用空间，内容需要保持测量尺寸时使用 `wrapContentSize`。

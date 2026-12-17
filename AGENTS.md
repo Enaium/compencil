@@ -262,8 +262,9 @@ Portal details. Never print signing keys, passwords, or tokens.
 
 ## Release status and remaining gates
 
-Current release qualification: **CONDITIONAL PASS for a developer-preview
-0.1.1**, not production-ready. `docs/RELEASE_QUALIFICATION.md` is authoritative.
+Latest developer-preview release: **0.1.3** (not production-ready). The 0.1.1
+qualification record in `docs/RELEASE_QUALIFICATION.md` and the current release
+notes (`docs/RELEASE_NOTES_0.1.3.md`) remain the evidence base.
 
 Before a stable/production release:
 
@@ -274,12 +275,12 @@ Before a stable/production release:
 4. Exercise Windows/Linux/iOS-device window and input paths on hardware.
 5. Publish an explicit versioned Compose API/component compatibility matrix.
 
-Known gaps: snapshot multi-writer semantics; animated vectors and shared-element
-transitions; complete Material/Fluent component conformance; nested-scroll
-prefetch policy; SDL_Renderer/Web GPU path-clip fallback; color-font painting;
-browser history back; Android predictive-back animation; TalkBack and Linux
-AT-SPI coverage; Windows/Linux/iOS-device runtime; release provenance and
-long-soak evidence.
+Known gaps: snapshot multi-writer semantics; complete Material/Fluent component
+conformance; nested-scroll prefetch policy; per-layer CPU fallback for non-blur
+layer filters and whole-frame CPU fallback for procedural `Brush.Shader`;
+color-font painting; browser history
+back; Android predictive-back animation; TalkBack and Linux AT-SPI coverage;
+Windows/Linux/iOS-device runtime; release provenance and long-soak evidence.
 
 ## Benchmarks
 

@@ -17,7 +17,7 @@ Compencil is a declarative UI framework. You describe the interface with
 - Gradle `9.9.3` or a compatible Gradle release
 - A window or browser host for the platforms you target
 
-Compencil `0.1.2` is a developer preview. The library modules and compiler
+Compencil `0.1.3` is a developer preview. The library modules and compiler
 plugin are published to Maven Central.
 
 ## Add Compencil to your project

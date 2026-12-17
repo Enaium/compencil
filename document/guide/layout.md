@@ -61,6 +61,66 @@ Row(Modifier.fillMaxWidth()) {
 }
 ```
 
+## Custom drawing and layers
+
+Drawing modifiers run at their position in the chain:
+
+```kotlin
+Box(
+    Modifier
+        .size(120.dp)
+        .drawBehind { drawRect(Color(0xFFE8DEF8)) }
+        .drawWithContent {
+            drawContent()
+            drawLine(
+                from = Offset(0f, size.height - 1f),
+                to = Offset(size.width, size.height - 1f),
+                color = Color.Black,
+                width = 2f,
+            )
+        },
+) {
+    Text("Surface")
+}
+```
+
+- `drawBehind` draws before the inner modifier chain and content.
+- `drawWithContent` replaces the inner pass unless the block calls `drawContent()`.
+- `drawWithCache` builds paths, brushes, or paint state once per size, density,
+  and layout direction, and rebuilds when observed snapshot state changes:
+
+```kotlin
+Box(
+    Modifier.size(48.dp).drawWithCache {
+        val outline = Path().addRoundRect(Rect(0f, 0f, size.width, size.height), CornerRadius.all(12f))
+        onDrawBehind { drawPath(outline, Color(0xFF6750A4)) }
+    },
+)
+```
+
+Use `graphicsLayer` for compositing transforms and effects without changing
+layout:
+
+```kotlin
+Box(
+    Modifier.graphicsLayer {
+        alpha = 0.85f
+        rotationZ = 6f
+        scaleX = 1.05f
+        scaleY = 1.05f
+        renderEffect = ImageFilter.blur(4f)
+        ambientShadowColor = MaterialTheme.colorScheme.shadow
+        spotShadowColor = MaterialTheme.colorScheme.shadow
+    },
+)
+```
+
+`Modifier.alpha` clips to the composable's bounds, matching Compose. Use
+`graphicsLayer { alpha = ... }` when a transition needs to paint outside its
+bounds. `Modifier.blur` and `Modifier.backdropBlur` apply element and backdrop
+blur; arbitrary `Shape` outlines are honored by clip, border, shadow, and blur
+edge treatment.
+
 ## Constraints and alignment
 
 Layout honors bounded constraints passed by the parent. A child that requests a

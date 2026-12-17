@@ -23,6 +23,24 @@ Box(
 
 需要按压、移动、释放或滚轮数据的手势使用 `pointerInput`。语义操作会映射到可点击控件，使键盘和无障碍用户也能触发。
 
+## 交互反馈
+
+`clickable`、`combinedClickable`、`selectable` 和 `toggleable` 可接收可选的 `Indication`。传入 `DefaultIndication`
+会绘制按压态覆盖层，也可以实现 `Indication.drawIndication` 在节点内容之上绘制应用自定义反馈：
+
+```kotlin
+Box(
+    Modifier
+        .size(48.dp)
+        .background(MaterialTheme.colorScheme.primaryContainer)
+        .clickable(indication = DefaultIndication) { onSelect() },
+) {
+    Text("选择")
+}
+```
+
+反馈在节点的绘制作用域中绘制，因此会遵循当前主题、裁剪和透明度组，不需要额外的浮层宿主。
+
 ## 焦点与键盘
 
 可聚焦元素参与 Tab 顺序和键盘激活。输入框在点击时请求焦点，并向宿主暴露编辑状态。

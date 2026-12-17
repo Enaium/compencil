@@ -51,6 +51,16 @@ Native SDL hosts create AppKit or UIKit windows on Apple platforms. iOS uses
 platform text shaping and UIKit accessibility elements. The same composition
 code can run on macOS, Linux, and Windows native targets.
 
+## Rendering and effects
+
+SDL_GPU (Vulkan/Metal), OpenGL/GLES, WebGL2, and WebGPU render `graphicsLayer`,
+alpha groups, and blur layers into offscreen textures with correct premultiplied
+compositing. Arbitrary path clips are evaluated in GPU clip chains on the SDL
+GPU and web backends; the software rasterizer remains the reference and
+fallback. Supported GPU blur layers use normalized filters and non-blur layer filters are
+isolated to per-layer CPU fallbacks. Procedural `Brush.Shader` currently falls
+back to the CPU frame renderer on GPU backends.
+
 ## Composition host
 
 If you are embedding Compencil in a custom host, create a `UiComposition`,

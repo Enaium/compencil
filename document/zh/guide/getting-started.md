@@ -16,7 +16,7 @@ Compencil 是一个声明式 UI 框架。你使用 `@Composable` 函数描述界
 - Gradle `9.9.3` 或兼容版本
 - 目标平台对应的窗口或浏览器宿主
 
-Compencil `0.1.2` 是开发者预览版。库模块和编译器插件发布在 Maven Central。
+Compencil `0.1.3` 是开发者预览版。库模块和编译器插件发布在 Maven Central。
 
 ## 添加依赖
 

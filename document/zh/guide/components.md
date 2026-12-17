@@ -30,7 +30,7 @@ MaterialTheme(colorScheme = lightColorScheme()) {
 }
 ```
 
-常用 Material 控件包括 `Button`、`FilledTonalButton`、`OutlinedButton`、`TextButton`、`Card`、`TextField`、`OutlinedTextField`、`Checkbox`、`Switch`、`Slider`、`TopAppBar`、`NavigationBar`、`Dialog`、`AlertDialog` 和 `Snackbar`。
+常用 Material 控件包括 `Button`、`FilledTonalButton`、`OutlinedButton`、`TextButton`、`Card`、`TextField`、`OutlinedTextField`、`Checkbox`、`RadioButton`、`Switch`、`Slider`、`SegmentedButton`、`TopAppBar`、`NavigationBar`、`NavigationDrawer`、`DropdownMenu`、`ExposedDropdownMenuBox`、`SearchBar`、`DatePicker`、`DateRangePicker`、`TimePicker`、`ModalBottomSheet`、`Tooltip`、`Dialog`、`AlertDialog` 和 `Snackbar`。
 
 ## Fluent 2
 
@@ -52,7 +52,7 @@ FluentTheme(colorScheme = lightFluentColorScheme()) {
 }
 ```
 
-Fluent 控件包括按钮、输入框、下拉框、菜单、对话框、消息栏、徽章、卡片、标签页、列表、表格、树和导航表面。
+Fluent 控件包括按钮、输入框、选择控件、拾取器、下拉框、菜单、对话框、消息栏、Toast、工具提示、徽章、卡片、标签页、列表、表格、树、滑块、进度指示器和导航表面。
 
 ## 输入控件
 
@@ -74,7 +74,7 @@ Lazy 布局中的可编辑行应使用稳定 key 和 `rememberSaveable`。
 
 ## 对话框与浮层
 
-对话框 API 属于各自的设计系统。将浮层放在全屏容器中，使遮罩覆盖整个应用。Material 提供 `Dialog` 和 `AlertDialog`，Fluent 提供 `Dialog` 和菜单表面。
+对话框 API 属于各自的设计系统。浮层会连同调用处的组合局部值、模态状态、遮罩和本地清理逻辑一起组合到窗口级浮层中，不需要单独安装 `PopupHost`。Material 提供 `Dialog`、`AlertDialog`、菜单、面板和拾取器；Fluent 提供 `Dialog`、菜单、浮出控件和拾取器。
 
 返回键和 Escape 会先关闭活动模态浮层，再交给页面级返回处理器。参见[输入与返回键](/zh/guide/input-back)。
 

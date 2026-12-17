@@ -42,6 +42,12 @@ fun main() {
 
 原生 SDL 宿主在 Apple 平台创建 AppKit 或 UIKit 窗口。iOS 使用平台文本整形和 UIKit 无障碍元素。同一套组合代码可以运行在 macOS、Linux 和 Windows 原生目标上。
 
+## 渲染与效果
+
+SDL_GPU（Vulkan/Metal）、OpenGL/GLES、WebGL2 和 WebGPU 会把 `graphicsLayer`、透明度组和模糊层渲染到离屏纹理，并按预乘
+alpha 正确合成。SDL GPU 和 Web 后端在 GPU 裁剪链中计算任意路径裁剪；软件光栅化器继续作为参考与回退路径。
+支持的范围模糊层使用归一化滤波，非模糊图层滤镜会隔离到单图层 CPU 回退路径；过程式 `Brush.Shader` 目前在 GPU 后端仍会回退到整帧 CPU 渲染。
+
 ## 组合宿主
 
 在自定义宿主中嵌入 Compencil 时，创建 `UiComposition`，提供平台状态（密度、插入区域、窗口尺寸、外观、文本引擎），发送输入事件，并在每帧调用 `sendFrame` 和 `render`。完整宿主实现参见平台 API 和仓库示例。

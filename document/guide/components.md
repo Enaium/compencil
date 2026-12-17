@@ -33,8 +33,11 @@ MaterialTheme(colorScheme = lightColorScheme()) {
 ```
 
 Common Material controls include `Button`, `FilledTonalButton`, `OutlinedButton`,
-`TextButton`, `Card`, `TextField`, `OutlinedTextField`, `Checkbox`, `Switch`,
-`Slider`, `TopAppBar`, `NavigationBar`, `Dialog`, `AlertDialog`, and `Snackbar`.
+`TextButton`, `Card`, `TextField`, `OutlinedTextField`, `Checkbox`, `RadioButton`,
+`Switch`, `Slider`, `SegmentedButton`, `TopAppBar`, `NavigationBar`,
+`NavigationDrawer`, `DropdownMenu`, `ExposedDropdownMenuBox`, `SearchBar`,
+`DatePicker`, `DateRangePicker`, `TimePicker`, `ModalBottomSheet`, `Tooltip`,
+`Dialog`, `AlertDialog`, and `Snackbar`.
 
 ## Fluent 2
 
@@ -56,9 +59,9 @@ FluentTheme(colorScheme = lightFluentColorScheme()) {
 }
 ```
 
-Fluent controls include buttons, text fields, dropdowns, menus, dialogs,
-message bars, badges, cards, tabs, lists, tables, trees, and navigation
-surfaces.
+Fluent controls include buttons, text fields, selectors, pickers, dropdowns,
+menus, dialogs, message bars, toasts, tooltips, badges, cards, tabs, lists,
+tables, trees, sliders, progress indicators, and navigation surfaces.
 
 ## Inputs
 
@@ -80,9 +83,11 @@ Use a stable key and `rememberSaveable` for editable rows in lazy layouts.
 
 ## Dialogs and overlays
 
-Dialog APIs belong to their design system. Place overlays in a full-size screen
-container so the scrim covers the application. Material provides `Dialog` and
-`AlertDialog`; Fluent provides `Dialog` and menu surfaces.
+Dialog APIs belong to their design system. Overlays are composed into the
+window-level overlay layer with the call site's composition locals, modality,
+scrim, and local cleanup; there is no separate `PopupHost` to install. Material
+provides `Dialog`, `AlertDialog`, menus, sheets, and pickers; Fluent provides
+`Dialog`, menus, flyouts, and pickers.
 
 Back buttons and Escape dismiss active modal overlays before page-level back
 handlers run. See [input and back handling](/guide/input-back).
