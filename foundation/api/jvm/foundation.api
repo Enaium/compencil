@@ -169,6 +169,14 @@ public final class cn/enaium/compencil/foundation/LazyGridState {
 }
 
 public final class cn/enaium/compencil/foundation/LazyItemScope {
+	public fun <init> ()V
+	public final fun animateItem (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
+	public final fun fillParentMaxHeight (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun fillParentMaxHeight$default (Lcn/enaium/compencil/foundation/LazyItemScope;Lcn/enaium/compencil/ui/Modifier;FILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public final fun fillParentMaxSize (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun fillParentMaxSize$default (Lcn/enaium/compencil/foundation/LazyItemScope;Lcn/enaium/compencil/ui/Modifier;FILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public final fun fillParentMaxWidth (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun fillParentMaxWidth$default (Lcn/enaium/compencil/foundation/LazyItemScope;Lcn/enaium/compencil/ui/Modifier;FILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/foundation/LazyKt {

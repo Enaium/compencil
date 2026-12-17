@@ -294,9 +294,11 @@ private fun StaggeredGrid(
     val holder = rememberSaveableStateHolder()
     val rtl = LocalLayoutDirection.current.isRtl
     val items = LazyIntervals().apply(content)
+    val animationScope = rememberCoroutineScope()
+    val itemScope = remember { LazyItemScope(animationScope) }
     val policy = StaggeredPolicy(
         state, items, padding, horizontal, cells, verticalItemSpacing, horizontalArrangement, verticalArrangement,
-        cacheWindow,
+        cacheWindow, itemScope,
     )
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyHorizontalStaggeredGrid" else "LazyVerticalStaggeredGrid", policy)
     currentUiScope.composition.enableNodeRecycling()
@@ -311,7 +313,6 @@ private fun StaggeredGrid(
     node.modifier = input.clipToBounds()
     DisposableEffect(state, userScrollEnabled) { onDispose { state.stopFling() } }
     node.composeChildren {
-        val itemScope = remember { LazyItemScope() }
         state.count = items.count
         for (index in policy.windowIndices(items)) {
             val interval = items.at(index)
@@ -370,6 +371,7 @@ private class StaggeredPolicy(
     private val horizontalArrangement: HorizontalArrangement,
     private val verticalArrangement: VerticalArrangement,
     private val cacheWindow: LazyLayoutCacheWindow,
+    private val itemScope: LazyItemScope,
 ) : MeasurePolicy {
     private var windowStart = 0
     private var windowEnd = 0
@@ -419,6 +421,17 @@ private class StaggeredPolicy(
         val right = insets.right.roundToIntCompat()
         val top = insets.top.roundToIntCompat()
         val bottom = insets.bottom.roundToIntCompat()
+        val viewportWidthPx = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - left - right).coerceAtLeast(0)
+        } else {
+            -1
+        }
+        val viewportHeightPx = if (constraints.hasBoundedHeight) {
+            (constraints.maxHeight - top - bottom).coerceAtLeast(0)
+        } else {
+            -1
+        }
+        itemScope.updateViewport(viewportWidthPx, viewportHeightPx)
         val mainMax = if (horizontal) constraints.maxWidth else constraints.maxHeight
         val crossMax = if (horizontal) constraints.maxHeight else constraints.maxWidth
         val crossMin = if (horizontal) constraints.minWidth else constraints.minHeight

@@ -77,7 +77,9 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     }
 
     private fun renderGpu(list: DisplayList): Boolean {
-        if (list.commands.any { it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer }) return false
+        if (list.commands.any {
+                it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer || usesShaderBrush(it)
+            }) return false
         return try {
             frame++
             encode(list)
@@ -255,6 +257,14 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
 
     private fun transform(m: Matrix) = gpu.transform(m.a, m.b, m.c, m.d, m.tx, m.ty)
 
+    private fun usesShaderBrush(command: DrawCommand): Boolean = when (command) {
+        is DrawCommand.DrawRect -> command.brush is Brush.Shader
+        is DrawCommand.DrawRoundRect -> command.brush is Brush.Shader
+        is DrawCommand.DrawCircle -> command.brush is Brush.Shader
+        is DrawCommand.DrawPath -> command.brush is Brush.Shader
+        else -> false
+    }
+
     private fun paint(brush: Brush, alpha: Float) {
         when (brush) {
             is Brush.Solid -> gpu.solid(brush.color.toArgb(), alpha)
@@ -262,6 +272,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 brush.colors, brush.stops, brush.tileMode, alpha)
             is Brush.Radial -> gradient(2, brush.center.x, brush.center.y, brush.radius, 0f, brush.colors, brush.stops, brush.tileMode, alpha)
             is Brush.Sweep -> gradient(3, brush.center.x, brush.center.y, brush.startAngleDegrees, 0f, brush.colors, brush.stops, brush.tileMode, alpha)
+            // Procedural brushes force renderGpu to fall back to the CPU renderer.
+            is Brush.Shader -> gpu.solid(brush.shader.colorAt(0f, 0f).toArgb(), alpha)
         }
     }
 

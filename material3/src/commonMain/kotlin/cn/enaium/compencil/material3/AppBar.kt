@@ -25,6 +25,7 @@ package cn.enaium.compencil.material3
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -86,13 +87,22 @@ fun TopAppBar(
 fun NavigationBar(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor: Color = contentColorFor(containerColor),
+    tonalElevation: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    val resolvedColor = if (tonalElevation > Dp.Zero) {
+        lerp(containerColor, MaterialTheme.colorScheme.surfaceTint, (tonalElevation.value / 30f).coerceIn(0f, 0.12f))
+    } else {
+        containerColor
+    }
     Row(
-        modifier = modifier.fillMaxWidth().then(BarItemHeight).background(containerColor),
+        modifier = modifier.fillMaxWidth().then(BarItemHeight).background(resolvedColor),
         horizontalArrangement = HorizontalArrangement.spacedBy(8.dp),
     ) {
-        content()
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            content()
+        }
     }
 }
 
@@ -104,22 +114,37 @@ fun NavigationBarItem(
     modifier: Modifier = Modifier,
     label: String? = null,
     enabled: Boolean = true,
+    alwaysShowLabel: Boolean = true,
+    colors: NavigationBarItemColors = NavigationBarItemDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    DestinationItem(selected, onClick, icon, modifier.weight(1f), label, enabled, rail = false)
+    DestinationItem(
+        selected, onClick, icon, modifier.weight(1f), label, enabled, rail = false,
+        alwaysShowLabel = alwaysShowLabel, colors = colors, interactionSource = interactionSource,
+    )
 }
 
 @Composable
 fun NavigationRail(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    contentColor: Color = contentColorFor(containerColor),
+    tonalElevation: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    val resolvedColor = if (tonalElevation > Dp.Zero) {
+        lerp(containerColor, MaterialTheme.colorScheme.surfaceTint, (tonalElevation.value / 30f).coerceIn(0f, 0.12f))
+    } else {
+        containerColor
+    }
     Column(
-        modifier = modifier.width(80.dp).fillMaxHeight().background(containerColor).padding(vertical = 4.dp),
+        modifier = modifier.width(80.dp).fillMaxHeight().background(resolvedColor).padding(vertical = 4.dp),
         verticalArrangement = VerticalArrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.Center,
     ) {
-        content()
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            content()
+        }
     }
 }
 
@@ -131,8 +156,14 @@ fun NavigationRailItem(
     modifier: Modifier = Modifier,
     label: String? = null,
     enabled: Boolean = true,
+    alwaysShowLabel: Boolean = true,
+    colors: NavigationRailItemColors = NavigationRailItemDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    DestinationItem(selected, onClick, icon, modifier.fillMaxWidth(), label, enabled, rail = true)
+    DestinationItem(
+        selected, onClick, icon, modifier.fillMaxWidth(), label, enabled, rail = true,
+        alwaysShowLabel = alwaysShowLabel, colors = colors, interactionSource = interactionSource,
+    )
 }
 
 private val BarItemHeight = MaterialSizeLimits(minHeight = 80.dp)
@@ -148,15 +179,24 @@ private fun DestinationItem(
     label: String?,
     enabled: Boolean,
     rail: Boolean,
+    alwaysShowLabel: Boolean,
+    colors: NavigationBarItemColors,
+    interactionSource: MutableInteractionSource?,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val inactive = if (enabled) scheme.onSurfaceVariant else scheme.onSurfaceVariant.withAlpha(0.38f)
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val selection = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
-    val iconColor = lerp(inactive, if (enabled) scheme.onSecondaryContainer else inactive, selection)
-    val labelColor = lerp(inactive, if (enabled) scheme.onSurface else inactive, selection)
+    val inactiveIcon = if (enabled) colors.unselectedIconColor else colors.disabledIconColor
+    val activeIcon = if (enabled) colors.selectedIconColor else colors.disabledIconColor
+    val iconColor = lerp(inactiveIcon, activeIcon, selection)
+    val inactiveLabel = if (enabled) colors.unselectedTextColor else colors.disabledTextColor
+    val activeLabel = if (enabled) colors.selectedTextColor else colors.disabledTextColor
+    val labelColor = lerp(inactiveLabel, activeLabel, selection)
     val layer = stateLayerAlpha(source, enabled)
-    val fill = lerp(Color.Transparent, scheme.secondaryContainer, selection)
+    val fill = lerp(
+        Color.Transparent,
+        if (enabled) colors.selectedIndicatorColor else colors.disabledIndicatorColor,
+        selection,
+    )
     val indicator = iconColor.withAlpha(layer).compositeOver(fill)
     Column(
         modifier
@@ -177,7 +217,7 @@ private fun DestinationItem(
         ) {
             CompositionLocalProvider(LocalContentColor provides iconColor, content = icon)
         }
-        if (label != null) {
+        if (label != null && (alwaysShowLabel || selected)) {
             Spacer(Modifier.height(4.dp))
             Text(label, color = labelColor, style = MaterialTheme.typography.labelMedium)
         }

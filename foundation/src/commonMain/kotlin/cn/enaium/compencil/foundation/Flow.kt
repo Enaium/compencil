@@ -22,10 +22,10 @@
 
 package cn.enaium.compencil.foundation
 
-import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.MeasureResult
@@ -41,8 +41,9 @@ import cn.enaium.compencil.ui.currentUiScope
  * would exceed the available width.
  *
  * Row gaps use [horizontalArrangement]'s spacing and alignment; row separation
- * uses [verticalArrangement]'s spacing. Intrinsic measurement is not supported
- * by the flow algorithms.
+ * uses [verticalArrangement]'s spacing. Intrinsic measurements use the
+ * unconstrained single-line main axis and wrap the cross axis at the queried
+ * dimension.
  */
 @Composable
 fun FlowRow(
@@ -79,88 +80,230 @@ private fun flowRowPolicy(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
     maxItemsInEachRow: Int,
-): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
-    val maxWidth = constraints.maxWidth
-    val placeables = measureAll(measurables, Constraints(0, maxWidth, 0, constraints.maxHeight))
+): MeasurePolicy {
+    val delegate = MeasurePolicy { scope, measurables, constraints ->
+        val maxWidth = constraints.maxWidth
+        val placeables = measureAll(measurables, Constraints(0, maxWidth, 0, constraints.maxHeight))
+        val horizontalGap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
+        val verticalGap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
+        val rows = ArrayList<FlowLine>(4)
+        var line = FlowLine()
+        placeables.forEachIndexed { index, placeable ->
+            val wouldExceed = line.items.isNotEmpty() &&
+                maxWidth != Constraints.Infinity &&
+                line.width + horizontalGap + placeable.width > maxWidth
+            if (wouldExceed || line.items.size >= maxItemsInEachRow) {
+                rows.add(line)
+                line = FlowLine()
+            }
+            if (line.items.isNotEmpty()) line.width += horizontalGap
+            line.items.add(index)
+            line.width += placeable.width
+            line.height = maxOf(line.height, placeable.height)
+        }
+        if (line.items.isNotEmpty()) rows.add(line)
+        val contentWidth = rows.maxOfOrNull { it.width } ?: 0
+        val contentHeight = rows.sumOf { it.height } + verticalGap * (rows.size - 1).coerceAtLeast(0)
+        val width = constraints.constrainWidth(contentWidth)
+        val height = constraints.constrainHeight(contentHeight)
+        scope.layout(width, height) { originX, originY ->
+            var rowTop = 0
+            for (row in rows) {
+                if (row.items.isNotEmpty()) {
+                    val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
+                    val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
+                    row.items.forEachIndexed { indexInRow, itemIndex ->
+                        placeables[itemIndex].place(originX + positions[indexInRow], originY + rowTop)
+                    }
+                }
+                rowTop += row.height + verticalGap
+            }
+        }
+    }
+    return object : MeasurePolicy {
+        override fun measure(
+            scope: MeasureScope,
+            measurables: List<Measurable>,
+            constraints: Constraints,
+        ): MeasureResult = delegate.measure(scope, measurables, constraints)
+
+        override fun minIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int =
+            measurables.maxOfOrNull { it.minIntrinsicWidth(height) } ?: 0
+
+        override fun maxIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int {
+            if (measurables.isEmpty()) return 0
+            val gap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
+            return measurables.sumOf { it.maxIntrinsicWidth(height) } + gap * (measurables.size - 1)
+        }
+
+        override fun minIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int =
+            flowRowIntrinsicHeight(scope, measurables, width, horizontalArrangement, verticalArrangement,
+                maxItemsInEachRow, maxIntrinsic = false)
+
+        override fun maxIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int =
+            flowRowIntrinsicHeight(scope, measurables, width, horizontalArrangement, verticalArrangement,
+                maxItemsInEachRow, maxIntrinsic = true)
+    }
+}
+
+private fun flowRowIntrinsicHeight(
+    scope: MeasureScope,
+    measurables: List<Measurable>,
+    width: Int,
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    maxItems: Int,
+    maxIntrinsic: Boolean,
+): Int {
+    if (measurables.isEmpty()) return 0
     val horizontalGap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
     val verticalGap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
-    val rows = ArrayList<FlowLine>(4)
-    var line = FlowLine()
-    placeables.forEachIndexed { index, placeable ->
-        val wouldExceed = line.items.isNotEmpty() &&
-            maxWidth != Constraints.Infinity &&
-            line.width + horizontalGap + placeable.width > maxWidth
-        if (wouldExceed || line.items.size >= maxItemsInEachRow) {
-            rows.add(line)
-            line = FlowLine()
-        }
-        if (line.items.isNotEmpty()) line.width += horizontalGap
-        line.items.add(index)
-        line.width += placeable.width
-        line.height = maxOf(line.height, placeable.height)
+    var totalHeight = 0
+    var rowCount = 0
+    var lineWidth = 0
+    var lineHeight = 0
+    var lineCount = 0
+    fun finishRow() {
+        if (lineCount == 0) return
+        if (rowCount > 0) totalHeight += verticalGap
+        totalHeight += lineHeight
+        rowCount++
+        lineWidth = 0
+        lineHeight = 0
+        lineCount = 0
     }
-    if (line.items.isNotEmpty()) rows.add(line)
-    val contentWidth = rows.maxOfOrNull { it.width } ?: 0
-    val contentHeight = rows.sumOf { it.height } + verticalGap * (rows.size - 1).coerceAtLeast(0)
-    val width = constraints.constrainWidth(contentWidth)
-    val height = constraints.constrainHeight(contentHeight)
-    scope.layout(width, height) { originX, originY ->
-        var rowTop = 0
-        for (row in rows) {
-            if (row.items.isNotEmpty()) {
-                val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
-                val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
-                row.items.forEachIndexed { indexInRow, itemIndex ->
-                    placeables[itemIndex].place(originX + positions[indexInRow], originY + rowTop)
-                }
-            }
-            rowTop += row.height + verticalGap
+    for (measurable in measurables) {
+        val childWidth = measurable.maxIntrinsicWidth(Constraints.Infinity)
+        val childHeight = if (maxIntrinsic) {
+            measurable.maxIntrinsicHeight(width)
+        } else {
+            measurable.minIntrinsicHeight(width)
         }
+        val wouldExceed = lineCount > 0 && width != Constraints.Infinity &&
+            lineWidth + horizontalGap + childWidth > width
+        if (wouldExceed || lineCount >= maxItems) finishRow()
+        if (lineCount > 0) lineWidth += horizontalGap
+        lineWidth += childWidth
+        lineHeight = maxOf(lineHeight, childHeight)
+        lineCount++
     }
+    finishRow()
+    return totalHeight
 }
 
 private fun flowColumnPolicy(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
     maxItemsInEachColumn: Int,
-): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
-    val maxHeight = constraints.maxHeight
-    val placeables = measureAll(measurables, Constraints(0, constraints.maxWidth, 0, maxHeight))
+): MeasurePolicy {
+    val delegate = MeasurePolicy { scope, measurables, constraints ->
+        val maxHeight = constraints.maxHeight
+        val placeables = measureAll(measurables, Constraints(0, constraints.maxWidth, 0, maxHeight))
+        val horizontalGap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
+        val verticalGap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
+        val columns = ArrayList<FlowLine>(4)
+        var column = FlowLine()
+        placeables.forEachIndexed { index, placeable ->
+            val wouldExceed = column.items.isNotEmpty() &&
+                maxHeight != Constraints.Infinity &&
+                column.height + verticalGap + placeable.height > maxHeight
+            if (wouldExceed || column.items.size >= maxItemsInEachColumn) {
+                columns.add(column)
+                column = FlowLine()
+            }
+            if (column.items.isNotEmpty()) column.height += verticalGap
+            column.items.add(index)
+            column.height += placeable.height
+            column.width = maxOf(column.width, placeable.width)
+        }
+        if (column.items.isNotEmpty()) columns.add(column)
+        val contentWidth = columns.sumOf { it.width } + horizontalGap * (columns.size - 1).coerceAtLeast(0)
+        val contentHeight = columns.maxOfOrNull { it.height } ?: 0
+        val width = constraints.constrainWidth(contentWidth)
+        val height = constraints.constrainHeight(contentHeight)
+        scope.layout(width, height) { originX, originY ->
+            var columnLeft = 0
+            for (flowColumn in columns) {
+                if (flowColumn.items.isNotEmpty()) {
+                    val sizes = IntArray(flowColumn.items.size) { placeables[flowColumn.items[it]].height }
+                    val positions = verticalArrangement.arrange(height, sizes, scope.layoutDirection, scope.density)
+                    flowColumn.items.forEachIndexed { indexInColumn, itemIndex ->
+                        placeables[itemIndex].place(originX + columnLeft, originY + positions[indexInColumn])
+                    }
+                }
+                columnLeft += flowColumn.width + horizontalGap
+            }
+        }
+    }
+    return object : MeasurePolicy {
+        override fun measure(
+            scope: MeasureScope,
+            measurables: List<Measurable>,
+            constraints: Constraints,
+        ): MeasureResult = delegate.measure(scope, measurables, constraints)
+
+        override fun minIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int =
+            measurables.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+
+        override fun maxIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int {
+            if (measurables.isEmpty()) return 0
+            val gap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
+            return measurables.sumOf { it.maxIntrinsicHeight(width) } + gap * (measurables.size - 1)
+        }
+
+        override fun minIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int =
+            flowColumnIntrinsicWidth(scope, measurables, height, horizontalArrangement, verticalArrangement,
+                maxItemsInEachColumn, maxIntrinsic = false)
+
+        override fun maxIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int =
+            flowColumnIntrinsicWidth(scope, measurables, height, horizontalArrangement, verticalArrangement,
+                maxItemsInEachColumn, maxIntrinsic = true)
+    }
+}
+
+private fun flowColumnIntrinsicWidth(
+    scope: MeasureScope,
+    measurables: List<Measurable>,
+    height: Int,
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    maxItems: Int,
+    maxIntrinsic: Boolean,
+): Int {
+    if (measurables.isEmpty()) return 0
     val horizontalGap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
     val verticalGap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
-    val columns = ArrayList<FlowLine>(4)
-    var column = FlowLine()
-    placeables.forEachIndexed { index, placeable ->
-        val wouldExceed = column.items.isNotEmpty() &&
-            maxHeight != Constraints.Infinity &&
-            column.height + verticalGap + placeable.height > maxHeight
-        if (wouldExceed || column.items.size >= maxItemsInEachColumn) {
-            columns.add(column)
-            column = FlowLine()
-        }
-        if (column.items.isNotEmpty()) column.height += verticalGap
-        column.items.add(index)
-        column.height += placeable.height
-        column.width = maxOf(column.width, placeable.width)
+    var totalWidth = 0
+    var columnCount = 0
+    var lineHeight = 0
+    var lineWidth = 0
+    var lineCount = 0
+    fun finishColumn() {
+        if (lineCount == 0) return
+        if (columnCount > 0) totalWidth += horizontalGap
+        totalWidth += lineWidth
+        columnCount++
+        lineHeight = 0
+        lineWidth = 0
+        lineCount = 0
     }
-    if (column.items.isNotEmpty()) columns.add(column)
-    val contentWidth = columns.sumOf { it.width } + horizontalGap * (columns.size - 1).coerceAtLeast(0)
-    val contentHeight = columns.maxOfOrNull { it.height } ?: 0
-    val width = constraints.constrainWidth(contentWidth)
-    val height = constraints.constrainHeight(contentHeight)
-    scope.layout(width, height) { originX, originY ->
-        var columnLeft = 0
-        for (flowColumn in columns) {
-            if (flowColumn.items.isNotEmpty()) {
-                val sizes = IntArray(flowColumn.items.size) { placeables[flowColumn.items[it]].height }
-                val positions = verticalArrangement.arrange(height, sizes, scope.layoutDirection, scope.density)
-                flowColumn.items.forEachIndexed { indexInColumn, itemIndex ->
-                    placeables[itemIndex].place(originX + columnLeft, originY + positions[indexInColumn])
-                }
-            }
-            columnLeft += flowColumn.width + horizontalGap
+    for (measurable in measurables) {
+        val childWidth = if (maxIntrinsic) {
+            measurable.maxIntrinsicWidth(height)
+        } else {
+            measurable.minIntrinsicWidth(height)
         }
+        val childHeight = measurable.maxIntrinsicHeight(Constraints.Infinity)
+        val wouldExceed = lineCount > 0 && height != Constraints.Infinity &&
+            lineHeight + verticalGap + childHeight > height
+        if (wouldExceed || lineCount >= maxItems) finishColumn()
+        if (lineCount > 0) lineHeight += verticalGap
+        lineHeight += childHeight
+        lineWidth = maxOf(lineWidth, childWidth)
+        lineCount++
     }
+    finishColumn()
+    return totalWidth
 }
 
 private fun measureAll(measurables: List<Measurable>, constraints: Constraints): List<Placeable> =

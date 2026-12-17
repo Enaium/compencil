@@ -26,11 +26,15 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionEmissionTracker
+import cn.enaium.compencil.runtime.CompositionLocalContext
 import cn.enaium.compencil.runtime.RecomposeScope
 import cn.enaium.compencil.runtime.currentCompositionLocalContext
 import cn.enaium.compencil.runtime.key as compositionKey
+import kotlin.math.roundToInt
 
 /** Base type of every retained UI node. */
 open class UiNode internal constructor(
@@ -149,16 +153,289 @@ open class UiNode internal constructor(
             override fun measure(constraints: Constraints): Placeable =
                 measureChain(layoutIndex + 1, scope, constraints)
 
-            override fun minIntrinsicWidth(height: Int): Int = 0
+            override fun minIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(layoutIndex + 1, scope, min = true, height = height)
 
-            override fun maxIntrinsicWidth(height: Int): Int = 0
+            override fun maxIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(layoutIndex + 1, scope, min = false, height = height)
 
-            override fun minIntrinsicHeight(width: Int): Int = 0
+            override fun minIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(layoutIndex + 1, scope, min = true, width = width)
 
-            override fun maxIntrinsicHeight(width: Int): Int = 0
+            override fun maxIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(layoutIndex + 1, scope, min = false, width = width)
         }
         return LayerPlaceable(this, start - 1, modifier.measure(scope, inner, constraints), content = false)
     }
+
+    /** Minimum intrinsic width of the whole node including its modifier chain. */
+    fun minIntrinsicWidth(height: Int): Int =
+        intrinsicWidth(0, MeasureScopeImpl(density, layoutDirection), min = true, height = height)
+
+    /** Maximum intrinsic width of the whole node including its modifier chain. */
+    fun maxIntrinsicWidth(height: Int): Int =
+        intrinsicWidth(0, MeasureScopeImpl(density, layoutDirection), min = false, height = height)
+
+    /** Minimum intrinsic height of the whole node including its modifier chain. */
+    fun minIntrinsicHeight(width: Int): Int =
+        intrinsicHeight(0, MeasureScopeImpl(density, layoutDirection), min = true, width = width)
+
+    /** Maximum intrinsic height of the whole node including its modifier chain. */
+    fun maxIntrinsicHeight(width: Int): Int =
+        intrinsicHeight(0, MeasureScopeImpl(density, layoutDirection), min = false, width = width)
+
+    private fun intrinsicWidth(start: Int, scope: MeasureScope, min: Boolean, height: Int): Int {
+        var index = start
+        while (index < modifierElements.size && modifierElements[index] !is LayoutModifier) index++
+        if (index == modifierElements.size) {
+            return intrinsicContentWidth(scope, min, height)
+        }
+        val layoutIndex = index
+        val modifier = modifierElements[layoutIndex] as LayoutModifier
+        val inner = object : Measurable {
+            override fun measure(constraints: Constraints): Placeable =
+                measureChain(layoutIndex + 1, scope, constraints)
+
+            override fun minIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(layoutIndex + 1, scope, min = true, height = height)
+
+            override fun maxIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(layoutIndex + 1, scope, min = false, height = height)
+
+            override fun minIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(layoutIndex + 1, scope, min = true, width = width)
+
+            override fun maxIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(layoutIndex + 1, scope, min = false, width = width)
+        }
+        return if (min) {
+            modifier.minIntrinsicWidth(scope, inner, height)
+        } else {
+            modifier.maxIntrinsicWidth(scope, inner, height)
+        }
+    }
+
+    private fun intrinsicHeight(start: Int, scope: MeasureScope, min: Boolean, width: Int): Int {
+        var index = start
+        while (index < modifierElements.size && modifierElements[index] !is LayoutModifier) index++
+        if (index == modifierElements.size) {
+            return intrinsicContentHeight(scope, min, width)
+        }
+        val layoutIndex = index
+        val modifier = modifierElements[layoutIndex] as LayoutModifier
+        val inner = object : Measurable {
+            override fun measure(constraints: Constraints): Placeable =
+                measureChain(layoutIndex + 1, scope, constraints)
+
+            override fun minIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(layoutIndex + 1, scope, min = true, height = height)
+
+            override fun maxIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(layoutIndex + 1, scope, min = false, height = height)
+
+            override fun minIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(layoutIndex + 1, scope, min = true, width = width)
+
+            override fun maxIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(layoutIndex + 1, scope, min = false, width = width)
+        }
+        return if (min) {
+            modifier.minIntrinsicHeight(scope, inner, width)
+        } else {
+            modifier.maxIntrinsicHeight(scope, inner, width)
+        }
+    }
+
+    protected open fun intrinsicContentWidth(scope: MeasureScope, min: Boolean, height: Int): Int {
+        when (this) {
+            is TextNode -> return intrinsicTextWidth(scope, min, height)
+            is BasicTextFieldNode -> return intrinsicTextFieldWidth(scope, min, height)
+            is ImageNode -> return intrinsicImageWidth(scope)
+        }
+        if (tag == "Canvas" || tag == "Spacer") return 0
+        val measurables = children.map { ChildMeasurable(it) }
+        val policy = measurePolicy
+        if (policy != null) {
+            val result = if (min) {
+                policy.minIntrinsicWidth(scope, measurables, height)
+            } else {
+                policy.maxIntrinsicWidth(scope, measurables, height)
+            }
+            if (result != 0) return result
+        }
+        return when (tag) {
+            "Box" -> measurables.maxOfOrNull {
+                if (min) it.minIntrinsicWidth(height) else it.maxIntrinsicWidth(height)
+            } ?: 0
+            "Row" -> intrinsicRowWidth(scope, min, height, measurables)
+            "Column" -> measurables.maxOfOrNull {
+                if (min) it.minIntrinsicWidth(height) else it.maxIntrinsicWidth(height)
+            } ?: 0
+            "FlowRow" -> measurables.sumOf {
+                if (min) it.minIntrinsicWidth(height) else it.maxIntrinsicWidth(height)
+            }
+            "FlowColumn" -> measurables.maxOfOrNull {
+                if (min) it.minIntrinsicWidth(height) else it.maxIntrinsicWidth(height)
+            } ?: 0
+            else -> 0
+        }
+    }
+
+    protected open fun intrinsicContentHeight(scope: MeasureScope, min: Boolean, width: Int): Int {
+        when (this) {
+            is TextNode -> return intrinsicTextHeight(scope, width)
+            is BasicTextFieldNode -> return intrinsicTextFieldHeight(scope, width)
+            is ImageNode -> return intrinsicImageHeight(scope)
+        }
+        if (tag == "Canvas" || tag == "Spacer") return 0
+        val measurables = children.map { ChildMeasurable(it) }
+        val policy = measurePolicy
+        if (policy != null) {
+            val result = if (min) {
+                policy.minIntrinsicHeight(scope, measurables, width)
+            } else {
+                policy.maxIntrinsicHeight(scope, measurables, width)
+            }
+            if (result != 0) return result
+        }
+        return when (tag) {
+            "Box" -> measurables.maxOfOrNull {
+                if (min) it.minIntrinsicHeight(width) else it.maxIntrinsicHeight(width)
+            } ?: 0
+            "Row" -> measurables.maxOfOrNull {
+                if (min) it.minIntrinsicHeight(width) else it.maxIntrinsicHeight(width)
+            } ?: 0
+            "Column" -> intrinsicColumnHeight(scope, min, width, measurables)
+            "FlowRow" -> measurables.maxOfOrNull {
+                if (min) it.minIntrinsicHeight(width) else it.maxIntrinsicHeight(width)
+            } ?: 0
+            "FlowColumn" -> measurables.sumOf {
+                if (min) it.minIntrinsicHeight(width) else it.maxIntrinsicHeight(width)
+            }
+            else -> 0
+        }
+    }
+
+    private fun intrinsicRowWidth(
+        scope: MeasureScope,
+        min: Boolean,
+        height: Int,
+        measurables: List<Measurable>,
+    ): Int {
+        val gap = probeRowGap(scope, measurables.size)
+        var fixed = 0
+        var totalWeight = 0f
+        var maxWeightUnit = 0f
+        var weighted = false
+        for (index in measurables.indices) {
+            val measurable = measurables[index]
+            val size = if (min) measurable.minIntrinsicWidth(height) else measurable.maxIntrinsicWidth(height)
+            val weight = children.getOrNull(index)?.modifier?.weightValue?.weight ?: 0f
+            if (weight > 0f) {
+                weighted = true
+                totalWeight += weight
+                maxWeightUnit = maxOf(maxWeightUnit, size / weight)
+            } else {
+                fixed += size
+            }
+        }
+        val weightedSize = if (weighted) (maxWeightUnit * totalWeight).roundToIntCompat() else 0
+        return fixed + weightedSize + gap
+    }
+
+    private fun intrinsicColumnHeight(
+        scope: MeasureScope,
+        min: Boolean,
+        width: Int,
+        measurables: List<Measurable>,
+    ): Int {
+        val gap = probeColumnGap(scope, measurables.size)
+        var fixed = 0
+        var totalWeight = 0f
+        var maxWeightUnit = 0f
+        var weighted = false
+        for (index in measurables.indices) {
+            val measurable = measurables[index]
+            val size = if (min) measurable.minIntrinsicHeight(width) else measurable.maxIntrinsicHeight(width)
+            val weight = children.getOrNull(index)?.modifier?.weightValue?.weight ?: 0f
+            if (weight > 0f) {
+                weighted = true
+                totalWeight += weight
+                maxWeightUnit = maxOf(maxWeightUnit, size / weight)
+            } else {
+                fixed += size
+            }
+        }
+        val weightedSize = if (weighted) (maxWeightUnit * totalWeight).roundToIntCompat() else 0
+        return fixed + weightedSize + gap
+    }
+
+    private fun probeRowGap(scope: MeasureScope, count: Int): Int {
+        val policy = measurePolicy ?: return 0
+        if (count <= 1) return 0
+        val probes = List(count) { ZeroMeasurable }
+        return policy.measure(scope, probes, Constraints(0, Constraints.Infinity, 0, Constraints.Infinity))
+            .width.coerceAtLeast(0)
+    }
+
+    private fun probeColumnGap(scope: MeasureScope, count: Int): Int {
+        val policy = measurePolicy ?: return 0
+        if (count <= 1) return 0
+        val probes = List(count) { ZeroMeasurable }
+        return policy.measure(scope, probes, Constraints(0, Constraints.Infinity, 0, Constraints.Infinity))
+            .height.coerceAtLeast(0)
+    }
+
+    private fun intrinsicTextWidth(scope: MeasureScope, min: Boolean, height: Int): Int {
+        val node = this as TextNode
+        val measurer = TextMeasurer(node.engine, scope.density, scope.layoutDirection)
+        val maxHeight = if (height == Constraints.Infinity) Int.MAX_VALUE else height.coerceAtLeast(0)
+        if (!min) return measurer.measure(node.text, node.style, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(0)
+        var widest = 0
+        for (word in node.text.split(' ', '\n', '\r', '\t')) {
+            if (word.isEmpty()) continue
+            widest = maxOf(widest, measurer.measure(word, node.style, Int.MAX_VALUE, maxHeight).width)
+        }
+        return if (widest > 0) widest else measurer.measure(node.text, node.style, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(0)
+    }
+
+    private fun intrinsicTextHeight(scope: MeasureScope, width: Int): Int {
+        val node = this as TextNode
+        val measurer = TextMeasurer(node.engine, scope.density, scope.layoutDirection)
+        val maxWidth = if (width == Constraints.Infinity) Int.MAX_VALUE else width.coerceAtLeast(0)
+        return measurer.measure(node.text, node.style, maxWidth, Int.MAX_VALUE).height.coerceAtLeast(0)
+    }
+
+    private fun intrinsicTextFieldWidth(scope: MeasureScope, min: Boolean, height: Int): Int {
+        val node = this as BasicTextFieldNode
+        val measurer = TextMeasurer(node.engine, scope.density, scope.layoutDirection)
+        val source = node.value.ifEmpty { " " }
+        val maxHeight = if (height == Constraints.Infinity) Int.MAX_VALUE else height.coerceAtLeast(0)
+        if (node.singleLine) {
+            return measurer.measureAdvance(source, node.textStyle).roundToIntCompat().coerceAtLeast(1)
+        }
+        if (!min) return measurer.measure(source, node.textStyle, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(1)
+        var widest = 0
+        for (word in source.split(' ', '\n', '\r', '\t')) {
+            if (word.isEmpty()) continue
+            widest = maxOf(widest, measurer.measure(word, node.textStyle, Int.MAX_VALUE, maxHeight).width)
+        }
+        return if (widest > 0) widest else measurer.measure(source, node.textStyle, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(1)
+    }
+
+    private fun intrinsicTextFieldHeight(scope: MeasureScope, width: Int): Int {
+        val node = this as BasicTextFieldNode
+        val measurer = TextMeasurer(node.engine, scope.density, scope.layoutDirection)
+        val source = node.value.ifEmpty { " " }
+        val maxWidth = if (node.singleLine || width == Constraints.Infinity) Int.MAX_VALUE else width.coerceAtLeast(0)
+        return measurer.measure(source, node.textStyle, maxWidth, Int.MAX_VALUE).height.coerceAtLeast(1)
+    }
+
+    private fun intrinsicImageWidth(scope: MeasureScope): Int =
+        (this as ImageNode).painter?.intrinsicSize(scope.density)?.width?.roundToInt()?.coerceAtLeast(0) ?: 0
+
+    private fun intrinsicImageHeight(scope: MeasureScope): Int =
+        (this as ImageNode).painter?.intrinsicSize(scope.density)?.height?.roundToInt()?.coerceAtLeast(0) ?: 0
 
     /** Measures the content (children or leaf renderer) inside the modifier chain. */
     protected open fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
@@ -182,7 +459,7 @@ open class UiNode internal constructor(
 
     /** Compose API for tests and custom layouts: whether the node is interactive. */
     internal fun isInteractive(): Boolean = modifierElements.any {
-        it is ClickableElement || it is PointerInputElement || it is FocusableElement ||
+        it.isInteractive || it is ClickableElement || it is PointerInputElement || it is FocusableElement ||
             it is HoverableElement || it is ScrollElement || it is ModalElement || it is KeyInputElement
     }
 
@@ -191,6 +468,13 @@ open class UiNode internal constructor(
      * it immediately. Called by components when they accept a content lambda.
      */
     fun composeChildren(content: @Composable () -> Unit) {
+        composeChildrenWithLocals(content, currentCompositionLocalContext)
+    }
+
+    internal fun composeChildrenWithLocals(
+        content: @Composable () -> Unit,
+        locals: CompositionLocalContext,
+    ) {
         val scope = contentScope ?: composition.recomposer.createScope().also { scope ->
             scope.emissionTracker = UiScope.Emissions
             scope.onDisposed = { contentScope = null }
@@ -207,7 +491,7 @@ open class UiNode internal constructor(
                 ActiveUiScope.current = previous
             }
         }
-        scope.update(wrapped, currentCompositionLocalContext)
+        scope.update(wrapped, locals)
         scope.recomposeNow()
     }
 
@@ -241,11 +525,29 @@ class LayoutNode internal constructor(
     }
 }
 
+/** A measurable whose measurement targets a node, used by layout policies to read child alignment. */
+internal interface NodeMeasurable : Measurable {
+    val node: UiNode
+}
+
 internal class ChildMeasurable(
-    internal val node: UiNode,
-) : Measurable {
+    override val node: UiNode,
+) : NodeMeasurable {
 
     override fun measure(constraints: Constraints): Placeable = node.measureNode(constraints)
+
+    override fun minIntrinsicWidth(height: Int): Int = node.minIntrinsicWidth(height)
+
+    override fun maxIntrinsicWidth(height: Int): Int = node.maxIntrinsicWidth(height)
+
+    override fun minIntrinsicHeight(width: Int): Int = node.minIntrinsicHeight(width)
+
+    override fun maxIntrinsicHeight(width: Int): Int = node.maxIntrinsicHeight(width)
+}
+
+private object ZeroMeasurable : Measurable {
+
+    override fun measure(constraints: Constraints): Placeable = ZeroPlaceable
 
     override fun minIntrinsicWidth(height: Int): Int = 0
 
@@ -254,6 +556,15 @@ internal class ChildMeasurable(
     override fun minIntrinsicHeight(width: Int): Int = 0
 
     override fun maxIntrinsicHeight(width: Int): Int = 0
+}
+
+private object ZeroPlaceable : Placeable {
+
+    override val width: Int = 0
+
+    override val height: Int = 0
+
+    override fun place(x: Int, y: Int) = Unit
 }
 
 private class LayerPlaceable(

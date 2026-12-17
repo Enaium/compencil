@@ -191,6 +191,19 @@ class Composer internal constructor(
         tables.removeAt(tables.size - 1)
     }
 
+    /** The id of the currently executing recomposition pass of this scope. */
+    internal val passId: Int get() = scope.passId
+
+    /** Pushes an externally owned slot table, used by movable content. */
+    internal fun pushMovableTable(table: SlotTable) {
+        tables.add(table)
+    }
+
+    /** Pops a table pushed by [pushMovableTable]. */
+    internal fun popMovableTable() {
+        tables.removeAt(tables.size - 1)
+    }
+
     /** Opens the next occurrence of a source call site in the current group. */
     fun startCallGroup(site: String) {
         val child = currentTable.useSite(site)
@@ -252,7 +265,7 @@ private class RestartCall(val scope: RecomposeScope) : RememberObserver {
 
 private fun CompositionLocalContext.sameBindings(other: CompositionLocalContext): Boolean =
     this === other || values.size == other.values.size && values.all { (key, value) ->
-        other.values.containsKey(key) && other.values[key] === value
+        other.values.containsKey(key) && other.values[key] == value
     }
 
 /** Captures and replays the emitted siblings of a compiler-generated restart group. */
@@ -387,6 +400,8 @@ class RecomposeScope internal constructor(
 
     internal var firstComposition = true
 
+    internal var passId: Int = 0
+
     /** Invoked after this scope's content runs successfully. */
     var onComposed: (() -> Unit)? = null
 
@@ -435,6 +450,7 @@ class RecomposeScope internal constructor(
         val writeHandle = Snapshot.observe(writeObserver = { state ->
             writtenLock.withLock { written.add(state) }
         })
+        passId++
         slots.reset()
         ActiveComposition.composer = composer
         ActiveComposition.locals = locals

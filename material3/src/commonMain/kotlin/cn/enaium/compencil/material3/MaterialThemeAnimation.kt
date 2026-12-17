@@ -103,5 +103,17 @@ fun lerpColorScheme(start: ColorScheme, stop: ColorScheme, fraction: Float): Col
         surfaceDim = lerp(start.surfaceDim, stop.surfaceDim, fraction),
         surfaceBright = lerp(start.surfaceBright, stop.surfaceBright, fraction),
         surfaceContainerLowest = lerp(start.surfaceContainerLowest, stop.surfaceContainerLowest, fraction),
+        primaryFixed = lerp(start.primaryFixed, stop.primaryFixed, fraction),
+        onPrimaryFixed = lerp(start.onPrimaryFixed, stop.onPrimaryFixed, fraction),
+        primaryFixedDim = lerp(start.primaryFixedDim, stop.primaryFixedDim, fraction),
+        onPrimaryFixedVariant = lerp(start.onPrimaryFixedVariant, stop.onPrimaryFixedVariant, fraction),
+        secondaryFixed = lerp(start.secondaryFixed, stop.secondaryFixed, fraction),
+        onSecondaryFixed = lerp(start.onSecondaryFixed, stop.onSecondaryFixed, fraction),
+        secondaryFixedDim = lerp(start.secondaryFixedDim, stop.secondaryFixedDim, fraction),
+        onSecondaryFixedVariant = lerp(start.onSecondaryFixedVariant, stop.onSecondaryFixedVariant, fraction),
+        tertiaryFixed = lerp(start.tertiaryFixed, stop.tertiaryFixed, fraction),
+        onTertiaryFixed = lerp(start.onTertiaryFixed, stop.onTertiaryFixed, fraction),
+        tertiaryFixedDim = lerp(start.tertiaryFixedDim, stop.tertiaryFixedDim, fraction),
+        onTertiaryFixedVariant = lerp(start.onTertiaryFixedVariant, stop.onTertiaryFixedVariant, fraction),
     )
 }

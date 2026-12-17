@@ -24,6 +24,7 @@ package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -35,6 +36,7 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Popup
@@ -115,6 +117,34 @@ fun TooltipBox(
     }
 }
 
+/** Colors used by [PlainTooltip] and [RichTooltip]. */
+data class TooltipColors(
+    val containerColor: Color,
+    val contentColor: Color,
+    val titleContentColor: Color,
+    val actionContentColor: Color,
+)
+
+/** Default colors for Material tooltips. */
+object TooltipDefaults {
+
+    @Composable
+    fun plainTooltipColors(
+        containerColor: Color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor: Color = MaterialTheme.colorScheme.inverseOnSurface,
+        titleContentColor: Color = MaterialTheme.colorScheme.inverseOnSurface,
+        actionContentColor: Color = MaterialTheme.colorScheme.inversePrimary,
+    ): TooltipColors = TooltipColors(containerColor, contentColor, titleContentColor, actionContentColor)
+
+    @Composable
+    fun richTooltipColors(
+        containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
+        actionContentColor: Color = MaterialTheme.colorScheme.primary,
+    ): TooltipColors = TooltipColors(containerColor, contentColor, titleContentColor, actionContentColor)
+}
+
 /**
  * The Material 3 plain tooltip bubble.
  *
@@ -125,20 +155,36 @@ fun TooltipBox(
 fun PlainTooltip(
     text: String,
     modifier: Modifier = Modifier,
+    colors: TooltipColors = TooltipDefaults.plainTooltipColors(),
 ) {
-    val scheme = MaterialTheme.colorScheme
+    PlainTooltip(modifier = modifier, colors = colors) {
+        Text(
+            text = text,
+            color = colors.contentColor,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+/** A plain tooltip bubble with custom content. */
+@Composable
+fun PlainTooltip(
+    modifier: Modifier = Modifier,
+    colors: TooltipColors = TooltipDefaults.plainTooltipColors(),
+    content: @Composable () -> Unit,
+) {
     val shape = MaterialTheme.shapes.extraSmall
     Box(
         modifier
             .widthIn(max = 200.dp)
-            .background(scheme.inverseSurface, shape)
+            .background(colors.containerColor, shape)
             .clip(shape)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        Text(
-            text = text,
-            color = scheme.inverseOnSurface,
-            style = MaterialTheme.typography.bodySmall,
+        CompositionLocalProvider(
+            LocalContentColor provides colors.contentColor,
+            LocalTextStyle provides MaterialTheme.typography.bodySmall,
+            content = content,
         )
     }
 }
@@ -156,23 +202,62 @@ fun RichTooltip(
     text: String,
     action: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    colors: TooltipColors = TooltipDefaults.richTooltipColors(),
 ) {
-    val scheme = MaterialTheme.colorScheme
+    RichTooltip(
+        modifier = modifier,
+        title = {
+            Text(
+                title,
+                color = colors.titleContentColor,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        action = action,
+        colors = colors,
+    ) {
+        Text(
+            text,
+            color = colors.contentColor,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** A rich tooltip bubble with custom title, action and body content. */
+@Composable
+fun RichTooltip(
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
+    colors: TooltipColors = TooltipDefaults.richTooltipColors(),
+    content: @Composable () -> Unit,
+) {
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier
             .widthIn(max = 320.dp)
             .shadow(2.dp, shape)
             .clip(shape)
-            .background(scheme.surfaceContainer)
+            .background(colors.containerColor)
             .padding(24.dp),
     ) {
-        Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(text, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        if (title != null) {
+            CompositionLocalProvider(
+                LocalContentColor provides colors.titleContentColor,
+                LocalTextStyle provides MaterialTheme.typography.titleMedium,
+                content = title,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        CompositionLocalProvider(
+            LocalContentColor provides colors.contentColor,
+            LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+            content = content,
+        )
         if (action != null) {
             Spacer(Modifier.height(8.dp))
-            CompositionLocalProvider(LocalContentColor provides scheme.primary, content = action)
+            CompositionLocalProvider(LocalContentColor provides colors.actionContentColor, content = action)
         }
     }
 }

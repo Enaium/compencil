@@ -24,7 +24,6 @@ package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
-import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.SideEffect
@@ -91,7 +90,7 @@ class Transition<S> internal constructor(initialState: S, private val scope: Cor
 
     @Composable
     fun animateColor(animationSpec: AnimationSpec = tween(), targetValue: (S) -> Color): State<Color> =
-        animate(animationSpec, targetValue, ::lerp)
+        animate(animationSpec, targetValue, ::interpolateColor)
 
     @Composable
     private fun <T : Any> animate(
@@ -163,6 +162,8 @@ internal class PropertyAnimation<T : Any>(
         private set
     private var start = initial
     private var startTime: Long? = null
+    private var animation: VectorAnimation? = null
+    private val scalarOut = AnimationVector1D()
 
     fun retarget(end: T, animationSpec: AnimationSpec, constrainedStart: T? = null): Boolean {
         if (end == target && animationSpec == spec && constrainedStart == null) return false
@@ -170,7 +171,21 @@ internal class PropertyAnimation<T : Any>(
         spec = animationSpec
         start = constrainedStart ?: value
         startTime = null
-        running = start != end && spec.durationMillis > 0
+        if (start == end) {
+            animation = null
+            running = false
+            value = end
+            return true
+        }
+        val created = createVectorAnimation(
+            animationSpec,
+            AnimationVector1D(0f),
+            AnimationVector1D(1f),
+            null,
+            DefaultVisibilityThreshold,
+        )
+        animation = created
+        running = created.durationNanos > 0L
         value = if (running) start else end
         return true
     }
@@ -183,15 +198,36 @@ internal class PropertyAnimation<T : Any>(
             return
         }
         val elapsed = now - first
-        val duration = spec.durationNanos
-        if (elapsed >= duration) {
+        val current = animation
+        if (current == null) {
             value = target
             running = false
+            return
+        }
+        if (current.isFinished(elapsed)) {
+            value = if (current.finalValueIsEnd) {
+                target
+            } else {
+                current.finalValue(scalarOut)
+                interpolate(start, target, scalarOut.value)
+            }
+            running = false
         } else {
-            value = interpolate(start, target, spec.ease(elapsed / duration.toFloat()))
+            current.valueAt(elapsed.coerceAtLeast(0L), scalarOut)
+            value = interpolate(start, target, scalarOut.value)
         }
     }
 }
 
 internal fun interpolateInt(start: Int, end: Int, fraction: Float): Int =
     (start + (end.toDouble() - start) * fraction).roundToInt()
+
+internal fun interpolateColor(start: Color, end: Color, fraction: Float): Color = Color.fromArgb(
+    channel(start.alpha, end.alpha, fraction),
+    channel(start.red, end.red, fraction),
+    channel(start.green, end.green, fraction),
+    channel(start.blue, end.blue, fraction),
+)
+
+private fun channel(start: Int, end: Int, fraction: Float): Int =
+    (start + (end - start) * fraction).roundToInt().coerceIn(0, 255)

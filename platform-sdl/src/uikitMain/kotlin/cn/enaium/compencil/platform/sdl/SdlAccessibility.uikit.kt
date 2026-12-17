@@ -177,8 +177,14 @@ private class UIKitElement(container: UIView, private var bridge: UIKitAccessibi
             SemanticsRole.Dialog -> UIAccessibilityTraitNone
             SemanticsRole.Menu, SemanticsRole.MenuItem -> UIAccessibilityTraitButton
             SemanticsRole.ColumnHeader -> UIAccessibilityTraitHeader
-            SemanticsRole.Table, SemanticsRole.Row, SemanticsRole.Cell -> UIAccessibilityTraitNone
+            SemanticsRole.Heading -> UIAccessibilityTraitHeader
+            SemanticsRole.Table, SemanticsRole.Row, SemanticsRole.Cell,
+            SemanticsRole.NavigationBar, SemanticsRole.TabRow, SemanticsRole.DropdownList,
+            SemanticsRole.List, SemanticsRole.ListItem, SemanticsRole.Toolbar, SemanticsRole.Card,
+            SemanticsRole.Chip, SemanticsRole.ProgressBar -> UIAccessibilityTraitNone
+            SemanticsRole.Text, SemanticsRole.EditableText -> UIAccessibilityTraitStaticText
             null -> if (p.onClick != null) UIAccessibilityTraitButton else UIAccessibilityTraitStaticText
+            else -> if (p.onClick != null) UIAccessibilityTraitButton else UIAccessibilityTraitNone
         }
         if (p.disabled == true) traits = traits or UIAccessibilityTraitNotEnabled
         if (p.selected == true || p.checked == true || p.toggleableState == true) traits = traits or UIAccessibilityTraitSelected

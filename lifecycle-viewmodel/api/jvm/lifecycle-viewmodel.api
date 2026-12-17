@@ -1,3 +1,40 @@
+public final class cn/enaium/compencil/lifecycle/LifecycleFlowKt {
+	public static final fun LifecycleEventEffect (Lcn/enaium/compencil/lifecycle/LifecycleEvent;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LifecycleEventEffect$default (Lcn/enaium/compencil/lifecycle/LifecycleEvent;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun LifecycleResumeEffect (Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static final fun LifecycleResumeEffect (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static final fun LifecycleResumeEffect ([Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LifecycleResumeEffect$default (Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun LifecycleResumeEffect$default (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun LifecycleResumeEffect$default ([Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun LifecycleStartEffect (Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static final fun LifecycleStartEffect (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static final fun LifecycleStartEffect ([Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LifecycleStartEffect$default (Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun LifecycleStartEffect$default (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun LifecycleStartEffect$default ([Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun collectAsStateWithLifecycle (Lkotlinx/coroutines/flow/Flow;Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/LifecycleState;Lkotlin/coroutines/CoroutineContext;)Lcn/enaium/compencil/runtime/State;
+	public static final fun collectAsStateWithLifecycle (Lkotlinx/coroutines/flow/StateFlow;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/LifecycleState;Lkotlin/coroutines/CoroutineContext;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun collectAsStateWithLifecycle$default (Lkotlinx/coroutines/flow/Flow;Ljava/lang/Object;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/LifecycleState;Lkotlin/coroutines/CoroutineContext;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun collectAsStateWithLifecycle$default (Lkotlinx/coroutines/flow/StateFlow;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/LifecycleState;Lkotlin/coroutines/CoroutineContext;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public static final fun repeatOnLifecycle (Lcn/enaium/compencil/lifecycle/Lifecycle;Lcn/enaium/compencil/lifecycle/LifecycleState;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun repeatOnLifecycle (Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/LifecycleState;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/lifecycle/LifecycleResumeEffectResult {
+}
+
+public abstract interface class cn/enaium/compencil/lifecycle/LifecycleResumeEffectScope {
+	public abstract fun onPauseOrDispose (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/lifecycle/LifecycleResumeEffectResult;
+}
+
+public final class cn/enaium/compencil/lifecycle/LifecycleStartEffectResult {
+}
+
+public abstract interface class cn/enaium/compencil/lifecycle/LifecycleStartEffectScope {
+	public abstract fun onStopOrDispose (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/lifecycle/LifecycleStartEffectResult;
+}
+
 public abstract class cn/enaium/compencil/lifecycle/viewmodel/CreationExtras {
 	public static final field Companion Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras$Companion;
 	public fun equals (Ljava/lang/Object;)Z

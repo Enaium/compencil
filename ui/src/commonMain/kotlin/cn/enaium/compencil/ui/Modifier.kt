@@ -28,6 +28,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.DpSize
 import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
@@ -53,6 +54,12 @@ interface Modifier {
 
 /** Base type for concrete modifiers. */
 interface ModifierElement : Modifier {
+
+    /**
+     * Whether this modifier makes its node a pointer interaction target.
+     * Gesture elements override this so hit testing includes them.
+     */
+    val isInteractive: Boolean get() = false
 
     override fun then(other: Modifier): Modifier = when (other) {
         Modifier -> this
@@ -93,6 +100,18 @@ interface LayoutModifier : ModifierElement {
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult
+
+    fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        measurable.minIntrinsicWidth(height)
+
+    fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        measurable.maxIntrinsicWidth(height)
+
+    fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        measurable.minIntrinsicHeight(width)
+
+    fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        measurable.maxIntrinsicHeight(width)
 }
 
 private fun Dp.toPxInt(scope: MeasureScope): Int = with(scope.density) { toPx().roundToIntCompat() }
@@ -101,6 +120,22 @@ class PaddingElement(
     val insets: Insets,
     val startEndAware: Boolean = false,
 ) : LayoutModifier {
+
+    private fun horizontalPadding(scope: MeasureScope): Int {
+        val rtl = startEndAware && scope.layoutDirection.isRtl
+        val left = (if (rtl) insets.right else insets.left).toPxInt(scope)
+        val right = (if (rtl) insets.left else insets.right).toPxInt(scope)
+        return left + right
+    }
+
+    private fun verticalPadding(scope: MeasureScope): Int =
+        insets.top.toPxInt(scope) + insets.bottom.toPxInt(scope)
+
+    private fun innerHeight(scope: MeasureScope, height: Int): Int =
+        if (height == Constraints.Infinity) height else (height - verticalPadding(scope)).coerceAtLeast(0)
+
+    private fun innerWidth(scope: MeasureScope, width: Int): Int =
+        if (width == Constraints.Infinity) width else (width - horizontalPadding(scope)).coerceAtLeast(0)
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val rtl = startEndAware && scope.layoutDirection.isRtl
@@ -116,6 +151,18 @@ class PaddingElement(
             placeable.place(originX + left, originY + top)
         }
     }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        measurable.minIntrinsicWidth(innerHeight(scope, height)) + horizontalPadding(scope)
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        measurable.maxIntrinsicWidth(innerHeight(scope, height)) + horizontalPadding(scope)
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        measurable.minIntrinsicHeight(innerWidth(scope, width)) + verticalPadding(scope)
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        measurable.maxIntrinsicHeight(innerWidth(scope, width)) + verticalPadding(scope)
 }
 
 class SizeElement(val width: Dp?, val height: Dp?) : LayoutModifier {
@@ -136,6 +183,22 @@ class SizeElement(val width: Dp?, val height: Dp?) : LayoutModifier {
             placeable.place(originX, originY)
         }
     }
+
+    private fun childHeight(scope: MeasureScope, height: Int): Int = this.height?.toPxInt(scope) ?: height
+
+    private fun childWidth(scope: MeasureScope, width: Int): Int = this.width?.toPxInt(scope) ?: width
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        width?.toPxInt(scope) ?: measurable.minIntrinsicWidth(childHeight(scope, height))
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        width?.toPxInt(scope) ?: measurable.maxIntrinsicWidth(childHeight(scope, height))
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        height?.toPxInt(scope) ?: measurable.minIntrinsicHeight(childWidth(scope, width))
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        height?.toPxInt(scope) ?: measurable.maxIntrinsicHeight(childWidth(scope, width))
 }
 
 class FillElement(
@@ -210,6 +273,256 @@ class SizeConstraintElement(
         )
         return scope.layout(placeable.width, placeable.height, placeable::place)
     }
+
+    private fun bounds(scope: MeasureScope, min: Dp, max: Dp): Pair<Int?, Int?> {
+        val minPx = if (min.isSpecified) min.toPxInt(scope) else null
+        val maxPx = if (max.isSpecified) max.toPxInt(scope) else null
+        return if (minPx != null && maxPx != null && maxPx < minPx) minPx to minPx else minPx to maxPx
+    }
+
+    private fun clamp(value: Int, min: Int?, max: Int?): Int {
+        var result = value.coerceAtLeast(0)
+        if (min != null) result = maxOf(result, min)
+        if (max != null) result = minOf(result, max)
+        return result.coerceAtLeast(0)
+    }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int {
+        val (min, max) = bounds(scope, minWidth, maxWidth)
+        return clamp(measurable.minIntrinsicWidth(height), min, max)
+    }
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int {
+        val (min, max) = bounds(scope, minWidth, maxWidth)
+        return clamp(measurable.maxIntrinsicWidth(height), min, max)
+    }
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int {
+        val (min, max) = bounds(scope, minHeight, maxHeight)
+        return clamp(measurable.minIntrinsicHeight(width), min, max)
+    }
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int {
+        val (min, max) = bounds(scope, minHeight, maxHeight)
+        return clamp(measurable.maxIntrinsicHeight(width), min, max)
+    }
+}
+
+/** Sizes one or both axes to the content's intrinsic size. */
+class IntrinsicSizeElement(
+    val width: IntrinsicSize? = null,
+    val height: IntrinsicSize? = null,
+) : LayoutModifier {
+
+    private fun resolveWidth(
+        scope: MeasureScope,
+        measurable: Measurable,
+        height: Int,
+        intrinsic: IntrinsicSize,
+    ): Int = if (intrinsic == IntrinsicSize.Min) {
+        measurable.minIntrinsicWidth(height)
+    } else {
+        measurable.maxIntrinsicWidth(height)
+    }
+
+    private fun resolveHeight(
+        scope: MeasureScope,
+        measurable: Measurable,
+        width: Int,
+        intrinsic: IntrinsicSize,
+    ): Int = if (intrinsic == IntrinsicSize.Min) {
+        measurable.minIntrinsicHeight(width)
+    } else {
+        measurable.maxIntrinsicHeight(width)
+    }
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val targetWidth = width?.let {
+            resolveWidth(scope, measurable, constraints.maxHeight, it)
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+        }
+        val widthForHeight = targetWidth ?: constraints.maxWidth
+        val targetHeight = height?.let {
+            resolveHeight(scope, measurable, widthForHeight, it)
+                .coerceIn(constraints.minHeight, constraints.maxHeight)
+        }
+        val inner = Constraints(
+            minWidth = targetWidth ?: constraints.minWidth,
+            maxWidth = targetWidth ?: constraints.maxWidth,
+            minHeight = targetHeight ?: constraints.minHeight,
+            maxHeight = targetHeight ?: constraints.maxHeight,
+        )
+        val placeable = measurable.measure(inner)
+        val resultWidth = (targetWidth ?: placeable.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val resultHeight = (targetHeight ?: placeable.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+        return scope.layout(resultWidth, resultHeight) { originX, originY ->
+            placeable.place(originX, originY)
+        }
+    }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        width?.let { resolveWidth(scope, measurable, height, it) }
+            ?: measurable.minIntrinsicWidth(height)
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        width?.let { resolveWidth(scope, measurable, height, it) }
+            ?: measurable.maxIntrinsicWidth(height)
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        height?.let { resolveHeight(scope, measurable, width, it) }
+            ?: measurable.minIntrinsicHeight(width)
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        height?.let { resolveHeight(scope, measurable, width, it) }
+            ?: measurable.maxIntrinsicHeight(width)
+}
+
+/** Raises the minimum size of the content when the incoming minimum is smaller. */
+class DefaultMinSizeElement(
+    val minWidth: Dp = Dp.Unspecified,
+    val minHeight: Dp = Dp.Unspecified,
+) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val minimumWidth = if (minWidth.isSpecified) {
+            minWidth.toPxInt(scope).coerceIn(constraints.minWidth, constraints.maxWidth)
+        } else {
+            constraints.minWidth
+        }
+        val minimumHeight = if (minHeight.isSpecified) {
+            minHeight.toPxInt(scope).coerceIn(constraints.minHeight, constraints.maxHeight)
+        } else {
+            constraints.minHeight
+        }
+        val placeable = measurable.measure(constraints.copy(minWidth = minimumWidth, minHeight = minimumHeight))
+        return scope.layout(placeable.width, placeable.height, placeable::place)
+    }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        maxOf(measurable.minIntrinsicWidth(height), if (minWidth.isSpecified) minWidth.toPxInt(scope) else 0)
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        maxOf(measurable.maxIntrinsicWidth(height), if (minWidth.isSpecified) minWidth.toPxInt(scope) else 0)
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        maxOf(measurable.minIntrinsicHeight(width), if (minHeight.isSpecified) minHeight.toPxInt(scope) else 0)
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        maxOf(measurable.maxIntrinsicHeight(width), if (minHeight.isSpecified) minHeight.toPxInt(scope) else 0)
+}
+
+/** Forces the node to the requested size even when it exceeds the parent's constraints. */
+class RequiredSizeElement(
+    val width: Dp? = null,
+    val height: Dp? = null,
+) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val requiredWidth = width?.toPxInt(scope)
+        val requiredHeight = height?.toPxInt(scope)
+        val childConstraints = Constraints(
+            minWidth = requiredWidth ?: constraints.minWidth,
+            maxWidth = requiredWidth ?: constraints.maxWidth,
+            minHeight = requiredHeight ?: constraints.minHeight,
+            maxHeight = requiredHeight ?: constraints.maxHeight,
+        )
+        val placeable = measurable.measure(childConstraints)
+        return scope.layout(requiredWidth ?: placeable.width, requiredHeight ?: placeable.height) { originX, originY ->
+            placeable.place(originX, originY)
+        }
+    }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        width?.toPxInt(scope) ?: measurable.minIntrinsicWidth(height)
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        width?.toPxInt(scope) ?: measurable.maxIntrinsicWidth(height)
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        height?.toPxInt(scope) ?: measurable.minIntrinsicHeight(width)
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        height?.toPxInt(scope) ?: measurable.maxIntrinsicHeight(width)
+}
+
+/** Constrains the measured size to a width-to-height ratio. */
+class AspectRatioElement(
+    val ratio: Float,
+    val matchHeightConstraintsFirst: Boolean = false,
+) : LayoutModifier {
+
+    init {
+        require(ratio > 0f && ratio.isFinite()) { "Aspect ratio must be positive and finite: $ratio" }
+    }
+
+    private fun findSize(constraints: Constraints): IntSize {
+        if (constraints.hasFixedWidth && constraints.hasFixedHeight) {
+            return IntSize(constraints.minWidth, constraints.minHeight)
+        }
+        val minWidth = constraints.minWidth
+        val maxWidth = constraints.maxWidth
+        val minHeight = constraints.minHeight
+        val maxHeight = constraints.maxHeight
+
+        fun byWidth(width: Int): IntSize? {
+            val height = (width / ratio).roundToIntCompat().coerceAtLeast(0)
+            return if (width in minWidth..maxWidth && height in minHeight..maxHeight) {
+                IntSize(width, height)
+            } else {
+                null
+            }
+        }
+
+        fun byHeight(height: Int): IntSize? {
+            val width = (height * ratio).roundToIntCompat().coerceAtLeast(0)
+            return if (width in minWidth..maxWidth && height in minHeight..maxHeight) {
+                IntSize(width, height)
+            } else {
+                null
+            }
+        }
+
+        val boundedWidth = constraints.hasBoundedWidth
+        val boundedHeight = constraints.hasBoundedHeight
+        if (matchHeightConstraintsFirst) {
+            if (boundedHeight) byHeight(maxHeight)?.let { return it }
+            if (boundedWidth) byWidth(maxWidth)?.let { return it }
+        } else {
+            if (boundedWidth) byWidth(maxWidth)?.let { return it }
+            if (boundedHeight) byHeight(maxHeight)?.let { return it }
+        }
+        if (boundedHeight) byHeight(maxHeight)?.let { return it }
+        if (boundedWidth) byWidth(maxWidth)?.let { return it }
+        byWidth(minWidth)?.let { return it }
+        byHeight(minHeight)?.let { return it }
+        val fallbackWidth = if (boundedWidth) maxWidth else if (boundedHeight) (maxHeight * ratio).roundToIntCompat() else minWidth
+        val fallbackHeight = if (boundedHeight) maxHeight else (fallbackWidth / ratio).roundToIntCompat()
+        return IntSize(constraints.constrainWidth(fallbackWidth), constraints.constrainHeight(fallbackHeight))
+    }
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val size = findSize(constraints)
+        val placeable = measurable.measure(Constraints.fixed(size.width, size.height))
+        return scope.layout(size.width, size.height) { originX, originY ->
+            placeable.place(originX, originY)
+        }
+    }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        if (height == Constraints.Infinity) measurable.minIntrinsicWidth(height)
+        else (height * ratio).roundToIntCompat().coerceAtLeast(0)
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        if (height == Constraints.Infinity) measurable.maxIntrinsicWidth(height)
+        else (height * ratio).roundToIntCompat().coerceAtLeast(0)
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        if (width == Constraints.Infinity) measurable.minIntrinsicHeight(width)
+        else (width / ratio).roundToIntCompat().coerceAtLeast(0)
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        if (width == Constraints.Infinity) measurable.maxIntrinsicHeight(width)
+        else (width / ratio).roundToIntCompat().coerceAtLeast(0)
 }
 
 class OnPlacedElement(val callback: (Rect) -> Unit) : ModifierElement
@@ -230,10 +543,23 @@ class ClipElement(val shape: Shape) : ModifierElement
 
 class AlphaElement(val alpha: Float) : ModifierElement
 
-/** Applies an offscreen layer effect and opacity to a subtree. */
+/**
+ * Applies layer transforms, clipping, effects, and opacity to a subtree.
+ * Values not configured through the constructor can be supplied by [block],
+ * which is evaluated against a [GraphicsLayerScope] alongside the node density.
+ */
 class GraphicsLayerElement(
-    val alpha: Float,
-    val filter: ImageFilter?,
+    val alpha: Float = 1f,
+    val filter: ImageFilter? = null,
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f,
+    val rotationZ: Float = 0f,
+    val translationX: Float = 0f,
+    val translationY: Float = 0f,
+    val transformOrigin: TransformOrigin = TransformOrigin.Center,
+    val shape: Shape = RectangleShape,
+    val clip: Boolean = false,
+    val block: GraphicsLayerScope.() -> Unit = {},
 ) : ModifierElement
 
 /** Scales drawing around a node's center without changing its layout bounds. */
@@ -290,31 +616,43 @@ class ClickableElement(
     val enabled: Boolean,
     val interactionSource: MutableInteractionSource,
     val indication: Indication?,
-) : ModifierElement
+) : ModifierElement {
+    override val isInteractive: Boolean get() = true
+}
 
 class HoverableElement(
     val enabled: Boolean,
     val interactionSource: MutableInteractionSource,
-) : ModifierElement
+) : ModifierElement {
+    override val isInteractive: Boolean get() = true
+}
 
 class FocusableElement(
     val enabled: Boolean,
     val interactionSource: MutableInteractionSource,
-) : ModifierElement
+) : ModifierElement {
+    override val isInteractive: Boolean get() = true
+}
 
 class PointerInputElement(
     val handler: (PointerInputChange) -> Unit,
-) : ModifierElement
+) : ModifierElement {
+    override val isInteractive: Boolean get() = true
+}
 
 class KeyInputElement(
     val handler: (KeyEvent) -> Boolean,
-) : ModifierElement
+) : ModifierElement {
+    override val isInteractive: Boolean get() = true
+}
 
 class FocusRequesterElement(
     val requester: FocusRequester,
 ) : ModifierElement
 
 interface ScrollElement : ModifierElement {
+
+    override val isInteractive: Boolean get() = true
 
     val isHorizontal: Boolean get() = false
 
@@ -363,6 +701,47 @@ fun Modifier.width(width: Dp): Modifier = then(SizeElement(width, null))
 
 fun Modifier.height(height: Dp): Modifier = then(SizeElement(null, height))
 
+/** Sizes width to the content's intrinsic width. */
+fun Modifier.width(width: IntrinsicSize): Modifier = then(IntrinsicSizeElement(width = width))
+
+/** Sizes height to the content's intrinsic height. */
+fun Modifier.height(height: IntrinsicSize): Modifier = then(IntrinsicSizeElement(height = height))
+
+/** Sizes width and height to the content's intrinsic sizes. */
+fun Modifier.size(width: IntrinsicSize, height: IntrinsicSize): Modifier =
+    then(IntrinsicSizeElement(width = width, height = height))
+
+/** Sizes both axes to the same intrinsic size. */
+fun Modifier.size(intrinsicSize: IntrinsicSize): Modifier =
+    then(IntrinsicSizeElement(intrinsicSize, intrinsicSize))
+
+/** Raises the minimum size to at least the specified defaults when they fit. */
+fun Modifier.defaultMinSize(
+    minWidth: Dp = Dp.Unspecified,
+    minHeight: Dp = Dp.Unspecified,
+): Modifier = then(DefaultMinSizeElement(minWidth, minHeight))
+
+/** Forces the node to exactly [size], ignoring incoming size constraints. */
+fun Modifier.requiredSize(size: Dp): Modifier = then(RequiredSizeElement(size, size))
+
+/** Forces the node to the requested dimensions, ignoring incoming size constraints. */
+fun Modifier.requiredSize(width: Dp, height: Dp): Modifier = then(RequiredSizeElement(width, height))
+
+fun Modifier.requiredWidth(width: Dp): Modifier = then(RequiredSizeElement(width = width))
+
+fun Modifier.requiredHeight(height: Dp): Modifier = then(RequiredSizeElement(height = height))
+
+/** Constrains the size to the given aspect ratio (width / height). */
+fun Modifier.aspectRatio(ratio: Float, matchHeightConstraintsFirst: Boolean = false): Modifier =
+    then(AspectRatioElement(ratio, matchHeightConstraintsFirst))
+
+fun Modifier.sizeIn(
+    minWidth: Dp = Dp.Unspecified,
+    minHeight: Dp = Dp.Unspecified,
+    maxWidth: Dp = Dp.Unspecified,
+    maxHeight: Dp = Dp.Unspecified,
+): Modifier = then(SizeConstraintElement(minWidth, maxWidth, minHeight, maxHeight))
+
 fun Modifier.fillMaxWidth(fraction: Float = 1f): Modifier = then(FillElement(fraction, horizontal = true, vertical = false))
 
 fun Modifier.fillMaxHeight(fraction: Float = 1f): Modifier =
@@ -407,6 +786,10 @@ fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f
 /** Composites this subtree through an optional [filter] and [alpha]. */
 fun Modifier.graphicsLayer(alpha: Float = 1f, filter: ImageFilter? = null): Modifier =
     then(GraphicsLayerElement(alpha.coerceIn(0f, 1f), filter))
+
+/** Configures the layer transform, clip, shadow, and compositing through a scope. */
+fun Modifier.graphicsLayer(block: GraphicsLayerScope.() -> Unit): Modifier =
+    then(GraphicsLayerElement(block = block))
 
 /** Blurs content already rendered behind this node; useful for dialog/popup scrims. */
 fun Modifier.backdropBlur(radius: Dp): Modifier = then(BackdropBlurElement(radius))

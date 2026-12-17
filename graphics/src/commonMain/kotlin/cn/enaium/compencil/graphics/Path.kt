@@ -35,6 +35,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 enum class PathFillType {
     NonZero,
@@ -340,6 +341,69 @@ class Path {
         cubicTo(center.x - radius, center.y - k, center.x - k, center.y - radius, center.x, center.y - radius)
         cubicTo(center.x + k, center.y - radius, center.x + radius, center.y - k, center.x + radius, center.y)
         close()
+    }
+
+    /**
+     * Adds an ellipse inscribed in [rect]. Angles are in degrees, clockwise
+     * from the positive x axis.
+     */
+    fun addOval(rect: Rect): Path = apply {
+        if (rect.width <= 0f || rect.height <= 0f) return this
+        addArc(rect, 0f, 360f, useCenter = false)
+    }
+
+    /**
+     * Adds an elliptical arc inscribed in [rect]. Angles are in degrees,
+     * clockwise from the positive x axis, matching the UI drawing API.
+     * [useCenter] closes the arc through the ellipse center; otherwise the
+     * arc is an open contour (filled as a chord unless closed by the caller).
+     */
+    fun addArc(
+        rect: Rect,
+        startAngle: Float,
+        sweepAngle: Float,
+        useCenter: Boolean = false,
+    ): Path = apply {
+        if (rect.width <= 0f || rect.height <= 0f || sweepAngle == 0f) return this
+        val centerX = rect.center.x
+        val centerY = rect.center.y
+        val radiusX = rect.width * 0.5f
+        val radiusY = rect.height * 0.5f
+        val sweep = sweepAngle.coerceIn(-360f, 360f)
+        val startRadians = startAngle * PI.toFloat() / 180f
+        val sweepRadians = sweep * PI.toFloat() / 180f
+        val segments = ceil(abs(sweep) / 90f).toInt().coerceAtLeast(1)
+        val step = sweepRadians / segments
+        fun point(angle: Float): Offset = Offset(
+            centerX + radiusX * cos(angle),
+            centerY + radiusY * sin(angle),
+        )
+        val startPoint = point(startRadians)
+        if (useCenter) {
+            moveTo(centerX, centerY)
+            lineTo(startPoint.x, startPoint.y)
+        } else {
+            moveTo(startPoint.x, startPoint.y)
+        }
+        var angle = startRadians
+        for (index in 0 until segments) {
+            val next = angle + step
+            val k = 4f / 3f * tan(step / 4f)
+            val from = point(angle)
+            val to = point(next)
+            val c1x = from.x - k * radiusX * sin(angle)
+            val c1y = from.y + k * radiusY * cos(angle)
+            val c2x = to.x + k * radiusX * sin(next)
+            val c2y = to.y - k * radiusY * cos(next)
+            cubicTo(c1x, c1y, c2x, c2y, to.x, to.y)
+            angle = next
+        }
+        if (useCenter) {
+            lineTo(centerX, centerY)
+            close()
+        } else if (abs(sweep) >= 359.999f) {
+            close()
+        }
     }
 
     /** Returns the geometric bounds of the flattened path. */

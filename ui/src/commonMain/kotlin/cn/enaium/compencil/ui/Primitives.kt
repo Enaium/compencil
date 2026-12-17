@@ -34,7 +34,9 @@ import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.TextEngine
+import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
@@ -110,9 +112,12 @@ fun Text(
     val engine = LocalTextEngine.current
     val resolvedColor = color ?: LocalContentColor.current
     val resolvedStyle = style.copy(maxLines = maxLines, overflow = overflow)
+    val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtainText()
     node.update(text, resolvedStyle, resolvedColor, engine)
+    node.selectionRegistrar = registrar
     node.modifier = modifier
+    (registrar as? SelectionRegistry)?.register(node)
 }
 
 @Composable
@@ -251,10 +256,152 @@ fun BasicTextField(
     placeholder: String? = null,
     selection: TextRange? = null,
     keyboardActionHandler: (() -> Unit)? = null,
+    readOnly: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onTextLayout: ((TextLayout) -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    cursorBrush: Brush? = null,
+    minLines: Int = 1,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    BasicTextFieldCore(
+        value = value,
+        onValueChange = onValueChange,
+        onTextFieldValueChange = null,
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = textStyle,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+        cursorColor = cursorColor,
+        textColor = textColor,
+        placeholder = placeholder,
+        selection = selection,
+        keyboardActionHandler = keyboardActionHandler,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        onTextLayout = onTextLayout,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        cursorBrush = cursorBrush,
+        minLines = minLines,
+        maxLines = maxLines,
+    )
+}
+
+/** Text-field overload driven by a [TextFieldValue] with selection and composition. */
+@Composable
+fun BasicTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    textStyle: TextStyle = LocalTextStyle.current,
+    singleLine: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
+    cursorColor: Color? = null,
+    textColor: Color? = null,
+    placeholder: String? = null,
+    readOnly: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onTextLayout: ((TextLayout) -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    cursorBrush: Brush? = null,
+    minLines: Int = 1,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    BasicTextFieldCore(
+        value = value.text,
+        onValueChange = {},
+        onTextFieldValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = textStyle,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+        cursorColor = cursorColor,
+        textColor = textColor,
+        placeholder = placeholder,
+        selection = value.selection,
+        keyboardActionHandler = null,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        onTextLayout = onTextLayout,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        cursorBrush = cursorBrush,
+        minLines = minLines,
+        maxLines = maxLines,
+    )
+}
+
+@Composable
+private fun BasicTextFieldCore(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onTextFieldValueChange: ((TextFieldValue) -> Unit)?,
+    modifier: Modifier,
+    enabled: Boolean,
+    textStyle: TextStyle,
+    singleLine: Boolean,
+    interactionSource: MutableInteractionSource?,
+    cursorColor: Color?,
+    textColor: Color?,
+    placeholder: String?,
+    selection: TextRange?,
+    keyboardActionHandler: (() -> Unit)?,
+    readOnly: Boolean,
+    visualTransformation: VisualTransformation,
+    onTextLayout: ((TextLayout) -> Unit)?,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    cursorBrush: Brush?,
+    minLines: Int,
+    maxLines: Int,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val engine = LocalTextEngine.current
+    val clipboard = LocalClipboardManager.current
     val resolvedTextColor = textColor ?: LocalContentColor.current
+    val transformed = if (visualTransformation === VisualTransformation.None) {
+        null
+    } else {
+        remember(value, visualTransformation) { visualTransformation.filter(AnnotatedString(value)) }
+    }
+    val displayValue = transformed?.text?.text ?: value
+    val mapping = transformed?.offsetMapping ?: OffsetMapping.Identity
+    val displaySelection = selection?.let { range ->
+        if (transformed == null) range else TextRange(
+            mapping.originalToTransformed(range.start).coerceIn(0, displayValue.length),
+            mapping.originalToTransformed(range.end).coerceIn(0, displayValue.length),
+        )
+    }
+    val handleDisplayChange: (String) -> Unit = { proposed ->
+        if (transformed == null) {
+            onValueChange(proposed)
+        } else {
+            onValueChange(mapDisplayEditToOriginal(value, displayValue, proposed, mapping))
+        }
+    }
+    val handleValueChange: ((TextFieldValue) -> Unit)? = onTextFieldValueChange?.let { callback ->
+        { updated ->
+            if (transformed == null) {
+                callback(updated)
+            } else {
+                val rawText = mapDisplayEditToOriginal(value, displayValue, updated.text, mapping)
+                val start = mapping.transformedToOriginal(updated.selection.start).coerceIn(0, rawText.length)
+                val end = mapping.transformedToOriginal(updated.selection.end).coerceIn(0, rawText.length)
+                val composition = updated.composition?.let { range ->
+                    val from = mapping.transformedToOriginal(range.start).coerceIn(0, rawText.length)
+                    val to = mapping.transformedToOriginal(range.end).coerceIn(from, rawText.length)
+                    TextRange(from, to)
+                }
+                callback(TextFieldValue(rawText, TextRange(start, end), composition))
+            }
+        }
+    }
     val focused = source.isFocused.value
     val cursorVisible = remember { mutableStateOf(true) }
     LaunchedEffect(focused, value) {
@@ -266,8 +413,8 @@ fun BasicTextField(
     }
     val node = currentUiScope.obtainBasicTextField()
     node.update(
-        value = value,
-        onValueChange = onValueChange,
+        value = displayValue,
+        onValueChange = handleDisplayChange,
         textStyle = textStyle,
         enabled = enabled,
         singleLine = singleLine,
@@ -277,8 +424,18 @@ fun BasicTextField(
         placeholder = placeholder,
         engine = engine,
         cursorVisible = cursorVisible.value,
-        selection = selection,
+        selection = displaySelection,
         keyboardActionHandler = keyboardActionHandler,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        onTextLayout = onTextLayout,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        cursorBrush = cursorBrush,
+        minLines = minLines,
+        maxLines = maxLines,
+        clipboard = clipboard,
+        onTextFieldValueChange = handleValueChange,
     )
     node.modifier = modifier.then(FocusableElement(enabled, source))
 }

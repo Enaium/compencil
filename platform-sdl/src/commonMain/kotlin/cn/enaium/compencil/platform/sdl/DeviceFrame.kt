@@ -178,7 +178,29 @@ internal class DeviceFrame(
     init {
         table.clear()
         table.word(0) // Null clip link.
-        for (command in list.commands) encode(command)
+        if (usesShaderBrush(list)) {
+            // GPU pipelines have no procedural shader path; rasterize the frame
+            // on the CPU reference renderer and encode it as one image layer.
+            val rasterizer = SoftwareRenderer(width, height, Color.Transparent)
+            rasterizer.render(list)
+            val image = ImageBitmap(width, height, rasterizer.pixels)
+            encode(DrawCommand.DrawImage(
+                image = image,
+                destination = Rect(0f, 0f, width.toFloat(), height.toFloat()),
+            ))
+        } else {
+            for (command in list.commands) encode(command)
+        }
+    }
+
+    private fun usesShaderBrush(list: DisplayList): Boolean = list.commands.any { command ->
+        when (command) {
+            is DrawCommand.DrawRect -> command.brush is Brush.Shader
+            is DrawCommand.DrawRoundRect -> command.brush is Brush.Shader
+            is DrawCommand.DrawCircle -> command.brush is Brush.Shader
+            is DrawCommand.DrawPath -> command.brush is Brush.Shader
+            else -> false
+        }
     }
 
     /** Adjacent shapes can share an image sampler because only images and text read from it. */
@@ -749,6 +771,12 @@ internal class DeviceFrame(
                 table.point(brush.center.x, brush.center.y)
                 table.point(brush.startAngleDegrees / 360f, 0f)
                 stops(brush.colors,brush.stops,brush.tileMode)
+            }
+            is Brush.Shader -> {
+                // Procedural brushes are rasterized by the CPU fallback above;
+                // keep a valid paint record in case a nested command reaches here.
+                table.word(0)
+                table.color(sampleBrush(brush, 0f, 0f))
             }
         }
         return start

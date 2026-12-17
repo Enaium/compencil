@@ -57,7 +57,18 @@ data class PointerEvent(
     val isPrimary: Boolean = true,
     val uptimeMillis: Long = pointerTimeMillis(),
     val scrollDeltaX: Float = 0f,
+    val pointerId: Int = 0,
+    val pressure: Float = 1f,
+    val pointerType: PointerType = PointerType.Mouse,
 )
+
+/** The kind of device that produced a pointer event. */
+enum class PointerType {
+    Mouse,
+    Touch,
+    Stylus,
+    Unknown,
+}
 
 /** A single pointer sample passed to [Modifier.pointerInput] handlers. */
 class PointerInputChange(
@@ -69,10 +80,23 @@ class PointerInputChange(
     val localPosition: Offset = position,
     val uptimeMillis: Long = pointerTimeMillis(),
     val coroutineScope: CoroutineScope? = null,
+    val id: Int = 0,
+    val previousPressed: Boolean = pressed,
+    val pointerType: PointerType = PointerType.Mouse,
+    val localPreviousPosition: Offset = localPosition,
+    val button: PointerButton = PointerButton.Primary,
 ) {
 
     var consumed: Boolean = false
         private set
+
+    val isConsumed: Boolean get() = consumed
+
+    /** True when this pointer went from released to pressed in this event. */
+    val changedToDown: Boolean get() = pressed && !previousPressed
+
+    /** True when this pointer went from pressed to released in this event. */
+    val changedToUp: Boolean get() = !pressed && previousPressed
 
     fun consume() {
         consumed = true
@@ -86,6 +110,26 @@ class FocusRequester {
     fun requestFocus() {
         val target = node ?: return
         target.composition.requestFocus(target)
+    }
+
+    /** Captures focus for this node without changing which node is focused. */
+    fun captureFocus(): Boolean {
+        val target = node ?: return false
+        return target.composition.inputDispatcher.captureFocus(target)
+    }
+
+    /** Releases captured focus from this node. */
+    fun freeFocus(): Boolean {
+        val target = node ?: return false
+        return target.composition.inputDispatcher.freeFocus(target)
+    }
+
+    /** Moves focus to this node if it can currently take focus. */
+    fun saveFocus(): Boolean {
+        val target = node ?: return false
+        if (!target.composition.inputDispatcher.canFocus(target)) return false
+        target.composition.requestFocus(target)
+        return target.composition.focusedNode === target
     }
 }
 
@@ -103,6 +147,11 @@ enum class Key {
     Home,
     End,
     A,
+    C,
+    V,
+    X,
+    Y,
+    Z,
     Unknown,
 }
 

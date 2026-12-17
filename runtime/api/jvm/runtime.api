@@ -99,6 +99,15 @@ public final class cn/enaium/compencil/runtime/EffectsKt {
 	public static final fun rememberCoroutineScope ()Lkotlinx/coroutines/CoroutineScope;
 }
 
+public final class cn/enaium/compencil/runtime/FlowEffectsKt {
+	public static final fun collectAsState (Lkotlinx/coroutines/flow/Flow;Ljava/lang/Object;Lkotlin/coroutines/CoroutineContext;)Lcn/enaium/compencil/runtime/State;
+	public static final fun collectAsState (Lkotlinx/coroutines/flow/StateFlow;Lkotlin/coroutines/CoroutineContext;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun collectAsState$default (Lkotlinx/coroutines/flow/Flow;Ljava/lang/Object;Lkotlin/coroutines/CoroutineContext;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun collectAsState$default (Lkotlinx/coroutines/flow/StateFlow;Lkotlin/coroutines/CoroutineContext;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public static final fun produceState (Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/runtime/State;
+	public static final fun produceState (Ljava/lang/Object;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/runtime/State;
+}
+
 public final class cn/enaium/compencil/runtime/FrameClockKt {
 	public static final fun withFrameMillis (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun withFrameNanos (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -109,6 +118,9 @@ public abstract interface class cn/enaium/compencil/runtime/HostDefaultKey {
 
 public abstract interface class cn/enaium/compencil/runtime/HostDefaultProvider {
 	public abstract fun getHostDefault (Lcn/enaium/compencil/runtime/HostDefaultKey;)Ljava/lang/Object;
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/Immutable : java/lang/annotation/Annotation {
 }
 
 public abstract interface class cn/enaium/compencil/runtime/MonotonicFrameClock : kotlin/coroutines/CoroutineContext$Element {
@@ -126,6 +138,11 @@ public final class cn/enaium/compencil/runtime/MonotonicFrameClock$DefaultImpls 
 }
 
 public final class cn/enaium/compencil/runtime/MonotonicFrameClock$Key : kotlin/coroutines/CoroutineContext$Key {
+}
+
+public final class cn/enaium/compencil/runtime/MovableContentKt {
+	public static final fun movableContentOf (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static final fun movableContentWithReceiverOf (Lkotlin/jvm/functions/Function2;)Lkotlin/jvm/functions/Function2;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/MutableDoubleState : cn/enaium/compencil/runtime/MutableState {
@@ -198,8 +215,21 @@ public final class cn/enaium/compencil/runtime/MutableState$DefaultImpls {
 	public static fun setValue (Lcn/enaium/compencil/runtime/MutableState;Ljava/lang/Object;Lkotlin/reflect/KProperty;Ljava/lang/Object;)V
 }
 
+public abstract interface annotation class cn/enaium/compencil/runtime/NonRestartableComposable : java/lang/annotation/Annotation {
+}
+
 public final class cn/enaium/compencil/runtime/ObserverHandle : java/lang/AutoCloseable {
 	public fun close ()V
+}
+
+public abstract interface class cn/enaium/compencil/runtime/ProduceStateScope : cn/enaium/compencil/runtime/State {
+	public abstract fun awaitDispose (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getValue ()Ljava/lang/Object;
+	public abstract fun setValue (Ljava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/runtime/ProduceStateScope$DefaultImpls {
+	public static fun getValue (Lcn/enaium/compencil/runtime/ProduceStateScope;Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/runtime/ProvidableCompositionLocal : cn/enaium/compencil/runtime/CompositionLocal {
@@ -207,6 +237,9 @@ public final class cn/enaium/compencil/runtime/ProvidableCompositionLocal : cn/e
 }
 
 public final class cn/enaium/compencil/runtime/ProvidedValue {
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/ReadOnlyComposable : java/lang/annotation/Annotation {
 }
 
 public final class cn/enaium/compencil/runtime/RecomposeScope {
@@ -236,6 +269,10 @@ public final class cn/enaium/compencil/runtime/Recomposer : java/lang/AutoClosea
 	public final fun getHasPendingWork ()Z
 	public final fun performRecompose ()Z
 	public final fun sendFrame (J)Z
+}
+
+public final class cn/enaium/compencil/runtime/RememberLambdaKt {
+	public static final fun rememberComposableLambda ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/runtime/SaveableStateHolder {
@@ -320,6 +357,60 @@ public abstract interface class cn/enaium/compencil/runtime/SnapshotMutationPoli
 	public abstract fun equivalent (Ljava/lang/Object;Ljava/lang/Object;)Z
 }
 
+public final class cn/enaium/compencil/runtime/SnapshotStateList : kotlin/collections/AbstractMutableList, cn/enaium/compencil/runtime/State {
+	public fun add (ILjava/lang/Object;)V
+	public fun add (Ljava/lang/Object;)Z
+	public fun addAll (ILjava/util/Collection;)Z
+	public fun addAll (Ljava/util/Collection;)Z
+	public fun clear ()V
+	public fun contains (Ljava/lang/Object;)Z
+	public fun containsAll (Ljava/util/Collection;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)Ljava/lang/Object;
+	public fun getSize ()I
+	public synthetic fun getValue ()Ljava/lang/Object;
+	public fun getValue ()Ljava/util/List;
+	public synthetic fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+	public fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/util/List;
+	public fun hashCode ()I
+	public fun indexOf (Ljava/lang/Object;)I
+	public fun iterator ()Ljava/util/Iterator;
+	public fun lastIndexOf (Ljava/lang/Object;)I
+	public fun listIterator ()Ljava/util/ListIterator;
+	public fun listIterator (I)Ljava/util/ListIterator;
+	public fun remove (Ljava/lang/Object;)Z
+	public fun removeAll (Ljava/util/Collection;)Z
+	public fun removeAt (I)Ljava/lang/Object;
+	public fun retainAll (Ljava/util/Collection;)Z
+	public fun set (ILjava/lang/Object;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotStateMap : kotlin/collections/AbstractMutableMap, cn/enaium/compencil/runtime/State {
+	public fun clear ()V
+	public fun containsKey (Ljava/lang/Object;)Z
+	public fun containsValue (Ljava/lang/Object;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun getEntries ()Ljava/util/Set;
+	public fun getSize ()I
+	public synthetic fun getValue ()Ljava/lang/Object;
+	public fun getValue ()Ljava/util/Map;
+	public synthetic fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+	public fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/util/Map;
+	public fun hashCode ()I
+	public fun put (Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+	public fun putAll (Ljava/util/Map;)V
+	public fun remove (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/Stable : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/StableMarker : java/lang/annotation/Annotation {
+}
+
 public abstract interface class cn/enaium/compencil/runtime/State {
 	public abstract fun getValue ()Ljava/lang/Object;
 	public fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
@@ -327,5 +418,14 @@ public abstract interface class cn/enaium/compencil/runtime/State {
 
 public final class cn/enaium/compencil/runtime/State$DefaultImpls {
 	public static fun getValue (Lcn/enaium/compencil/runtime/State;Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/runtime/StateCollectionsKt {
+	public static final fun mutableStateListOf ()Lcn/enaium/compencil/runtime/SnapshotStateList;
+	public static final fun mutableStateListOf ([Ljava/lang/Object;)Lcn/enaium/compencil/runtime/SnapshotStateList;
+	public static final fun mutableStateMapOf ()Lcn/enaium/compencil/runtime/SnapshotStateMap;
+	public static final fun mutableStateMapOf ([Lkotlin/Pair;)Lcn/enaium/compencil/runtime/SnapshotStateMap;
+	public static final fun toMutableStateList (Ljava/util/Collection;)Lcn/enaium/compencil/runtime/SnapshotStateList;
+	public static final fun toMutableStateMap (Ljava/util/Map;)Lcn/enaium/compencil/runtime/SnapshotStateMap;
 }
 

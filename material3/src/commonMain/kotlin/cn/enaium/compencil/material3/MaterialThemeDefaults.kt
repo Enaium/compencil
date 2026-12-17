@@ -39,4 +39,6 @@ object MaterialThemeDefaults {
     fun typography(): Typography = Typography()
 
     fun shapes(): Shapes = Shapes()
+
+    fun motionScheme(): MotionScheme = MotionScheme()
 }

@@ -24,16 +24,12 @@ package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
-import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.withFrameNanos
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.job
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -63,6 +59,13 @@ val EaseOutEasing: Easing = Easing { fraction ->
     1f - (1f - t).pow(3)
 }
 
+/**
+ * Base type of animation specifications.
+ *
+ * [durationMillis] and [ease] describe fixed-length curves and remain the
+ * compatibility contract for custom specs; new specs may also be evaluated by
+ * the built-in vector engine with physics or keyframes.
+ */
 interface AnimationSpec {
 
     val durationMillis: Int
@@ -83,11 +86,44 @@ data class TweenSpec(
     override fun ease(fraction: Float): Float = easing.transform(fraction.coerceIn(0f, 1f))
 }
 
-fun spring(durationMillis: Int = 400): AnimationSpec = SpringSpec(durationMillis)
-
+/**
+ * A physical damped spring.
+ *
+ * [dampingRatio] 1 is critically damped, below 1 overshoots and above 1 is
+ * overdamped. [stiffness] controls the oscillation frequency. The optional
+ * [visibilityThreshold] is the settling distance in vector/value units and
+ * defaults to 0.01.
+ */
 data class SpringSpec(
-    override val durationMillis: Int = 400,
+    val dampingRatio: Float = Spring.DampingRatioNoBouncy,
+    val stiffness: Float = Spring.StiffnessMedium,
+    val visibilityThreshold: Float? = null,
 ) : AnimationSpec {
+
+    init {
+        require(dampingRatio >= 0f) { "dampingRatio must be non-negative" }
+        require(stiffness > 0f) { "stiffness must be positive" }
+    }
+
+    override val durationMillis: Int
+        get() = estimateSpringDurationMillis(dampingRatio, stiffness, visibilityThreshold ?: DefaultVisibilityThreshold)
+
+    override fun ease(fraction: Float): Float {
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (clamped <= 0f) return 0f
+        if (clamped >= 1f) return 1f
+        val durationSeconds = durationMillis / 1000.0
+        if (durationSeconds <= 0.0) return 1f
+        val end = springUnitPosition(dampingRatio.toDouble(), stiffness.toDouble(), durationSeconds)
+        val value = springUnitPosition(dampingRatio.toDouble(), stiffness.toDouble(), clamped * durationSeconds)
+        if (end.isNaN() || end < 0.5) return clamped
+        val normalized = value / end
+        return if (normalized.isNaN()) clamped else normalized.toFloat()
+    }
+}
+
+/** Legacy fixed-duration spring approximation retained for [spring] callers with a millisecond duration. */
+internal data class LegacySpringSpec(override val durationMillis: Int) : AnimationSpec {
 
     // A damped oscillator starting at rest. One full period ends at rest again.
     override fun ease(fraction: Float): Float {
@@ -102,84 +138,99 @@ data class SpringSpec(
 
 private val springTravel = 1.0 - exp(-6.0)
 
-internal val AnimationSpec.durationNanos: Long get() = durationMillis * 1_000_000L
+/** Creates a physical spring animation. */
+fun spring(
+    dampingRatio: Float = Spring.DampingRatioNoBouncy,
+    stiffness: Float = Spring.StiffnessMedium,
+    visibilityThreshold: Float? = null,
+): AnimationSpec = SpringSpec(dampingRatio, stiffness, visibilityThreshold)
+
+/** Creates the legacy duration-based spring used by existing callers. */
+fun spring(durationMillis: Int): AnimationSpec {
+    require(durationMillis >= 0) { "durationMillis must be non-negative" }
+    return LegacySpringSpec(durationMillis)
+}
 
 /** Samples the interior of a finite animation. The caller applies the exact endpoint on return. */
 internal suspend inline fun AnimationSpec.animateFrames(update: (Float) -> Unit) {
-    val duration = durationNanos
-    if (duration <= 0L) return
+    val animation = createVectorAnimation(
+        this,
+        AnimationVector1D(0f),
+        AnimationVector1D(1f),
+        AnimationVector1D(0f),
+        DefaultVisibilityThreshold,
+    )
+    if (animation.durationNanos <= 0L) return
     val startTime = withFrameNanos { it }
+    val out = AnimationVector1D()
     while (true) {
         val elapsed = withFrameNanos { it } - startTime
-        if (elapsed >= duration) return
-        update(ease(elapsed / duration.toFloat()))
+        if (animation.isFinished(elapsed)) return
+        animation.valueAt(elapsed.coerceAtLeast(0L), out)
+        update(out.value)
     }
 }
 
+/**
+ * Legacy float animatable.
+ *
+ * Prefer the generic [Animatable] for new code. This class delegates to
+ * `Animatable<Float, AnimationVector1D>` and keeps its original `value` state
+ * and cancellation semantics.
+ */
 class AnimatableFloat(initialValue: Float) {
 
-    private val state = mutableStateOf(initialValue)
-    private var animationJob: Job? = null
+    private val delegate = Animatable(initialValue, FloatConverter)
 
-    val value: State<Float> get() = state
+    val value: State<Float> get() = delegate.asState()
 
-    fun snapTo(target: Float) {
-        animationJob?.cancel()
-        animationJob = null
-        state.value = target
-    }
+    fun snapTo(target: Float) = delegate.snapTo(target)
 
     suspend fun animateTo(
         target: Float,
         spec: AnimationSpec = tween(),
     ) {
-        animationJob?.cancel()
-        val start = state.value
-        if (start == target || spec.durationMillis <= 0) {
-            state.value = target
-            return
-        }
-        coroutineScope {
-            val job = coroutineContext.job
-            animationJob = job
-            try {
-                spec.animateFrames { state.value = start + (target - start) * it }
-                state.value = target
-            } finally {
-                if (animationJob === job) animationJob = null
-            }
-        }
+        delegate.animateTo(target, spec)
     }
+}
+
+@Composable
+private fun <T, V : AnimationVector> animateConvertedValueAsState(
+    targetValue: T,
+    converter: TwoWayConverter<T, V>,
+    animationSpec: AnimationSpec,
+): State<T> {
+    val animation = remember { Animatable(targetValue, converter) }
+    LaunchedEffect(targetValue, animationSpec) {
+        animation.animateTo(targetValue, animationSpec)
+    }
+    return animation.asState()
 }
 
 @Composable
 fun animateFloatAsState(
     targetValue: Float,
     animationSpec: AnimationSpec = tween(),
-): State<Float> = animateValueAsState(targetValue, animationSpec) { start, end, fraction ->
-    start + (end - start) * fraction
-}
+): State<Float> = animateConvertedValueAsState(targetValue, FloatConverter, animationSpec)
 
 @Composable
 fun animateColorAsState(
     targetValue: Color,
     animationSpec: AnimationSpec = tween(),
-): State<Color> = animateValueAsState(targetValue, animationSpec, ::lerp)
+): State<Color> = animateConvertedValueAsState(targetValue, ColorConverter, animationSpec)
 
 @Composable
 fun animateDpAsState(
     targetValue: Dp,
     animationSpec: AnimationSpec = tween(),
-): State<Dp> = animateValueAsState(targetValue, animationSpec) { start, end, fraction ->
-    start + (end - start) * fraction
-}
+): State<Dp> = animateConvertedValueAsState(targetValue, DpConverter, animationSpec)
 
 /**
  * Animates any immutable value between successive [targetValue]s.
  *
  * The state is initialized to the first target, so the first composition never
  * plays an animation. [interpolate] receives the previous displayed value, the
- * target and the eased fraction in `[0, 1]`.
+ * target and the eased fraction (which may overshoot for springs).
  */
 @Composable
 fun <T : Any> animateValueAsState(
@@ -191,8 +242,29 @@ fun <T : Any> animateValueAsState(
     LaunchedEffect(targetValue, animationSpec) {
         val start = state.value
         if (start != targetValue) {
-            animationSpec.animateFrames { state.value = interpolate(start, targetValue, it) }
-            state.value = targetValue
+            val animation = createVectorAnimation(
+                animationSpec,
+                AnimationVector1D(0f),
+                AnimationVector1D(1f),
+                null,
+                DefaultVisibilityThreshold,
+            )
+            val out = AnimationVector1D()
+            if (animation.durationNanos > 0L) {
+                val startTime = withFrameNanos { it }
+                while (true) {
+                    val elapsed = withFrameNanos { it } - startTime
+                    if (animation.isFinished(elapsed)) break
+                    animation.valueAt(elapsed.coerceAtLeast(0L), out)
+                    state.value = interpolate(start, targetValue, out.value)
+                }
+            }
+            state.value = if (animation.finalValueIsEnd) {
+                targetValue
+            } else {
+                animation.finalValue(out)
+                interpolate(start, targetValue, out.value)
+            }
         }
     }
     return state

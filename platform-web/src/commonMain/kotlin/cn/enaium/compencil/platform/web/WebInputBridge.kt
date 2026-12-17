@@ -100,9 +100,27 @@ internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val
         fun update() {
             val p = node.properties
             val role = when (p.role) {
-                SemanticsRole.TextField -> "textbox"
+                SemanticsRole.TextField, SemanticsRole.EditableText -> "textbox"
                 SemanticsRole.RadioButton -> "radio"
                 SemanticsRole.Image -> "img"
+                SemanticsRole.Button -> "button"
+                SemanticsRole.Checkbox -> "checkbox"
+                SemanticsRole.Switch -> "switch"
+                SemanticsRole.Slider -> "slider"
+                SemanticsRole.Tab -> "tab"
+                SemanticsRole.TabRow -> "tablist"
+                SemanticsRole.Link -> "link"
+                SemanticsRole.Dialog -> "dialog"
+                SemanticsRole.Menu -> "menu"
+                SemanticsRole.MenuItem -> "menuitem"
+                SemanticsRole.Heading -> "heading"
+                SemanticsRole.DropdownList -> "combobox"
+                SemanticsRole.ProgressBar -> "progressbar"
+                SemanticsRole.NavigationBar -> "navigation"
+                SemanticsRole.List -> "list"
+                SemanticsRole.ListItem -> "listitem"
+                SemanticsRole.Toolbar -> "toolbar"
+                SemanticsRole.Text -> "paragraph"
                 else -> p.role?.name?.lowercase()
             }
             element.attribute("role", role)

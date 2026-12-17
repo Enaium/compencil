@@ -73,20 +73,20 @@ import kotlin.time.Clock
 /** A calendar date used by [DatePickerState]. Month is one-based. */
 data class DatePickerDate(val year: Int, val month: Int, val day: Int)
 
-private const val MinYear = 1
-private const val MaxYear = 9999
+internal const val MinYear = 1
+internal const val MaxYear = 9999
 
-private val MonthNames = arrayOf(
+internal val MonthNames = arrayOf(
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )
 
-private val WeekdayLabels = arrayOf("S", "M", "T", "W", "T", "F", "S")
+internal val WeekdayLabels = arrayOf("S", "M", "T", "W", "T", "F", "S")
 
 private fun isLeapYear(year: Int): Boolean =
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 
-private fun daysInMonth(year: Int, month: Int): Int = when (month) {
+internal fun daysInMonth(year: Int, month: Int): Int = when (month) {
     2 -> if (isLeapYear(year)) 29 else 28
     4, 6, 9, 11 -> 30
     else -> 31
@@ -96,14 +96,14 @@ private fun daysInMonth(year: Int, month: Int): Int = when (month) {
  * Day of week for a Gregorian date, where 0 is Sunday and 6 is Saturday.
  * Uses Sakamoto's algorithm, which is valid for the proleptic Gregorian calendar.
  */
-private fun dayOfWeek(year: Int, month: Int, day: Int): Int {
+internal fun dayOfWeek(year: Int, month: Int, day: Int): Int {
     val offsets = intArrayOf(0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4)
     val adjusted = if (month < 3) year - 1 else year
     return (adjusted + adjusted / 4 - adjusted / 100 + adjusted / 400 + offsets[month - 1] + day) % 7
 }
 
 /** Converts days since the Unix epoch to a proleptic Gregorian date (UTC). */
-private fun dateFromEpochDays(epochDays: Long): DatePickerDate {
+internal fun dateFromEpochDays(epochDays: Long): DatePickerDate {
     val z = epochDays + 719468L
     val era = (if (z >= 0L) z else z - 146096L) / 146097L
     val dayOfEra = z - era * 146097L
@@ -121,7 +121,7 @@ private fun dateFromEpochDays(epochDays: Long): DatePickerDate {
     )
 }
 
-private fun currentDate(): DatePickerDate =
+internal fun currentDate(): DatePickerDate =
     dateFromEpochDays(Clock.System.now().toEpochMilliseconds() / 86_400_000L)
 
 /**
@@ -304,23 +304,23 @@ fun DatePickerDialog(
     }
 }
 
-private val CalendarWidth = 304.dp
-private val CellSize = 40.dp
-private val CellGap = 4.dp
+internal val CalendarWidth = 304.dp
+internal val CellSize = 40.dp
+internal val CellGap = 4.dp
 
-private val ChevronLeft = materialStrokeIcon("ChevronLeft") {
+internal val ChevronLeft = materialStrokeIcon("ChevronLeft") {
     moveTo(15f, 6f)
     lineTo(9f, 12f)
     lineTo(15f, 18f)
 }
 
-private val ChevronRight = materialStrokeIcon("ChevronRight") {
+internal val ChevronRight = materialStrokeIcon("ChevronRight") {
     moveTo(9f, 6f)
     lineTo(15f, 12f)
     lineTo(9f, 18f)
 }
 
-private val EditCalendar = materialStrokeIcon("EditCalendar") {
+internal val EditCalendar = materialStrokeIcon("EditCalendar") {
     moveTo(4f, 7f)
     lineTo(16f, 7f)
     moveTo(4f, 7f)
@@ -333,7 +333,7 @@ private val EditCalendar = materialStrokeIcon("EditCalendar") {
     lineTo(21f, 15f)
 }
 
-private val CalendarIcon = materialStrokeIcon("Calendar") {
+internal val CalendarIcon = materialStrokeIcon("Calendar") {
     moveTo(4f, 6f)
     lineTo(20f, 6f)
     moveTo(4f, 6f)
@@ -398,7 +398,7 @@ private fun DateHeader(
 }
 
 @Composable
-private fun WeekdayHeader() {
+internal fun WeekdayHeader() {
     Row(horizontalArrangement = HorizontalArrangement.spacedBy(CellGap)) {
         for (index in 0 until 7) {
             Box(Modifier.size(CellSize, 20.dp), contentAlignment = Alignment.Center) {
@@ -553,7 +553,7 @@ private fun DateTextEntry(state: DatePickerState) {
 }
 
 @Composable
-private fun DateField(
+internal fun DateField(
     label: String,
     value: String,
     maxLength: Int,

@@ -80,7 +80,12 @@ public final class cn/enaium/compencil/coil/compose/AsyncImagePainterKt {
 
 public final class cn/enaium/compencil/coil/compose/ConstraintsSizeResolver : cn/enaium/compencil/coil/size/SizeResolver, cn/enaium/compencil/ui/LayoutModifier {
 	public fun <init> ()V
+	public fun isInteractive ()Z
+	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
+	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun measure (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;Lcn/enaium/compencil/ui/Constraints;)Lcn/enaium/compencil/ui/MeasureResult;
+	public fun minIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
+	public fun minIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public final fun setConstraints (Lcn/enaium/compencil/ui/Constraints;)V
 	public fun size (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;

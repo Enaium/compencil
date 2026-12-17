@@ -293,6 +293,7 @@ kotlin {
             api(projects.lifecycle)
             api(projects.lifecycleViewmodel)
             api(libs.sdl.kmp)
+            implementation(projects.thorvg)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

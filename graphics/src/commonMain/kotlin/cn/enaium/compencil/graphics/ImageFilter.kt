@@ -52,10 +52,17 @@ sealed interface ImageFilter {
         ): ImageFilter = Blur(sigmaX.coerceAtLeast(0f), sigmaY.coerceAtLeast(0f), tileMode)
 
         fun color(colorFilter: cn.enaium.compencil.graphics.ColorFilter): ImageFilter = Color(colorFilter)
+
+        /** Creates a density-aware [BlurEffect]. */
+        fun blurEffect(
+            radiusX: cn.enaium.compencil.geometry.Dp,
+            radiusY: cn.enaium.compencil.geometry.Dp = radiusX,
+            edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
+        ): BlurEffect = BlurEffect(radiusX, radiusY, edgeTreatment)
     }
 }
 
-fun ImageBitmap.filtered(filter: ImageFilter?): ImageBitmap = when (filter) {
+fun ImageBitmap.filtered(filter: ImageFilter?, density: Float = 1f): ImageBitmap = when (filter) {
     null -> this
     is ImageFilter.Color -> colorFiltered(filter.colorFilter)
     is ImageFilter.Blur -> {
@@ -65,6 +72,7 @@ fun ImageBitmap.filtered(filter: ImageFilter?): ImageBitmap = when (filter) {
             blurBitmap(filter.sigmaX, filter.sigmaY, filter.tileMode)
         }
     }
+    is BlurEffect -> filtered(filter.toBlur(density))
     is ImageFilter.ProgressiveBlur -> progressiveBlurBitmap(filter)
 }
 

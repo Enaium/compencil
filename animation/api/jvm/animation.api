@@ -1,3 +1,23 @@
+public final class cn/enaium/compencil/animation/Animatable : cn/enaium/compencil/runtime/State {
+	public fun <init> (Ljava/lang/Object;Lcn/enaium/compencil/animation/TwoWayConverter;Ljava/lang/String;Ljava/lang/Object;)V
+	public synthetic fun <init> (Ljava/lang/Object;Lcn/enaium/compencil/animation/TwoWayConverter;Ljava/lang/String;Ljava/lang/Object;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun animateDecay (Ljava/lang/Object;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateDecay$default (Lcn/enaium/compencil/animation/Animatable;Ljava/lang/Object;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun animateTo (Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateTo$default (Lcn/enaium/compencil/animation/Animatable;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun asState ()Lcn/enaium/compencil/runtime/State;
+	public final fun getConverter ()Lcn/enaium/compencil/animation/TwoWayConverter;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getTargetValue ()Ljava/lang/Object;
+	public final fun getTypeConverter ()Lcn/enaium/compencil/animation/TwoWayConverter;
+	public fun getValue ()Ljava/lang/Object;
+	public fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+	public final fun getVelocity ()Ljava/lang/Object;
+	public final fun isRunning ()Z
+	public final fun snapTo (Ljava/lang/Object;)V
+	public final fun stop ()V
+}
+
 public final class cn/enaium/compencil/animation/AnimatableFloat {
 	public fun <init> (F)V
 	public final fun animateTo (FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -32,6 +52,124 @@ public final class cn/enaium/compencil/animation/AnimatedContentTransitionScope 
 	public final fun getTargetState ()Ljava/lang/Object;
 }
 
+public final class cn/enaium/compencil/animation/AnimatedImageVector {
+	public static final field Companion Lcn/enaium/compencil/animation/AnimatedImageVector$Companion;
+	public fun <init> (Lcn/enaium/compencil/graphics/ImageVector;Ljava/util/List;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/ImageVector;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun evaluate (F)Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getImage ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getTargets ()Ljava/util/List;
+	public final fun withTarget (Lcn/enaium/compencil/animation/AnimatedVectorTarget;)Lcn/enaium/compencil/animation/AnimatedImageVector;
+	public final fun withTarget (Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFF)Lcn/enaium/compencil/animation/AnimatedImageVector;
+	public static synthetic fun withTarget$default (Lcn/enaium/compencil/animation/AnimatedImageVector;Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedImageVector;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedImageVector$Companion {
+	public final fun of (Lcn/enaium/compencil/graphics/ImageVector;[Lcn/enaium/compencil/animation/AnimatedVectorTarget;)Lcn/enaium/compencil/animation/AnimatedImageVector;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVectorBuilder {
+	public final fun alpha (Ljava/lang/String;FFFF)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public static synthetic fun alpha$default (Lcn/enaium/compencil/animation/AnimatedVectorBuilder;Ljava/lang/String;FFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public final fun rotation (Ljava/lang/String;FFFF)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public static synthetic fun rotation$default (Lcn/enaium/compencil/animation/AnimatedVectorBuilder;Ljava/lang/String;FFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public final fun scale (Ljava/lang/String;FFFFFF)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public static synthetic fun scale$default (Lcn/enaium/compencil/animation/AnimatedVectorBuilder;Ljava/lang/String;FFFFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public final fun target (Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFF)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public static synthetic fun target$default (Lcn/enaium/compencil/animation/AnimatedVectorBuilder;Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public final fun translation (Ljava/lang/String;FFFFFF)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public static synthetic fun translation$default (Lcn/enaium/compencil/animation/AnimatedVectorBuilder;Ljava/lang/String;FFFFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public final fun trimPath (Ljava/lang/String;FFLcn/enaium/compencil/animation/AnimatedVectorProperty;FF)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+	public static synthetic fun trimPath$default (Lcn/enaium/compencil/animation/AnimatedVectorBuilder;Ljava/lang/String;FFLcn/enaium/compencil/animation/AnimatedVectorProperty;FFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorBuilder;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVectorKt {
+	public static final fun AnimatedVector (Lcn/enaium/compencil/animation/AnimatedImageVector;FLcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
+	public static final fun AnimatedVector (Lcn/enaium/compencil/animation/AnimatedImageVector;Lcn/enaium/compencil/runtime/State;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
+	public static final fun AnimatedVector (Lcn/enaium/compencil/animation/AnimatedVectorState;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
+	public static synthetic fun AnimatedVector$default (Lcn/enaium/compencil/animation/AnimatedImageVector;FLcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
+	public static synthetic fun AnimatedVector$default (Lcn/enaium/compencil/animation/AnimatedImageVector;Lcn/enaium/compencil/runtime/State;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
+	public static synthetic fun AnimatedVector$default (Lcn/enaium/compencil/animation/AnimatedVectorState;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
+	public static final fun animatedImageVector (Lcn/enaium/compencil/graphics/ImageVector;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/AnimatedImageVector;
+	public static final fun rememberAnimatedVectorPainter (Lcn/enaium/compencil/animation/AnimatedImageVector;F)Lcn/enaium/compencil/animation/AnimatedVectorPainter;
+	public static final fun rememberAnimatedVectorPainter (Lcn/enaium/compencil/animation/AnimatedImageVector;Lcn/enaium/compencil/runtime/State;)Lcn/enaium/compencil/animation/AnimatedVectorPainter;
+	public static final fun rememberAnimatedVectorState (Lcn/enaium/compencil/animation/AnimatedImageVector;F)Lcn/enaium/compencil/animation/AnimatedVectorState;
+	public static synthetic fun rememberAnimatedVectorState$default (Lcn/enaium/compencil/animation/AnimatedImageVector;FILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorState;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVectorPainter : cn/enaium/compencil/ui/Painter {
+	public fun <init> (Lcn/enaium/compencil/animation/AnimatedImageVector;F)V
+	public synthetic fun <init> (Lcn/enaium/compencil/animation/AnimatedImageVector;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun applyAlpha (F)Z
+	public fun applyColorFilter (Lcn/enaium/compencil/graphics/ColorFilter;)Z
+	public fun draw (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
+	public final fun getAnimatedImageVector ()Lcn/enaium/compencil/animation/AnimatedImageVector;
+	public final fun getProgress ()F
+	public fun intrinsicSize (Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/geometry/Size;
+	public final fun setProgress (F)V
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVectorProperty : java/lang/Enum {
+	public static final field Alpha Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field Rotation Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field ScaleX Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field ScaleY Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field TranslationX Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field TranslationY Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field TrimPathEnd Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field TrimPathOffset Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static final field TrimPathStart Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public static fun values ()[Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVectorState {
+	public final fun animateTo (FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateTo$default (Lcn/enaium/compencil/animation/AnimatedVectorState;FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getAnimatedImageVector ()Lcn/enaium/compencil/animation/AnimatedImageVector;
+	public final fun getProgress ()Lcn/enaium/compencil/runtime/State;
+	public final fun getTargetProgress ()F
+	public final fun getValue ()F
+	public final fun isRunning ()Z
+	public final fun snapTo (F)V
+	public final fun stop ()V
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVectorTarget {
+	public fun <init> (Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFF)V
+	public synthetic fun <init> (Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun component5 ()F
+	public final fun component6 ()F
+	public final fun copy (Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFF)Lcn/enaium/compencil/animation/AnimatedVectorTarget;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/AnimatedVectorTarget;Ljava/lang/String;Lcn/enaium/compencil/animation/AnimatedVectorProperty;FFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimatedVectorTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEndProgress ()F
+	public final fun getFrom ()F
+	public final fun getName ()Ljava/lang/String;
+	public final fun getProperty ()Lcn/enaium/compencil/animation/AnimatedVectorProperty;
+	public final fun getStartProgress ()F
+	public final fun getTo ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedVisibilityScope {
+	public fun <init> ()V
+}
+
+public final class cn/enaium/compencil/animation/AnimationEndReason : java/lang/Enum {
+	public static final field BoundReached Lcn/enaium/compencil/animation/AnimationEndReason;
+	public static final field Finished Lcn/enaium/compencil/animation/AnimationEndReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/animation/AnimationEndReason;
+	public static fun values ()[Lcn/enaium/compencil/animation/AnimationEndReason;
+}
+
 public final class cn/enaium/compencil/animation/AnimationKt {
 	public static final fun animateColorAsState-6LA3MeQ (JLcn/enaium/compencil/animation/AnimationSpec;)Lcn/enaium/compencil/runtime/State;
 	public static synthetic fun animateColorAsState-6LA3MeQ$default (JLcn/enaium/compencil/animation/AnimationSpec;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
@@ -43,15 +181,60 @@ public final class cn/enaium/compencil/animation/AnimationKt {
 	public static final fun getEaseOutEasing ()Lcn/enaium/compencil/animation/Easing;
 	public static final fun getFastOutSlowInEasing ()Lcn/enaium/compencil/animation/Easing;
 	public static final fun getLinearEasing ()Lcn/enaium/compencil/animation/Easing;
+	public static final fun spring (FFLjava/lang/Float;)Lcn/enaium/compencil/animation/AnimationSpec;
 	public static final fun spring (I)Lcn/enaium/compencil/animation/AnimationSpec;
-	public static synthetic fun spring$default (IILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationSpec;
+	public static synthetic fun spring$default (FFLjava/lang/Float;ILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationSpec;
 	public static final fun tween (ILcn/enaium/compencil/animation/Easing;)Lcn/enaium/compencil/animation/AnimationSpec;
 	public static synthetic fun tween$default (ILcn/enaium/compencil/animation/Easing;ILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationSpec;
+}
+
+public final class cn/enaium/compencil/animation/AnimationResult {
+	public fun <init> (Lcn/enaium/compencil/animation/AnimationState;Lcn/enaium/compencil/animation/AnimationEndReason;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/animation/AnimationState;Lcn/enaium/compencil/animation/AnimationEndReason;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcn/enaium/compencil/animation/AnimationState;
+	public final fun component2 ()Lcn/enaium/compencil/animation/AnimationEndReason;
+	public final fun copy (Lcn/enaium/compencil/animation/AnimationState;Lcn/enaium/compencil/animation/AnimationEndReason;)Lcn/enaium/compencil/animation/AnimationResult;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/AnimationResult;Lcn/enaium/compencil/animation/AnimationState;Lcn/enaium/compencil/animation/AnimationEndReason;ILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEndState ()Lcn/enaium/compencil/animation/AnimationState;
+	public final fun getReason ()Lcn/enaium/compencil/animation/AnimationEndReason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class cn/enaium/compencil/animation/AnimationSpec {
 	public abstract fun ease (F)F
 	public abstract fun getDurationMillis ()I
+}
+
+public final class cn/enaium/compencil/animation/AnimationSpecsKt {
+	public static final fun exponentialDecay (FF)Lcn/enaium/compencil/animation/DecayAnimationSpec;
+	public static synthetic fun exponentialDecay$default (FFILjava/lang/Object;)Lcn/enaium/compencil/animation/DecayAnimationSpec;
+	public static final fun infiniteRepeatable (Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;Lcn/enaium/compencil/animation/StartOffset;)Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;
+	public static synthetic fun infiniteRepeatable$default (Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;Lcn/enaium/compencil/animation/StartOffset;ILjava/lang/Object;)Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;
+	public static final fun keyframes (ILkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/KeyframesSpec;
+	public static final fun keyframes (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/KeyframesSpec;
+	public static final fun repeatable (ILcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;)Lcn/enaium/compencil/animation/RepeatableSpec;
+	public static synthetic fun repeatable$default (ILcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;ILjava/lang/Object;)Lcn/enaium/compencil/animation/RepeatableSpec;
+	public static final fun snap (I)Lcn/enaium/compencil/animation/AnimationSpec;
+	public static synthetic fun snap$default (IILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationSpec;
+}
+
+public final class cn/enaium/compencil/animation/AnimationState {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun component3 ()Ljava/lang/Object;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)Lcn/enaium/compencil/animation/AnimationState;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/AnimationState;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTargetValue ()Ljava/lang/Object;
+	public final fun getValue ()Ljava/lang/Object;
+	public final fun getVelocity ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public final fun isRunning ()Z
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/animation/AnimationUiKt {
@@ -75,6 +258,100 @@ public final class cn/enaium/compencil/animation/AnimationUiKt {
 	public static synthetic fun slideOutVertically-K-MwxDk$default (FLcn/enaium/compencil/animation/AnimationSpec;ILjava/lang/Object;)Lcn/enaium/compencil/animation/ExitTransition;
 }
 
+public abstract interface class cn/enaium/compencil/animation/AnimationVector {
+	public abstract fun get (I)F
+	public abstract fun getSize ()I
+}
+
+public final class cn/enaium/compencil/animation/AnimationVector1D : cn/enaium/compencil/animation/MutableAnimationVector {
+	public fun <init> ()V
+	public fun <init> (F)V
+	public synthetic fun <init> (FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun copy ()Lcn/enaium/compencil/animation/MutableAnimationVector;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getValue ()F
+	public fun hashCode ()I
+	public fun reset ()V
+	public fun set (IF)V
+	public final fun setValue (F)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/AnimationVector2D : cn/enaium/compencil/animation/MutableAnimationVector {
+	public fun <init> ()V
+	public fun <init> (FF)V
+	public synthetic fun <init> (FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun copy ()Lcn/enaium/compencil/animation/MutableAnimationVector;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getV1 ()F
+	public final fun getV2 ()F
+	public fun hashCode ()I
+	public fun reset ()V
+	public fun set (IF)V
+	public final fun setV1 (F)V
+	public final fun setV2 (F)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/AnimationVector3D : cn/enaium/compencil/animation/MutableAnimationVector {
+	public fun <init> ()V
+	public fun <init> (FFF)V
+	public synthetic fun <init> (FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun copy ()Lcn/enaium/compencil/animation/MutableAnimationVector;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getV1 ()F
+	public final fun getV2 ()F
+	public final fun getV3 ()F
+	public fun hashCode ()I
+	public fun reset ()V
+	public fun set (IF)V
+	public final fun setV1 (F)V
+	public final fun setV2 (F)V
+	public final fun setV3 (F)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/AnimationVector4D : cn/enaium/compencil/animation/MutableAnimationVector {
+	public fun <init> ()V
+	public fun <init> (FFFF)V
+	public synthetic fun <init> (FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun copy ()Lcn/enaium/compencil/animation/MutableAnimationVector;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getV1 ()F
+	public final fun getV2 ()F
+	public final fun getV3 ()F
+	public final fun getV4 ()F
+	public fun hashCode ()I
+	public fun reset ()V
+	public fun set (IF)V
+	public final fun setV1 (F)V
+	public final fun setV2 (F)V
+	public final fun setV3 (F)V
+	public final fun setV4 (F)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/AnimationVectorKt {
+	public static final fun TwoWayConverter (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/Color$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/Dp$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/IntOffset$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/IntSize$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/Offset$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/Rect$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lcn/enaium/compencil/geometry/Size$Companion;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lkotlin/jvm/internal/FloatCompanionObject;)Lcn/enaium/compencil/animation/TwoWayConverter;
+	public static final fun getVectorConverter (Lkotlin/jvm/internal/IntCompanionObject;)Lcn/enaium/compencil/animation/TwoWayConverter;
+}
+
 public final class cn/enaium/compencil/animation/CapturedAnimatedVisibilityKt {
 	public static final fun CapturedAnimatedVisibility (Lcn/enaium/compencil/animation/MutableTransitionState;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
 	public static final fun CapturedAnimatedVisibility (ZLcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
@@ -93,6 +370,11 @@ public final class cn/enaium/compencil/animation/ContentTransform {
 	public final fun getExit ()Lcn/enaium/compencil/animation/ExitTransition;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/animation/DecayAnimationSpec {
+	public abstract fun getAbsVelocityThreshold ()F
+	public abstract fun getFrictionMultiplier ()F
 }
 
 public final class cn/enaium/compencil/animation/DeferredTransition {
@@ -159,6 +441,166 @@ public final class cn/enaium/compencil/animation/ExitTransition {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/animation/ExponentialDecaySpec : cn/enaium/compencil/animation/DecayAnimationSpec {
+	public fun <init> ()V
+	public fun <init> (FF)V
+	public synthetic fun <init> (FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/animation/ExponentialDecaySpec;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ExponentialDecaySpec;FFILjava/lang/Object;)Lcn/enaium/compencil/animation/ExponentialDecaySpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getAbsVelocityThreshold ()F
+	public fun getFrictionMultiplier ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/ImmutableAnimationVector1D : cn/enaium/compencil/animation/AnimationVector {
+	public fun <init> (F)V
+	public final fun component1 ()F
+	public final fun copy (F)Lcn/enaium/compencil/animation/ImmutableAnimationVector1D;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ImmutableAnimationVector1D;FILjava/lang/Object;)Lcn/enaium/compencil/animation/ImmutableAnimationVector1D;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getValue ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/ImmutableAnimationVector2D : cn/enaium/compencil/animation/AnimationVector {
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/animation/ImmutableAnimationVector2D;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ImmutableAnimationVector2D;FFILjava/lang/Object;)Lcn/enaium/compencil/animation/ImmutableAnimationVector2D;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getV1 ()F
+	public final fun getV2 ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/ImmutableAnimationVector3D : cn/enaium/compencil/animation/AnimationVector {
+	public fun <init> (FFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun copy (FFF)Lcn/enaium/compencil/animation/ImmutableAnimationVector3D;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ImmutableAnimationVector3D;FFFILjava/lang/Object;)Lcn/enaium/compencil/animation/ImmutableAnimationVector3D;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getV1 ()F
+	public final fun getV2 ()F
+	public final fun getV3 ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/ImmutableAnimationVector4D : cn/enaium/compencil/animation/AnimationVector {
+	public fun <init> (FFFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (FFFF)Lcn/enaium/compencil/animation/ImmutableAnimationVector4D;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ImmutableAnimationVector4D;FFFFILjava/lang/Object;)Lcn/enaium/compencil/animation/ImmutableAnimationVector4D;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun get (I)F
+	public fun getSize ()I
+	public final fun getV1 ()F
+	public final fun getV2 ()F
+	public final fun getV3 ()F
+	public final fun getV4 ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/InfiniteRepeatableSpec : cn/enaium/compencil/animation/AnimationSpec {
+	public fun <init> (Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;Lcn/enaium/compencil/animation/StartOffset;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;Lcn/enaium/compencil/animation/StartOffset;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public final fun component2 ()Lcn/enaium/compencil/animation/RepeatMode;
+	public final fun component3 ()Lcn/enaium/compencil/animation/StartOffset;
+	public final fun copy (Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;Lcn/enaium/compencil/animation/StartOffset;)Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;Lcn/enaium/compencil/animation/StartOffset;ILjava/lang/Object;)Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;
+	public fun ease (F)F
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnimation ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public fun getDurationMillis ()I
+	public final fun getInitialStartOffset ()Lcn/enaium/compencil/animation/StartOffset;
+	public final fun getRepeatMode ()Lcn/enaium/compencil/animation/RepeatMode;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/InfiniteTransition {
+	public final fun animateColor-bht0CGo (JJLcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateColor-bht0CGo$default (Lcn/enaium/compencil/animation/InfiniteTransition;JJLcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public final fun animateDp-Vq9hXjk (FFLcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateDp-Vq9hXjk$default (Lcn/enaium/compencil/animation/InfiniteTransition;FFLcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public final fun animateFloat (FFLcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateFloat$default (Lcn/enaium/compencil/animation/InfiniteTransition;FFLcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public final fun animateInt (IILcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateInt$default (Lcn/enaium/compencil/animation/InfiniteTransition;IILcn/enaium/compencil/animation/InfiniteRepeatableSpec;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public final fun animateValue (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;Lcn/enaium/compencil/animation/TwoWayConverter;Ljava/lang/String;)Lcn/enaium/compencil/runtime/State;
+	public final fun animateValue (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;Lkotlin/jvm/functions/Function3;Ljava/lang/String;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateValue$default (Lcn/enaium/compencil/animation/InfiniteTransition;Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;Lcn/enaium/compencil/animation/TwoWayConverter;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateValue$default (Lcn/enaium/compencil/animation/InfiniteTransition;Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/animation/InfiniteRepeatableSpec;Lkotlin/jvm/functions/Function3;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+}
+
+public final class cn/enaium/compencil/animation/InfiniteTransitionKt {
+	public static final fun rememberInfiniteTransition (Ljava/lang/String;Lcn/enaium/compencil/animation/StartOffset;)Lcn/enaium/compencil/animation/InfiniteTransition;
+	public static synthetic fun rememberInfiniteTransition$default (Ljava/lang/String;Lcn/enaium/compencil/animation/StartOffset;ILjava/lang/Object;)Lcn/enaium/compencil/animation/InfiniteTransition;
+}
+
+public final class cn/enaium/compencil/animation/Keyframe {
+	public fun <init> (FILcn/enaium/compencil/animation/Easing;)V
+	public synthetic fun <init> (FILcn/enaium/compencil/animation/Easing;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()I
+	public final fun component3 ()Lcn/enaium/compencil/animation/Easing;
+	public final fun copy (FILcn/enaium/compencil/animation/Easing;)Lcn/enaium/compencil/animation/Keyframe;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/Keyframe;FILcn/enaium/compencil/animation/Easing;ILjava/lang/Object;)Lcn/enaium/compencil/animation/Keyframe;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEasing ()Lcn/enaium/compencil/animation/Easing;
+	public final fun getTimeMillis ()I
+	public final fun getValue ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/KeyframesSpec : cn/enaium/compencil/animation/AnimationSpec {
+	public fun <init> (ILjava/util/List;)V
+	public fun ease (F)F
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun fractionAt (F)F
+	public fun getDurationMillis ()I
+	public final fun getKeyframes ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/KeyframesSpecConfig {
+	public fun <init> ()V
+	public final fun at (FF)Lcn/enaium/compencil/animation/Keyframe;
+	public final fun at (FI)Lcn/enaium/compencil/animation/Keyframe;
+	public final fun atFraction (FF)Lcn/enaium/compencil/animation/Keyframe;
+	public final fun getDurationMillis ()I
+	public final fun setDurationMillis (I)V
+	public final fun using (Lcn/enaium/compencil/animation/Keyframe;Lcn/enaium/compencil/animation/Easing;)Lcn/enaium/compencil/animation/Keyframe;
+}
+
+public abstract interface class cn/enaium/compencil/animation/MutableAnimationVector : cn/enaium/compencil/animation/AnimationVector {
+	public abstract fun copy ()Lcn/enaium/compencil/animation/MutableAnimationVector;
+	public abstract fun reset ()V
+	public abstract fun set (IF)V
+}
+
 public final class cn/enaium/compencil/animation/MutableTransitionState {
 	public fun <init> (Ljava/lang/Object;)V
 	public final fun getCurrentState ()Ljava/lang/Object;
@@ -168,22 +610,140 @@ public final class cn/enaium/compencil/animation/MutableTransitionState {
 	public final fun setTargetState (Ljava/lang/Object;)V
 }
 
+public final class cn/enaium/compencil/animation/RepeatMode : java/lang/Enum {
+	public static final field Restart Lcn/enaium/compencil/animation/RepeatMode;
+	public static final field Reverse Lcn/enaium/compencil/animation/RepeatMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/animation/RepeatMode;
+	public static fun values ()[Lcn/enaium/compencil/animation/RepeatMode;
+}
+
+public final class cn/enaium/compencil/animation/RepeatableSpec : cn/enaium/compencil/animation/AnimationSpec {
+	public fun <init> (ILcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;)V
+	public synthetic fun <init> (ILcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public final fun component3 ()Lcn/enaium/compencil/animation/RepeatMode;
+	public final fun copy (ILcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;)Lcn/enaium/compencil/animation/RepeatableSpec;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/RepeatableSpec;ILcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/RepeatMode;ILjava/lang/Object;)Lcn/enaium/compencil/animation/RepeatableSpec;
+	public fun ease (F)F
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnimation ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public fun getDurationMillis ()I
+	public final fun getIterations ()I
+	public final fun getRepeatMode ()Lcn/enaium/compencil/animation/RepeatMode;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/animation/RepeatingPhaseKt {
 	public static final fun rememberRepeatingPhase (I)Lcn/enaium/compencil/runtime/State;
 }
 
-public final class cn/enaium/compencil/animation/SpringSpec : cn/enaium/compencil/animation/AnimationSpec {
+public final class cn/enaium/compencil/animation/SharedContentState {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Object;)V
+	public synthetic fun <init> (Ljava/lang/Object;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBounds ()Lcn/enaium/compencil/geometry/Rect;
+	public final fun getCurrentBounds ()Lcn/enaium/compencil/geometry/Rect;
+	public final fun getKey ()Ljava/lang/Object;
+	public final fun getProgress ()F
+	public final fun isMatchFound ()Z
+}
+
+public final class cn/enaium/compencil/animation/SharedTransitionKt {
+	public static final fun SharedTransitionLayout (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun SharedTransitionLayout$default (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun getLocalSharedTransitionScope ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun rememberSharedContentState (Ljava/lang/Object;)Lcn/enaium/compencil/animation/SharedContentState;
+}
+
+public abstract interface class cn/enaium/compencil/animation/SharedTransitionScope {
+	public abstract fun sharedBounds (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;)Lcn/enaium/compencil/ui/Modifier;
+	public abstract fun sharedBounds (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedBounds$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedBounds$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public abstract fun sharedElement (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;)Lcn/enaium/compencil/ui/Modifier;
+	public abstract fun sharedElement (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedElement$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedElement$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/animation/SharedTransitionScope$DefaultImpls {
+	public static synthetic fun sharedBounds$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedBounds$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedElement$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun sharedElement$default (Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/SharedContentState;Ljava/lang/Object;Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/animation/SnapSpec : cn/enaium/compencil/animation/AnimationSpec {
 	public fun <init> ()V
 	public fun <init> (I)V
 	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
-	public final fun copy (I)Lcn/enaium/compencil/animation/SpringSpec;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/SpringSpec;IILjava/lang/Object;)Lcn/enaium/compencil/animation/SpringSpec;
+	public final fun copy (I)Lcn/enaium/compencil/animation/SnapSpec;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/SnapSpec;IILjava/lang/Object;)Lcn/enaium/compencil/animation/SnapSpec;
 	public fun ease (F)F
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDelayMillis ()I
 	public fun getDurationMillis ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/Spring {
+	public static final field DampingRatioHighBouncy F
+	public static final field DampingRatioLowBouncy F
+	public static final field DampingRatioMediumBouncy F
+	public static final field DampingRatioNoBouncy F
+	public static final field INSTANCE Lcn/enaium/compencil/animation/Spring;
+	public static final field StiffnessHigh F
+	public static final field StiffnessLow F
+	public static final field StiffnessMedium F
+	public static final field StiffnessMediumLow F
+	public static final field StiffnessVeryLow F
+}
+
+public final class cn/enaium/compencil/animation/SpringSpec : cn/enaium/compencil/animation/AnimationSpec {
+	public fun <init> ()V
+	public fun <init> (FFLjava/lang/Float;)V
+	public synthetic fun <init> (FFLjava/lang/Float;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()Ljava/lang/Float;
+	public final fun copy (FFLjava/lang/Float;)Lcn/enaium/compencil/animation/SpringSpec;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/SpringSpec;FFLjava/lang/Float;ILjava/lang/Object;)Lcn/enaium/compencil/animation/SpringSpec;
+	public fun ease (F)F
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDampingRatio ()F
+	public fun getDurationMillis ()I
+	public final fun getStiffness ()F
+	public final fun getVisibilityThreshold ()Ljava/lang/Float;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/StartOffset {
+	public fun <init> ()V
+	public fun <init> (ILcn/enaium/compencil/animation/StartOffsetType;)V
+	public synthetic fun <init> (ILcn/enaium/compencil/animation/StartOffsetType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Lcn/enaium/compencil/animation/StartOffsetType;
+	public final fun copy (ILcn/enaium/compencil/animation/StartOffsetType;)Lcn/enaium/compencil/animation/StartOffset;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/StartOffset;ILcn/enaium/compencil/animation/StartOffsetType;ILjava/lang/Object;)Lcn/enaium/compencil/animation/StartOffset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOffsetMillis ()I
+	public final fun getOffsetType ()Lcn/enaium/compencil/animation/StartOffsetType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/StartOffsetType : java/lang/Enum {
+	public static final field Delay Lcn/enaium/compencil/animation/StartOffsetType;
+	public static final field FastForward Lcn/enaium/compencil/animation/StartOffsetType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/animation/StartOffsetType;
+	public static fun values ()[Lcn/enaium/compencil/animation/StartOffsetType;
 }
 
 public final class cn/enaium/compencil/animation/Transition {
@@ -218,5 +778,10 @@ public final class cn/enaium/compencil/animation/TweenSpec : cn/enaium/compencil
 	public final fun getEasing ()Lcn/enaium/compencil/animation/Easing;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/animation/TwoWayConverter {
+	public abstract fun getConvertFromVector ()Lkotlin/jvm/functions/Function1;
+	public abstract fun getConvertToVector ()Lkotlin/jvm/functions/Function1;
 }
 

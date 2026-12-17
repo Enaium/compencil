@@ -1,0 +1,376 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.ui
+
+import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberUpdatedState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+
+/** A stage at which pointer input handlers receive an event. */
+enum class PointerEventPass {
+    Initial,
+    Main,
+    Final,
+}
+
+/** Platform-independent timing and touch configuration used by gesture detectors. */
+interface ViewConfiguration {
+
+    /** Distance in pixels a pointer may travel before a press becomes a drag. */
+    val touchSlop: Float get() = 8f
+
+    /** Time in milliseconds a pointer must stay down before a long press is recognized. */
+    val longPressTimeoutMillis: Long get() = 500L
+
+    /** Maximum interval in milliseconds between two taps that form a double tap. */
+    val doubleTapTimeoutMillis: Long get() = 300L
+
+    companion object {
+        val Default: ViewConfiguration = object : ViewConfiguration {}
+    }
+}
+
+/** A multi-pointer event delivered to coroutine-based pointer input handlers. */
+data class PointerInputEvent(
+    val changes: List<PointerInputChange>,
+    val type: PointerEventType,
+    val button: PointerButton = PointerButton.Primary,
+    val uptimeMillis: Long = 0L,
+    val pass: PointerEventPass = PointerEventPass.Main,
+)
+
+/** The receiver of a coroutine-based [Modifier.pointerInput] block. */
+interface PointerInputScope : Density {
+
+    /** The current size of the node receiving pointer input, in pixels. */
+    val size: IntSize
+
+    val viewConfiguration: ViewConfiguration
+
+    /** Runs [block] with access to pointer events for this node. */
+    suspend fun <R> awaitPointerEventScope(block: suspend AwaitPointerEventScope.() -> R): R
+}
+
+/** The receiver of [PointerInputScope.awaitPointerEventScope]. */
+interface AwaitPointerEventScope : Density {
+
+    val size: IntSize
+
+    val viewConfiguration: ViewConfiguration
+
+    /** The most recently received event, if any. */
+    val currentEvent: PointerInputEvent?
+
+    /** Suspends until the next pointer event reaches this node. */
+    suspend fun awaitPointerEvent(pass: PointerEventPass = PointerEventPass.Main): PointerInputEvent
+}
+
+/**
+ * A coroutine-based pointer input modifier element.
+ *
+ * The coroutine is started when the node is placed and restarted whenever
+ * [keys] change or the node leaves the tree.
+ */
+class SuspendPointerInputElement(
+    val keys: Array<out Any?>,
+    val block: suspend PointerInputScope.() -> Unit,
+) : ModifierElement {
+
+    override val isInteractive: Boolean get() = true
+
+    internal fun sameKeys(other: SuspendPointerInputElement): Boolean = keys.contentEquals(other.keys)
+}
+
+internal class PointerInputRuntime(
+    val node: UiNode,
+    var element: SuspendPointerInputElement,
+) {
+
+    val channel = Channel<PointerInputEvent>(Channel.UNLIMITED)
+
+    var job: Job? = null
+
+    var size: IntSize = IntSize.Zero
+
+    fun start(scope: CoroutineScope) {
+        val initial = element
+        job = scope.launch {
+            try {
+                initial.block(PointerInputScopeImpl(this@PointerInputRuntime))
+            } finally {
+                channel.close()
+            }
+        }
+    }
+
+    fun send(event: PointerInputEvent) {
+        channel.trySend(event)
+    }
+
+    fun updateSize(next: IntSize) {
+        if (next != IntSize.Zero) size = next
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        channel.close()
+    }
+}
+
+private class PointerInputScopeImpl(
+    private val runtime: PointerInputRuntime,
+) : PointerInputScope {
+
+    override val density: Float get() = runtime.node.density.density
+
+    override val fontScale: Float get() = runtime.node.density.fontScale
+
+    override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: runtime.node.size
+
+    override val viewConfiguration: ViewConfiguration get() = ViewConfiguration.Default
+
+    override suspend fun <R> awaitPointerEventScope(block: suspend AwaitPointerEventScope.() -> R): R =
+        AwaitPointerEventScopeImpl(runtime, size).block()
+}
+
+private class AwaitPointerEventScopeImpl(
+    private val runtime: PointerInputRuntime,
+    private val initialSize: IntSize,
+) : AwaitPointerEventScope {
+
+    override val density: Float get() = runtime.node.density.density
+
+    override val fontScale: Float get() = runtime.node.density.fontScale
+
+    override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: initialSize
+
+    override val viewConfiguration: ViewConfiguration get() = ViewConfiguration.Default
+
+    override var currentEvent: PointerInputEvent? = null
+        private set
+
+    override suspend fun awaitPointerEvent(pass: PointerEventPass): PointerInputEvent {
+        val event = runtime.channel.receive()
+        currentEvent = event
+        return if (event.pass == pass) event else event.copy(pass = pass)
+    }
+}
+
+/**
+ * Installs a coroutine-based pointer input handler.
+ *
+ * The block restarts when any key changes. The handler receives pointer events
+ * through [PointerInputScope.awaitPointerEventScope].
+ */
+fun Modifier.pointerInput(
+    vararg keys: Any?,
+    block: suspend PointerInputScope.() -> Unit,
+): Modifier = then(SuspendPointerInputElement(keys, block))
+
+/** A clickable element that also recognizes long and double clicks. */
+class CombinedClickableElement(
+    val onClick: () -> Unit,
+    val onLongClick: (() -> Unit)?,
+    val onDoubleClick: (() -> Unit)?,
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+    val indication: Indication?,
+    val onClickLabel: String?,
+    val role: SemanticsRole?,
+    val onLongClickLabel: String?,
+) : ModifierElement {
+
+    override val isInteractive: Boolean get() = true
+}
+
+/** A selectable element exposing its selection state and click action. */
+class SelectableElement(
+    val selected: Boolean,
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+    val indication: Indication?,
+    val role: SemanticsRole?,
+    val onClick: () -> Unit,
+) : ModifierElement {
+
+    override val isInteractive: Boolean get() = true
+}
+
+/** A toggleable element exposing its toggle state and value-change action. */
+class ToggleableElement(
+    val value: Boolean,
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+    val indication: Indication?,
+    val role: SemanticsRole?,
+    val onValueChange: (Boolean) -> Unit,
+) : ModifierElement {
+
+    override val isInteractive: Boolean get() = true
+}
+
+/** Queues changes from a drag gesture. */
+fun interface DraggableState {
+    fun dragBy(pixelDelta: Float)
+}
+
+/** Creates a draggable state backed by [onDelta]. */
+@Composable
+fun rememberDraggableState(onDelta: (Float) -> Unit): DraggableState {
+    val current = rememberUpdatedState(onDelta)
+    return remember { DraggableState { delta -> current.value(delta) } }
+}
+
+/** A minimal pointer icon description used by [Modifier.pointerHoverIcon]. */
+class PointerIcon private constructor(val name: String) {
+
+    override fun toString(): String = "PointerIcon($name)"
+
+    companion object {
+        val Default: PointerIcon = PointerIcon("Default")
+        val Hand: PointerIcon = PointerIcon("Hand")
+        val Text: PointerIcon = PointerIcon("Text")
+        val Crosshair: PointerIcon = PointerIcon("Crosshair")
+    }
+}
+
+/** Requests a pointer icon while the mouse hovers this node. */
+class PointerHoverIconElement(
+    val icon: PointerIcon,
+    val overrideDescendants: Boolean,
+) : ModifierElement {
+
+    override val isInteractive: Boolean get() = true
+}
+
+fun Modifier.combinedClickable(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    role: SemanticsRole? = null,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
+    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    indication: Indication? = null,
+    onClick: () -> Unit,
+): Modifier = then(
+    CombinedClickableElement(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onDoubleClick = onDoubleClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        indication = indication,
+        onClickLabel = onClickLabel,
+        role = role,
+        onLongClickLabel = onLongClickLabel,
+    ),
+)
+
+fun Modifier.selectable(
+    selected: Boolean,
+    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    indication: Indication? = null,
+    enabled: Boolean = true,
+    role: SemanticsRole? = null,
+    onClick: () -> Unit,
+): Modifier = then(
+    SelectableElement(
+        selected = selected,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        indication = indication,
+        role = role,
+        onClick = onClick,
+    ),
+)
+
+fun Modifier.toggleable(
+    value: Boolean,
+    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    indication: Indication? = null,
+    enabled: Boolean = true,
+    role: SemanticsRole? = null,
+    onValueChange: (Boolean) -> Unit,
+): Modifier = then(
+    ToggleableElement(
+        value = value,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        indication = indication,
+        role = role,
+        onValueChange = onValueChange,
+    ),
+)
+
+/**
+ * Makes this element draggable in [orientation] (or both axes when null).
+ * The gesture is recognized after the pointer moves past the touch slop.
+ */
+fun Modifier.draggable(
+    state: DraggableState,
+    orientation: Orientation? = null,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+    onDragStarted: (Offset) -> Unit = {},
+    onDragStopped: (velocity: Float) -> Unit = {},
+    reverseDirection: Boolean = false,
+    onDragCancel: () -> Unit = {},
+): Modifier {
+    if (!enabled) return this
+    return then(
+        SuspendPointerInputElement(
+            keys = arrayOf(state, orientation, enabled, reverseDirection),
+            block = {
+                detectDragGestures(
+                    orientationLock = orientation,
+                    onDragStart = onDragStarted,
+                    onDragEnd = { onDragStopped(0f) },
+                    onDragCancel = onDragCancel,
+                ) { change, dragAmount ->
+                    val delta = when (orientation) {
+                        Orientation.Horizontal -> dragAmount.x
+                        Orientation.Vertical -> dragAmount.y
+                        null -> if (kotlin.math.abs(dragAmount.x) >= kotlin.math.abs(dragAmount.y)) dragAmount.x else dragAmount.y
+                    }
+                    val signed = if (reverseDirection) -delta else delta
+                    state.dragBy(signed)
+                    change.consume()
+                }
+            },
+        ),
+    )
+}
+
+fun Modifier.pointerHoverIcon(
+    icon: PointerIcon = PointerIcon.Default,
+    overrideDescendants: Boolean = false,
+): Modifier = then(PointerHoverIconElement(icon, overrideDescendants))

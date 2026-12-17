@@ -1,0 +1,85 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.graphics
+
+/**
+ * A backend that decodes encoded [ImageSource] data into an [ImageBitmap].
+ *
+ * Decoders are contributed by optional modules (for example the ThorVG module
+ * registers [cn.enaium.compencil.thorvg.ThorVgImageDecoder]) so core graphics
+ * remains independent of image codecs.
+ */
+interface ImageDecoder {
+
+    /** Human-readable backend name, also used as the registry key. */
+    val name: String
+
+    /** Returns true when this decoder understands [source]. */
+    fun supports(source: ImageSource): Boolean
+
+    /**
+     * Decodes [source] into a bitmap. [width] and [height] override the
+     * intrinsic or declared dimensions.
+     */
+    fun decode(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap
+}
+
+/** Process-wide registry consulted by [decode] and UI image loaders. */
+object ImageDecoders {
+
+    private val decoders = ArrayList<ImageDecoder>()
+
+    /** Registers [decoder]; later registrations take priority over earlier ones. */
+    fun register(decoder: ImageDecoder) {
+        decoders.removeAll { it.name == decoder.name }
+        decoders.add(0, decoder)
+    }
+
+    fun unregister(decoder: ImageDecoder): Boolean = decoders.removeAll { it === decoder || it.name == decoder.name }
+
+    fun clear() {
+        decoders.clear()
+    }
+
+    /** Snapshot of registered decoders, highest priority first. */
+    fun all(): List<ImageDecoder> = decoders.toList()
+
+    /** Returns the first registered decoder that supports [source]. */
+    fun lookup(source: ImageSource): ImageDecoder? = decoders.firstOrNull { it.supports(source) }
+
+    /** Decodes [source] with the highest-priority supporting decoder. */
+    fun decode(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap {
+        val decoder = lookup(source) ?: throw IllegalArgumentException(
+            "No ImageDecoder registered for ${source.formatName ?: "unknown"} image",
+        )
+        return decoder.decode(source, width, height)
+    }
+
+    /** Decodes [source], returning null when no decoder supports it. */
+    fun decodeOrNull(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap? =
+        lookup(source)?.decode(source, width, height)
+}
+
+/** Decodes this source through the registered [ImageDecoders]. */
+fun ImageSource.decode(width: Int? = null, height: Int? = null): ImageBitmap =
+    ImageDecoders.decode(this, width, height)

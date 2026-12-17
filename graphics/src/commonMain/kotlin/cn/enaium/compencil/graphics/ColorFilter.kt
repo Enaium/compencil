@@ -404,6 +404,7 @@ fun Brush.colorFiltered(filter: ColorFilter?): Brush {
         is Brush.Linear -> copy(colors = colors.map(filter::apply))
         is Brush.Radial -> copy(colors = colors.map(filter::apply))
         is Brush.Sweep -> copy(colors = colors.map(filter::apply))
+        is Brush.Shader -> copy(shader = ColorFilteredShader(shader, filter))
     }
 }
 
@@ -420,4 +421,8 @@ fun Brush.transformed(matrix: cn.enaium.compencil.geometry.Matrix): Brush = when
         copy(center = matrix.map(center), radius = radius * (scaleX + scaleY) * 0.5f)
     }
     is Brush.Sweep -> copy(center = matrix.map(center))
+    is Brush.Shader -> {
+        val inverse = matrix.inverted()
+        if (inverse == null || matrix.isIdentity) this else copy(shader = TransformedShader(shader, inverse))
+    }
 }

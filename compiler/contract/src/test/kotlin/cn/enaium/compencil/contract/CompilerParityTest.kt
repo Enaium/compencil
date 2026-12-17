@@ -1,0 +1,120 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.contract
+
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.Immutable
+import cn.enaium.compencil.runtime.mutableIntStateOf
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.staticCompositionLocalOf
+import cn.enaium.compencil.ui.UiComposition
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@Immutable
+private data class StableInput(val value: Int)
+
+private class ParityProbe {
+    val trigger = mutableIntStateOf(0)
+    val childState = mutableIntStateOf(1)
+    val input = mutableStateOf(StableInput(1))
+    val capture = mutableIntStateOf(10)
+    var childRuns = 0
+    var lambdaRuns = 0
+    var stableRuns = 0
+    val childSeen = ArrayList<Int>()
+    val stableSeen = ArrayList<Int>()
+}
+
+private val LocalParityProbe = staticCompositionLocalOf<ParityProbe> { error("Missing parity probe") }
+
+@Composable
+private fun parityChild(content: @Composable () -> Unit) {
+    LocalParityProbe.current.childRuns++
+    content()
+}
+
+@Composable
+private fun parityStableChild(input: StableInput) {
+    val probe = LocalParityProbe.current
+    probe.stableRuns++
+    probe.stableSeen.add(input.value)
+}
+
+class CompilerParityTest {
+
+    @Test
+    fun stableParametersAndMemoizedLambdasSkipButStateAndInputsRestart() {
+        val probe = ParityProbe()
+        UiComposition().use { ui ->
+            ui.setContent {
+                CompositionLocalProvider(LocalParityProbe provides probe) {
+                    probe.trigger.intValue
+                    val label = probe.capture.intValue
+                    parityChild {
+                        val current = LocalParityProbe.current
+                        current.lambdaRuns++
+                        current.childSeen.add(current.childState.intValue + label)
+                    }
+                    parityStableChild(probe.input.value)
+                }
+            }
+            ui.render(100, 100)
+            // The first render updates LocalWindowSize, which may cause one
+            // preparatory pass. Capture baselines after the frame settles.
+            assertTrue(probe.childRuns >= 1)
+            assertEquals(probe.childRuns, probe.lambdaRuns)
+            assertEquals(11, probe.childSeen.last())
+            assertTrue(probe.stableRuns >= 1)
+            assertEquals(1, probe.stableSeen.last())
+            val childBaseline = probe.childRuns
+            val stableBaseline = probe.stableRuns
+
+            probe.trigger.intValue++
+            ui.render(100, 100)
+            assertEquals(childBaseline, probe.childRuns)
+            assertEquals(childBaseline, probe.lambdaRuns)
+            assertEquals(stableBaseline, probe.stableRuns)
+
+            probe.childState.intValue = 2
+            ui.render(100, 100)
+            assertEquals(childBaseline + 1, probe.childRuns)
+            assertEquals(childBaseline + 1, probe.lambdaRuns)
+            assertEquals(stableBaseline, probe.stableRuns)
+            assertEquals(12, probe.childSeen.last())
+
+            probe.input.value = StableInput(2)
+            ui.render(100, 100)
+            assertEquals(stableBaseline + 1, probe.stableRuns)
+            assertEquals(2, probe.stableSeen.last())
+
+            probe.capture.intValue = 20
+            ui.render(100, 100)
+            assertEquals(childBaseline + 2, probe.childRuns)
+            assertEquals(childBaseline + 2, probe.lambdaRuns)
+            assertEquals(22, probe.childSeen.last())
+        }
+    }
+}

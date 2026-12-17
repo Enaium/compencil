@@ -26,11 +26,16 @@ import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.*
 import cn.enaium.compencil.ui.*
 import cn.enaium.compencil.ui.key
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /** Information about one visible lazy-list item. */
 data class LazyListItemInfo(
@@ -242,7 +247,125 @@ interface LazyListScope {
 }
 
 /** Receiver available inside a lazy item's content. */
-class LazyItemScope internal constructor()
+class LazyItemScope internal constructor(
+    private val animationScope: CoroutineScope? = null,
+) {
+
+    internal var viewportWidthPx: Int = -1
+    internal var viewportHeightPx: Int = -1
+
+    internal fun updateViewport(width: Int, height: Int) {
+        viewportWidthPx = width
+        viewportHeightPx = height
+    }
+
+    /** Fills the lazy layout's viewport size, scaled by [fraction]. */
+    fun Modifier.fillParentMaxSize(fraction: Float = 1f): Modifier =
+        then(FillParentMaxElement(this@LazyItemScope, fraction, horizontal = true, vertical = true))
+
+    /** Fills the lazy layout's viewport width, scaled by [fraction]. */
+    fun Modifier.fillParentMaxWidth(fraction: Float = 1f): Modifier =
+        then(FillParentMaxElement(this@LazyItemScope, fraction, horizontal = true, vertical = false))
+
+    /** Fills the lazy layout's viewport height, scaled by [fraction]. */
+    fun Modifier.fillParentMaxHeight(fraction: Float = 1f): Modifier =
+        then(FillParentMaxElement(this@LazyItemScope, fraction, horizontal = false, vertical = true))
+
+    /**
+     * Fades and scales the item when its placed bounds change between layout
+     * passes. The animation state is updated on frame callbacks and read while
+     * drawing the item's graphics layer.
+     */
+    fun Modifier.animateItem(): Modifier {
+        val animation = LazyItemAnimationState()
+        val tracked = then(OnPlacedElement { bounds ->
+            val previous = animation.lastBounds
+            if (previous != null && previous != bounds) {
+                launchAnimation(animation)
+            }
+            animation.lastBounds = bounds
+        })
+        return tracked.then(GraphicsLayerElement(block = {
+            val progress = animation.progress.value
+            if (progress < 1f) {
+                alpha *= 0.4f + 0.6f * progress
+                val scale = 0.92f + 0.08f * progress
+                scaleX *= scale
+                scaleY *= scale
+            }
+        }))
+    }
+
+    private fun launchAnimation(animation: LazyItemAnimationState) {
+        val scope = animationScope ?: return
+        animation.job?.cancel()
+        animation.progress.value = 0f
+        animation.job = scope.launch {
+            val start = withFrameNanos { it }
+            val durationNanos = 160_000_000L
+            while (isActive) {
+                val elapsed = withFrameNanos { it } - start
+                val fraction = (elapsed.toFloat() / durationNanos.toFloat()).coerceIn(0f, 1f)
+                animation.progress.value = fraction
+                if (fraction >= 1f) break
+            }
+            animation.job = null
+        }
+    }
+}
+
+private class LazyItemAnimationState {
+    val progress = mutableStateOf(1f)
+    var job: Job? = null
+    var lastBounds: Rect? = null
+}
+
+internal class FillParentMaxElement(
+    private val itemScope: LazyItemScope,
+    private val fraction: Float,
+    private val horizontal: Boolean,
+    private val vertical: Boolean,
+) : LayoutModifier {
+
+    private fun targetWidth(constraints: Constraints): Int? {
+        if (!horizontal) return null
+        if (constraints.hasBoundedWidth) {
+            return (constraints.maxWidth * fraction).roundToIntCompat()
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+        }
+        if (itemScope.viewportWidthPx >= 0) {
+            return (itemScope.viewportWidthPx * fraction).roundToIntCompat().coerceAtLeast(constraints.minWidth)
+        }
+        return null
+    }
+
+    private fun targetHeight(constraints: Constraints): Int? {
+        if (!vertical) return null
+        if (constraints.hasBoundedHeight) {
+            return (constraints.maxHeight * fraction).roundToIntCompat()
+                .coerceIn(constraints.minHeight, constraints.maxHeight)
+        }
+        if (itemScope.viewportHeightPx >= 0) {
+            return (itemScope.viewportHeightPx * fraction).roundToIntCompat().coerceAtLeast(constraints.minHeight)
+        }
+        return null
+    }
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val width = targetWidth(constraints)
+        val height = targetHeight(constraints)
+        val inner = Constraints(
+            minWidth = width ?: constraints.minWidth,
+            maxWidth = width ?: constraints.maxWidth,
+            minHeight = height ?: constraints.minHeight,
+            maxHeight = height ?: constraints.maxHeight,
+        )
+        val placeable = measurable.measure(inner)
+        return scope.layout(placeable.width, placeable.height) { originX, originY ->
+            placeable.place(originX, originY)
+        }
+    }
+}
 
 internal class LazyInterval(
     val start: Int,
@@ -349,7 +472,9 @@ internal fun LazyLayout(
 ) {
     val holder = rememberSaveableStateHolder()
     val rtl = LocalLayoutDirection.current.isRtl
-    val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid, cacheWindow)
+    val animationScope = rememberCoroutineScope()
+    val itemScope = remember { LazyItemScope(animationScope) }
+    val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid, cacheWindow, itemScope)
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyRow" else "LazyColumn", policy)
     currentUiScope.composition.enableNodeRecycling()
     val input = if (enabled) modifier.then(object : ScrollElement {
@@ -361,7 +486,6 @@ internal fun LazyLayout(
     node.modifier = input.clipToBounds()
     DisposableEffect(state, enabled) { onDispose { state.stopFling() } }
     node.composeChildren {
-        val itemScope = remember { LazyItemScope() }
         for (cell in policy.windowCells()) {
             val itemKey = listOf(cell.key != null, cell.key ?: cell.index)
             val interval = items.at(cell.index)
@@ -382,6 +506,7 @@ private class LazyPolicy(
     val verticalArrangement: VerticalArrangement, val horizontalArrangement: HorizontalArrangement,
     val items: LazyIntervals, val gridCells: GridCells?, val grid: LazyGridState?,
     val cacheWindow: LazyLayoutCacheWindow,
+    val itemScope: LazyItemScope,
 ) : MeasurePolicy {
     private var firstPass = true
     private var lanes = 1
@@ -500,6 +625,17 @@ private class LazyPolicy(
         val right = insets.right.roundToIntCompat()
         val top = insets.top.roundToIntCompat()
         val bottom = insets.bottom.roundToIntCompat()
+        val viewportWidthPx = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - left - right).coerceAtLeast(0)
+        } else {
+            -1
+        }
+        val viewportHeightPx = if (constraints.hasBoundedHeight) {
+            (constraints.maxHeight - top - bottom).coerceAtLeast(0)
+        } else {
+            -1
+        }
+        itemScope.updateViewport(viewportWidthPx, viewportHeightPx)
         val mainPadding = if (horizontal) left + right else top + bottom
         val crossPadding = if (horizontal) top + bottom else left + right
         val mainMax = if (horizontal) constraints.maxWidth else constraints.maxHeight

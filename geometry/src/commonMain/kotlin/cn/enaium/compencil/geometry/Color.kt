@@ -28,14 +28,20 @@ import kotlin.jvm.JvmInline
 import kotlin.math.roundToInt
 
 /**
- * An sRGB color with 8 bits per channel and non-premultiplied alpha.
+ * A color with 8 bits per channel and non-premultiplied alpha.
  *
- * The value is packed as `0xAARRGGBB`. A wider color model (Display P3,
- * linear spaces) can be added later without changing this representation's
- * consumers, but the framework currently works in sRGB.
+ * The low 32 bits are packed as `0xAARRGGBB` and interpreted in [colorSpace].
+ * The color space is stored in bits 32..39 of [value]; [ColorSpace.Srgb] has
+ * ordinal zero, so every legacy value (and every [Color] created by the
+ * existing constructors) has zero upper bits and behaves exactly as before.
+ * Renderers continue to consume the low 32 bits as sRGB; wide-gamut colors
+ * can be converted with [convert] before rendering.
  */
 @JvmInline
 value class Color(val value: ULong) {
+
+    val colorSpace: ColorSpace
+        get() = ColorSpace.fromBits(((value shr 32) and 0xFFu).toInt())
 
     val alpha: Int get() = ((value shr 24) and 0xFFu).toInt()
 
@@ -63,7 +69,15 @@ value class Color(val value: ULong) {
         red: Int = this.red,
         green: Int = this.green,
         blue: Int = this.blue,
-    ): Color = Color(packArgb(alpha, red, green, blue))
+    ): Color = Color(packColor(alpha, red, green, blue, colorSpace))
+
+    /** Reinterprets the current channel values in [colorSpace] without converting them. */
+    fun withColorSpace(colorSpace: ColorSpace): Color =
+        Color(packColor(alpha, red, green, blue, colorSpace))
+
+    /** Returns this color converted into [colorSpace]. */
+    fun convert(colorSpace: ColorSpace): Color =
+        Color(convertColor(value, this.colorSpace, colorSpace))
 
     fun withAlpha(alpha: Float): Color = copy(alpha = (alpha.coerceIn(0f, 1f) * 255f).roundToInt())
 
@@ -75,26 +89,36 @@ value class Color(val value: ULong) {
 
     /**
      * Composites this color over [background] using source-over with
-     * non-premultiplied sRGB channels.
+     * non-premultiplied channels in this color's space. A background in a
+     * different space is converted into this color's space first.
      */
     fun compositeOver(background: Color): Color {
         if (alpha == 0) return background
         if (alpha == 255) return this
         if (background.alpha == 0) return this
+        val target = if (background.colorSpace == colorSpace) background else background.convert(colorSpace)
         val sa = alpha / 255f
-        val ba = background.alpha / 255f
+        val ba = target.alpha / 255f
         val outA = sa + ba * (1f - sa)
         if (outA <= 0f) return Color.Transparent
-        val r = (red * sa + background.red * ba * (1f - sa)) / outA
-        val g = (green * sa + background.green * ba * (1f - sa)) / outA
-        val b = (blue * sa + background.blue * ba * (1f - sa)) / outA
+        val r = (red * sa + target.red * ba * (1f - sa)) / outA
+        val g = (green * sa + target.green * ba * (1f - sa)) / outA
+        val b = (blue * sa + target.blue * ba * (1f - sa)) / outA
         return Color(
-            packArgb((outA * 255f).roundToInt(), r.roundToInt(), g.roundToInt(), b.roundToInt()),
+            packColor(
+                (outA * 255f).roundToInt(),
+                r.roundToInt(),
+                g.roundToInt(),
+                b.roundToInt(),
+                colorSpace,
+            ),
         )
     }
 
-    override fun toString(): String =
-        "Color(#${value.toString(16).padStart(8, '0')})"
+    override fun toString(): String {
+        val packed = (value and 0xFFFFFFFFuL).toString(16).padStart(8, '0')
+        return if (colorSpace == ColorSpace.Srgb) "Color(#$packed)" else "Color(#$packed ${colorSpace.name})"
+    }
 
     companion object {
         val Black = Color(0xFF000000u)
@@ -112,36 +136,84 @@ value class Color(val value: ULong) {
 
         fun fromArgb(argb: Int): Color = Color((argb.toLong() and 0xFFFFFFFFL).toULong())
 
-        fun fromArgb(alpha: Int, red: Int, green: Int, blue: Int): Color =
-            Color(packArgb(alpha, red, green, blue))
+        fun fromArgb(argb: Int, colorSpace: ColorSpace): Color = Color(
+            packColor((argb ushr 24) and 0xFF, (argb ushr 16) and 0xFF, (argb ushr 8) and 0xFF, argb and 0xFF, colorSpace),
+        )
 
-        fun parse(hex: String): Color {
+        fun fromArgb(alpha: Int, red: Int, green: Int, blue: Int): Color =
+            Color(packColor(alpha, red, green, blue, ColorSpace.Srgb))
+
+        fun fromArgb(alpha: Int, red: Int, green: Int, blue: Int, colorSpace: ColorSpace): Color =
+            Color(packColor(alpha, red, green, blue, colorSpace))
+
+        fun fromFloats(
+            red: Float,
+            green: Float,
+            blue: Float,
+            alpha: Float = 1f,
+            colorSpace: ColorSpace = ColorSpace.Srgb,
+        ): Color = Color(
+            packColor(
+                (alpha.coerceIn(0f, 1f) * 255f).roundToInt(),
+                (red.coerceIn(0f, 1f) * 255f).roundToInt(),
+                (green.coerceIn(0f, 1f) * 255f).roundToInt(),
+                (blue.coerceIn(0f, 1f) * 255f).roundToInt(),
+                colorSpace,
+            ),
+        )
+
+        fun parse(hex: String): Color = parse(hex, ColorSpace.Srgb)
+
+        fun parse(hex: String, colorSpace: ColorSpace): Color {
             val sanitized = hex.removePrefix("#")
             require(sanitized.length == 6 || sanitized.length == 8) {
                 "Expected #RRGGBB or #AARRGGBB, got '$hex'"
             }
             val argb = if (sanitized.length == 6) "FF$sanitized" else sanitized
-            return Color(argb.toULong(16))
+            val packed = argb.toULong(16)
+            return Color(
+                packColor(
+                    ((packed shr 24) and 0xFFu).toInt(),
+                    ((packed shr 16) and 0xFFu).toInt(),
+                    ((packed shr 8) and 0xFFu).toInt(),
+                    (packed and 0xFFu).toInt(),
+                    colorSpace,
+                ),
+            )
         }
     }
 }
 
-/** Linear interpolation in sRGB space; alpha is interpolated linearly. */
+/**
+ * Linear interpolation in the start color's space; alpha is interpolated
+ * linearly. When the colors use different spaces the stop is converted into
+ * the start's space first so the result stays consistent.
+ */
 fun lerp(start: Color, stop: Color, fraction: Float): Color {
     if (fraction <= 0f) return start
     if (fraction >= 1f) return stop
+    val space = start.colorSpace
+    val target = if (stop.colorSpace == space) stop else stop.convert(space)
     return Color(
-        packArgb(
-            (start.alpha + (stop.alpha - start.alpha) * fraction).roundToInt(),
-            (start.red + (stop.red - start.red) * fraction).roundToInt(),
-            (start.green + (stop.green - start.green) * fraction).roundToInt(),
-            (start.blue + (stop.blue - start.blue) * fraction).roundToInt(),
+        packColor(
+            (start.alpha + (target.alpha - start.alpha) * fraction).roundToInt(),
+            (start.red + (target.red - start.red) * fraction).roundToInt(),
+            (start.green + (target.green - start.green) * fraction).roundToInt(),
+            (start.blue + (target.blue - start.blue) * fraction).roundToInt(),
+            space,
         ),
     )
 }
 
-private fun packArgb(alpha: Int, red: Int, green: Int, blue: Int): ULong =
+internal fun packColor(
+    alpha: Int,
+    red: Int,
+    green: Int,
+    blue: Int,
+    colorSpace: ColorSpace = ColorSpace.Srgb,
+): ULong =
     ((alpha and 0xFF).toULong() shl 24) or
         ((red and 0xFF).toULong() shl 16) or
         ((green and 0xFF).toULong() shl 8) or
-        (blue and 0xFF).toULong()
+        (blue and 0xFF).toULong() or
+        ((colorSpace.ordinal and 0xFF).toULong() shl 32)

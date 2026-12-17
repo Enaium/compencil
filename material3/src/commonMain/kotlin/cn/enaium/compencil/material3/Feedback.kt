@@ -34,6 +34,7 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.remember
@@ -97,9 +98,10 @@ fun AssistChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(8.dp),
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
     val source = remember { MutableInteractionSource() }
     val labelColor = if (enabled) scheme.onSurface else scheme.onSurface.withAlpha(0.38f)
     val outline = if (enabled) scheme.outline else scheme.onSurface.withAlpha(0.12f)
@@ -121,6 +123,11 @@ fun AssistChip(
             }
         }
         Text(label, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge, color = labelColor)
+        if (trailingIcon != null) {
+            CompositionLocalProvider(LocalContentColor provides labelColor) {
+                trailingIcon()
+            }
+        }
     }
 }
 
@@ -132,9 +139,10 @@ fun FilterChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(8.dp),
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
     val source = remember { MutableInteractionSource() }
     val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
     val layer = stateLayerAlpha(source, enabled)
@@ -172,6 +180,11 @@ fun FilterChip(
             }
         }
         Text(label, style = MaterialTheme.typography.labelLarge, color = contentColor)
+        if (trailingIcon != null) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                trailingIcon()
+            }
+        }
     }
 }
 

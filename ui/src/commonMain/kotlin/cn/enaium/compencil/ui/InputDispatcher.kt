@@ -22,28 +22,79 @@
 
 package cn.enaium.compencil.ui
 
-import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal class PressedState(
     val node: UiNode,
     val source: MutableInteractionSource,
 )
 
+/** A unified description of click-like behavior attached to a node. */
+internal class ClickTarget(
+    val node: UiNode,
+    val enabled: Boolean,
+    val interactionSource: MutableInteractionSource,
+    val indication: Indication?,
+    val onClick: () -> Unit,
+    val onLongClick: (() -> Unit)? = null,
+    val onDoubleClick: (() -> Unit)? = null,
+    val role: SemanticsRole? = null,
+    val selected: Boolean? = null,
+    val toggleableState: Boolean? = null,
+)
+
 internal class InputDispatcher(
     private val composition: UiComposition,
 ) {
 
-    var focusedNode: UiNode? = null
+    internal var focusedNode: UiNode? = null
         private set
 
     private var focusSource: MutableInteractionSource? = null
 
-    private var pressed: PressedState? = null
+    private var capturedNode: UiNode? = null
 
-    private var capturedPath: List<UiNode> = emptyList()
-    private var scrimPress: UiNode? = null
+    private class PointerTrack(
+        var lastPosition: Offset = Offset.Zero,
+    ) {
+        var capturedPath: List<UiNode> = emptyList()
+        var pressed: PressedState? = null
+        var scrimPress: UiNode? = null
+        var downPosition: Offset = Offset.Zero
+        var downTime: Long = 0L
+        var moved: Boolean = false
+        var longPressFired: Boolean = false
+        var longPressJob: Job? = null
+
+        fun resetPress() {
+            pressed?.source?.setPressed(false)
+            pressed = null
+            scrimPress = null
+            capturedPath = emptyList()
+            moved = false
+            longPressFired = false
+            longPressJob?.cancel()
+            longPressJob = null
+        }
+    }
+
+    private val pointers = HashMap<Int, PointerTrack>()
+
+    private val pointerRuntimes = LinkedHashMap<UiNode, MutableList<PointerInputRuntime>>()
+
+    private val focusObservers = HashMap<UiNode, FocusState>()
+
+    private var lastTapNode: UiNode? = null
+    private var lastTapTime: Long? = null
+    private var lastTapPosition: Offset = Offset.Zero
+    private var pendingClickNode: UiNode? = null
+    private var pendingClickJob: Job? = null
+
     private val placedModals = ArrayList<UiNode>()
     private data class ModalFocus(val node: UiNode, val previous: UiNode?)
     private val modals = ArrayList<ModalFocus>()
@@ -52,6 +103,10 @@ internal class InputDispatcher(
     private var restoreModalFocus = false
 
     fun invalidateFocus(node: UiNode) {
+        if (capturedNode?.let { it === node || node.isAncestorOf(it) } == true) {
+            capturedNode = null
+            notifyFocusObservers()
+        }
         if (node !== focusedNode) return
         restoreModalFocus = modals.isNotEmpty()
         focus(null)
@@ -77,13 +132,23 @@ internal class InputDispatcher(
         if ((restoreModalFocus || changed) && focusedNode == null && modals.isNotEmpty()) focus(focusOrder().firstOrNull() ?: inputRoot)
         updateFocusSource(focusedNode)
         restoreModalFocus = false
-        if (changed || capturedPath.any { !inScope(it) }) clearPress()
+        if (changed) {
+            clearAllPress()
+        } else {
+            for (track in pointers.values) {
+                if (track.capturedPath.isNotEmpty() && track.capturedPath.any { !inScope(it) }) track.resetPress()
+            }
+        }
+        if (pendingClickNode?.let { !inScope(it) } == true) cancelPendingClick()
+        if (lastTapNode?.let { !inScope(it) } == true) resetTapState()
         hoveredNodes.removeAll { node ->
             if (inScope(node)) false else {
                 node.modifier.elements().filterIsInstance<HoverableElement>().forEach { it.interactionSource.setHovered(false) }
                 true
             }
         }
+        reconcilePointerRuntimes()
+        notifyFocusObservers()
     }
 
     internal fun inScope(node: UiNode): Boolean {
@@ -147,17 +212,44 @@ internal class InputDispatcher(
         else -> 0f
     }
 
-    private fun canFocus(node: UiNode): Boolean = inScope(node) && !node.visibleBounds().isEmpty &&
+    internal fun canFocus(node: UiNode): Boolean = inScope(node) && !node.visibleBounds().isEmpty &&
+        node.canFocusByProperties() &&
         (node.isFocusTarget() || node === inputRoot && modals.isNotEmpty())
 
-    private fun clearPress() {
-        pressed?.source?.setPressed(false)
-        pressed = null
-        scrimPress = null
-        capturedPath = emptyList()
+    internal fun isCaptured(node: UiNode): Boolean =
+        capturedNode?.let { it === node || node.isAncestorOf(it) } == true
+
+    internal fun hasFocus(node: UiNode): Boolean {
+        val focused = composition.focusedNode
+        if (focused != null && (focused === node || node.isAncestorOf(focused))) return true
+        val captured = capturedNode
+        return captured != null && (captured === node || node.isAncestorOf(captured))
     }
 
-    private var lastPointerPosition: Offset = Offset.Zero
+    private fun clearAllPress() {
+        for (track in pointers.values) track.resetPress()
+        cancelPendingClick()
+        resetTapState()
+    }
+
+    private fun resetTapState() {
+        lastTapNode = null
+        lastTapTime = null
+    }
+
+    private fun cancelPendingClick() {
+        pendingClickJob?.cancel()
+        pendingClickJob = null
+        pendingClickNode = null
+    }
+
+    private fun flushPendingClick() {
+        val node = pendingClickNode
+        cancelPendingClick()
+        if (node != null && inScope(node)) {
+            node.clickTarget()?.takeIf { it.enabled }?.onClick?.invoke()
+        }
+    }
 
     private val hoveredNodes = LinkedHashSet<UiNode>()
 
@@ -169,12 +261,12 @@ internal class InputDispatcher(
             PointerEventType.Scroll -> handleScroll(event)
             PointerEventType.Enter, PointerEventType.Exit -> Unit
         }
-        lastPointerPosition = event.position
+        pointers.getOrPut(event.pointerId) { PointerTrack() }.lastPosition = event.position
     }
 
     fun keyEvent(event: KeyEvent): Boolean {
         if (event.key == Key.Tab && event.isPressed) {
-            moveFocus(forward = !event.isShiftPressed)
+            moveFocus(if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
             return true
         }
         if (event.key == Key.Escape && event.isPressed) {
@@ -188,8 +280,16 @@ internal class InputDispatcher(
         }
         val focused = focusedNode
         if (focused != null && focused.onKeyEvent(event)) return true
-        if (focused != null && event.isPressed && (event.key == Key.Enter || event.key == Key.Space)) {
-            return focused.activate()
+        if (focused != null && event.isPressed) {
+            val direction = when (event.key) {
+                Key.ArrowUp -> FocusDirection.Up
+                Key.ArrowDown -> FocusDirection.Down
+                Key.ArrowLeft -> FocusDirection.Left
+                Key.ArrowRight -> FocusDirection.Right
+                else -> null
+            }
+            if (direction != null && moveFocus(direction)) return true
+            if (event.key == Key.Enter || event.key == Key.Space) return focused.activate()
         }
         return false
     }
@@ -216,10 +316,36 @@ internal class InputDispatcher(
         focusedNode = node
         (node as? BasicTextFieldNode)?.applyFocus(true)
         updateFocusSource(node)
+        notifyFocusObservers()
+    }
+
+    internal fun captureFocus(node: UiNode): Boolean {
+        if (!canFocus(node)) return false
+        if (capturedNode === node) return true
+        capturedNode = node
+        notifyFocusObservers()
+        return true
+    }
+
+    internal fun freeFocus(node: UiNode?): Boolean {
+        val current = capturedNode ?: return false
+        if (node != null && current !== node) return false
+        capturedNode = null
+        notifyFocusObservers()
+        return true
+    }
+
+    fun clearFocus(force: Boolean = false) {
+        if (force && capturedNode != null) {
+            capturedNode = null
+            notifyFocusObservers()
+        }
+        focus(null)
     }
 
     private fun updateFocusSource(node: UiNode?) {
-        val next = node?.focusableElement()?.interactionSource ?: node?.clickableElement()?.interactionSource
+        val next = node?.focusableElement()?.interactionSource
+            ?: node?.clickTarget()?.interactionSource
         if (next === focusSource) return
         focusSource?.setFocused(false)
         focusSource = next
@@ -227,16 +353,109 @@ internal class InputDispatcher(
     }
 
     fun moveFocus(forward: Boolean) {
+        moveFocus(if (forward) FocusDirection.Next else FocusDirection.Previous)
+    }
+
+    fun moveFocus(direction: FocusDirection = FocusDirection.Next): Boolean {
         val order = focusOrder()
-        if (order.isEmpty()) return
+        if (order.isEmpty()) return false
         val current = focusedNode
+        val target: UiNode? = when (direction) {
+            FocusDirection.Next -> nextInOrder(order, current, forward = true)
+            FocusDirection.Previous -> nextInOrder(order, current, forward = false)
+            FocusDirection.Up, FocusDirection.Down, FocusDirection.Left, FocusDirection.Right ->
+                spatialFocus(order, current, direction)
+            FocusDirection.Enter -> {
+                if (current == null) {
+                    order.firstOrNull()
+                } else {
+                    order.firstOrNull { it !== current && current.isAncestorOf(it) } ?: nextInOrder(order, current, forward = true)
+                }
+            }
+            FocusDirection.Exit -> exitFocusGroup(order, current)
+                ?: nextInOrder(order, current, forward = false)
+        } ?: return false
+        focus(target)
+        return true
+    }
+
+    private fun nextInOrder(order: List<UiNode>, current: UiNode?, forward: Boolean): UiNode? {
+        if (order.isEmpty()) return null
         val index = order.indexOf(current)
-        val next = when {
-            index < 0 -> if (forward) 0 else order.lastIndex
-            forward -> (index + 1) % order.size
-            else -> (index - 1 + order.size) % order.size
+        return when {
+            index < 0 -> if (forward) order.first() else order.last()
+            forward -> order[(index + 1) % order.size]
+            else -> order[(index - 1 + order.size) % order.size]
         }
-        focus(order[next])
+    }
+
+    private fun spatialFocus(order: List<UiNode>, current: UiNode?, direction: FocusDirection): UiNode? {
+        if (current == null) {
+            return when (direction) {
+                FocusDirection.Up, FocusDirection.Left -> order.lastOrNull()
+                else -> order.firstOrNull()
+            }
+        }
+        val currentBounds = current.visibleBounds()
+        if (currentBounds.isEmpty) return null
+        val cx = currentBounds.center.x
+        val cy = currentBounds.center.y
+        var best: UiNode? = null
+        var bestScore = Float.MAX_VALUE
+        for (candidate in order) {
+            if (candidate === current) continue
+            val bounds = candidate.visibleBounds()
+            if (bounds.isEmpty) continue
+            val dx = bounds.center.x - cx
+            val dy = bounds.center.y - cy
+            val primary: Float
+            val secondary: Float
+            when (direction) {
+                FocusDirection.Left -> {
+                    if (dx >= -0.5f) continue
+                    primary = -dx
+                    secondary = kotlin.math.abs(dy)
+                }
+                FocusDirection.Right -> {
+                    if (dx <= 0.5f) continue
+                    primary = dx
+                    secondary = kotlin.math.abs(dy)
+                }
+                FocusDirection.Up -> {
+                    if (dy >= -0.5f) continue
+                    primary = -dy
+                    secondary = kotlin.math.abs(dx)
+                }
+                FocusDirection.Down -> {
+                    if (dy <= 0.5f) continue
+                    primary = dy
+                    secondary = kotlin.math.abs(dx)
+                }
+                else -> continue
+            }
+            val score = primary + secondary * 2.5f
+            if (score < bestScore) {
+                bestScore = score
+                best = candidate
+            }
+        }
+        return best
+    }
+
+    private fun exitFocusGroup(order: List<UiNode>, current: UiNode?): UiNode? {
+        if (current == null) return null
+        var group: UiNode? = current
+        while (group != null && !group.isFocusGroup()) group = group.parent
+        if (group == null) return null
+        var lastInside = -1
+        for (index in order.indices) {
+            val candidate = order[index]
+            if (candidate === group || group.isAncestorOf(candidate)) lastInside = index
+        }
+        if (lastInside < 0) return null
+        return order.getOrNull(lastInside + 1) ?: order.firstOrNull { candidate ->
+            candidate !== group && !group.isAncestorOf(candidate)
+        }
     }
 
     private fun focusOrder(): List<UiNode> {
@@ -254,58 +473,133 @@ internal class InputDispatcher(
         return result
     }
 
+    private fun longPressThreshold(): Long = ViewConfiguration.Default.longPressTimeoutMillis
+
     private fun handlePress(event: PointerEvent) {
-        clearPress()
+        val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
+        track.resetPress()
         val path = hitPath(event.position)
-        lastPointerPosition = event.position
         val target = path.firstOrNull { it.isFocusTarget() }
         if (target != null || modals.isEmpty()) focus(target)
         if (event.button == PointerButton.Primary && target is BasicTextFieldNode) target.selectAt(event.position, extend = false)
-        capturedPath = path
-        val consumer = dispatchPointerInput(path, event, pressed = true)
+        track.capturedPath = path
+        track.downPosition = event.position
+        track.downTime = event.uptimeMillis
+        val consumer = dispatchPointerInput(path, event, pressed = true, track)
         if (event.button != PointerButton.Primary) return
-        val clickableNode = path.firstOrNull { it.clickableElement() != null }
-        val clickable = clickableNode?.clickableElement()
+        val clickableNode = path.firstOrNull { it.clickTarget() != null }
+        val clickable = clickableNode?.clickTarget()
         if (clickableNode != null && clickable != null && clickable.enabled &&
-            (consumer == null || path.indexOf(clickableNode) <= path.indexOf(consumer))) {
+            (consumer == null || path.indexOf(clickableNode) <= path.indexOf(consumer))
+        ) {
             clickable.interactionSource.setPressed(true)
-            pressed = PressedState(clickableNode, clickable.interactionSource)
+            track.pressed = PressedState(clickableNode, clickable.interactionSource)
+            val pendingNode = pendingClickNode
+            val previousTapTime = lastTapTime
+            if (pendingNode != null) {
+                if (pendingNode !== clickableNode || previousTapTime == null ||
+                    event.uptimeMillis - previousTapTime > ViewConfiguration.Default.doubleTapTimeoutMillis
+                ) {
+                    flushPendingClick()
+                } else {
+                    cancelPendingClick()
+                }
+            }
+            if (lastTapNode != null && lastTapNode !== clickableNode) resetTapState()
+            if (lastTapTime != null && event.uptimeMillis - lastTapTime!! > ViewConfiguration.Default.doubleTapTimeoutMillis) {
+                resetTapState()
+            }
+            if (clickable.onLongClick != null) {
+                val pointerId = event.pointerId
+                val pressNode = clickableNode
+                track.longPressJob = composition.pointerScope.launch {
+                    delay(longPressThreshold())
+                    if (pointers[pointerId] === track && track.pressed?.node === pressNode &&
+                        !track.moved && !track.longPressFired && inScope(pressNode)
+                    ) {
+                        fireLongPress(track, pressNode)
+                    }
+                }
+            }
         }
         if (modals.isNotEmpty() && path.firstOrNull() === inputRoot &&
             !insidePopupContent(inputRoot, event.position)
         ) {
-            scrimPress = inputRoot
+            track.scrimPress = inputRoot
         }
     }
 
+    private fun fireLongPress(track: PointerTrack, node: UiNode) {
+        if (track.longPressFired) return
+        track.longPressFired = true
+        track.longPressJob?.cancel()
+        track.longPressJob = null
+        val target = node.clickTarget() ?: return
+        if (target.enabled && inScope(node)) target.onLongClick?.invoke()
+    }
+
     private fun handleMove(event: PointerEvent) {
-        if (capturedPath.isNotEmpty()) {
-            val consumer = dispatchPointerInput(capturedPath, event, pressed = true)
+        val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
+        if (track.capturedPath.isNotEmpty()) {
+            val pressedNode = track.pressed?.node
+            if (pressedNode != null && !track.longPressFired) {
+                val dx = event.position.x - track.downPosition.x
+                val dy = event.position.y - track.downPosition.y
+                val slop = ViewConfiguration.Default.touchSlop
+                if (dx * dx + dy * dy > slop * slop) {
+                    track.moved = true
+                    track.longPressJob?.cancel()
+                    track.longPressJob = null
+                } else if (pressedNode.clickTarget()?.onLongClick != null &&
+                    event.uptimeMillis - track.downTime >= longPressThreshold()
+                ) {
+                    fireLongPress(track, pressedNode)
+                }
+            }
+            val consumer = dispatchPointerInput(track.capturedPath, event, pressed = true, track)
             if (consumer != null) {
-                val index = capturedPath.indexOf(consumer)
-                if (index > 0) capturedPath = capturedPath.drop(index)
-                pressed?.source?.setPressed(false)
-                pressed = null
-                scrimPress = null
-            } else if (pressed == null) {
-                val editor = capturedPath.firstOrNull { it.isFocusTarget() } as? BasicTextFieldNode
+                val index = track.capturedPath.indexOf(consumer)
+                if (index > 0) track.capturedPath = track.capturedPath.drop(index)
+                track.pressed?.source?.setPressed(false)
+                track.pressed = null
+                track.scrimPress = null
+                track.longPressJob?.cancel()
+                track.longPressJob = null
+            } else if (track.pressed == null) {
+                val editor = track.capturedPath.firstOrNull { it.isFocusTarget() } as? BasicTextFieldNode
                 if (editor === focusedNode) editor?.selectAt(event.position, extend = true)
             }
         } else {
             updateHover(event.position)
-            dispatchPointerInput(hitPath(event.position), event, pressed = false)
+            dispatchPointerInput(hitPath(event.position), event, pressed = false, track)
         }
     }
 
     private fun handleRelease(event: PointerEvent) {
+        val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
         val path = hitPath(event.position)
-        val current = pressed
-        val scrim = scrimPress
-        val delivery = capturedPath
-        clearPress()
-        dispatchPointerInput(delivery, event, pressed = false)
+        val current = track.pressed
+        val scrim = track.scrimPress
+        val delivery = track.capturedPath
+        val downTime = track.downTime
+        val downPosition = track.downPosition
+        val moved = track.moved
+        val longFired = track.longPressFired
+        track.resetPress()
+        dispatchPointerInput(delivery, event, pressed = false, track)
         if (current != null && current.node in path && inScope(current.node)) {
-            current.node.clickableElement()?.takeIf { it.enabled }?.onClick?.invoke()
+            val target = current.node.clickTarget()
+            if (target != null && target.enabled) {
+                val duration = event.uptimeMillis - downTime
+                val shouldLong = target.onLongClick != null && (longFired || duration >= longPressThreshold())
+                val combinedDrag = moved && current.node.modifierElements.any { it is CombinedClickableElement }
+                when {
+                    shouldLong -> if (!longFired) target.onLongClick?.invoke()
+                    combinedDrag -> Unit
+                    target.onDoubleClick != null -> completeClickWithDouble(current.node, target, event.uptimeMillis, downPosition)
+                    else -> target.onClick()
+                }
+            }
         } else if (scrim != null && path.firstOrNull() === scrim &&
             !insidePopupContent(scrim, event.position)
         ) {
@@ -315,7 +609,46 @@ internal class InputDispatcher(
         }
     }
 
+    private fun completeClickWithDouble(
+        node: UiNode,
+        target: ClickTarget,
+        upTime: Long,
+        downPosition: Offset,
+    ) {
+        val doubleTimeout = ViewConfiguration.Default.doubleTapTimeoutMillis
+        val previousTime = lastTapTime
+        val previousNode = lastTapNode
+        val previousPosition = lastTapPosition
+        val isDouble = previousNode === node && previousTime != null && upTime - previousTime <= doubleTimeout &&
+            (downPosition.x - previousPosition.x) * (downPosition.x - previousPosition.x) +
+                (downPosition.y - previousPosition.y) * (downPosition.y - previousPosition.y) <=
+                (ViewConfiguration.Default.touchSlop * 4f) * (ViewConfiguration.Default.touchSlop * 4f)
+        if (isDouble) {
+            resetTapState()
+            cancelPendingClick()
+            target.onDoubleClick?.invoke()
+            return
+        }
+        if (previousTime != null && previousNode !== node) flushPendingClick()
+        cancelPendingClick()
+        lastTapNode = node
+        lastTapTime = upTime
+        lastTapPosition = downPosition
+        pendingClickNode = node
+        val job = composition.pointerScope.launch {
+            delay(doubleTimeout)
+            if (pendingClickNode === node) {
+                pendingClickNode = null
+                pendingClickJob = null
+                resetTapState()
+                if (inScope(node)) node.clickTarget()?.takeIf { it.enabled }?.onClick?.invoke()
+            }
+        }
+        pendingClickJob = job
+    }
+
     private fun handleScroll(event: PointerEvent) {
+        val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
         val path = hitPath(event.position)
         var dx = event.scrollDeltaX
         val dy = event.scrollDelta
@@ -324,7 +657,7 @@ internal class InputDispatcher(
             dx = dy
         }
         if (dx != 0f) scrollPath(path, dx, horizontal = true)
-        dispatchPointerInput(path, event, pressed = false)
+        dispatchPointerInput(path, event, pressed = false, track)
     }
 
     private fun scrollPath(path: List<UiNode>, delta: Float, horizontal: Boolean): Boolean {
@@ -346,27 +679,147 @@ internal class InputDispatcher(
         return matched
     }
 
-    private fun dispatchPointerInput(path: List<UiNode>, event: PointerEvent, pressed: Boolean): UiNode? {
-        val previous = lastPointerPosition
+    private fun dispatchPointerInput(
+        path: List<UiNode>,
+        event: PointerEvent,
+        pressed: Boolean,
+        track: PointerTrack,
+    ): UiNode? {
+        val previous = track.lastPosition
+        val previousPressed = when (event.type) {
+            PointerEventType.Press -> false
+            PointerEventType.Release -> true
+            else -> pressed
+        }
         for (node in path) {
             for (handler in node.modifierElements) {
-                if (handler !is PointerInputElement) continue
-                val bounds = node.boundsAt(handler)
-                val change = PointerInputChange(
-                    position = event.position,
-                    previousPosition = previous,
-                    pressed = pressed,
-                    type = event.type,
-                    size = IntSize(bounds.width.toInt(), bounds.height.toInt()),
-                    localPosition = event.position - bounds.topLeft,
-                    uptimeMillis = event.uptimeMillis,
-                    coroutineScope = composition.pointerScope,
-                )
-                handler.handler(change)
-                if (change.consumed) return node
+                when (handler) {
+                    is PointerInputElement -> {
+                        val bounds = node.boundsAt(handler)
+                        val change = PointerInputChange(
+                            position = event.position,
+                            previousPosition = previous,
+                            pressed = pressed,
+                            type = event.type,
+                            size = IntSize(bounds.width.toInt(), bounds.height.toInt()),
+                            localPosition = event.position - bounds.topLeft,
+                            uptimeMillis = event.uptimeMillis,
+                            coroutineScope = composition.pointerScope,
+                            id = event.pointerId,
+                            previousPressed = previousPressed,
+                            pointerType = event.pointerType,
+                            localPreviousPosition = previous - bounds.topLeft,
+                            button = event.button,
+                        )
+                        handler.handler(change)
+                        if (change.consumed) return node
+                    }
+                    is SuspendPointerInputElement -> {
+                        val runtime = ensureRuntime(node, handler)
+                        val bounds = node.boundsAt(handler)
+                        val size = IntSize(bounds.width.toInt(), bounds.height.toInt())
+                        runtime.updateSize(size)
+                        val change = PointerInputChange(
+                            position = event.position,
+                            previousPosition = previous,
+                            pressed = pressed,
+                            type = event.type,
+                            size = size,
+                            localPosition = event.position - bounds.topLeft,
+                            uptimeMillis = event.uptimeMillis,
+                            coroutineScope = composition.pointerScope,
+                            id = event.pointerId,
+                            previousPressed = previousPressed,
+                            pointerType = event.pointerType,
+                            localPreviousPosition = previous - bounds.topLeft,
+                            button = event.button,
+                        )
+                        runtime.send(
+                            PointerInputEvent(
+                                changes = listOf(change),
+                                type = event.type,
+                                button = event.button,
+                                uptimeMillis = event.uptimeMillis,
+                                pass = PointerEventPass.Main,
+                            ),
+                        )
+                        if (change.consumed) return node
+                    }
+                }
             }
         }
         return null
+    }
+
+    private fun ensureRuntime(node: UiNode, element: SuspendPointerInputElement): PointerInputRuntime {
+        val existing = pointerRuntimes[node]
+        val exact = existing?.firstOrNull { it.element === element }
+        if (exact != null) return exact
+        reconcileNodeRuntimes(node)
+        val reconciled = pointerRuntimes[node]?.firstOrNull { it.element === element }
+            ?: pointerRuntimes[node]?.firstOrNull { it.element.sameKeys(element) }
+        if (reconciled != null) {
+            reconciled.element = element
+            return reconciled
+        }
+        val runtime = PointerInputRuntime(node, element)
+        val bounds = node.boundsAt(element)
+        runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
+        runtime.start(composition.pointerScope)
+        pointerRuntimes.getOrPut(node) { ArrayList() }.add(runtime)
+        return runtime
+    }
+
+    private fun reconcilePointerRuntimes() {
+        val visited = HashSet<UiNode>()
+        fun visit(node: UiNode) {
+            if (node.placedFrame != composition.layoutFrame) return
+            visited.add(node)
+            reconcileNodeRuntimes(node)
+            for (child in node.children) visit(child)
+            if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) visit(composition.overlayRoot)
+        }
+        visit(composition.root)
+        val iterator = pointerRuntimes.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.key !in visited) {
+                iterator.remove()
+                entry.value.forEach { it.cancel() }
+            }
+        }
+    }
+
+    private fun reconcileNodeRuntimes(node: UiNode) {
+        val elements = node.modifierElements.filterIsInstance<SuspendPointerInputElement>()
+        val existing = pointerRuntimes[node]
+        if (elements.isEmpty()) {
+            if (existing != null) {
+                pointerRuntimes.remove(node)
+                existing.forEach { it.cancel() }
+            }
+            return
+        }
+        val available = existing?.toMutableList() ?: ArrayList()
+        val next = ArrayList<PointerInputRuntime>(elements.size)
+        for (element in elements) {
+            val index = available.indexOfFirst { it.element.sameKeys(element) }
+            if (index >= 0) {
+                val runtime = available.removeAt(index)
+                runtime.element = element
+                val bounds = node.boundsAt(element)
+                runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
+                next.add(runtime)
+            } else {
+                val runtime = PointerInputRuntime(node, element)
+                val bounds = node.boundsAt(element)
+                runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
+                runtime.start(composition.pointerScope)
+                next.add(runtime)
+            }
+        }
+        available.forEach { it.cancel() }
+        pointerRuntimes[node] = next
     }
 
     private fun updateHover(position: Offset) {
@@ -423,6 +876,29 @@ internal class InputDispatcher(
         visit(inputRoot, viewport)
         return path
     }
+
+    private fun notifyFocusObservers() {
+        val visited = HashSet<UiNode>()
+        fun visit(node: UiNode) {
+            if (node.placedFrame != composition.layoutFrame) return
+            visited.add(node)
+            val elements = node.modifierElements.filterIsInstance<OnFocusChangedElement>()
+            if (elements.isNotEmpty()) {
+                val state = FocusState(node)
+                if (focusObservers[node] != state) {
+                    focusObservers[node] = state
+                    for (element in elements) element.onFocusChanged(state)
+                }
+            }
+            for (child in node.children) visit(child)
+            if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) visit(composition.overlayRoot)
+        }
+        visit(composition.root)
+        val iterator = focusObservers.keys.iterator()
+        while (iterator.hasNext()) {
+            if (iterator.next() !in visited) iterator.remove()
+        }
+    }
 }
 
 private fun insidePopupContent(root: UiNode, position: Offset): Boolean {
@@ -439,6 +915,77 @@ private fun insidePopupContent(root: UiNode, position: Offset): Boolean {
 
 internal fun UiNode.clickableElement(): ClickableElement? =
     modifierElements.firstNotNullOfOrNull { it as? ClickableElement }
+
+internal fun UiNode.clickTarget(): ClickTarget? {
+    for (element in modifierElements) {
+        when (element) {
+            is ClickableElement -> return ClickTarget(
+                node = this,
+                enabled = element.enabled,
+                interactionSource = element.interactionSource,
+                indication = element.indication,
+                onClick = element.onClick,
+            )
+            is CombinedClickableElement -> return ClickTarget(
+                node = this,
+                enabled = element.enabled,
+                interactionSource = element.interactionSource,
+                indication = element.indication,
+                onClick = element.onClick,
+                onLongClick = element.onLongClick,
+                onDoubleClick = element.onDoubleClick,
+                role = element.role,
+            )
+            is SelectableElement -> return ClickTarget(
+                node = this,
+                enabled = element.enabled,
+                interactionSource = element.interactionSource,
+                indication = element.indication,
+                onClick = element.onClick,
+                role = element.role,
+                selected = element.selected,
+            )
+            is ToggleableElement -> return ClickTarget(
+                node = this,
+                enabled = element.enabled,
+                interactionSource = element.interactionSource,
+                indication = element.indication,
+                onClick = { element.onValueChange(!element.value) },
+                role = element.role,
+                toggleableState = element.value,
+            )
+        }
+    }
+    return null
+}
+
+internal fun UiNode.clickElementSemantics(): SemanticsProperties? {
+    val element = modifierElements.firstOrNull {
+        it is ClickableElement || it is CombinedClickableElement || it is SelectableElement || it is ToggleableElement
+    } ?: return null
+    return when (element) {
+        is ClickableElement -> SemanticsProperties(
+            role = SemanticsRole.Button,
+            disabled = !element.enabled,
+        )
+        is CombinedClickableElement -> SemanticsProperties(
+            role = element.role ?: SemanticsRole.Button,
+            disabled = !element.enabled,
+            onLongClick = element.onLongClick,
+        )
+        is SelectableElement -> SemanticsProperties(
+            role = element.role,
+            selected = element.selected,
+            disabled = !element.enabled,
+        )
+        is ToggleableElement -> SemanticsProperties(
+            role = element.role,
+            toggleableState = element.value,
+            disabled = !element.enabled,
+        )
+        else -> null
+    }
+}
 
 internal fun UiNode.focusableElement(): FocusableElement? =
     modifierElements.firstNotNullOfOrNull { (it as? FocusableElement)?.takeIf { focus -> focus.enabled } }
@@ -490,7 +1037,10 @@ private fun UiNode.clippedBounds(incoming: Rect, forChildren: Boolean): Rect {
     // A caller can name a control outside its offset; the clickable modifier defines its action area.
     val target = if (forChildren) null else clickableElement() ?: modifierElements.firstOrNull {
         it is FocusableElement || it is PointerInputElement || it is ScrollElement || it is ModalElement ||
-            it is HoverableElement || it is SemanticsElement || (this is BasicTextFieldNode && it is PaddingElement)
+            it is HoverableElement || it is SemanticsElement || it is SuspendPointerInputElement ||
+            it is CombinedClickableElement || it is SelectableElement || it is ToggleableElement ||
+            it is FocusPropertiesElement || it is OnFocusChangedElement || it is FocusGroupElement ||
+            it is ClearAndSetSemanticsElement || (this is BasicTextFieldNode && it is PaddingElement)
     }
     for ((index, element) in modifierElements.withIndex()) {
         if (element === target) break
@@ -509,36 +1059,29 @@ private fun UiNode.clippedBounds(incoming: Rect, forChildren: Boolean): Rect {
 internal fun UiNode.explicitSemantics(): SemanticsProperties? {
     var result: SemanticsProperties? = null
     for (element in modifierElements) {
-        val inner = (element as? SemanticsElement)?.properties ?: continue
-        val outer = result
-        result = if (outer == null) inner else SemanticsProperties(
-            role = outer.role ?: inner.role,
-            label = outer.label ?: inner.label,
-            contentDescription = outer.contentDescription ?: inner.contentDescription,
-            stateDescription = outer.stateDescription ?: inner.stateDescription,
-            selected = outer.selected ?: inner.selected,
-            disabled = if (outer.disabled == true || inner.disabled == true) true else outer.disabled ?: inner.disabled,
-            checked = outer.checked ?: inner.checked,
-            toggleableState = outer.toggleableState ?: inner.toggleableState,
-            onClick = outer.onClick ?: inner.onClick,
-        )
+        when (element) {
+            is ClearAndSetSemanticsElement -> return element.properties
+            is SemanticsElement -> result = mergeSemanticsProperties(result, element.properties)
+        }
     }
     return result
 }
 
 internal fun UiNode.isFocusTarget(): Boolean {
     val props = explicitSemantics()
-    if (props?.disabled == true || clickableElement()?.enabled == false || this is BasicTextFieldNode && !enabled) return false
+    val click = clickTarget()
+    if (props?.disabled == true || click?.enabled == false || this is BasicTextFieldNode && !enabled) return false
+    if (!canFocusByProperties()) return false
     val focusable = modifier.elements().filterIsInstance<FocusableElement>().firstOrNull()
-    return focusable?.enabled ?: (clickableElement() != null || props?.onClick != null)
+    return focusable?.enabled ?: (click != null || props?.onClick != null)
 }
 
 internal fun UiNode.activate(): Boolean {
     if (!composition.inputDispatcher.inScope(this) || visibleBounds().isEmpty) return false
     val props = explicitSemantics()
-    val clickable = clickableElement()
-    if (props?.disabled == true || clickable?.enabled == false) return false
-    val action = props?.onClick ?: clickable?.onClick ?: return false
+    val click = clickTarget()
+    if (props?.disabled == true || click?.enabled == false) return false
+    val action = props?.onClick ?: click?.onClick ?: return false
     action()
     return true
 }

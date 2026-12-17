@@ -182,6 +182,10 @@ fun interface KeyboardActionHandler {
 
 data class KeyboardOptions(
     val imeAction: ImeAction = ImeAction.Default,
+    val keyboardType: KeyboardType = KeyboardType.Text,
+    val autoCorrect: Boolean = true,
+    val capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+    val autoCorrectEnabled: Boolean? = null,
 )
 
 enum class ImeAction { Default, None, Go, Search, Send, Done, Next, Previous }
@@ -323,6 +327,10 @@ fun BasicTextField(
     placeholder: String? = null,
     keyboardActionHandler: KeyboardActionHandler? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    readOnly: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onTextLayout: ((cn.enaium.compencil.graphics.text.TextLayout) -> Unit)? = null,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val outputBuffer = if (outputTransformation == null) null else {
         val buffer = TextFieldBuffer(state.text, state.selection)
@@ -392,6 +400,11 @@ fun BasicTextField(
         placeholder = placeholder,
         selection = displaySelection,
         keyboardActionHandler = keyboardActionHandler?.let { handler -> { handler.onKeyboardAction() } },
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        onTextLayout = onTextLayout,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
     )
 }
 

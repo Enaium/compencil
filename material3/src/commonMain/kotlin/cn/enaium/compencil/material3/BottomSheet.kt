@@ -27,12 +27,15 @@ import cn.enaium.compencil.animation.FastOutSlowInEasing
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
@@ -40,6 +43,7 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.Layout
+import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.LocalDensity
@@ -55,8 +59,10 @@ import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.shadow
+import cn.enaium.compencil.ui.WindowInsets
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.widthIn
+import cn.enaium.compencil.ui.windowInsetsPadding
 import kotlin.math.roundToInt
 
 /** Whether a sheet is collapsed out of the tree or resting at its expanded height. */
@@ -124,6 +130,13 @@ fun ModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    shape: Shape = BottomSheetDefaults.shape,
+    containerColor: Color = BottomSheetDefaults.containerColor,
+    contentColor: Color = contentColorFor(containerColor),
+    tonalElevation: Dp = 0.dp,
+    scrimColor: Color = MaterialTheme.colorScheme.scrim,
+    dragHandle: (@Composable () -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    contentWindowInsets: WindowInsets = WindowInsets(),
     content: @Composable () -> Unit,
 ) {
     if (!sheetState.isMounted) return
@@ -135,6 +148,11 @@ fun ModalBottomSheet(
     val progress = minOf(sheetState.progress, appear.value.value).coerceIn(0f, 1f)
     val sheetHeight = remember { mutableStateOf(0f) }
     val offsetPx = sheetHeight.value * (1f - progress)
+    val resolvedContainer = if (tonalElevation > Dp.Zero) {
+        lerp(containerColor, scheme.surfaceTint, (tonalElevation.value / 30f).coerceIn(0f, 0.12f))
+    } else {
+        containerColor
+    }
     val positionProvider = PopupPositionProvider { _, window, _, popup ->
         IntOffset(
             x = (window.width - popup.width) / 2,
@@ -147,10 +165,9 @@ fun ModalBottomSheet(
         properties = PopupProperties(
             focusable = true,
             scrimAlpha = 0.32f * progress,
-            scrimColor = scheme.scrim,
+            scrimColor = scrimColor,
         ),
     ) {
-        val shape = BottomSheetDefaults.shape
         Layout(
             modifier
                 .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
@@ -159,12 +176,14 @@ fun ModalBottomSheet(
                 .alpha(progress)
                 .shadow(1.dp, shape)
                 .clip(shape)
-                .background(BottomSheetDefaults.containerColor),
+                .background(resolvedContainer),
             BottomSheetHeightPolicy,
         ) {
             Column {
-                BottomSheetDefaults.DragHandle()
-                content()
+                dragHandle?.invoke()
+                Box(Modifier.windowInsetsPadding(contentWindowInsets)) {
+                    CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+                }
             }
         }
     }

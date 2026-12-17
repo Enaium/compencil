@@ -75,6 +75,7 @@ class BitmapPainter(
 
     private var cachedFilter: ImageFilter? = null
     private var cachedColorFilter: ColorFilter? = null
+    private var cachedDensity: Float = 0f
     private var cachedImage: ImageBitmap? = null
     private var hasCache = false
 
@@ -92,10 +93,12 @@ class BitmapPainter(
         val drawable = if (filter == null && colorFilter == null) {
             image
         } else {
-            if (!hasCache || cachedFilter != filter || cachedColorFilter != colorFilter) {
-                cachedImage = image.filtered(filter)?.colorFiltered(colorFilter)
+            val density = scope.density.density
+            if (!hasCache || cachedFilter != filter || cachedColorFilter != colorFilter || cachedDensity != density) {
+                cachedImage = image.filtered(filter, density).colorFiltered(colorFilter)
                 cachedFilter = filter
                 cachedColorFilter = colorFilter
+                cachedDensity = density
                 hasCache = true
             }
             cachedImage ?: image

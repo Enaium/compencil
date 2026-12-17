@@ -40,6 +40,7 @@ import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.ui.WindowInsets
 import cn.enaium.compencil.theme.SystemAppearance
+import cn.enaium.compencil.thorvg.installThorVgImageDecoder
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
 import cn.enaium.sdl.SDLInitFlags
@@ -140,6 +141,7 @@ class SdlApplication(
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
         require(contentDensity == null || contentDensity > 0f) { "contentDensity must be positive" }
         require(contentFontScale > 0f) { "contentFontScale must be positive" }
+        installThorVgImageDecoder()
     }
 
     @Volatile

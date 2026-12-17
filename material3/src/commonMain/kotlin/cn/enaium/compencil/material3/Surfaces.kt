@@ -79,7 +79,11 @@ import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Fades and scales popup content in while it is first composed. */
 @Composable
@@ -276,13 +280,50 @@ data class SnackbarData(
     val action: (() -> Unit)? = null,
 )
 
-/** Queue-free snackbar state with automatic dismissal. */
+/** How a snackbar shown through [SnackbarHostState.showSnackbar] finished. */
+enum class SnackbarResult {
+    Dismissed,
+    ActionPerformed,
+}
+
+/**
+ * Snackbar state with a FIFO queue and automatic dismissal.
+ *
+ * [showSnackbar] suspends until its snackbar finishes by timeout, [dismiss],
+ * or an action invocation and resumes with the matching [SnackbarResult].
+ * Concurrent calls wait their turn and are shown in call order.
+ */
 class SnackbarHostState {
+
+    private class PendingSnackbar(val data: SnackbarData) {
+        val started = CompletableDeferred<Unit>()
+        val outcome = CompletableDeferred<SnackbarResult>()
+    }
+
+    private val lock = Mutex()
+    private val queue = ArrayDeque<PendingSnackbar>()
+    private var current: PendingSnackbar? = null
 
     var currentSnackbarData: SnackbarData? by mutableStateOf(null)
         private set
 
     val isVisible: Boolean get() = currentSnackbarData != null
+
+    private fun promote() {
+        if (current != null) return
+        val next = queue.removeFirstOrNull() ?: return
+        current = next
+        currentSnackbarData = next.data
+        next.started.complete(Unit)
+    }
+
+    private fun complete(result: SnackbarResult) {
+        val active = current ?: return
+        if (!active.outcome.complete(result)) return
+        current = null
+        currentSnackbarData = null
+        promote()
+    }
 
     suspend fun showSnackbar(
         message: String,
@@ -290,17 +331,46 @@ class SnackbarHostState {
         withDismissAction: Boolean = false,
         duration: SnackbarDuration = SnackbarDuration.Short,
         action: (() -> Unit)? = null,
-    ) {
-        val data = SnackbarData(message, actionLabel, withDismissAction, duration, action)
-        currentSnackbarData = data
-        if (duration != SnackbarDuration.Indefinite) {
-            delay(duration.millis)
-            if (currentSnackbarData === data) dismiss()
+    ): SnackbarResult {
+        val entry = PendingSnackbar(SnackbarData(message, actionLabel, withDismissAction, duration, action))
+        lock.withLock {
+            queue.addLast(entry)
+            promote()
+        }
+        var result: SnackbarResult? = null
+        try {
+            entry.started.await()
+            val outcome = if (duration == SnackbarDuration.Indefinite) {
+                entry.outcome.await()
+            } else {
+                withTimeoutOrNull(duration.millis) { entry.outcome.await() } ?: SnackbarResult.Dismissed
+            }
+            result = outcome
+            return outcome
+        } finally {
+            lock.withLock {
+                if (!entry.outcome.isCompleted) entry.outcome.complete(result ?: SnackbarResult.Dismissed)
+                if (current === entry) {
+                    current = null
+                    currentSnackbarData = null
+                    promote()
+                } else {
+                    queue.remove(entry)
+                }
+            }
         }
     }
 
     fun dismiss() {
-        currentSnackbarData = null
+        complete(SnackbarResult.Dismissed)
+    }
+
+    internal fun actionPerformed(data: SnackbarData) {
+        if (current?.data === data) complete(SnackbarResult.ActionPerformed)
+    }
+
+    internal fun dismiss(data: SnackbarData) {
+        if (current?.data === data) complete(SnackbarResult.Dismissed)
     }
 }
 
@@ -329,9 +399,9 @@ fun SnackbarHost(
                     data = data,
                     onAction = {
                         data.action?.invoke()
-                        hostState.dismiss()
+                        hostState.actionPerformed(data)
                     },
-                    onDismiss = { hostState.dismiss() },
+                    onDismiss = { hostState.dismiss(data) },
                 )
             }
         }
@@ -463,18 +533,34 @@ fun AlertDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    tonalElevation: Dp = 0.dp,
+    properties: DialogProperties = DialogProperties(),
 ) {
-    Dialog(onDismissRequest) {
+    Dialog(onDismissRequest, properties) {
         Surface(
             modifier = modifier.padding(24.dp).then(DialogWidth),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = shape,
+            color = containerColor,
+            contentColor = contentColor,
+            tonalElevation = tonalElevation,
         ) {
             Column(Modifier.padding(24.dp)) {
+                icon?.let {
+                    CompositionLocalProvider(
+                        LocalContentColor provides MaterialTheme.colorScheme.secondary,
+                    ) {
+                        it()
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
                 title?.let {
                     CompositionLocalProvider(
                         LocalTextStyle provides MaterialTheme.typography.headlineSmall,
-                        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                        LocalContentColor provides contentColor,
                     ) {
                         it()
                     }

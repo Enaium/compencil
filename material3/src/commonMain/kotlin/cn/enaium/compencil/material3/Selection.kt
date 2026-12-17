@@ -93,8 +93,9 @@ fun Checkbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: CheckboxColors = CheckboxDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
     val layer = stateLayerAlpha(source, enabled)
     val focused = source.isFocused.value
@@ -170,8 +171,9 @@ fun RadioButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: RadioButtonColors = RadioButtonDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
     val layer = stateLayerAlpha(source, enabled)
     val focused = source.isFocused.value
@@ -213,28 +215,90 @@ fun RadioButton(
     }
 }
 
+data class SwitchColors(
+    val checkedThumbColor: Color,
+    val checkedTrackColor: Color,
+    val checkedBorderColor: Color,
+    val uncheckedThumbColor: Color,
+    val uncheckedTrackColor: Color,
+    val uncheckedBorderColor: Color,
+    val disabledCheckedThumbColor: Color,
+    val disabledCheckedTrackColor: Color,
+    val disabledCheckedBorderColor: Color,
+    val disabledUncheckedThumbColor: Color,
+    val disabledUncheckedTrackColor: Color,
+    val disabledUncheckedBorderColor: Color,
+)
+
+object SwitchDefaults {
+
+    @Composable
+    fun colors(
+        checkedThumbColor: Color = MaterialTheme.colorScheme.onPrimary,
+        checkedTrackColor: Color = MaterialTheme.colorScheme.primary,
+        checkedBorderColor: Color = Color.Transparent,
+        uncheckedThumbColor: Color = MaterialTheme.colorScheme.outline,
+        uncheckedTrackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+        uncheckedBorderColor: Color = Color.Transparent,
+        disabledCheckedThumbColor: Color = MaterialTheme.colorScheme.surface,
+        disabledCheckedTrackColor: Color = MaterialTheme.colorScheme.onSurface.withAlpha(0.12f),
+        disabledCheckedBorderColor: Color = Color.Transparent,
+        disabledUncheckedThumbColor: Color = MaterialTheme.colorScheme.surface,
+        disabledUncheckedTrackColor: Color = MaterialTheme.colorScheme.onSurface.withAlpha(0.12f),
+        disabledUncheckedBorderColor: Color = Color.Transparent,
+    ): SwitchColors = SwitchColors(
+        checkedThumbColor = checkedThumbColor,
+        checkedTrackColor = checkedTrackColor,
+        checkedBorderColor = checkedBorderColor,
+        uncheckedThumbColor = uncheckedThumbColor,
+        uncheckedTrackColor = uncheckedTrackColor,
+        uncheckedBorderColor = uncheckedBorderColor,
+        disabledCheckedThumbColor = disabledCheckedThumbColor,
+        disabledCheckedTrackColor = disabledCheckedTrackColor,
+        disabledCheckedBorderColor = disabledCheckedBorderColor,
+        disabledUncheckedThumbColor = disabledUncheckedThumbColor,
+        disabledUncheckedTrackColor = disabledUncheckedTrackColor,
+        disabledUncheckedBorderColor = disabledUncheckedBorderColor,
+    )
+}
+
 @Composable
 fun Switch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    colors: SwitchColors = SwitchDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     val trackShape = RoundedCornerShape(50)
     val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
     val pressed = animateFloatAsState(if (source.isPressed.value) 1f else 0f, ControlMotion).value
     val layer = stateLayerAlpha(source, enabled)
-    val track = if (enabled) {
-        lerp(lerp(scheme.surfaceVariant, scheme.primary, position), scheme.onSurface, layer)
-    } else scheme.onSurface.withAlpha(0.12f)
-    val thumb = if (enabled) lerp(scheme.outline, scheme.onPrimary, position) else scheme.surface
+    val baseTrack = if (enabled) {
+        lerp(colors.uncheckedTrackColor, colors.checkedTrackColor, position)
+    } else {
+        lerp(colors.disabledUncheckedTrackColor, colors.disabledCheckedTrackColor, position)
+    }
+    val track = if (enabled) lerp(baseTrack, scheme.onSurface, layer) else baseTrack
+    val thumb = if (enabled) {
+        lerp(colors.uncheckedThumbColor, colors.checkedThumbColor, position)
+    } else {
+        lerp(colors.disabledUncheckedThumbColor, colors.disabledCheckedThumbColor, position)
+    }
+    val borderColor = if (enabled) {
+        lerp(colors.uncheckedBorderColor, colors.checkedBorderColor, position)
+    } else {
+        lerp(colors.disabledUncheckedBorderColor, colors.disabledCheckedBorderColor, position)
+    }
     Box(
         modifier
             .size(52.dp, 32.dp)
             .clip(trackShape)
             .background(track, trackShape)
+            .let { base -> if (borderColor.isTransparent) base else base.border(1.dp, borderColor, trackShape) }
             .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
             .hoverable(enabled, source)
             .focusable(enabled, source)
@@ -270,13 +334,15 @@ fun Slider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
+    colors: SliderColors = SliderDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
     require(steps >= 0) { "steps must be non-negative" }
     val scheme = MaterialTheme.colorScheme
     val density = cn.enaium.compencil.ui.LocalDensity.current
     val range = valueRange.endInclusive - valueRange.start
     val fraction = if (range == 0f) 0f else ((value - valueRange.start) / range).coerceIn(0f, 1f)
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val dragging = remember { mutableStateOf(false) }
     val displayFraction = animatedSliderFraction(fraction, dragging.value)
     val handleWidth = with(density) { 4.dp.toPx() }
@@ -319,11 +385,15 @@ fun Slider(
         },
     ) {
         val activeColor = animateColorAsState(
-            if (enabled) scheme.primary else scheme.onSurface.withAlpha(0.38f),
+            if (enabled) colors.activeTrackColor else scheme.onSurface.withAlpha(0.38f),
+            ControlMotion,
+        ).value
+        val thumbColor = animateColorAsState(
+            if (enabled) colors.thumbColor else scheme.onSurface.withAlpha(0.38f),
             ControlMotion,
         ).value
         val inactiveColor = animateColorAsState(
-            if (enabled) scheme.surfaceContainerHighest else scheme.onSurface.withAlpha(0.12f),
+            if (enabled) colors.inactiveTrackColor else scheme.onSurface.withAlpha(0.12f),
             ControlMotion,
         ).value
         Canvas(Modifier.fillMaxSize()) {
@@ -349,7 +419,7 @@ fun Slider(
                 drawRoundRect(
                     Rect(thumbX - haloWidth / 2f, centerY - handleHalfHeight, thumbX + haloWidth / 2f, centerY + handleHalfHeight),
                     haloWidth / 2f,
-                    activeColor.withAlpha(layer),
+                    thumbColor.withAlpha(layer),
                 )
             }
             val expanded = with(density) { 2.dp.toPx() } * active
@@ -361,7 +431,7 @@ fun Slider(
                     centerY + handleHalfHeight,
                 ),
                 handleCorner,
-                activeColor,
+                thumbColor,
             )
         }
     }

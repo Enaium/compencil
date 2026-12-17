@@ -231,6 +231,14 @@ private val SelectFieldHeight = MaterialSizeLimits(minHeight = 56.dp)
 /** Defaults for exposed dropdown menus and their fields. */
 object ExposedDropdownMenuDefaults {
 
+    /** Default colors for a filled exposed dropdown text field. */
+    @Composable
+    fun textFieldColors(): TextFieldColors = TextFieldDefaults.colors()
+
+    /** Default colors for an outlined exposed dropdown text field. */
+    @Composable
+    fun outlinedTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors()
+
     /** A 24dp dropdown arrow for the field's trailing icon slot. */
     @Composable
     fun TrailingIcon(expanded: Boolean = false) {

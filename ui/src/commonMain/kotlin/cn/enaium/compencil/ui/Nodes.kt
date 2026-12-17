@@ -28,8 +28,10 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.FilterQuality
+import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
@@ -41,7 +43,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class TextNode internal constructor(composition: UiComposition) : UiNode("Text", composition) {
+class TextNode internal constructor(composition: UiComposition) : UiNode("Text", composition), SelectableTextNode {
 
     var text: String = ""
         private set
@@ -55,7 +57,41 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
     var engine: TextEngine = BitmapTextEngine
         private set
 
+    var selectionRegistrar: SelectionRegistrar? = null
+
     private var layout: TextLayout? = null
+
+    override val selectableNode: UiNode get() = this
+
+    override fun selectableContent(): AnnotatedString = AnnotatedString(text)
+
+    override fun selectionOffsetAt(rootPosition: cn.enaium.compencil.geometry.Offset, clamped: Boolean): Int? {
+        val measured = layout ?: return null
+        return plainTextOffsetAt(
+            position = rootPosition,
+            contentX = contentX,
+            contentY = contentY,
+            width = measured.width,
+            height = measured.height,
+            layout = measured,
+            text = text,
+            style = style,
+            measurer = TextMeasurer(engine, density, layoutDirection),
+            density = density,
+            clamped = clamped,
+        )
+    }
+
+    override fun selectionRects(range: TextRange): List<Rect> {
+        val measured = layout ?: return emptyList()
+        return plainTextSelectionRects(
+            layout = measured,
+            text = text,
+            style = style,
+            measurer = TextMeasurer(engine, density, layoutDirection),
+            range = range,
+        )
+    }
 
     private var layoutKey: LayoutKey? = null
 
@@ -90,6 +126,14 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
 
     override fun drawContent(scope: DrawScope) {
         val measured = layout ?: return
+        selectionRegistrar?.let { registrar ->
+            val selected = registrar.selection
+            if (selected != null && selected.selectableId == semanticsId && !selected.isCollapsed) {
+                selectionRects(TextRange(selected.start, selected.end)).forEach { rect ->
+                    scope.drawRect(rect, SelectionHighlightColor)
+                }
+            }
+        }
         if (!measured.isEmpty) scope.drawText(measured, color)
     }
 
@@ -298,6 +342,35 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
     var keyboardActionHandler: (() -> Unit)? = null
         private set
 
+    var readOnly: Boolean = false
+        private set
+
+    var onTextLayout: ((TextLayout) -> Unit)? = null
+        private set
+
+    var keyboardOptions: KeyboardOptions = KeyboardOptions()
+        private set
+
+    var keyboardActions: KeyboardActions = KeyboardActions.Default
+        private set
+
+    var cursorBrush: Brush? = null
+        private set
+
+    var minLines: Int = 1
+        private set
+
+    var maxLines: Int = Int.MAX_VALUE
+        private set
+
+    var clipboard: ClipboardManager? = null
+        private set
+
+    var onTextFieldValueChange: ((TextFieldValue) -> Unit)? = null
+        private set
+
+    private var reportedLayout: TextLayout? = null
+
     var inputState = TextInputState("", TextRange(0))
         private set
 
@@ -345,16 +418,28 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         cursorVisible: Boolean = true,
         selection: TextRange? = null,
         keyboardActionHandler: (() -> Unit)? = null,
+        readOnly: Boolean = false,
+        visualTransformation: VisualTransformation = VisualTransformation.None,
+        onTextLayout: ((TextLayout) -> Unit)? = null,
+        keyboardOptions: KeyboardOptions = KeyboardOptions(),
+        keyboardActions: KeyboardActions = KeyboardActions.Default,
+        cursorBrush: Brush? = null,
+        minLines: Int = 1,
+        maxLines: Int = Int.MAX_VALUE,
+        clipboard: ClipboardManager? = null,
+        onTextFieldValueChange: ((TextFieldValue) -> Unit)? = null,
     ) {
         if (this.value != value) {
             inputState = TextInputState(value, (originalSelection ?: inputState.selection).inText(value))
             originalSelection = null
             layout = null
             layoutKey = null
+            reportedLayout = null
         }
         this.value = value
         this.onValueChange = onValueChange
-        this.textStyle = textStyle
+        val lineLimit = if (singleLine) 1 else maxLines.coerceAtLeast(1)
+        this.textStyle = textStyle.copy(maxLines = minOf(textStyle.maxLines, lineLimit))
         this.enabled = enabled
         this.singleLine = singleLine
         this.interactionSource = interactionSource
@@ -364,6 +449,15 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         this.placeholder = placeholder
         this.engine = engine
         this.keyboardActionHandler = keyboardActionHandler
+        this.readOnly = readOnly
+        this.onTextLayout = onTextLayout
+        this.keyboardOptions = keyboardOptions
+        this.keyboardActions = keyboardActions
+        this.cursorBrush = cursorBrush
+        this.minLines = minLines.coerceAtLeast(1)
+        this.maxLines = lineLimit
+        this.clipboard = clipboard
+        this.onTextFieldValueChange = onTextFieldValueChange
         if (selection != null && selection != inputState.selection) {
             inputState = inputState.copy(selection = selection.inText(inputState.text))
         }
@@ -415,7 +509,15 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             decoratedLayout = measured
             decoratedState = inputState
         }
-        return scope.layout(constraints.constrainWidth(max(measured.width, 1)), constraints.constrainHeight(max(measured.height, 1)))
+        if (reportedLayout !== measured) {
+            reportedLayout = measured
+            onTextLayout?.invoke(measured)
+        }
+        val minimumHeight = if (minLines > 1) measured.lineHeight.coerceAtLeast(1) * minLines else 1
+        return scope.layout(
+            constraints.constrainWidth(max(measured.width, 1)),
+            constraints.constrainHeight(maxOf(measured.height, minimumHeight, 1)),
+        )
     }
 
     override fun drawContent(scope: DrawScope) {
@@ -429,7 +531,10 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         }
         if (isFocused && enabled) {
             underlines.forEach { scope.drawRect(it, cursorColor) }
-            if (cursorVisible) scope.drawRect(caret, cursorColor)
+            if (cursorVisible) {
+                val brush = cursorBrush
+                if (brush != null) scope.drawRect(caret, brush) else scope.drawRect(caret, cursorColor)
+            }
         }
     }
 
@@ -512,6 +617,28 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             return event.key in listOf(Key.Escape, Key.Enter, Key.Backspace, Key.Delete, Key.ArrowLeft, Key.ArrowRight)
         }
         val selection = inputState.selection
+        val primary = event.isCtrlPressed || event.isMetaPressed
+        when (event.key) {
+            Key.C -> if (primary) {
+                copySelection()
+                return true
+            }
+            Key.X -> if (primary) {
+                if (!readOnly) {
+                    copySelection()
+                    edit(TextEditEvent.Commit(""))
+                }
+                return true
+            }
+            Key.V -> if (primary) {
+                if (!readOnly) {
+                    val pasted = clipboard?.getText()?.text
+                    if (pasted != null) edit(TextEditEvent.Commit(pasted))
+                }
+                return true
+            }
+            else -> Unit
+        }
         val edge = selection.end
         val previous = value.boundary(edge - 1)
         val next = value.nextBoundary(edge)
@@ -521,10 +648,11 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             Key.Home -> 0
             Key.End -> value.length
             Key.A -> {
-                if (!event.isCtrlPressed && !event.isMetaPressed) return false
+                if (!primary) return false
                 return edit(TextEditEvent.Select(TextRange(0, value.length)))
             }
             Key.Backspace, Key.Delete -> {
+                if (readOnly) return true
                 if (selection.collapsed) {
                     val target = if (event.key == Key.Backspace) previous else next
                     inputState = inputState.copy(selection = TextRange(edge, target))
@@ -532,8 +660,8 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                 return edit(TextEditEvent.Commit(""))
             }
             Key.Enter -> {
-                if (!singleLine) edit(TextEditEvent.Commit("\n"))
-                keyboardActionHandler?.invoke()
+                if (!readOnly && !singleLine) edit(TextEditEvent.Commit("\n"))
+                invokeKeyboardAction()
                 return true
             }
             else -> return false
@@ -541,15 +669,45 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         return edit(TextEditEvent.Select(TextRange(if (event.isShiftPressed) selection.start else destination, destination)))
     }
 
-    override fun onTextInput(text: String): Boolean = edit(TextEditEvent.Commit(text))
+    override fun onTextInput(text: String): Boolean {
+        if (readOnly) return false
+        return edit(TextEditEvent.Commit(text))
+    }
+
+    private fun invokeKeyboardAction() {
+        keyboardActionHandler?.invoke()
+        keyboardActions.forAction(keyboardOptions.imeAction)?.invoke()
+    }
+
+    private fun copySelection(): Boolean {
+        val selection = inputState.selection
+        if (selection.collapsed) return false
+        val manager = clipboard ?: return false
+        val text = inputState.text
+        val start = selection.min.coerceIn(0, text.length)
+        val end = selection.max.coerceIn(start, text.length)
+        if (start == end) return false
+        manager.setText(AnnotatedString(text.substring(start, end)))
+        return true
+    }
+
+    private fun notifyTextFieldValue() {
+        onTextFieldValueChange?.invoke(
+            TextFieldValue(inputState.text, inputState.selection, inputState.composing),
+        )
+    }
 
     internal fun edit(event: TextEditEvent): Boolean {
         if (!enabled || !isFocused) return false
+        if (readOnly && (event is TextEditEvent.Commit || event is TextEditEvent.Compose)) return false
         val state = inputState
         val range = state.composing ?: state.selection
         when (event) {
             TextEditEvent.Cancel -> cancelComposition()
-            is TextEditEvent.Select -> inputState = state.copy(selection = event.range.inText(state.text))
+            is TextEditEvent.Select -> {
+                inputState = state.copy(selection = event.range.inText(state.text))
+                notifyTextFieldValue()
+            }
             is TextEditEvent.Compose -> {
                 if (originalSelection == null) originalSelection = state.selection
                 val replacement = filterInput(event.text)
@@ -567,6 +725,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                     value = text
                     onValueChange(text)
                 }
+                notifyTextFieldValue()
             }
         }
         return true

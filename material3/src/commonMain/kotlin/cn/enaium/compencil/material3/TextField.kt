@@ -33,6 +33,8 @@ import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -41,15 +43,20 @@ import cn.enaium.compencil.ui.BasicTextField
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Constraints
+import cn.enaium.compencil.ui.KeyboardActions
+import cn.enaium.compencil.ui.KeyboardOptions
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.TextFieldState
+import cn.enaium.compencil.ui.VisualTransformation
 import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
@@ -59,7 +66,6 @@ import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.semantics
-import cn.enaium.compencil.ui.TextFieldState
 import cn.enaium.compencil.ui.textFieldContainer
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
@@ -78,9 +84,28 @@ fun TextField(
     isError: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = TextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = TextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    MaterialField(value, onValueChange, modifier, enabled, label, placeholder, singleLine, isError,
-        leadingIcon, trailingIcon, outlined = false)
+    MaterialField(
+        value, onValueChange, modifier, enabled, label, placeholder, singleLine, isError,
+        leadingIcon, trailingIcon, outlined = false,
+        readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+        supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+    )
 }
 
 @Composable
@@ -95,9 +120,28 @@ fun OutlinedTextField(
     isError: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    MaterialField(value, onValueChange, modifier, enabled, label, placeholder, singleLine, isError,
-        leadingIcon, trailingIcon, outlined = true)
+    MaterialField(
+        value, onValueChange, modifier, enabled, label, placeholder, singleLine, isError,
+        leadingIcon, trailingIcon, outlined = true,
+        readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+        supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+    )
 }
 
 private val FieldHeight = MaterialSizeLimits(minHeight = 56.dp)
@@ -115,11 +159,29 @@ fun TextField(
     isError: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = TextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = TextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
 ) {
     MaterialField(
         state.text,
-        { state.setTextAndPlaceCursorAtEnd(it) },
-        modifier, enabled, label, placeholder, singleLine, isError, leadingIcon, trailingIcon, outlined = false,
+        { if (!readOnly) state.setTextAndPlaceCursorAtEnd(it) },
+        modifier, enabled, label, placeholder, singleLine, isError,
+        leadingIcon, trailingIcon, outlined = false,
+        readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+        supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
     )
 }
 
@@ -135,103 +197,438 @@ fun OutlinedTextField(
     isError: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
 ) {
     MaterialField(
         state.text,
-        { state.setTextAndPlaceCursorAtEnd(it) },
-        modifier, enabled, label, placeholder, singleLine, isError, leadingIcon, trailingIcon, outlined = true,
+        { if (!readOnly) state.setTextAndPlaceCursorAtEnd(it) },
+        modifier, enabled, label, placeholder, singleLine, isError,
+        leadingIcon, trailingIcon, outlined = true,
+        readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+        supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
     )
 }
 
+/** Filled text field with a composable label and placeholder. */
+@Composable
+fun TextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: (@Composable () -> Unit)? = null,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = TextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = TextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
+) = MaterialField(
+    value, onValueChange, modifier, enabled, null, null, singleLine, isError,
+    leadingIcon, trailingIcon, outlined = false,
+    readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+    supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+    keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+    maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+    labelContent = label, placeholderContent = placeholder,
+)
+
+/** Outlined text field with a composable label and placeholder. */
+@Composable
+fun OutlinedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: (@Composable () -> Unit)? = null,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
+) = MaterialField(
+    value, onValueChange, modifier, enabled, null, null, singleLine, isError,
+    leadingIcon, trailingIcon, outlined = true,
+    readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+    supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+    keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+    maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+    labelContent = label, placeholderContent = placeholder,
+)
+
+/** State-based filled text field with a composable label and placeholder. */
+@Composable
+fun TextField(
+    state: TextFieldState,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: (@Composable () -> Unit)? = null,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = TextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = TextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
+) = MaterialField(
+    state.text, { if (!readOnly) state.setTextAndPlaceCursorAtEnd(it) },
+    modifier, enabled, null, null, singleLine, isError,
+    leadingIcon, trailingIcon, outlined = false,
+    readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+    supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+    keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+    maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+    labelContent = label, placeholderContent = placeholder,
+)
+
+/** State-based outlined text field with a composable label and placeholder. */
+@Composable
+fun OutlinedTextField(
+    state: TextFieldState,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: (@Composable () -> Unit)? = null,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    interactionSource: MutableInteractionSource? = null,
+) = MaterialField(
+    state.text, { if (!readOnly) state.setTextAndPlaceCursorAtEnd(it) },
+    modifier, enabled, null, null, singleLine, isError,
+    leadingIcon, trailingIcon, outlined = true,
+    readOnly = readOnly, textStyle = textStyle, prefix = prefix, suffix = suffix,
+    supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
+    keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+    maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+    labelContent = label, placeholderContent = placeholder,
+)
+
 @Composable
 private fun MaterialField(
-    value: String, onValueChange: (String) -> Unit, modifier: Modifier, enabled: Boolean,
-    label: String?, placeholder: String?, singleLine: Boolean, isError: Boolean,
-    leadingIcon: (@Composable () -> Unit)?, trailingIcon: (@Composable () -> Unit)?, outlined: Boolean,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    label: String?,
+    placeholder: String?,
+    singleLine: Boolean,
+    isError: Boolean,
+    leadingIcon: (@Composable () -> Unit)?,
+    trailingIcon: (@Composable () -> Unit)?,
+    outlined: Boolean,
+    readOnly: Boolean,
+    textStyle: TextStyle,
+    prefix: (@Composable () -> Unit)?,
+    suffix: (@Composable () -> Unit)?,
+    supportingText: (@Composable () -> Unit)?,
+    colors: TextFieldColors,
+    visualTransformation: VisualTransformation,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    maxLines: Int,
+    minLines: Int,
+    shape: Shape,
+    interactionSource: MutableInteractionSource?,
+    labelContent: (@Composable () -> Unit)? = null,
+    placeholderContent: (@Composable () -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val focused = enabled && source.isFocused.value
-    val floating = label != null && (focused || value.isNotEmpty())
-    val disabledColor = scheme.onSurface.withAlpha(0.38f)
+    val hasLabel = label != null || labelContent != null
+    val floating = hasLabel && (focused || value.isNotEmpty())
+    val displayValue = if (value.isEmpty() && visualTransformation !== VisualTransformation.None) {
+        visualTransformation.filter(AnnotatedString(value)).text.text
+    } else {
+        value
+    }
     val labelColor = animateColorAsState(
         when {
-            !enabled -> disabledColor
-            isError -> scheme.error
-            focused -> scheme.primary
-            else -> scheme.onSurfaceVariant
+            !enabled -> colors.disabledLabelColor
+            isError -> colors.errorLabelColor
+            focused -> colors.focusedLabelColor
+            else -> colors.unfocusedLabelColor
         },
         ControlMotion,
     ).value
     val strokeColor = animateColorAsState(
         when {
-            outlined && !enabled -> scheme.onSurface.withAlpha(0.12f)
-            outlined && !focused && !isError -> scheme.outline
-            else -> labelColor
+            !enabled -> colors.disabledIndicatorColor
+            isError -> colors.errorIndicatorColor
+            focused -> colors.focusedIndicatorColor
+            else -> colors.unfocusedIndicatorColor
         },
         ControlMotion,
     ).value
     val stroke = animateDpAsState(if (focused) 2.dp else 1.dp, ControlMotion).value
+    val textColor = when {
+        !enabled -> colors.disabledTextColor
+        isError -> colors.errorTextColor
+        focused -> colors.focusedTextColor
+        else -> colors.unfocusedTextColor
+    }
+    val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
+    val containerColor = when {
+        !enabled -> colors.disabledContainerColor
+        isError -> colors.errorContainerColor
+        focused -> colors.focusedContainerColor
+        else -> colors.unfocusedContainerColor
+    }
+    val hintColor = when {
+        !enabled -> colors.disabledPlaceholderColor
+        isError -> colors.errorPlaceholderColor
+        focused -> colors.focusedPlaceholderColor
+        else -> colors.unfocusedPlaceholderColor
+    }
+    val prefixColor = when {
+        !enabled -> colors.disabledPrefixColor
+        isError -> colors.errorPrefixColor
+        focused -> colors.focusedPrefixColor
+        else -> colors.unfocusedPrefixColor
+    }
+    val suffixColor = when {
+        !enabled -> colors.disabledSuffixColor
+        isError -> colors.errorSuffixColor
+        focused -> colors.focusedSuffixColor
+        else -> colors.unfocusedSuffixColor
+    }
+    val leadingColor = when {
+        !enabled -> colors.disabledLeadingIconColor
+        isError -> colors.errorLeadingIconColor
+        focused -> colors.focusedLeadingIconColor
+        else -> colors.unfocusedLeadingIconColor
+    }
+    val trailingColor = when {
+        !enabled -> colors.disabledTrailingIconColor
+        isError -> colors.errorTrailingIconColor
+        focused -> colors.focusedTrailingIconColor
+        else -> colors.unfocusedTrailingIconColor
+    }
+    val supportingColor = when {
+        !enabled -> colors.disabledSupportingTextColor
+        isError -> colors.errorSupportingTextColor
+        focused -> colors.focusedSupportingTextColor
+        else -> colors.unfocusedSupportingTextColor
+    }
+    val effectiveSingleLine = singleLine || (maxLines == 1 && minLines <= 1)
+    val fieldModifier = if (supportingText == null) modifier else Modifier
     val body: @Composable () -> Unit = {
         val row = Modifier.fillMaxWidth().then(FieldHeight)
         Row(if (outlined) row.textFieldContainer() else row, verticalAlignment = Alignment.Center) {
-            val iconColor = if (enabled) scheme.onSurfaceVariant else disabledColor
-            FieldIcon(leadingIcon, iconColor)
+            FieldIcon(leadingIcon, leadingColor)
             Spacer(Modifier.width(if (leadingIcon == null) 16.dp else 4.dp))
             Column(Modifier.weight(1f)) {
                 if (outlined) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        val hint = if (label != null) (if (floating) placeholder else null) else placeholder
-                        Box {
-                            if (value.isEmpty() && hint != null) {
-                                Text(
-                                    hint,
-                                    Modifier.padding(top = 16.dp, bottom = 16.dp),
-                                    color = iconColor,
-                                    style = typography.bodyLarge,
-                                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Center) {
+                        if (prefix != null) {
+                            Box(Modifier.padding(end = 4.dp)) {
+                                CompositionLocalProvider(
+                                    LocalContentColor provides prefixColor,
+                                    LocalTextStyle provides textStyle,
+                                    content = prefix,
                                 )
                             }
                         }
-                        val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }
-                            .padding(top = 16.dp, bottom = 16.dp).clipToBounds()
-                        BasicTextField(value, onValueChange, editor, enabled, typography.bodyLarge, singleLine, source,
-                            cursorColor = if (isError) scheme.error else scheme.primary,
-                            textColor = if (enabled) scheme.onSurface else disabledColor)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            val hint = if (hasLabel) (if (floating) placeholder else null) else placeholder
+                            val showPlaceholder = displayValue.isEmpty() && (if (hasLabel) floating else true)
+                            if (showPlaceholder) {
+                                if (placeholderContent != null) {
+                                    Box(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
+                                        CompositionLocalProvider(
+                                            LocalContentColor provides hintColor,
+                                            LocalTextStyle provides textStyle,
+                                            content = placeholderContent,
+                                        )
+                                    }
+                                } else if (hint != null) {
+                                    Text(
+                                        hint,
+                                        Modifier.padding(top = 16.dp, bottom = 16.dp),
+                                        color = hintColor,
+                                        style = textStyle,
+                                        maxLines = if (effectiveSingleLine) 1 else Int.MAX_VALUE,
+                                    )
+                                }
+                            }
+                            val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }
+                                .padding(top = 16.dp, bottom = 16.dp).clipToBounds()
+                            BasicTextField(
+                                value = value,
+                                onValueChange = onValueChange,
+                                modifier = editor,
+                                enabled = enabled,
+                                textStyle = textStyle,
+                                singleLine = effectiveSingleLine,
+                                interactionSource = source,
+                                cursorColor = cursorColor,
+                                textColor = textColor,
+                                readOnly = readOnly,
+                                visualTransformation = visualTransformation,
+                                keyboardOptions = keyboardOptions,
+                                keyboardActions = keyboardActions,
+                                minLines = minLines,
+                                maxLines = maxLines,
+                            )
+                        }
+                        if (suffix != null) {
+                            Box(Modifier.padding(start = 4.dp)) {
+                                CompositionLocalProvider(
+                                    LocalContentColor provides suffixColor,
+                                    LocalTextStyle provides textStyle,
+                                    content = suffix,
+                                )
+                            }
+                        }
                     }
                 } else {
                     FilledFieldContent(
-                        value, onValueChange, enabled, label, placeholder, singleLine, isError,
-                        labelColor, iconColor, floating, typography, scheme, source,
+                        value = value,
+                        displayValue = displayValue,
+                        onValueChange = onValueChange,
+                        enabled = enabled,
+                        label = label,
+                        placeholder = placeholder,
+                        singleLine = effectiveSingleLine,
+                        labelColor = labelColor,
+                        hintColor = hintColor,
+                        prefixColor = prefixColor,
+                        suffixColor = suffixColor,
+                        textColor = textColor,
+                        cursorColor = cursorColor,
+                        floating = floating,
+                        typography = typography,
+                        source = source,
+                        textStyle = textStyle,
+                        prefix = prefix,
+                        suffix = suffix,
+                        readOnly = readOnly,
+                        visualTransformation = visualTransformation,
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                        labelContent = labelContent,
+                        placeholderContent = placeholderContent,
                     )
                 }
             }
             Spacer(Modifier.width(if (trailingIcon == null) 16.dp else 4.dp))
-            FieldIcon(trailingIcon, if (enabled && isError) scheme.error else iconColor)
+            FieldIcon(trailingIcon, trailingColor)
         }
     }
-    if (outlined) {
-        OutlinedFieldFrame(
-            modifier,
-            label,
-            floating,
-            labelColor,
-            stroke,
-            strokeColor,
-            labelRestInset = if (leadingIcon == null) OutlinedFieldLabelRestInset else OutlinedFieldLabelLeadingInset,
-            body = body,
-        )
-    } else {
-        val shape = MaterialTheme.shapes.extraSmall
-        val topShape = remember(shape) {
-            if (shape is RoundedCornerShape) RoundedCornerShape(shape.topStart, shape.topEnd,
-                CornerSize.Absolute(0.dp), CornerSize.Absolute(0.dp)) else shape
+    val fieldContent: @Composable () -> Unit = {
+        if (outlined) {
+            val frameModifier = if (containerColor.isTransparent) {
+                fieldModifier
+            } else {
+                fieldModifier.background(containerColor, shape)
+            }
+            OutlinedFieldFrame(
+                frameModifier,
+                label,
+                floating,
+                labelColor,
+                stroke,
+                strokeColor,
+                labelRestInset = if (leadingIcon == null) OutlinedFieldLabelRestInset else OutlinedFieldLabelLeadingInset,
+                shape = shape,
+                body = body,
+                labelContent = labelContent,
+            )
+        } else {
+            val topShape = remember(shape) {
+                if (shape is RoundedCornerShape) RoundedCornerShape(
+                    shape.topStart,
+                    shape.topEnd,
+                    CornerSize.Absolute(0.dp),
+                    CornerSize.Absolute(0.dp),
+                ) else {
+                    shape
+                }
+            }
+            Box(fieldModifier.textFieldContainer().clip(topShape).background(containerColor)) {
+                body()
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(stroke).background(strokeColor)) {}
+            }
         }
-        val fill = if (enabled) scheme.surfaceContainerHighest else scheme.onSurface.withAlpha(0.04f)
-        Box(modifier.textFieldContainer().clip(topShape).background(fill)) {
-            body()
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(stroke).background(strokeColor)) {}
+    }
+    if (supportingText == null) {
+        fieldContent()
+    } else {
+        Column(modifier) {
+            fieldContent()
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
+                CompositionLocalProvider(
+                    LocalContentColor provides supportingColor,
+                    LocalTextStyle provides typography.bodySmall,
+                    content = supportingText,
+                )
+            }
         }
     }
 }
@@ -239,32 +636,47 @@ private fun MaterialField(
 @Composable
 private fun FilledFieldContent(
     value: String,
+    displayValue: String,
     onValueChange: (String) -> Unit,
     enabled: Boolean,
     label: String?,
     placeholder: String?,
     singleLine: Boolean,
-    isError: Boolean,
     labelColor: Color,
-    iconColor: Color,
+    hintColor: Color,
+    prefixColor: Color,
+    suffixColor: Color,
+    textColor: Color,
+    cursorColor: Color,
     floating: Boolean,
     typography: Typography,
-    scheme: ColorScheme,
     source: MutableInteractionSource,
+    textStyle: TextStyle,
+    prefix: (@Composable () -> Unit)?,
+    suffix: (@Composable () -> Unit)?,
+    readOnly: Boolean,
+    visualTransformation: VisualTransformation,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    minLines: Int,
+    maxLines: Int,
+    labelContent: (@Composable () -> Unit)?,
+    placeholderContent: (@Composable () -> Unit)?,
 ) {
     val progress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, progress)
+    val hasLabel = label != null || labelContent != null
     val contentTop = 16.dp + 8.dp * progress
     val contentBottom = 16.dp - 8.dp * progress
     val labelTop = 16.dp - 8.dp * progress
     val labelY = with(LocalDensity.current) { labelTop.roundToPx() }
-    val hint = if (label != null) (if (floating) placeholder else null) else placeholder
-    val disabledColor = scheme.onSurface.withAlpha(0.38f)
+    val hint = if (hasLabel) (if (floating) placeholder else null) else placeholder
+    val showPlaceholder = displayValue.isEmpty() && (if (hasLabel) floating else true)
     Layout(
         Modifier.fillMaxWidth(),
         MeasurePolicy { scope, slots, constraints ->
             val body = slots[0].measure(constraints)
-            val caption = if (label == null) null else slots[1].measure(constraints.loosen())
+            val caption = if (!hasLabel) null else slots[1].measure(constraints.loosen())
             val width = body.width
             val height = body.height
             val captionX = if (caption == null) 0 else if (scope.layoutDirection.isRtl) width - caption.width else 0
@@ -274,35 +686,75 @@ private fun FilledFieldContent(
             }
         },
     ) {
-        Box(
+        Row(
             Modifier.fillMaxWidth().padding(top = contentTop, bottom = contentBottom),
-            contentAlignment = Alignment.CenterStart,
+            verticalAlignment = Alignment.Center,
         ) {
-            Box {
-                if (value.isEmpty() && hint != null) {
-                    Text(
-                        hint,
-                        color = iconColor,
-                        style = typography.bodyLarge,
-                        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            if (prefix != null) {
+                Box(Modifier.padding(end = 4.dp)) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides prefixColor,
+                        LocalTextStyle provides textStyle,
+                        content = prefix,
                     )
                 }
             }
-            val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }.clipToBounds()
-            BasicTextField(
-                value,
-                onValueChange,
-                editor,
-                enabled,
-                typography.bodyLarge,
-                singleLine,
-                source,
-                cursorColor = if (isError) scheme.error else scheme.primary,
-                textColor = if (enabled) scheme.onSurface else disabledColor,
-            )
+             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (showPlaceholder) {
+                    if (placeholderContent != null) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides hintColor,
+                            LocalTextStyle provides textStyle,
+                            content = placeholderContent,
+                        )
+                    } else if (hint != null) {
+                        Text(
+                            hint,
+                            color = hintColor,
+                            style = textStyle,
+                            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                        )
+                    }
+                }
+                val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }.clipToBounds()
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = editor,
+                    enabled = enabled,
+                    textStyle = textStyle,
+                    singleLine = singleLine,
+                    interactionSource = source,
+                    cursorColor = cursorColor,
+                    textColor = textColor,
+                    readOnly = readOnly,
+                    visualTransformation = visualTransformation,
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                    minLines = minLines,
+                    maxLines = maxLines,
+                )
+            }
+            if (suffix != null) {
+                Box(Modifier.padding(start = 4.dp)) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides suffixColor,
+                        LocalTextStyle provides textStyle,
+                        content = suffix,
+                    )
+                }
+            }
         }
-        if (label != null) {
-            Text(label, color = labelColor, style = labelStyle)
+        if (hasLabel) {
+            if (labelContent != null) {
+                CompositionLocalProvider(
+                    LocalContentColor provides labelColor,
+                    LocalTextStyle provides labelStyle,
+                    content = labelContent,
+                )
+            } else if (label != null) {
+                Text(label, color = labelColor, style = labelStyle)
+            }
         }
     }
 }
@@ -326,18 +778,20 @@ private val OutlinedFieldLabelLeadingInset = 52.dp
 @Composable
 internal fun OutlinedFieldFrame(
     modifier: Modifier, label: String?, floating: Boolean, labelColor: Color, stroke: Dp,
-    strokeColor: Color, labelRestInset: Dp, body: @Composable () -> Unit,
+    strokeColor: Color, labelRestInset: Dp, shape: Shape = MaterialTheme.shapes.extraSmall,
+    body: @Composable () -> Unit,
+    labelContent: (@Composable () -> Unit)? = null,
 ) {
-    val shape = MaterialTheme.shapes.extraSmall
     val typography = MaterialTheme.typography
     val labelProgress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, labelProgress)
-    val sliceCount = if (label == null) 1 else 3
+    val hasLabel = label != null || labelContent != null
+    val sliceCount = if (!hasLabel) 1 else 3
     val slices = remember { Array(3) { OutlineSlice() } }
     Layout(modifier, MeasurePolicy { scope, slots, constraints ->
         val limits = constraints.loosen()
         val inset = with(scope.density) { 12.dp.roundToPx() }
-        val caption = if (label == null) null else slots[1 + sliceCount].measure(limits.shrink(inset * 2, 0))
+        val caption = if (!hasLabel) null else slots[1 + sliceCount].measure(limits.shrink(inset * 2, 0))
         val targetLineHeight = with(scope.density) {
             val fontPx = max(1, typography.bodySmall.fontSize.toPx().roundToInt())
             if (typography.bodySmall.lineHeight.isSpecified) {
@@ -404,13 +858,23 @@ internal fun OutlinedFieldFrame(
                 scope.layout(limits.maxWidth, limits.maxHeight) { x, y -> border.place(x - slice.x, y - slice.y) }
             }) { Box(Modifier.border(stroke, strokeColor, shape)) {} }
         }
-        if (label != null) {
-            Text(
-                label,
-                Modifier.padding(horizontal = FieldLabelHorizontalPadding),
-                color = labelColor,
-                style = labelStyle,
-            )
+        if (hasLabel) {
+            if (labelContent != null) {
+                Box(Modifier.padding(horizontal = FieldLabelHorizontalPadding)) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides labelColor,
+                        LocalTextStyle provides labelStyle,
+                        content = labelContent,
+                    )
+                }
+            } else if (label != null) {
+                Text(
+                    label,
+                    Modifier.padding(horizontal = FieldLabelHorizontalPadding),
+                    color = labelColor,
+                    style = labelStyle,
+                )
+            }
         }
     }
 }

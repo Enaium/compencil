@@ -76,6 +76,18 @@ data class ColorScheme(
     val surfaceDim: Color = surface,
     val surfaceBright: Color = surface,
     val surfaceContainerLowest: Color = surface,
+    val primaryFixed: Color = primaryContainer,
+    val onPrimaryFixed: Color = onPrimaryContainer,
+    val primaryFixedDim: Color = primaryContainer,
+    val onPrimaryFixedVariant: Color = onPrimaryContainer,
+    val secondaryFixed: Color = secondaryContainer,
+    val onSecondaryFixed: Color = onSecondaryContainer,
+    val secondaryFixedDim: Color = secondaryContainer,
+    val onSecondaryFixedVariant: Color = onSecondaryContainer,
+    val tertiaryFixed: Color = tertiaryContainer,
+    val onTertiaryFixed: Color = onTertiaryContainer,
+    val tertiaryFixedDim: Color = tertiaryContainer,
+    val onTertiaryFixedVariant: Color = onTertiaryContainer,
 )
 
 fun lightColorScheme(
@@ -115,6 +127,18 @@ fun lightColorScheme(
     surfaceDim: Color = Color.parse("#DED8E1"),
     surfaceBright: Color = Color.parse("#FEF7FF"),
     surfaceContainerLowest: Color = Color.White,
+    primaryFixed: Color = Color.parse("#EADDFF"),
+    onPrimaryFixed: Color = Color.parse("#21005D"),
+    primaryFixedDim: Color = Color.parse("#D0BCFF"),
+    onPrimaryFixedVariant: Color = Color.parse("#4F378B"),
+    secondaryFixed: Color = Color.parse("#E8DEF8"),
+    onSecondaryFixed: Color = Color.parse("#1D192B"),
+    secondaryFixedDim: Color = Color.parse("#CCC2DC"),
+    onSecondaryFixedVariant: Color = Color.parse("#4A4458"),
+    tertiaryFixed: Color = Color.parse("#FFD8E4"),
+    onTertiaryFixed: Color = Color.parse("#31111D"),
+    tertiaryFixedDim: Color = Color.parse("#EFB8C8"),
+    onTertiaryFixedVariant: Color = Color.parse("#633B48"),
 ): ColorScheme = ColorScheme(
     primary, onPrimary, primaryContainer, onPrimaryContainer,
     secondary, onSecondary, secondaryContainer, onSecondaryContainer,
@@ -124,6 +148,18 @@ fun lightColorScheme(
     surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
     inverseSurface, inverseOnSurface, inversePrimary, scrim, true, surfaceContainerHighest,
     surfaceContainerLow, surfaceDim, surfaceBright, surfaceContainerLowest,
+    primaryFixed = primaryFixed,
+    onPrimaryFixed = onPrimaryFixed,
+    primaryFixedDim = primaryFixedDim,
+    onPrimaryFixedVariant = onPrimaryFixedVariant,
+    secondaryFixed = secondaryFixed,
+    onSecondaryFixed = onSecondaryFixed,
+    secondaryFixedDim = secondaryFixedDim,
+    onSecondaryFixedVariant = onSecondaryFixedVariant,
+    tertiaryFixed = tertiaryFixed,
+    onTertiaryFixed = onTertiaryFixed,
+    tertiaryFixedDim = tertiaryFixedDim,
+    onTertiaryFixedVariant = onTertiaryFixedVariant,
 )
 
 fun darkColorScheme(
@@ -163,6 +199,18 @@ fun darkColorScheme(
     surfaceDim: Color = Color.parse("#141218"),
     surfaceBright: Color = Color.parse("#3B383E"),
     surfaceContainerLowest: Color = Color.parse("#0F0D13"),
+    primaryFixed: Color = Color.parse("#EADDFF"),
+    onPrimaryFixed: Color = Color.parse("#21005D"),
+    primaryFixedDim: Color = Color.parse("#D0BCFF"),
+    onPrimaryFixedVariant: Color = Color.parse("#4F378B"),
+    secondaryFixed: Color = Color.parse("#E8DEF8"),
+    onSecondaryFixed: Color = Color.parse("#1D192B"),
+    secondaryFixedDim: Color = Color.parse("#CCC2DC"),
+    onSecondaryFixedVariant: Color = Color.parse("#4A4458"),
+    tertiaryFixed: Color = Color.parse("#FFD8E4"),
+    onTertiaryFixed: Color = Color.parse("#31111D"),
+    tertiaryFixedDim: Color = Color.parse("#EFB8C8"),
+    onTertiaryFixedVariant: Color = Color.parse("#633B48"),
 ): ColorScheme = ColorScheme(
     primary, onPrimary, primaryContainer, onPrimaryContainer,
     secondary, onSecondary, secondaryContainer, onSecondaryContainer,
@@ -172,6 +220,18 @@ fun darkColorScheme(
     surfaceContainer, surfaceContainerHigh, outline, outlineVariant, surfaceTint,
     inverseSurface, inverseOnSurface, inversePrimary, scrim, false, surfaceContainerHighest,
     surfaceContainerLow, surfaceDim, surfaceBright, surfaceContainerLowest,
+    primaryFixed = primaryFixed,
+    onPrimaryFixed = onPrimaryFixed,
+    primaryFixedDim = primaryFixedDim,
+    onPrimaryFixedVariant = onPrimaryFixedVariant,
+    secondaryFixed = secondaryFixed,
+    onSecondaryFixed = onSecondaryFixed,
+    secondaryFixedDim = secondaryFixedDim,
+    onSecondaryFixedVariant = onSecondaryFixedVariant,
+    tertiaryFixed = tertiaryFixed,
+    onTertiaryFixed = onTertiaryFixed,
+    tertiaryFixedDim = tertiaryFixedDim,
+    onTertiaryFixedVariant = onTertiaryFixedVariant,
 )
 
 private fun textStyle(size: Int, lineHeight: Int, weight: FontWeight): TextStyle = TextStyle(
@@ -221,6 +281,12 @@ object MaterialTheme {
     val shapes: Shapes
         @Composable get() = LocalShapes.current
 
+    val motionScheme: MotionScheme
+        @Composable get() = LocalMotionScheme.current
+
+    val contentColor: Color
+        @Composable get() = LocalContentColor.current
+
     /** Applies the provided tokens, or inherits the tokens already in scope. */
     @Composable
     operator fun invoke(
@@ -229,14 +295,27 @@ object MaterialTheme {
         shapes: Shapes = MaterialTheme.shapes,
         content: @Composable () -> Unit,
     ) {
-        CompositionLocalProvider(
-            LocalColorScheme provides colorScheme,
-            LocalTypography provides typography,
-            LocalShapes provides shapes,
-            LocalTextStyle provides typography.bodyLarge,
-            LocalContentColor provides colorScheme.onBackground,
-        ) {
-            content()
-        }
+        materialThemeTokens(colorScheme, typography, shapes, LocalMotionScheme.current, content)
+    }
+}
+
+/** Shares the theme token locals, including the optional motion scheme. */
+@Composable
+internal fun materialThemeTokens(
+    colorScheme: ColorScheme,
+    typography: Typography,
+    shapes: Shapes,
+    motionScheme: MotionScheme,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalColorScheme provides colorScheme,
+        LocalTypography provides typography,
+        LocalShapes provides shapes,
+        LocalMotionScheme provides motionScheme,
+        LocalTextStyle provides typography.bodyLarge,
+        LocalContentColor provides colorScheme.onBackground,
+    ) {
+        content()
     }
 }

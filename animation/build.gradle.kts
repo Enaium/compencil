@@ -33,6 +33,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(projects.renderer)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

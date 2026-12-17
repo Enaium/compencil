@@ -55,6 +55,7 @@ class ThorVgTextEngine(
     // ThorVG caches memory fonts globally by name. Independent instances can have different bytes.
     private val registration = "${Uuid.random()}-$fontName"
     private var closed = false
+    private val loadedFonts = HashSet<String>()
 
     init {
         require(fontData.isNotEmpty()) { "fontData must not be empty" }
@@ -143,9 +144,42 @@ class ThorVgTextEngine(
         }
     }
 
+    private fun registrationFor(style: cn.enaium.compencil.graphics.text.TextStyle): String {
+        val candidates = ThorVgFontRegistry.candidates(style.fontFamily, style.fontWeight, style.fontStyle)
+        for (candidate in candidates) {
+            val bytes = candidate.data
+            if (bytes != null && bytes.isNotEmpty()) {
+                val key = if (candidate.face != null && ThorVgFontRegistry.isRegistered(candidate.face.name)) {
+                    "${registration}-reg-${candidate.face.name}"
+                } else {
+                    "${registration}-custom-${candidate.name}-${bytes.contentHashCode()}"
+                }
+                if (key !in loadedFonts) {
+                    val loaded = try {
+                        ThorVG.loadFontData(key, bytes, "ttf", copy = true).isSuccess
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (!loaded) continue
+                    loadedFonts.add(key)
+                }
+                return key
+            }
+            if (candidate.face != null) {
+                // Registered face data is always present, but keep the name lookup for completeness.
+                return candidate.face.name
+            }
+            // A face name may already be loaded directly through ThorVG.loadFontData by the host.
+            // FontRun falls back to the engine's primary face when the name cannot be selected.
+            return candidate.name
+        }
+        return registration
+    }
+
     private inline fun <T> withFont(request: TextMeasureRequest, block: (FontRun) -> T): T {
         check(!closed) { "text engine is closed" }
-        return TvgText().use { probe -> block(FontRun(registration, request, probe)) }
+        val selected = registrationFor(request.style)
+        return TvgText().use { probe -> block(FontRun(selected, registration, request, probe)) }
     }
 
     override fun close() {
@@ -158,7 +192,12 @@ class ThorVgTextEngine(
 
 private data class Run(val text: String, val start: Int, val end: Int, val width: Int)
 
-private class FontRun(private val name: String, request: TextMeasureRequest, val probe: TvgText) {
+private class FontRun(
+    private val name: String,
+    private val fallbackName: String,
+    request: TextMeasureRequest,
+    val probe: TvgText,
+) {
     private val fontPx = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
     private val spacing = with(request.density) { request.style.letterSpacing.toPx() }
     private val italic = request.style.fontStyle == FontStyle.Italic
@@ -168,7 +207,10 @@ private class FontRun(private val name: String, request: TextMeasureRequest, val
     init { configure(probe) }
 
     private fun configure(text: TvgText) {
-        text.setFont(name).require("text.setFont")
+        val selected = text.setFont(name)
+        if (!selected.isSuccess) {
+            text.setFont(fallbackName).require("text.setFont")
+        }
         // ThorVG accepts points at 96 dpi. The UI supplies device pixels.
         text.setSize(fontPx * (72f / 96f)).require("text.setSize")
     }

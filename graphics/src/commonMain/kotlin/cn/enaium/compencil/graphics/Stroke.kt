@@ -34,6 +34,18 @@ enum class StrokeJoin {
     Bevel,
 }
 
+/** How [Path] point lists are connected when drawn with point primitives. */
+enum class PointMode {
+    /** Draws each point as a point of the stroke width. */
+    Points,
+
+    /** Draws line segments between consecutive pairs of points. */
+    Lines,
+
+    /** Draws line segments connecting every consecutive point in order. */
+    Polygon,
+}
+
 /** Optional dash pattern applied to a stroke. */
 sealed interface PathEffect {
 

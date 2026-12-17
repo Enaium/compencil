@@ -26,6 +26,8 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.DpSize
+import cn.enaium.compencil.geometry.IntOffset
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
@@ -35,6 +37,7 @@ import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.geometry.CornerRadius as GfxCornerRadius
+import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
@@ -42,9 +45,13 @@ import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
+import cn.enaium.compencil.graphics.PointMode
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.Stroke
+import cn.enaium.compencil.graphics.StrokeCap
+import cn.enaium.compencil.graphics.StrokeJoin
 import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.colorFiltered
 import cn.enaium.compencil.graphics.strokeOutline
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.transformed
@@ -59,7 +66,11 @@ class DrawScope internal constructor(
     val layoutDirection: LayoutDirection,
     private val builder: DisplayListBuilder,
     private val origin: Offset,
+    private val localTransform: Matrix = Matrix.Identity,
 ) {
+
+    /** Font scale of this drawing surface, matching the host density. */
+    val fontScale: Float get() = density.fontScale
 
     fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
         builder.drawRect(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), translate(brush), alpha)
@@ -67,6 +78,30 @@ class DrawScope internal constructor(
 
     fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
         builder.drawRect(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), color, alpha)
+    }
+
+    fun drawRect(color: Color, topLeft: Offset = Offset.Zero, size: Size = this.size, alpha: Float = 1f) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), color, alpha)
+    }
+
+    fun drawRect(brush: Brush, topLeft: Offset = Offset.Zero, size: Size = this.size, alpha: Float = 1f) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), brush, alpha)
+    }
+
+    fun drawRect(topLeft: Offset, size: Size, color: Color, alpha: Float = 1f) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), color, alpha)
+    }
+
+    fun drawRect(topLeft: Offset, size: Size, brush: Brush, alpha: Float = 1f) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), brush, alpha)
+    }
+
+    fun drawRect(rect: Rect, color: Color, cornerRadius: GfxCornerRadius, alpha: Float = 1f) {
+        builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha)
+    }
+
+    fun drawRect(rect: Rect, brush: Brush, cornerRadius: GfxCornerRadius, alpha: Float = 1f) {
+        builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha)
     }
 
     fun drawRoundRect(
@@ -85,6 +120,24 @@ class DrawScope internal constructor(
 
     fun drawRoundRect(
         rect: Rect,
+        cornerRadius: Float,
+        brush: Brush,
+        alpha: Float = 1f,
+    ) {
+        builder.drawRoundRect(translate(rect), GfxCornerRadius.all(cornerRadius), translate(brush), alpha)
+    }
+
+    fun drawRoundRect(
+        rect: Rect,
+        cornerRadius: GfxCornerRadius,
+        color: Color,
+        alpha: Float = 1f,
+    ) {
+        builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha)
+    }
+
+    fun drawRoundRect(
+        rect: Rect,
         cornerRadius: GfxCornerRadius,
         brush: Brush,
         alpha: Float = 1f,
@@ -92,8 +145,92 @@ class DrawScope internal constructor(
         builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha)
     }
 
+    fun drawRoundRect(
+        topLeft: Offset,
+        size: Size,
+        cornerRadius: GfxCornerRadius,
+        color: Color,
+        alpha: Float = 1f,
+    ) {
+        drawRoundRect(Rect.fromOffsetSize(topLeft, size), cornerRadius, color, alpha)
+    }
+
+    fun drawRoundRect(
+        topLeft: Offset,
+        size: Size,
+        cornerRadius: GfxCornerRadius,
+        brush: Brush,
+        alpha: Float = 1f,
+    ) {
+        drawRoundRect(Rect.fromOffsetSize(topLeft, size), cornerRadius, brush, alpha)
+    }
+
     fun drawCircle(center: Offset, radius: Float, color: Color, alpha: Float = 1f) {
-        builder.drawCircle(Offset(origin.x + center.x, origin.y + center.y), radius, Brush.Solid(color), alpha)
+        builder.drawCircle(translate(center), radius, Brush.Solid(color), alpha)
+    }
+
+    fun drawCircle(center: Offset, radius: Float, brush: Brush, alpha: Float = 1f) {
+        builder.drawCircle(translate(center), radius, translate(brush), alpha)
+    }
+
+    fun drawOval(rect: Rect, color: Color, alpha: Float = 1f) {
+        drawPath(Path().addOval(rect), color, alpha, PathFillType.NonZero)
+    }
+
+    fun drawOval(rect: Rect, brush: Brush, alpha: Float = 1f) {
+        drawPath(Path().addOval(rect), brush, alpha, PathFillType.NonZero)
+    }
+
+    fun drawOval(
+        color: Color,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+    ) {
+        drawOval(Rect.fromOffsetSize(topLeft, size), color, alpha)
+    }
+
+    fun drawOval(
+        brush: Brush,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+    ) {
+        drawOval(Rect.fromOffsetSize(topLeft, size), brush, alpha)
+    }
+
+    fun drawArc(
+        startAngle: Float,
+        sweepAngle: Float,
+        useCenter: Boolean,
+        color: Color,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+    ) {
+        drawPath(
+            Path().addArc(Rect.fromOffsetSize(topLeft, size), startAngle, sweepAngle, useCenter),
+            color,
+            alpha,
+            PathFillType.NonZero,
+        )
+    }
+
+    fun drawArc(
+        startAngle: Float,
+        sweepAngle: Float,
+        useCenter: Boolean,
+        brush: Brush,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+    ) {
+        drawPath(
+            Path().addArc(Rect.fromOffsetSize(topLeft, size), startAngle, sweepAngle, useCenter),
+            brush,
+            alpha,
+            PathFillType.NonZero,
+        )
     }
 
     fun drawPath(path: Path, color: Color, alpha: Float = 1f, fillType: PathFillType = path.fillType) {
@@ -114,11 +251,47 @@ class DrawScope internal constructor(
         builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), translate(brush), alpha, fillType)
     }
 
+    /** Draws the stroked outline of [path] filled with [color]. */
+    fun drawPath(
+        path: Path,
+        color: Color,
+        stroke: Stroke,
+        alpha: Float = 1f,
+        fillType: PathFillType = PathFillType.NonZero,
+    ) {
+        if (stroke.width <= 0f || path.isEmpty) return
+        drawPath(path.strokeOutline(stroke), color, alpha, fillType)
+    }
+
+    /** Draws the stroked outline of [path] filled with [brush]. */
+    fun drawPath(
+        path: Path,
+        brush: Brush,
+        stroke: Stroke,
+        alpha: Float = 1f,
+        fillType: PathFillType = PathFillType.NonZero,
+    ) {
+        if (stroke.width <= 0f || path.isEmpty) return
+        drawPath(path.strokeOutline(stroke), brush, alpha, fillType)
+    }
+
     /** Runs [block] clipped to [rect] in this scope's local coordinates. */
     fun clipRect(rect: Rect, block: DrawScope.() -> Unit) {
         val device = translate(rect)
         if (device.width <= 0f || device.height <= 0f) return
         builder.pushClip(device)
+        try {
+            block()
+        } finally {
+            builder.popClip()
+        }
+    }
+
+    /** Runs [block] clipped to a rounded rectangle in this scope's local coordinates. */
+    fun clipRect(rect: Rect, cornerRadius: GfxCornerRadius, block: DrawScope.() -> Unit) {
+        val device = translate(rect)
+        if (device.width <= 0f || device.height <= 0f) return
+        builder.pushClip(device, cornerRadius)
         try {
             block()
         } finally {
@@ -151,6 +324,134 @@ class DrawScope internal constructor(
         )
     }
 
+    fun drawLine(
+        from: Offset,
+        to: Offset,
+        color: Color,
+        width: Float,
+        cap: StrokeCap,
+        alpha: Float = 1f,
+    ) {
+        if (width <= 0f) return
+        if (cap == StrokeCap.Butt) {
+            drawLine(from, to, color, width, alpha)
+            return
+        }
+        val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
+        drawPath(path, color, Stroke(width = width, cap = cap, join = StrokeJoin.Round), alpha)
+    }
+
+    fun drawLine(
+        from: Offset,
+        to: Offset,
+        brush: Brush,
+        width: Float = 1f,
+        cap: StrokeCap = StrokeCap.Butt,
+        alpha: Float = 1f,
+    ) {
+        if (width <= 0f) return
+        val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
+        drawPath(path, brush, Stroke(width = width, cap = cap, join = StrokeJoin.Round), alpha)
+    }
+
+    fun drawPoints(
+        points: List<Offset>,
+        pointMode: PointMode,
+        color: Color,
+        strokeWidth: Float = 1f,
+        cap: StrokeCap = StrokeCap.Butt,
+        alpha: Float = 1f,
+    ) {
+        if (points.isEmpty() || strokeWidth <= 0f) return
+        when (pointMode) {
+            PointMode.Points -> points.forEach { drawPoint(it, color, strokeWidth, cap, alpha) }
+            PointMode.Lines -> {
+                var index = 0
+                while (index + 1 < points.size) {
+                    drawPointSegment(points[index], points[index + 1], color, strokeWidth, cap, alpha)
+                    index += 2
+                }
+            }
+            PointMode.Polygon -> {
+                for (index in 0 until points.size - 1) {
+                    drawPointSegment(points[index], points[index + 1], color, strokeWidth, cap, alpha)
+                }
+            }
+        }
+    }
+
+    fun drawPoints(
+        points: List<Offset>,
+        pointMode: PointMode,
+        brush: Brush,
+        strokeWidth: Float = 1f,
+        cap: StrokeCap = StrokeCap.Butt,
+        alpha: Float = 1f,
+    ) {
+        if (points.isEmpty() || strokeWidth <= 0f) return
+        when (pointMode) {
+            PointMode.Points -> points.forEach { drawPoint(it, brush, strokeWidth, cap, alpha) }
+            PointMode.Lines -> {
+                var index = 0
+                while (index + 1 < points.size) {
+                    drawPointSegment(points[index], points[index + 1], brush, strokeWidth, cap, alpha)
+                    index += 2
+                }
+            }
+            PointMode.Polygon -> {
+                for (index in 0 until points.size - 1) {
+                    drawPointSegment(points[index], points[index + 1], brush, strokeWidth, cap, alpha)
+                }
+            }
+        }
+    }
+
+    private fun drawPoint(point: Offset, color: Color, strokeWidth: Float, cap: StrokeCap, alpha: Float) {
+        if (cap == StrokeCap.Round) {
+            drawCircle(point, strokeWidth * 0.5f, color, alpha)
+        } else {
+            val half = strokeWidth * 0.5f
+            drawRect(Rect(point.x - half, point.y - half, point.x + half, point.y + half), color, alpha)
+        }
+    }
+
+    private fun drawPoint(point: Offset, brush: Brush, strokeWidth: Float, cap: StrokeCap, alpha: Float) {
+        if (cap == StrokeCap.Round) {
+            drawCircle(point, strokeWidth * 0.5f, brush, alpha)
+        } else {
+            val half = strokeWidth * 0.5f
+            drawRect(Rect(point.x - half, point.y - half, point.x + half, point.y + half), brush, alpha)
+        }
+    }
+
+    private fun drawPointSegment(
+        from: Offset,
+        to: Offset,
+        color: Color,
+        strokeWidth: Float,
+        cap: StrokeCap,
+        alpha: Float,
+    ) {
+        if (cap == StrokeCap.Butt) {
+            drawLine(from, to, color, strokeWidth, alpha)
+        } else {
+            val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
+            drawPath(path, color, Stroke(width = strokeWidth, cap = cap, join = StrokeJoin.Round), alpha)
+        }
+    }
+
+    private fun drawPointSegment(
+        from: Offset,
+        to: Offset,
+        brush: Brush,
+        strokeWidth: Float,
+        cap: StrokeCap,
+        alpha: Float,
+    ) {
+        val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
+        drawPath(path, brush, Stroke(width = strokeWidth, cap = cap, join = StrokeJoin.Round), alpha)
+    }
+
     fun drawText(layout: TextLayout, color: Color, alpha: Float = 1f) {
         layout.colorMask?.let { colorLayer ->
             drawImage(
@@ -172,10 +473,111 @@ class DrawScope internal constructor(
         builder.drawImage(image, translate(destination), source, alpha, filterQuality)
     }
 
+    fun drawImage(
+        image: ImageBitmap,
+        destination: Rect,
+        colorFilter: ColorFilter?,
+        source: Rect? = null,
+        alpha: Float = 1f,
+        filterQuality: FilterQuality = FilterQuality.Bilinear,
+    ) {
+        val drawable = if (colorFilter == null) image else image.colorFiltered(colorFilter)
+        builder.drawImage(drawable, translate(destination), source, alpha, filterQuality)
+    }
+
+    fun drawImage(
+        image: ImageBitmap,
+        srcOffset: IntOffset,
+        srcSize: IntSize = IntSize(image.width, image.height),
+        dstOffset: IntOffset = IntOffset.Zero,
+        dstSize: IntSize = IntSize(size.width.roundToIntCompat(), size.height.roundToIntCompat()),
+        alpha: Float = 1f,
+        filterQuality: FilterQuality = FilterQuality.Bilinear,
+        colorFilter: ColorFilter? = null,
+    ) {
+        if (srcSize.width <= 0 || srcSize.height <= 0 || dstSize.width <= 0 || dstSize.height <= 0) return
+        val source = Rect(
+            srcOffset.x.toFloat(),
+            srcOffset.y.toFloat(),
+            (srcOffset.x + srcSize.width).toFloat(),
+            (srcOffset.y + srcSize.height).toFloat(),
+        )
+        val destination = Rect(
+            dstOffset.x.toFloat(),
+            dstOffset.y.toFloat(),
+            (dstOffset.x + dstSize.width).toFloat(),
+            (dstOffset.y + dstSize.height).toFloat(),
+        )
+        drawImage(image, destination, colorFilter, source, alpha, filterQuality)
+    }
+
+    fun drawImage(
+        image: ImageBitmap,
+        srcOffset: Offset,
+        srcSize: Size = Size(image.width.toFloat(), image.height.toFloat()),
+        dstOffset: Offset = Offset.Zero,
+        dstSize: Size = this.size,
+        alpha: Float = 1f,
+        filterQuality: FilterQuality = FilterQuality.Bilinear,
+        colorFilter: ColorFilter? = null,
+    ) {
+        if (srcSize.width <= 0f || srcSize.height <= 0f || dstSize.width <= 0f || dstSize.height <= 0f) return
+        val source = Rect(srcOffset.x, srcOffset.y, srcOffset.x + srcSize.width, srcOffset.y + srcSize.height)
+        val destination = Rect(dstOffset.x, dstOffset.y, dstOffset.x + dstSize.width, dstOffset.y + dstSize.height)
+        drawImage(image, destination, colorFilter, source, alpha, filterQuality)
+    }
+
+    /**
+     * Runs [block] with [transform] applied to its local coordinates. The
+     * transform is composed with the scope's origin and any enclosing
+     * transform, so rotation and scale pivot around this scope's local axes.
+     */
+    fun withTransform(transform: Matrix, block: DrawScope.() -> Unit) {
+        if (transform.isIdentity) {
+            block()
+            return
+        }
+        val composed = Matrix.translation(origin.x, origin.y) * transform * Matrix.translation(-origin.x, -origin.y)
+        builder.pushTransform(composed)
+        try {
+            DrawScope(size, density, layoutDirection, builder, origin, localTransform * transform).block()
+        } finally {
+            builder.popTransform()
+        }
+    }
+
+    /** Alias for [withTransform] matching the drawing API name. */
+    fun transform(transform: Matrix, block: DrawScope.() -> Unit) = withTransform(transform, block)
+
+    fun translate(left: Float, top: Float, block: DrawScope.() -> Unit) =
+        withTransform(Matrix.translation(left, top), block)
+
+    fun rotate(
+        degrees: Float,
+        pivot: Offset = Offset(size.width * 0.5f, size.height * 0.5f),
+        block: DrawScope.() -> Unit,
+    ) = withTransform(Matrix.rotationAroundPivot(degrees, pivot), block)
+
+    fun scale(
+        scaleX: Float,
+        scaleY: Float = scaleX,
+        pivot: Offset = Offset(size.width * 0.5f, size.height * 0.5f),
+        block: DrawScope.() -> Unit,
+    ) = withTransform(Matrix.scaleAroundPivot(scaleX, scaleY, pivot), block)
+
     private fun translate(rect: Rect): Rect = rect.translate(origin.x, origin.y)
 
-    private fun translate(brush: Brush): Brush =
-        if (brush is Brush.Solid) brush else brush.transformed(Matrix.translation(origin.x, origin.y))
+    private fun translate(point: Offset): Offset = Offset(origin.x + point.x, origin.y + point.y)
+
+    private fun translate(brush: Brush): Brush {
+        if (brush is Brush.Solid) return brush
+        val originMatrix = Matrix.translation(origin.x, origin.y)
+        return if (localTransform.isIdentity) {
+            brush.transformed(originMatrix)
+        } else {
+            brush.transformed(localTransform).transformed(originMatrix)
+        }
+    }
 }
 
 internal fun drawNode(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
@@ -303,11 +705,66 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 return
             }
             is GraphicsLayerElement -> {
-                val layerBounds = bounds.intersect(clip)
-                if (layerBounds.isEmpty) return
+                val scope = element.resolveScope(node.density)
+                val layerAlpha = scope.alpha.coerceIn(0f, 1f)
+                if (layerAlpha <= 0f) return
+                val baseBounds = bounds.intersect(clip)
+                if (baseBounds.isEmpty) return
+                val hasTransform = scope.scaleX != 1f || scope.scaleY != 1f ||
+                    scope.rotationZ != 0f || scope.translationX != 0f || scope.translationY != 0f
+                val pivot = Offset(
+                    bounds.left + bounds.width * scope.transformOrigin.pivotFractionX,
+                    bounds.top + bounds.height * scope.transformOrigin.pivotFractionY,
+                )
+                val transform = if (hasTransform) {
+                    Matrix.translation(scope.translationX, scope.translationY) *
+                        Matrix.rotationAroundPivot(scope.rotationZ, pivot) *
+                        Matrix.scaleAroundPivot(scope.scaleX, scope.scaleY, pivot)
+                } else {
+                    Matrix.Identity
+                }
+                val filter = when (val current = scope.filter) {
+                    is cn.enaium.compencil.graphics.BlurEffect -> current.toBlur(node.density.density)
+                    else -> current
+                }
+                val shadowPx = with(node.density) { scope.shadowElevation.toPx() }
+                if (scope.compositingStrategy == CompositingStrategy.ModulateAlpha &&
+                    filter == null && shadowPx <= 0f && !scope.clip
+                ) {
+                    if (layerAlpha < 1f) builder.pushAlpha(layerAlpha)
+                    if (!transform.isIdentity) builder.pushTransform(transform)
+                    try {
+                        drawModifiers(node, builder, index + 1, bounds, baseBounds)
+                    } finally {
+                        if (!transform.isIdentity) builder.popTransform()
+                        if (layerAlpha < 1f) builder.popAlpha()
+                    }
+                    return
+                }
+                if (shadowPx > 0f) {
+                    val outline = outlineOf(node, scope.shape, bounds)
+                    val area = outline.bounds.translate(bounds.left, bounds.top)
+                    val shadowRect = capturedBounds(area, transform)
+                    builder.drawShadow(shadowRect, outline.cornerRadius(), Color.Black, shadowPx)
+                }
                 val inner = DisplayListBuilder()
-                drawModifiers(node, inner, index + 1, bounds, layerBounds)
-                builder.drawLayer(layerBounds, inner.build(), element.filter, element.alpha)
+                val outline = if (scope.clip) outlineOf(node, scope.shape, bounds) else null
+                if (outline != null) {
+                    val area = outline.bounds.translate(bounds.left, bounds.top)
+                    when (outline) {
+                        is Outline.Rectangle -> inner.pushClip(area)
+                        is Outline.RoundedRectangle -> inner.pushClip(area, outline.cornerRadius)
+                        is Outline.Arbitrary ->
+                            inner.pushClipPath(outline.path.transformed(Matrix.translation(bounds.left, bounds.top)))
+                    }
+                }
+                drawModifiers(node, inner, index + 1, bounds, baseBounds)
+                if (outline != null) inner.popClip()
+                val content = if (transform.isIdentity) inner.build() else inner.build().transformed(transform)
+                val contentBounds = capturedBounds(bounds, transform)
+                val layerBounds = contentBounds.intersect(clip)
+                if (layerBounds.isEmpty) return
+                builder.drawLayer(layerBounds, content, filter, layerAlpha)
                 return
             }
             is BorderElement -> {
@@ -437,17 +894,26 @@ internal fun UiNode.semanticsTree(clip: Rect): SemanticsNode? {
     val visible = componentBounds(clip)
     val elements = modifierElements
     val field = this as? BasicTextFieldNode
+    val clearAndSet = elements.filterIsInstance<ClearAndSetSemanticsElement>().firstOrNull()
     val explicit = explicitSemantics()
-    val clickable = clickableElement()
+    val click = clickTarget()
+    val elementSemantics = clickElementSemantics()
     val modal = elements.any { it is ModalElement }
-    val properties = explicit ?: field?.semanticsProperties ?: when {
-        this is TextNode -> SemanticsProperties(label = text)
-        modal -> SemanticsProperties(role = SemanticsRole.Dialog)
-        clickable != null -> SemanticsProperties(role = SemanticsRole.Button, disabled = !clickable.enabled)
-        else -> null
+    val properties = if (clearAndSet != null) {
+        clearAndSet.properties
+    } else {
+        mergeSemanticsProperties(explicit, elementSemantics)
+            ?: field?.semanticsProperties
+            ?: when {
+                this is TextNode -> SemanticsProperties(label = text, text = text)
+                modal -> SemanticsProperties(role = SemanticsRole.Dialog)
+                else -> null
+            }
     }
+    if (properties?.invisibleToUser == true || properties?.hideFromAccessibility == true) return null
+    val mergeDescendants = clearAndSet != null || properties?.mergeDescendants == true
     val childClip = contentClip(clip)
-    val descendants = if (childClip.isEmpty) {
+    val descendants = if (childClip.isEmpty || clearAndSet != null) {
         emptyList()
     } else {
         val result = ArrayList<SemanticsNode>(children.size + 1)
@@ -463,31 +929,130 @@ internal fun UiNode.semanticsTree(clip: Rect): SemanticsNode? {
             descendants.maxOf { it.bounds.right }, descendants.maxOf { it.bounds.bottom })
         return SemanticsNode(tag, union, SemanticsProperties(), descendants, id = semanticsId)
     }
-    if (properties == null && descendants.isEmpty() && focusableElement() == null) return null
-    val own = properties ?: SemanticsProperties()
-    val disabled = own.disabled == true || clickable?.enabled == false || field?.enabled == false
-    val action = own.onClick ?: clickable?.onClick
+    if (properties == null && descendants.isEmpty() && click == null && focusableElement() == null) return null
+    val original = properties ?: SemanticsProperties()
+    val own = if (mergeDescendants) mergeDescendantSemantics(original, descendants) else original
+    val disabled = own.disabled == true || click?.enabled == false || field?.enabled == false
+    val action = own.onClick ?: click?.onClick
+    val descendantLabels = descendants.mapNotNull { it.accessibleLabel() }.joinToString(" ").ifEmpty { null }
     val focusable = isFocusTarget() || modal
-    val label = own.label ?: field?.placeholder ?: if (action != null) descendants.mapNotNull { it.accessibleLabel() }.joinToString(" ").ifEmpty { null } else null
+    val label = own.label ?: field?.placeholder
+        ?: if (mergeDescendants || action != null) descendantLabels else null
+    val ownAction = original.onClick != null || click?.onClick != null
+    val resolvedClick: (() -> Unit)? = when {
+        disabled || action == null -> null
+        ownAction -> ({ activate() })
+        else -> action
+    }
+    val resolvedLongClick: (() -> Unit)? = if (disabled) null else own.onLongClick?.let { callback ->
+        {
+            if (composition.inputDispatcher.inScope(this) && !visibleBounds().isEmpty) callback()
+        }
+    }
+    val focusRequest = if (focusable && !disabled) {
+        ({ composition.requestFocus(this) })
+    } else if (mergeDescendants) {
+        descendants.firstNotNullOfOrNull { it.requestFocus }
+    } else {
+        null
+    }
+    val focused = composition.focusedNode === this || own.focused ||
+        (mergeDescendants && descendants.any { it.focused })
+    val editor = field?.inputState ?: if (mergeDescendants) descendants.firstNotNullOfOrNull { it.editor } else null
+    val finalProperties = own.copy(
+        role = own.role ?: field?.semanticsProperties?.role ?: when {
+            modal -> SemanticsRole.Dialog
+            own.selected == null && own.checked == null && own.toggleableState == null && action != null ->
+                SemanticsRole.Button
+            else -> null
+        },
+        label = label,
+        disabled = if (disabled) true else own.disabled,
+        onClick = resolvedClick,
+        onLongClick = resolvedLongClick,
+        text = own.text ?: field?.value,
+        editableText = own.editableText ?: field?.value,
+        inputText = own.inputText ?: field?.value,
+        editable = own.editable || field != null,
+        focused = focused,
+        onDismiss = if (disabled) null else own.onDismiss,
+        onSetText = if (disabled) null else own.onSetText,
+        onInsertTextAtCursor = if (disabled) null else own.onInsertTextAtCursor,
+        onCopy = if (disabled) null else own.onCopy,
+        onPaste = if (disabled) null else own.onPaste,
+        onCut = if (disabled) null else own.onCut,
+        onSelectAll = if (disabled) null else own.onSelectAll,
+        onImeAction = if (disabled) null else own.onImeAction,
+        onScrollBy = if (disabled) null else own.onScrollBy,
+    )
     return SemanticsNode(
         tag = tag,
         bounds = visible,
-        properties = own.copy(
-            role = own.role ?: field?.semanticsProperties?.role ?: if (modal) SemanticsRole.Dialog else if (action != null) SemanticsRole.Button else null,
-            label = label,
-            disabled = if (disabled) true else own.disabled,
-            onClick = if (action == null || disabled) null else ({ activate() }),
-        ),
-        children = descendants,
+        properties = finalProperties,
+        children = if (mergeDescendants) emptyList() else descendants,
         id = semanticsId,
-        focused = composition.focusedNode === this,
-        requestFocus = if (focusable && !disabled) ({ composition.requestFocus(this) }) else null,
-        editor = field?.inputState,
+        focused = focused,
+        requestFocus = focusRequest,
+        editor = editor,
     )
 }
 
-private fun SemanticsNode.accessibleLabel(): String? = properties.label ?: properties.contentDescription
-    ?: children.mapNotNull { it.accessibleLabel() }.joinToString(" ").ifEmpty { null }
+private fun mergeDescendantSemantics(
+    own: SemanticsProperties,
+    descendants: List<SemanticsNode>,
+): SemanticsProperties {
+    if (descendants.isEmpty()) return own
+    val actions = LinkedHashMap<String, () -> Boolean>()
+    for (child in descendants) actions.putAll(child.properties.customActions)
+    actions.putAll(own.customActions)
+    return own.copy(
+        role = own.role ?: descendants.firstNotNullOfOrNull { it.properties.role },
+        label = own.label ?: descendants.mapNotNull { it.accessibleLabel() }.joinToString(" ").ifEmpty { null },
+        contentDescription = own.contentDescription
+            ?: descendants.mapNotNull { it.properties.contentDescription }.joinToString(" ").ifEmpty { null },
+        stateDescription = own.stateDescription
+            ?: descendants.firstNotNullOfOrNull { it.properties.stateDescription },
+        selected = own.selected ?: descendants.firstNotNullOfOrNull { it.properties.selected },
+        disabled = if (own.disabled == true || descendants.any { it.properties.disabled == true }) true else own.disabled,
+        checked = own.checked ?: descendants.firstNotNullOfOrNull { it.properties.checked },
+        toggleableState = own.toggleableState
+            ?: descendants.firstNotNullOfOrNull { it.properties.toggleableState },
+        onClick = own.onClick ?: descendants.firstNotNullOfOrNull { it.properties.onClick },
+        text = own.text ?: descendants.firstNotNullOfOrNull { it.properties.text },
+        editableText = own.editableText ?: descendants.firstNotNullOfOrNull { it.properties.editableText },
+        testTag = own.testTag ?: descendants.firstNotNullOfOrNull { it.properties.testTag },
+        heading = own.heading || descendants.any { it.properties.heading },
+        progressBarRangeInfo = own.progressBarRangeInfo
+            ?: descendants.firstNotNullOfOrNull { it.properties.progressBarRangeInfo },
+        horizontalScrollAxisRange = own.horizontalScrollAxisRange
+            ?: descendants.firstNotNullOfOrNull { it.properties.horizontalScrollAxisRange },
+        verticalScrollAxisRange = own.verticalScrollAxisRange
+            ?: descendants.firstNotNullOfOrNull { it.properties.verticalScrollAxisRange },
+        focused = own.focused || descendants.any { it.focused || it.properties.focused },
+        editable = own.editable || descendants.any { it.properties.editable },
+        password = own.password || descendants.any { it.properties.password },
+        isTraversalGroup = own.isTraversalGroup || descendants.any { it.properties.isTraversalGroup },
+        liveRegion = own.liveRegion ?: descendants.firstNotNullOfOrNull { it.properties.liveRegion },
+        paneTitle = own.paneTitle ?: descendants.firstNotNullOfOrNull { it.properties.paneTitle },
+        inputText = own.inputText ?: descendants.firstNotNullOfOrNull { it.properties.inputText },
+        onLongClick = own.onLongClick ?: descendants.firstNotNullOfOrNull { it.properties.onLongClick },
+        onDismiss = own.onDismiss ?: descendants.firstNotNullOfOrNull { it.properties.onDismiss },
+        onSetText = own.onSetText ?: descendants.firstNotNullOfOrNull { it.properties.onSetText },
+        onInsertTextAtCursor = own.onInsertTextAtCursor
+            ?: descendants.firstNotNullOfOrNull { it.properties.onInsertTextAtCursor },
+        onCopy = own.onCopy ?: descendants.firstNotNullOfOrNull { it.properties.onCopy },
+        onPaste = own.onPaste ?: descendants.firstNotNullOfOrNull { it.properties.onPaste },
+        onCut = own.onCut ?: descendants.firstNotNullOfOrNull { it.properties.onCut },
+        onSelectAll = own.onSelectAll ?: descendants.firstNotNullOfOrNull { it.properties.onSelectAll },
+        onImeAction = own.onImeAction ?: descendants.firstNotNullOfOrNull { it.properties.onImeAction },
+        onScrollBy = own.onScrollBy ?: descendants.firstNotNullOfOrNull { it.properties.onScrollBy },
+        customActions = actions,
+    )
+}
+
+private fun SemanticsNode.accessibleLabel(): String? =
+    properties.label ?: properties.contentDescription ?: properties.text
+        ?: children.mapNotNull { it.accessibleLabel() }.joinToString(" ").ifEmpty { null }
 
 
 internal fun DrawScope.roundToInt(value: Float): Int = value.roundToIntCompat()

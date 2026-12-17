@@ -28,6 +28,7 @@ import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.graphics.CircleShape
@@ -37,6 +38,7 @@ import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.BorderStroke
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
@@ -59,6 +61,14 @@ fun ElevatedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
+    colors: ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.primary,
+    ),
+    elevation: Dp = 1.dp,
+    contentPadding: Dp = 24.dp,
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     Button(
@@ -66,11 +76,11 @@ fun ElevatedButton(
         modifier = modifier,
         enabled = enabled,
         shape = shape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.primary,
-        ),
-        elevation = 1.dp,
+        colors = colors,
+        elevation = elevation,
+        contentPadding = contentPadding,
+        border = border,
+        interactionSource = interactionSource,
         content = content,
     )
 }

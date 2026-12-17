@@ -27,6 +27,7 @@ public final class cn/enaium/compencil/geometry/Color {
 	public static final synthetic fun box-impl (J)Lcn/enaium/compencil/geometry/Color;
 	public static final fun compositeOver-fWkQ2q8 (JJ)J
 	public static fun constructor-impl (J)J
+	public static final fun convert-CdjStWg (JLcn/enaium/compencil/geometry/ColorSpace;)J
 	public static final fun copy-OI9DYE8 (JIIII)J
 	public static synthetic fun copy-OI9DYE8$default (JIIIIILjava/lang/Object;)J
 	public fun equals (Ljava/lang/Object;)Z
@@ -36,6 +37,7 @@ public final class cn/enaium/compencil/geometry/Color {
 	public static final fun getAlphaFloat-impl (J)F
 	public static final fun getBlue-impl (J)I
 	public static final fun getBlueFloat-impl (J)F
+	public static final fun getColorSpace-impl (J)Lcn/enaium/compencil/geometry/ColorSpace;
 	public static final fun getGreen-impl (J)I
 	public static final fun getGreenFloat-impl (J)F
 	public static final fun getRed-impl (J)I
@@ -52,11 +54,16 @@ public final class cn/enaium/compencil/geometry/Color {
 	public final synthetic fun unbox-impl ()J
 	public static final fun withAlpha-CdjStWg (JF)J
 	public static final fun withAlpha-CdjStWg (JI)J
+	public static final fun withColorSpace-CdjStWg (JLcn/enaium/compencil/geometry/ColorSpace;)J
 }
 
 public final class cn/enaium/compencil/geometry/Color$Companion {
+	public final fun fromArgb-AGxZKv4 (ILcn/enaium/compencil/geometry/ColorSpace;)J
 	public final fun fromArgb-CdjStWg (I)J
 	public final fun fromArgb-OI9DYE8 (IIII)J
+	public final fun fromArgb-i9NamS4 (IIIILcn/enaium/compencil/geometry/ColorSpace;)J
+	public final fun fromFloats-i9NamS4 (FFFFLcn/enaium/compencil/geometry/ColorSpace;)J
+	public static synthetic fun fromFloats-i9NamS4$default (Lcn/enaium/compencil/geometry/Color$Companion;FFFFLcn/enaium/compencil/geometry/ColorSpace;ILjava/lang/Object;)J
 	public final fun getBlack-2rdLzZ0 ()J
 	public final fun getBlue-2rdLzZ0 ()J
 	public final fun getCyan-2rdLzZ0 ()J
@@ -69,11 +76,39 @@ public final class cn/enaium/compencil/geometry/Color$Companion {
 	public final fun getTransparent-2rdLzZ0 ()J
 	public final fun getWhite-2rdLzZ0 ()J
 	public final fun getYellow-2rdLzZ0 ()J
+	public final fun parse-AGxZKv4 (Ljava/lang/String;Lcn/enaium/compencil/geometry/ColorSpace;)J
 	public final fun parse-CdjStWg (Ljava/lang/String;)J
 }
 
 public final class cn/enaium/compencil/geometry/ColorKt {
 	public static final fun lerp-1ao-qHI (JJF)J
+}
+
+public final class cn/enaium/compencil/geometry/ColorSpace : java/lang/Enum {
+	public static final field AdobeRgb Lcn/enaium/compencil/geometry/ColorSpace;
+	public static final field Companion Lcn/enaium/compencil/geometry/ColorSpace$Companion;
+	public static final field DisplayP3 Lcn/enaium/compencil/geometry/ColorSpace;
+	public static final field DisplayP3Linear Lcn/enaium/compencil/geometry/ColorSpace;
+	public static final field LinearSrgb Lcn/enaium/compencil/geometry/ColorSpace;
+	public static final field Srgb Lcn/enaium/compencil/geometry/ColorSpace;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isLinear ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/geometry/ColorSpace;
+	public static fun values ()[Lcn/enaium/compencil/geometry/ColorSpace;
+}
+
+public final class cn/enaium/compencil/geometry/ColorSpace$Companion {
+	public final fun getDefault ()Lcn/enaium/compencil/geometry/ColorSpace;
+	public final fun getStandard ()Ljava/util/List;
+}
+
+public final class cn/enaium/compencil/geometry/ColorSpaces {
+	public static final field INSTANCE Lcn/enaium/compencil/geometry/ColorSpaces;
+	public final fun getAdobeRgb ()Lcn/enaium/compencil/geometry/ColorSpace;
+	public final fun getDisplayP3 ()Lcn/enaium/compencil/geometry/ColorSpace;
+	public final fun getDisplayP3Linear ()Lcn/enaium/compencil/geometry/ColorSpace;
+	public final fun getLinearSrgb ()Lcn/enaium/compencil/geometry/ColorSpace;
+	public final fun getSrgb ()Lcn/enaium/compencil/geometry/ColorSpace;
 }
 
 public final class cn/enaium/compencil/geometry/CornerRadius {
@@ -394,6 +429,61 @@ public final class cn/enaium/compencil/geometry/Matrix$Companion {
 	public final fun scale (FF)Lcn/enaium/compencil/geometry/Matrix;
 	public final fun scaleAroundPivot (FFLcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Matrix;
 	public final fun translation (FF)Lcn/enaium/compencil/geometry/Matrix;
+}
+
+public final class cn/enaium/compencil/geometry/Matrix4 {
+	public static final field Companion Lcn/enaium/compencil/geometry/Matrix4$Companion;
+	public fun <init> ()V
+	public fun <init> ([F)V
+	public synthetic fun <init> ([FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun get (II)F
+	public final fun getValues ()[F
+	public fun hashCode ()I
+	public final fun invert ()Z
+	public final fun inverted ()Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun isIdentity ()Z
+	public final fun map (FFF)Lcn/enaium/compencil/geometry/Offset;
+	public final fun map (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public static synthetic fun map$default (Lcn/enaium/compencil/geometry/Matrix4;FFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun map4D (FFFF)[F
+	public static synthetic fun map4D$default (Lcn/enaium/compencil/geometry/Matrix4;FFFFILjava/lang/Object;)[F
+	public final fun mapVector (FFF)Lcn/enaium/compencil/geometry/Offset;
+	public static synthetic fun mapVector$default (Lcn/enaium/compencil/geometry/Matrix4;FFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun multipliedBy (Lcn/enaium/compencil/geometry/Matrix4;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun multiply (Lcn/enaium/compencil/geometry/Matrix4;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun reset ()Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun rotate (FFFF)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun rotateX (F)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun rotateY (F)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun rotateZ (F)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun scale (FFF)Lcn/enaium/compencil/geometry/Matrix4;
+	public static synthetic fun scale$default (Lcn/enaium/compencil/geometry/Matrix4;FFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun set (IIF)V
+	public final fun setFrom (Lcn/enaium/compencil/geometry/Matrix4;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun setFrom (Lcn/enaium/compencil/geometry/Matrix;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun times (Lcn/enaium/compencil/geometry/Matrix4;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun timesAssign (Lcn/enaium/compencil/geometry/Matrix4;)V
+	public final fun toMatrix ()Lcn/enaium/compencil/geometry/Matrix;
+	public fun toString ()Ljava/lang/String;
+	public final fun translate (FFF)Lcn/enaium/compencil/geometry/Matrix4;
+	public static synthetic fun translate$default (Lcn/enaium/compencil/geometry/Matrix4;FFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Matrix4;
+}
+
+public final class cn/enaium/compencil/geometry/Matrix4$Companion {
+	public final fun fromMatrix (Lcn/enaium/compencil/geometry/Matrix;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun fromValues ([F)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun getIdentity ()Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun identity ()Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun rotation (FFFF)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun scale (FFF)Lcn/enaium/compencil/geometry/Matrix4;
+	public static synthetic fun scale$default (Lcn/enaium/compencil/geometry/Matrix4$Companion;FFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Matrix4;
+	public final fun translation (FFF)Lcn/enaium/compencil/geometry/Matrix4;
+	public static synthetic fun translation$default (Lcn/enaium/compencil/geometry/Matrix4$Companion;FFFILjava/lang/Object;)Lcn/enaium/compencil/geometry/Matrix4;
+}
+
+public final class cn/enaium/compencil/geometry/Matrix4Kt {
+	public static final fun toMatrix4 (Lcn/enaium/compencil/geometry/Matrix;)Lcn/enaium/compencil/geometry/Matrix4;
 }
 
 public final class cn/enaium/compencil/geometry/Offset {

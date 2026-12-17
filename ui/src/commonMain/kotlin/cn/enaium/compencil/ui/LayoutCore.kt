@@ -25,6 +25,15 @@ package cn.enaium.compencil.ui
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 
+/** Which intrinsic measurement should be used to size a dimension. */
+enum class IntrinsicSize {
+    /** The smallest size that does not clip the content. */
+    Min,
+
+    /** The natural size of the content without wrapping it further. */
+    Max,
+}
+
 /**
  * A measured child that can be positioned by its parent. Placement coordinates
  * are absolute device pixels.
@@ -98,4 +107,16 @@ fun interface MeasurePolicy {
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult
+
+    /** The minimum intrinsic width of this layout's content for the given [height]. */
+    fun minIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int = 0
+
+    /** The minimum intrinsic height of this layout's content for the given [width]. */
+    fun minIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int = 0
+
+    /** The maximum intrinsic width of this layout's content for the given [height]. */
+    fun maxIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int = 0
+
+    /** The maximum intrinsic height of this layout's content for the given [width]. */
+    fun maxIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int = 0
 }

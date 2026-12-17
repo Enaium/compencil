@@ -185,7 +185,13 @@ private class CocoaElement(private var bridge: CocoaAccessibilityBridge?) : NSAc
         SemanticsRole.MenuItem -> NSAccessibilityMenuItemRole
         SemanticsRole.Table, SemanticsRole.Row, SemanticsRole.Cell -> NSAccessibilityGroupRole
         SemanticsRole.ColumnHeader -> NSAccessibilityButtonRole
+        SemanticsRole.Heading -> NSAccessibilityStaticTextRole
+        SemanticsRole.Text, SemanticsRole.EditableText -> NSAccessibilityStaticTextRole
+        SemanticsRole.ProgressBar, SemanticsRole.NavigationBar, SemanticsRole.TabRow,
+        SemanticsRole.DropdownList, SemanticsRole.List, SemanticsRole.ListItem,
+        SemanticsRole.Toolbar, SemanticsRole.Card, SemanticsRole.Chip -> NSAccessibilityGroupRole
         null -> if (children.isEmpty() && accessibilityLabel() != null) NSAccessibilityStaticTextRole else NSAccessibilityGroupRole
+        else -> NSAccessibilityGroupRole
     }
     override fun accessibilitySubrole() = when (node?.properties?.role) {
         SemanticsRole.Switch -> NSAccessibilitySwitchSubrole

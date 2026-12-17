@@ -33,7 +33,9 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.text.FontFamily
 import cn.enaium.compencil.graphics.text.FontStyle
+import cn.enaium.compencil.graphics.text.FontWeight
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
@@ -80,6 +82,10 @@ class HarfBuzzTextEngine(
         val outlineFont: HbFont,
         val outline: GlyphPaths,
         val isColor: Boolean,
+        val name: String,
+        val family: String,
+        val weight: FontWeight,
+        val style: FontStyle,
     ) : AutoCloseable {
         override fun close() {
             outlineFont.close()
@@ -89,7 +95,13 @@ class HarfBuzzTextEngine(
         }
     }
 
-    private val faces = (listOf(primaryFont) + fallbackFonts).map { bytes ->
+    private fun createFace(
+        bytes: ByteArray,
+        name: String,
+        family: String,
+        weight: FontWeight,
+        style: FontStyle,
+    ): Face {
         val blob = HbBlob.fromBytes(bytes)
         val face = HbFace.create(blob)
         val font = HbFont.create(face)
@@ -97,15 +109,32 @@ class HarfBuzzTextEngine(
             setScale(face.upem, face.upem)
             setPpem(face.upem, face.upem)
         }
-        Face(
+        val color = face.hasColorPaint() || face.hasColorSvg() || face.otColorHasPng()
+        return Face(
             blob,
             face,
             font,
             outlineFont,
-            GlyphPaths(outlineFont, isColor = face.hasColorPaint() || face.hasColorSvg() || face.otColorHasPng()),
-            face.hasColorPaint() || face.hasColorSvg() || face.otColorHasPng(),
+            GlyphPaths(outlineFont, isColor = color),
+            color,
+            name,
+            family,
+            weight,
+            style,
         )
     }
+
+    private val faces = (listOf(primaryFont) + fallbackFonts).mapIndexed { index, bytes ->
+        createFace(
+            bytes,
+            if (index == 0) "primary" else "fallback-$index",
+            "",
+            FontWeight.Normal,
+            FontStyle.Normal,
+        )
+    }
+    private val registryFaces = HashMap<String, Face>()
+    private val dynamicFaces = HashMap<String, Face>()
     private var colorFace: Face? = null
     private var colorFaceLoaded = false
     private val cache = LinkedHashMap<TextMeasureRequest, TextLayout>()
@@ -123,11 +152,64 @@ class HarfBuzzTextEngine(
                 setScale(face.upem, face.upem)
                 setPpem(face.upem, face.upem)
             }
-            Face(blob, face, font, outlineFont, GlyphPaths(outlineFont, isColor = true), isColor = true)
+            Face(
+                blob,
+                face,
+                font,
+                outlineFont,
+                GlyphPaths(outlineFont, isColor = true),
+                isColor = true,
+                name = "color-emoji",
+                family = "emoji",
+                weight = FontWeight.Normal,
+                style = FontStyle.Normal,
+            )
         } catch (_: Exception) {
             null
         }
         return colorFace
+    }
+
+    private fun ensureFace(candidate: ThorVgFontRegistry.FontCandidate): Face? {
+        val registered = candidate.face
+        if (registered != null) {
+            registryFaces[registered.name]?.let { return it }
+            val bytes = candidate.data ?: registered.data
+            if (bytes.isEmpty()) return null
+            val created = try {
+                createFace(bytes, registered.name, registered.family, registered.weight, registered.style)
+            } catch (_: Exception) {
+                return null
+            }
+            registryFaces[registered.name] = created
+            return created
+        }
+        val bytes = candidate.data ?: return null
+        if (bytes.isEmpty()) return null
+        val key = "${candidate.name}-${candidate.weight}-${candidate.style}-${bytes.contentHashCode()}"
+        dynamicFaces[key]?.let { return it }
+        val created = try {
+            createFace(bytes, candidate.name, candidate.name, candidate.weight, candidate.style)
+        } catch (_: Exception) {
+            return null
+        }
+        dynamicFaces[key] = created
+        return created
+    }
+
+    private fun orderedFaces(style: TextStyle): List<Face> {
+        val family = style.fontFamily ?: return faces
+        if (family == FontFamily.Default) return faces
+        val preferred = ArrayList<Face>()
+        for (candidate in ThorVgFontRegistry.candidates(family, style.fontWeight, style.fontStyle)) {
+            val face = ensureFace(candidate) ?: continue
+            if (preferred.none { it === face }) preferred.add(face)
+        }
+        if (preferred.isEmpty()) return faces
+        val result = ArrayList<Face>(preferred.size + faces.size)
+        result.addAll(preferred)
+        for (face in faces) if (result.none { it === face }) result.add(face)
+        return result
     }
 
     override fun measureAdvance(request: TextMeasureRequest): Float = shapeRequest(request).first
@@ -153,9 +235,9 @@ class HarfBuzzTextEngine(
         var maxAdvance = 0f
         var maxInkBottom = 0f
         var y = 0f
-        val layout = selectFace(request.text) ?: return emptyLayout(request)
-        configure(layout, size, style)
-        val fallbackLayouts = faces.filter { it !== layout }.map { it.also { f -> configure(f, size, style) } }
+        val ordered = orderedFaces(style)
+        val layout = selectFace(request.text, ordered) ?: return emptyLayout(request)
+        ordered.forEach { configure(it, size, style) }
         colorFace()?.let { configure(it, size, style) }
         val ascent = (layout.font.extents.ascender / 64f).coerceAtLeast(1f)
         val descent = (-layout.font.extents.descender / 64f).coerceAtLeast(0f)
@@ -169,7 +251,7 @@ class HarfBuzzTextEngine(
         val allLines = ArrayList<SourceLine>()
         var paragraphStart = 0
         for (paragraph in request.text.split('\n')) {
-            val wrapped = wrap(paragraph, maxWidth, size, layout, fallbackLayouts, rtl, letterSpacing)
+            val wrapped = wrap(paragraph, maxWidth, size, ordered, rtl, letterSpacing)
             if (wrapped.isEmpty()) {
                 allLines.add(SourceLine("", paragraphStart, paragraphStart))
             } else {
@@ -190,7 +272,7 @@ class HarfBuzzTextEngine(
             if (style.overflow == TextOverflow.Ellipsis) {
                 val last = kept.last()
                 kept[kept.lastIndex] = last.copy(
-                    text = ellipsize(last.text, maxWidth, size, layout, fallbackLayouts, rtl, letterSpacing),
+                    text = ellipsize(last.text, maxWidth, size, ordered, rtl, letterSpacing),
                 )
             }
             kept
@@ -199,7 +281,7 @@ class HarfBuzzTextEngine(
         }
 
         for (line in visibleLines) {
-            val shaped = shapeLine(line.text, size, layout, fallbackLayouts, rtl, letterSpacing)
+            val shaped = shapeLine(line.text, size, ordered, rtl, letterSpacing)
             val alignWidth = if (maxWidth == Float.MAX_VALUE) shaped.advance else maxWidth
             val left = when (style.textAlign) {
                 TextAlign.Center -> ((alignWidth - shaped.advance) / 2f).coerceAtLeast(0f)
@@ -310,13 +392,15 @@ class HarfBuzzTextEngine(
     private fun shapeRequest(request: TextMeasureRequest): Pair<Float, Unit> {
         check(!closed) { "text engine is closed" }
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
-        val face = selectFace(request.text) ?: return 0f to Unit
-        configure(face, size, request.style)
+        val ordered = orderedFaces(request.style)
+        val face = selectFace(request.text, ordered) ?: return 0f to Unit
+        ordered.forEach { configure(it, size, request.style) }
         colorFace()?.let { configure(it, size, request.style) }
         val letterSpacing = with(request.density) { request.style.letterSpacing.toPx() }
         val line = shapeLine(
-            request.text.substringBefore('\n').substringBefore('\r'), size, face,
-            faces.filter { it !== face }.also { list -> list.forEach { configure(it, size, request.style) } },
+            request.text.substringBefore('\n').substringBefore('\r'),
+            size,
+            ordered,
             request.layoutDirection == LayoutDirection.Rtl,
             letterSpacing,
         )
@@ -355,15 +439,15 @@ class HarfBuzzTextEngine(
         else -> 0.05f
     }
 
-    private fun selectFace(text: String): Face? {
+    private fun selectFace(text: String, availableFaces: List<Face> = faces): Face? {
         val codepoints = text.toCodePoints()
-        faces.firstOrNull { entry ->
+        availableFaces.firstOrNull { entry ->
             codepoints.all { cp -> entry.font.glyph(cp)?.let { it != 0 } == true }
         }?.let { return it }
         colorFace()?.let { entry ->
             if (codepoints.all { cp -> entry.font.glyph(cp)?.let { it != 0 } == true }) return entry
         }
-        return faces.firstOrNull()
+        return availableFaces.firstOrNull() ?: faces.firstOrNull()
     }
 
     private fun String.toCodePoints(): IntArray {
@@ -391,8 +475,7 @@ class HarfBuzzTextEngine(
         paragraph: String,
         maxWidth: Float,
         size: Float,
-        primary: Face,
-        fallbacks: List<Face>,
+        availableFaces: List<Face>,
         rtl: Boolean,
         letterSpacing: Float,
     ): List<SourceLine> {
@@ -417,7 +500,7 @@ class HarfBuzzTextEngine(
             while (low <= high) {
                 val middle = (low + high) ushr 1
                 val candidate = paragraph.substring(start, boundaries[middle]).trimEnd()
-                if (shapeLine(candidate, size, primary, fallbacks, rtl, letterSpacing).advance <= maxWidth) {
+                if (shapeLine(candidate, size, availableFaces, rtl, letterSpacing).advance <= maxWidth) {
                     best = boundaries[middle]
                     low = middle + 1
                 } else {
@@ -464,8 +547,7 @@ class HarfBuzzTextEngine(
         text: String,
         maxWidth: Float,
         size: Float,
-        primary: Face,
-        fallbacks: List<Face>,
+        availableFaces: List<Face>,
         rtl: Boolean,
         letterSpacing: Float,
     ): String {
@@ -473,7 +555,7 @@ class HarfBuzzTextEngine(
         var end = text.length
         while (end > 0) {
             val candidate = text.substring(0, end) + "…"
-            if (shapeLine(candidate, size, primary, fallbacks, rtl, letterSpacing).advance <= maxWidth) return candidate
+            if (shapeLine(candidate, size, availableFaces, rtl, letterSpacing).advance <= maxWidth) return candidate
             end = previousScalar(text, end)
         }
         return "…"
@@ -482,15 +564,14 @@ class HarfBuzzTextEngine(
     private fun shapeLine(
         text: String,
         size: Float,
-        primary: Face,
-        fallbacks: List<Face>,
+        availableFaces: List<Face>,
         rtl: Boolean,
         letterSpacing: Float,
     ): ShapedLine {
         if (text.isEmpty()) return ShapedLine(emptyList(), 0f)
         val glyphs = ArrayList<ShapedGlyph>()
         var advance = 0f
-        for (run in splitRuns(text, rtl)) {
+        for (run in splitRuns(text, rtl, availableFaces)) {
             val shaped = shapeRun(run.text, size, run.face, run.rtl)
             glyphs.addAll(shaped.glyphs)
             advance += shaped.advance
@@ -508,7 +589,7 @@ class HarfBuzzTextEngine(
      * Clusters are kept intact so combining marks, variation selectors and ZWJ
      * emoji sequences are never handed to different fonts.
      */
-    private fun splitRuns(text: String, baseRtl: Boolean): List<TextRun> {
+    private fun splitRuns(text: String, baseRtl: Boolean, availableFaces: List<Face>): List<TextRun> {
         if (text.isEmpty()) return emptyList()
         val clusters = ArrayList<IntRange>()
         var index = 0
@@ -526,7 +607,7 @@ class HarfBuzzTextEngine(
         var previousScript = 0
         for (cluster in clusters) {
             val codepoints = codepoints(text, cluster)
-            val face = faceForCluster(codepoints) ?: return emptyList()
+            val face = faceForCluster(codepoints, availableFaces) ?: return emptyList()
             val level = bidiLevel(codepoints, baseLevel)
             var script = codepoints.firstOrNull()?.let(::scriptOf) ?: 0
             if (script == 0 || script < 0) script = previousScript
@@ -556,22 +637,22 @@ class HarfBuzzTextEngine(
         return script
     }
 
-    private fun faceForCluster(codepoints: IntArray): Face? {
-        faces.firstOrNull { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
+    private fun faceForCluster(codepoints: IntArray, availableFaces: List<Face>): Face? {
+        availableFaces.firstOrNull { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
             ?.let { return it }
         colorFace()?.takeIf { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
             ?.let { return it }
-        val base = codepoints.firstOrNull() ?: return faces.firstOrNull()
-        return faceFor(base)
+        val base = codepoints.firstOrNull() ?: return availableFaces.firstOrNull() ?: faces.firstOrNull()
+        return faceFor(base, availableFaces)
     }
 
-    private fun faceFor(codepoint: Int): Face? {
-        for (face in faces) {
+    private fun faceFor(codepoint: Int, availableFaces: List<Face> = faces): Face? {
+        for (face in availableFaces) {
             if (face.font.glyph(codepoint)?.let { it != 0 } == true) return face
         }
         return colorFace()?.takeIf { face ->
             face.font.glyph(codepoint)?.let { it != 0 } == true
-        } ?: faces.firstOrNull()
+        } ?: availableFaces.firstOrNull() ?: faces.firstOrNull()
     }
 
     private fun isClusterContinuation(text: String, clusterStart: Int, index: Int): Boolean {
@@ -699,6 +780,10 @@ class HarfBuzzTextEngine(
         closed = true
         cache.clear()
         faces.forEach { it.close() }
+        registryFaces.values.forEach { it.close() }
+        registryFaces.clear()
+        dynamicFaces.values.forEach { it.close() }
+        dynamicFaces.clear()
         colorFace?.close()
         colorFace = null
     }

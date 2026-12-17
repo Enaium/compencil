@@ -29,6 +29,7 @@ import cn.enaium.thorvg.TvgCanvas
 import cn.enaium.thorvg.TvgPicture
 import cn.enaium.thorvg.TvgPixelBuffer
 import cn.enaium.thorvg.TvgPoint
+import cn.enaium.thorvg.TvgResult
 import cn.enaium.thorvg.require
 
 /**
@@ -74,6 +75,54 @@ object ThorVg {
         threads: Int = 0,
     ): ImageBitmap = renderSvg(svg.encodeToByteArray(), width, height, threads)
 
+
+    /** Renders any ThorVG picture resource (SVG, PNG, JPEG, WebP, GIF or Lottie) into an ARGB bitmap. */
+    fun renderPicture(
+        data: ByteArray,
+        width: Int,
+        height: Int,
+        mimeType: String? = null,
+        resourcePath: String? = null,
+        threads: Int = 0,
+    ): ImageBitmap {
+        require(width > 0 && height > 0) { "size must be positive" }
+        return ThorVG.use(threads) {
+            TvgPixelBuffer(width, height).use { buffer ->
+                TvgCanvas.sw().use { canvas ->
+                    canvas.setTarget(buffer).require("canvas.setTarget")
+                    TvgPicture().use { picture ->
+                        picture.loadData(data, mimeType, resourcePath).require("picture.loadData")
+                        picture.size = TvgPoint(width.toFloat(), height.toFloat())
+                        canvas.add(picture).require("canvas.add")
+                        canvas.update().require("canvas.update")
+                        canvas.draw().require("canvas.draw")
+                        canvas.sync().require("canvas.sync")
+                    }
+                    ImageBitmap(width, height, buffer.readPixels())
+                }
+            }
+        }
+    }
+
+    /** Registers a font for [ThorVgText]. Requires an initialized ThorVG engine. */
+    fun loadFontData(name: String, data: ByteArray, mimeType: String = "ttf"): TvgResult =
+        ThorVgText.loadFontData(name, data, mimeType)
+
+    /** Registers a font file path for [ThorVgText]. */
+    fun loadFont(path: String): TvgResult = ThorVgText.loadFont(path)
+
+    /** Measures [text] with ThorVG's native text paint. */
+    fun measureText(text: String, style: ThorVgTextStyle): ThorVgTextMetrics =
+        ThorVgText.measure(text, style)
+
+    /** Renders [text] with ThorVG's native text paint. */
+    fun renderText(
+        text: String,
+        style: ThorVgTextStyle,
+        width: Int,
+        height: Int,
+        threads: Int = 0,
+    ): ImageBitmap = ThorVgText.render(text, style, width, height, threads)
 
     /** Renders an encoded PNG/JPEG image into an ARGB bitmap. */
     fun renderImage(data: ByteArray, width: Int, height: Int, format: String = "png", threads: Int = 0): ImageBitmap {

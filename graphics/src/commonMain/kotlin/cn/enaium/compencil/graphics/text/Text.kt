@@ -169,6 +169,8 @@ data class TextStyle(
     val decoration: TextDecoration = TextDecoration.None,
     val lineHeightStyle: LineHeightStyle = LineHeightStyle(),
     val fontVariationSettings: FontVariation.Settings? = null,
+    val fontFamily: FontFamily? = null,
+    val color: cn.enaium.compencil.geometry.Color? = null,
 )
 
 /** One laid-out line inside a [TextLayout]. */

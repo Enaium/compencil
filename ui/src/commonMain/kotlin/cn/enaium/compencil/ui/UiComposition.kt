@@ -142,6 +142,9 @@ class UiComposition(
 
     override val backDispatcher: BackDispatcher = BackDispatcherImpl()
 
+    /** The focus controller exposed through [LocalFocusManager]. */
+    val focusManager: FocusManager = CompositionFocusManager(this)
+
     private val densityState = mutableStateOf(Density.Default)
 
     private val directionState = mutableStateOf(LayoutDirection.Ltr)
@@ -264,6 +267,13 @@ class UiComposition(
                     LocalSaveableStatePath provides saveablePath,
                     LocalWindowInsets provides windowInsetsState.value,
                     LocalWindowSize provides windowSizeState.value,
+                    LocalWindowInfo provides WindowInfo(
+                        isWindowFocused = true,
+                        containerSize = windowSizeState.value,
+                        isImeVisible = windowInsetsState.value.ime.bottom > 0f,
+                    ),
+                    LocalFocusManager provides focusManager,
+                    LocalClipboardManager provides MemoryClipboardManager,
                     LocalSystemAppearance provides systemAppearanceState.value,
                     LocalBackDispatcher provides backDispatcher,
                     LocalLifecycleOwner provides lifecycleOwner,

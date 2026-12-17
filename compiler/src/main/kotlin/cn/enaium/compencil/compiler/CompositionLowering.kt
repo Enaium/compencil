@@ -33,19 +33,26 @@ import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactoryToRendererMap
 import org.jetbrains.kotlin.diagnostics.KtSourcelessDiagnosticFactory
 import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
-import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.expressions.impl.IrFunctionExpressionImpl
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrReturnTargetSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
-import org.jetbrains.kotlin.ir.types.classFqName
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
+import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
+import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.*
+import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
+import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
+import org.jetbrains.kotlin.ir.visitors.acceptVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -54,22 +61,57 @@ import org.jetbrains.kotlin.name.SpecialNames
 
 private val runtime = FqName("cn.enaium.compencil.runtime")
 private val composable = runtime.child(Name.identifier("Composable"))
-private val scalarTypes = setOf("Boolean", "Byte", "Short", "Char", "Int", "Long", "Float", "Double", "String")
+private val stableAnnotation = runtime.child(Name.identifier("Stable"))
+private val immutableAnnotation = runtime.child(Name.identifier("Immutable"))
+private val readOnlyComposable = runtime.child(Name.identifier("ReadOnlyComposable"))
+private val nonRestartableComposable = runtime.child(Name.identifier("NonRestartableComposable"))
+private val scalarTypes = setOf("Boolean", "Byte", "Short", "Char", "Int", "Long", "Float", "Double", "String", "UInt", "ULong", "UShort", "UByte")
     .mapTo(HashSet()) { FqName("kotlin.$it") }
+private val stableBuiltins = scalarTypes + setOf(FqName("kotlin.Unit"), FqName("kotlin.Nothing"))
+private val stableFrameworkTypes = setOf(
+    FqName("cn.enaium.compencil.ui.Modifier"),
+    FqName("cn.enaium.compencil.ui.HorizontalArrangement"),
+    FqName("cn.enaium.compencil.ui.VerticalArrangement"),
+    FqName("cn.enaium.compencil.geometry.Dp"),
+    FqName("cn.enaium.compencil.geometry.Sp"),
+    FqName("cn.enaium.compencil.geometry.Size"),
+    FqName("cn.enaium.compencil.geometry.DpSize"),
+    FqName("cn.enaium.compencil.geometry.IntSize"),
+    FqName("cn.enaium.compencil.graphics.Shape"),
+    FqName("cn.enaium.compencil.graphics.Brush"),
+    FqName("cn.enaium.compencil.graphics.text.TextStyle"),
+    FqName("cn.enaium.compencil.graphics.text.FontFamily"),
+    FqName("cn.enaium.compencil.graphics.text.Font"),
+    FqName("cn.enaium.compencil.graphics.text.AnnotatedString"),
+)
+private val stableCollectionTypes = setOf(
+    FqName("kotlin.collections.List"),
+    FqName("kotlin.collections.Set"),
+    FqName("kotlin.collections.Map"),
+    FqName("kotlin.Pair"),
+    FqName("kotlin.Triple"),
+)
 
 private object Diagnostics : BaseDiagnosticRendererFactory() {
     val invalidCall = KtSourcelessDiagnosticFactory("COMPENCIL_ILLEGAL_COMPOSABLE_CALL", Severity.ERROR, this)
-    override val MAP by KtDiagnosticFactoryToRendererMap("Compencil") { it.put(invalidCall, "{0}") }
+    val readOnlyCall = KtSourcelessDiagnosticFactory("COMPENCIL_ILLEGAL_READONLY_CALL", Severity.ERROR, this)
+    override val MAP by KtDiagnosticFactoryToRendererMap("Compencil") { map ->
+        map.put(invalidCall, "{0}")
+        map.put(readOnlyCall, "{0}")
+    }
 }
 
 internal class CompositionLowering : IrGenerationExtension {
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
+        val rememberLambda = pluginContext.referenceFunctions(
+            CallableId(runtime, Name.identifier("rememberComposableLambda")),
+        ).firstOrNull { it.owner.typeParameters.size == 1 }
         for (file in moduleFragment.files) {
             val finder = pluginContext.finderForSource(file)
             val composer = finder.findClass(ClassId(runtime, Name.identifier("Composer"))) ?: continue
             val current = finder.findProperties(CallableId(runtime, Name.identifier("currentComposer")))
                 .single().owner.getter!!.symbol
-            file.transform(GroupCalls(pluginContext, composer.owner, current), null)
+            file.transform(GroupCalls(pluginContext, composer.owner, current, rememberLambda), null)
         }
     }
 }
@@ -78,6 +120,7 @@ private class GroupCalls(
     private val context: IrPluginContext,
     composer: IrClass,
     private val current: IrSimpleFunctionSymbol,
+    private val rememberLambda: IrSimpleFunctionSymbol?,
 ) : IrElementTransformerVoidWithContext() {
     private val composerType = composer.defaultType
     private val canRestart = composer.properties.single { it.name.asString() == "canRestartCalls" }.getter!!.symbol
@@ -90,8 +133,11 @@ private class GroupCalls(
     private val inlineLambdas = mutableSetOf<IrFunction>()
     private val inferredComposableValues = mutableSetOf<IrValueDeclaration>()
     private val returnTargets = mutableMapOf<IrReturnTargetSymbol, IrReturnTargetSymbol>()
+    private val readOnlyFunctions = ArrayList<Boolean>(4)
     private var allowed = false
     private var composerParameter: IrValueParameter? = null
+
+    private val currentReadOnly: Boolean get() = readOnlyFunctions.lastOrNull() ?: false
 
     private fun IrFunction.isComposable(): Boolean = composability.getOrPut(this) {
         hasAnnotation(composable) || this is IrSimpleFunction &&
@@ -114,12 +160,16 @@ private class GroupCalls(
         }
     }
 
-    private fun diagnose(element: IrElement, message: String) {
+    private fun diagnose(element: IrElement, message: String, readOnly: Boolean = false) {
         val entry = currentFile.fileEntry
         val line = entry.getLineNumber(element.startOffset) + 1
         val column = entry.getColumnNumber(element.startOffset) + 1
         val location = CompilerMessageLocation.create(entry.name, line, column, null)
-        context.diagnosticReporter.report(Diagnostics.invalidCall, message, location)
+        context.diagnosticReporter.report(
+            if (readOnly) Diagnostics.readOnlyCall else Diagnostics.invalidCall,
+            message,
+            location,
+        )
     }
 
     // Lambda IR does not always carry the annotation on its expression type. Use the
@@ -133,6 +183,81 @@ private class GroupCalls(
             is IrWhen -> value.branches.forEach { markLambda(it.result, set) }
         }
     }
+
+    private fun IrType.isStable(): Boolean = isStableType(this, emptyMap(), HashSet(), 0)
+
+    private fun isStableType(
+        type: IrType,
+        substitutions: Map<IrTypeParameterSymbol, IrType>,
+        visiting: MutableSet<IrClassSymbol>,
+        depth: Int,
+    ): Boolean {
+        if (depth > 12) return false
+        if (type.hasAnnotation(stableAnnotation) || type.hasAnnotation(immutableAnnotation)) return true
+        val simple = type as? IrSimpleType ?: return false
+        val classifier = simple.classifier
+        if (classifier is IrTypeParameterSymbol) {
+            val mapped = substitutions[classifier] ?: return false
+            return isStableType(mapped, substitutions, visiting, depth + 1)
+        }
+        val classSymbol = classifier as? IrClassSymbol ?: return false
+        val fqName = classSymbol.owner.fqNameWhenAvailable
+        if (fqName in stableBuiltins || fqName in stableFrameworkTypes) return true
+        if (type.isFunctionOrKFunction()) {
+            return type.hasAnnotation(composable)
+        }
+        if (fqName in stableCollectionTypes) {
+            return simple.arguments.all { argument ->
+                val argumentType = argument.typeOrNull ?: return false
+                isStableType(argumentType, substitutions, visiting, depth + 1)
+            }
+        }
+        if (simple.arguments.any { it is IrStarProjection }) return false
+        val declaration = classSymbol.owner
+        if (declaration.hasAnnotation(stableAnnotation) || declaration.hasAnnotation(immutableAnnotation)) return true
+        if (declaration.isEnumClass) return true
+        if (declaration.kind == ClassKind.OBJECT) return true
+        if (declaration.kind == ClassKind.INTERFACE) return false
+        if (declaration.kind != ClassKind.CLASS) return false
+        if (!visiting.add(classSymbol)) return false
+        try {
+            val classSubstitutions = HashMap<IrTypeParameterSymbol, IrType>(substitutions)
+            declaration.typeParameters.forEachIndexed { index, parameter ->
+                val argument = simple.arguments.getOrNull(index)?.typeOrNull ?: return false
+                classSubstitutions[parameter.symbol] = argument
+            }
+            if (declaration.isValue) {
+                val constructor = declaration.primaryConstructor ?: return false
+                val propertyType = constructor.parameters.firstOrNull()?.type ?: return false
+                return isStableType(propertyType, classSubstitutions, visiting, depth + 1)
+            }
+            val properties = declaration.declarations.filterIsInstance<IrProperty>()
+            if (properties.any { it.isVar }) return false
+            val stored = properties.filter { it.backingField != null }
+            if (stored.isEmpty()) {
+                return declaration.isData && declaration.primaryConstructor?.parameters?.isEmpty() == true
+            }
+            return stored.all { property ->
+                val propertyType = property.backingField?.type ?: property.getter?.returnType ?: return false
+                isStableType(propertyType, classSubstitutions, visiting, depth + 1)
+            }
+        } finally {
+            visiting.remove(classSymbol)
+        }
+    }
+
+    private fun isRestartable(declaration: IrFunction): Boolean {
+        if (declaration.typeParameters.isNotEmpty()) return false
+        if (declaration.returnType != context.irBuiltIns.unitType) return false
+        if (declaration.isSuspend || declaration.isInline || declaration.body == null) return false
+        if (declaration !is IrSimpleFunction || declaration.origin == IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA) return false
+        if (declaration.hasAnnotation(readOnlyComposable) || declaration.hasAnnotation(nonRestartableComposable)) return false
+        if (declaration.parent !is IrFile && declaration.parent !is IrClass) return false
+        return declaration.parameters.all { it.type.isStable() }
+    }
+
+    private fun isReadOnly(declaration: IrFunction): Boolean =
+        declaration.hasAnnotation(readOnlyComposable)
 
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val callee = expression.symbol.owner
@@ -196,6 +321,7 @@ private class GroupCalls(
         val previousComposer = composerParameter
         val inline = inlineLambdas.remove(declaration)
         allowed = inline || composableLambdas.remove(declaration) || declaration.isComposable()
+        readOnlyFunctions.add(isReadOnly(declaration))
         if (allowed && declaration is IrSimpleFunction && declaration.isSuspend) {
             diagnose(declaration, "A @Composable body cannot suspend during a composition pass")
         }
@@ -216,6 +342,7 @@ private class GroupCalls(
         composerParameter = implementation?.addValueParameter("composer", composerType) ?: previousComposer.takeIf { inline }
         if (implementation != null) returnTargets[declaration.symbol] = implementation.symbol
         super.visitFunctionNew(declaration)
+        readOnlyFunctions.removeAt(readOnlyFunctions.lastIndex)
         if (implementation != null) {
             returnTargets.remove(declaration.symbol)
             implementation.body = declaration.body
@@ -225,9 +352,7 @@ private class GroupCalls(
                 +implementation
                 val active = irTemporary(irCall(current), "composer")
                 val direct = irCall(implementation.symbol).apply { arguments[0] = irGet(active) }
-                val eligible = declaration.parent is IrFile && declaration.typeParameters.isEmpty() &&
-                    declaration.returnType == context.irBuiltIns.unitType &&
-                    declaration.parameters.all { it.type.classFqName in scalarTypes }
+                val eligible = declaration is IrSimpleFunction && isRestartable(declaration)
                 +irReturn(if (eligible) {
                     val call = irCall(restart.symbol).apply {
                         arguments[0] = irGet(active)
@@ -260,8 +385,154 @@ private class GroupCalls(
             function, IrStatementOrigin.LAMBDA)
     }
 
+    /** Memoizes direct @Composable lambda arguments by their captured values. */
+    private fun memoizeComposableLambdas(expression: IrCall) {
+        val helper = rememberLambda ?: return
+        if (!allowed) return
+        val callee = expression.symbol.owner
+        if (callee.isInline) return
+        if (callee.fqNameWhenAvailable == rememberLambda.owner.fqNameWhenAvailable) return
+        for (parameter in callee.parameters) {
+            if (parameter.kind != IrParameterKind.Regular && parameter.kind != IrParameterKind.ExtensionReceiver) continue
+            if (!parameter.type.hasAnnotation(composable)) continue
+            val index = parameter.indexInParameters
+            val argument = expression.arguments.getOrNull(index) ?: continue
+            val lambda = unwrapLambda(argument) ?: continue
+            val replacement = memoizeLambda(lambda, helper) ?: continue
+            expression.arguments[index] = replacement
+        }
+    }
+
+    private fun unwrapLambda(expression: IrExpression?): IrFunctionExpression? = when (expression) {
+        is IrFunctionExpression -> expression
+        is IrTypeOperatorCall -> unwrapLambda(expression.argument)
+        is IrBlock -> (expression.statements.lastOrNull() as? IrExpression)?.let(::unwrapLambda)
+        else -> null
+    }
+
+    private fun memoizeLambda(lambda: IrFunctionExpression, helper: IrSimpleFunctionSymbol): IrExpression? {
+        val enclosing = currentScope?.scope?.scopeOwnerSymbol?.owner as? IrFunction ?: return null
+        val locals = collectLocalSymbols(lambda.function)
+        val captureResult = collectCaptures(lambda.function, locals)
+        if (captureResult.opaque) return null
+        val captures = captureResult.captures
+        val lambdaType = lambda.type
+        val creationFunction = context.irFactory.buildFun {
+            name = SpecialNames.ANONYMOUS
+            origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
+            visibility = DescriptorVisibilities.LOCAL
+            returnType = lambdaType
+            startOffset = lambda.startOffset
+            endOffset = lambda.endOffset
+        }.also { it.parent = enclosing }
+        val offset = lambda.startOffset
+        val endOffset = lambda.endOffset
+        lambda.function.parent = creationFunction
+        val creationBuilder = DeclarationIrBuilder(context, creationFunction.symbol, offset, endOffset)
+        creationFunction.body = creationBuilder.irBlockBody { +irReturn(lambda) }
+        val creationType = context.irBuiltIns.functionN(0).typeWith(lambdaType)
+        val creationLambda = IrFunctionExpressionImpl(offset, endOffset, creationType, creationFunction, IrStatementOrigin.LAMBDA)
+        val builder = DeclarationIrBuilder(context, currentScope!!.scope.scopeOwnerSymbol, offset, endOffset)
+        return builder.irBlock(resultType = lambdaType) {
+            val call = irCall(helper.owner)
+            call.typeArguments[0] = lambdaType
+            call.arguments[0] = irVararg(context.irBuiltIns.anyNType, captures.map { irGet(it.owner.type, it) })
+            call.arguments[1] = creationLambda
+            +call
+        }
+    }
+
+    private fun collectLocalSymbols(lambda: IrFunction): Set<IrValueSymbol> {
+        val locals = HashSet<IrValueSymbol>()
+        lambda.parameters.forEach { locals.add(it.symbol) }
+        lambda.body?.acceptVoid(object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) {
+                element.acceptChildrenVoid(this)
+            }
+
+            override fun visitVariable(declaration: IrVariable) {
+                locals.add(declaration.symbol)
+                super.visitVariable(declaration)
+            }
+
+            override fun visitValueParameter(declaration: IrValueParameter) {
+                locals.add(declaration.symbol)
+                super.visitValueParameter(declaration)
+            }
+
+            override fun visitFunction(declaration: IrFunction) {
+                declaration.parameters.forEach { locals.add(it.symbol) }
+                declaration.body?.acceptVoid(this)
+            }
+
+            override fun visitFunctionExpression(expression: IrFunctionExpression) {
+                expression.function.parameters.forEach { locals.add(it.symbol) }
+                expression.function.body?.acceptVoid(this)
+            }
+        })
+        return locals
+    }
+
+    private class CaptureResult(
+        val captures: List<IrValueSymbol>,
+        val opaque: Boolean,
+    )
+
+    private fun isOpaqueReference(declaration: IrDeclaration?, lambda: IrFunction): Boolean {
+        if (declaration == null) return false
+        var parent: IrDeclarationParent? = declaration.parent
+        while (parent != null) {
+            if (parent === lambda) return false
+            if (parent is IrFunction) return true
+            parent = (parent as? IrDeclaration)?.parent
+        }
+        return false
+    }
+
+    private fun collectCaptures(lambda: IrFunction, locals: Set<IrValueSymbol>): CaptureResult {
+        val captures = LinkedHashSet<IrValueSymbol>()
+        var opaque = false
+        lambda.body?.acceptVoid(object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) {
+                element.acceptChildrenVoid(this)
+            }
+
+            override fun visitGetValue(expression: IrGetValue) {
+                val symbol = expression.symbol
+                if (symbol !in locals && (symbol.owner is IrValueParameter || symbol.owner is IrVariable)) {
+                    captures.add(symbol)
+                }
+                super.visitGetValue(expression)
+            }
+
+            // A lambda that calls a local function declared outside it transitively
+            // captures that function's closure. Reproducing those captures reliably
+            // is backend lowering work, so leave such lambdas unmemoized.
+            override fun visitCall(expression: IrCall) {
+                if (isOpaqueReference(expression.symbol.owner, lambda)) opaque = true
+                super.visitCall(expression)
+            }
+
+            override fun visitConstructorCall(expression: IrConstructorCall) {
+                if (isOpaqueReference(expression.symbol.owner, lambda)) opaque = true
+                super.visitConstructorCall(expression)
+            }
+
+            override fun visitFunctionReference(expression: IrFunctionReference) {
+                if (isOpaqueReference(expression.symbol.owner, lambda)) opaque = true
+                super.visitFunctionReference(expression)
+            }
+
+            override fun visitFunctionExpression(expression: IrFunctionExpression) {
+                expression.function.body?.acceptVoid(this)
+            }
+        })
+        return CaptureResult(captures.toList(), opaque)
+    }
+
     override fun visitCall(expression: IrCall): IrExpression {
         super.visitCall(expression)
+        memoizeComposableLambdas(expression)
         val target = expression.symbol.owner
         val compositionCall = target.isComposable() || target.name.asString() == "invoke" &&
             expression.arguments.firstOrNull().isComposableValue()
@@ -270,6 +541,13 @@ private class GroupCalls(
         if (!allowed) {
             diagnose(expression, "@Composable call to ${target.name} requires a @Composable context")
             return expression
+        }
+        if (currentReadOnly && !target.hasAnnotation(readOnlyComposable)) {
+            diagnose(
+                expression,
+                "@Composable call to ${target.name} inside a @ReadOnlyComposable function must also be @ReadOnlyComposable",
+                readOnly = true,
+            )
         }
         // An explicit movable key owns its identity across loop reordering.
         val fqName = target.fqNameWithoutFileClassesWhenAvailable?.asString()

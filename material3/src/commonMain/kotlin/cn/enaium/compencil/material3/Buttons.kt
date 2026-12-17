@@ -36,6 +36,7 @@ import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.BorderStroke
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
@@ -117,10 +118,12 @@ fun Button(
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     elevation: Dp = 2.dp,
     contentPadding: Dp = 24.dp,
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val pressed = source.isPressed.value
     val layer = stateLayerAlpha(source, enabled)
     val focused = source.isFocused.value
@@ -141,6 +144,9 @@ fun Button(
         .background(container, shape)
         .let { base ->
             if (focus > 0f) base.border(2.dp * focus, scheme.primary, shape) else base
+        }
+        .let { base ->
+            if (border != null) base.border(border.width, border.color, shape) else base
         }
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
@@ -166,6 +172,10 @@ fun FilledTonalButton(
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
     colors: ButtonColors = ButtonDefaults.filledTonalColors(),
+    elevation: Dp = 0.dp,
+    contentPadding: Dp = 24.dp,
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     Button(
@@ -174,7 +184,10 @@ fun FilledTonalButton(
         enabled = enabled,
         shape = shape,
         colors = colors,
-        elevation = 0.dp,
+        elevation = elevation,
+        contentPadding = contentPadding,
+        border = border,
+        interactionSource = interactionSource,
         content = content,
     )
 }
@@ -186,16 +199,20 @@ fun OutlinedButton(
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    elevation: Dp = 0.dp,
+    contentPadding: Dp = 24.dp,
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val focused = source.isFocused.value
     val contentColor = animateColorAsState(
         if (enabled) colors.contentColor else colors.disabledContentColor,
         ControlMotion,
     ).value
-    val borderColor = animateColorAsState(
+    val defaultBorderColor = animateColorAsState(
         when {
             !enabled -> scheme.onSurface.withAlpha(0.12f)
             focused -> scheme.primary
@@ -203,9 +220,12 @@ fun OutlinedButton(
         },
         ControlMotion,
     ).value
-    val borderWidth = animateDpAsState(if (focused && enabled) 2.dp else 1.dp, ControlMotion).value
+    val defaultBorderWidth = animateDpAsState(if (focused && enabled) 2.dp else 1.dp, ControlMotion).value
+    val borderColor = border?.color ?: defaultBorderColor
+    val borderWidth = border?.width ?: defaultBorderWidth
     val overlay = scheme.primary.withAlpha(stateLayerAlpha(source, enabled))
     val interaction = modifier
+        .let { base -> if (elevation > Dp.Zero) base.shadow(elevation, shape) else base }
         .clip(shape)
         .background(colors.containerColor, shape)
         .let { base -> if (!overlay.isTransparent) base.background(overlay, shape) else base }
@@ -214,7 +234,7 @@ fun OutlinedButton(
         .hoverable(enabled, source)
         .focusable(enabled, source)
         .height(40.dp)
-        .padding(horizontal = 24.dp)
+        .padding(horizontal = contentPadding)
     Box(interaction, contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Row(
@@ -234,10 +254,14 @@ fun TextButton(
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
     colors: ButtonColors = ButtonDefaults.textButtonColors(),
+    elevation: Dp = 0.dp,
+    contentPadding: Dp = 12.dp,
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val focused = source.isFocused.value
     val contentColor = animateColorAsState(
         if (enabled) colors.contentColor else colors.disabledContentColor,
@@ -246,14 +270,16 @@ fun TextButton(
     val focusWidth = animateDpAsState(if (focused && enabled) 2.dp else 0.dp, ControlMotion).value
     val overlay = scheme.primary.withAlpha(stateLayerAlpha(source, enabled))
     val interaction = modifier
+        .let { base -> if (elevation > Dp.Zero) base.shadow(elevation, shape) else base }
         .clip(shape)
         .let { base -> if (!overlay.isTransparent) base.background(overlay, shape) else base }
         .let { base -> if (focusWidth > 0.dp) base.border(focusWidth, scheme.primary, shape) else base }
+        .let { base -> if (border != null) base.border(border.width, border.color, shape) else base }
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
         .focusable(enabled, source)
         .height(40.dp)
-        .padding(horizontal = 12.dp)
+        .padding(horizontal = contentPadding)
     Box(interaction, contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Row(

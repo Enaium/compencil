@@ -91,7 +91,10 @@ class SdlDisplayListRenderer(
     override fun resize(width: Int, height: Int) = Unit
 
     override fun render(displayList: DisplayList) {
-        if (displayList.commands.any { it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer || it is DrawCommand.DrawBackdropBlur }) {
+        if (displayList.commands.any {
+                it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer ||
+                    it is DrawCommand.DrawBackdropBlur || it.usesShaderBrush()
+            }) {
             renderPathClips(displayList)
             return
         }
@@ -174,6 +177,14 @@ class SdlDisplayListRenderer(
         pathTexture = null
         pathRaster?.close()
         pathRaster = null
+    }
+
+    private fun DrawCommand.usesShaderBrush(): Boolean = when (this) {
+        is DrawCommand.DrawRect -> brush is Brush.Shader
+        is DrawCommand.DrawRoundRect -> brush is Brush.Shader
+        is DrawCommand.DrawCircle -> brush is Brush.Shader
+        is DrawCommand.DrawPath -> brush is Brush.Shader
+        else -> false
     }
 
     private fun renderPathClips(displayList: DisplayList) {

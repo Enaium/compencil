@@ -28,6 +28,7 @@ import cn.enaium.compencil.geometry.lerp
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 enum class TileMode {
@@ -76,6 +77,14 @@ sealed interface Brush {
         override val isOpaque: Boolean get() = colors.all { it.alpha == 255 }
     }
 
+    /** A brush backed by a procedural [cn.enaium.compencil.graphics.Shader]. */
+    data class Shader(
+        val shader: cn.enaium.compencil.graphics.Shader,
+        val alpha: Float = 1f,
+    ) : Brush {
+        override val isOpaque: Boolean get() = shader.isOpaque && alpha >= 1f
+    }
+
     companion object {
 
         fun solid(color: Color): Brush = Solid(color)
@@ -85,6 +94,9 @@ sealed interface Brush {
 
         fun verticalGradient(colors: List<Color>, height: Float = 1f): Brush =
             Linear(Offset.Zero, Offset(0f, height), colors)
+
+        fun shader(shader: cn.enaium.compencil.graphics.Shader, alpha: Float = 1f): Brush =
+            Shader(shader, alpha)
     }
 }
 
@@ -126,9 +138,13 @@ fun sampleBrush(brush: Brush, x: Float, y: Float): Color = when (brush) {
         if (t < 0f) t += 1f
         sampleStops(brush.colors, brush.stops, applyTile(t, brush.tileMode))
     }
+    is Brush.Shader -> {
+        val sampled = brush.shader.colorAt(x, y)
+        if (brush.alpha >= 1f) sampled else sampled.withAlpha((sampled.alpha * brush.alpha).roundToInt())
+    }
 }
 
-private fun applyTile(t: Float, tileMode: TileMode): Float = when (tileMode) {
+internal fun applyTile(t: Float, tileMode: TileMode): Float = when (tileMode) {
     TileMode.Clamp -> t.coerceIn(0f, 1f)
     TileMode.Repeat -> t - floor(t)
     TileMode.Mirror -> {
@@ -138,7 +154,7 @@ private fun applyTile(t: Float, tileMode: TileMode): Float = when (tileMode) {
     TileMode.Decal -> t
 }
 
-private fun sampleStops(colors: List<Color>, stops: List<Float>, t: Float): Color {
+internal fun sampleStops(colors: List<Color>, stops: List<Float>, t: Float): Color {
     if (colors.isEmpty()) return Color.Transparent
     if (colors.size == 1) return colors[0]
     if (t <= 0f) return colors.first()
