@@ -374,6 +374,47 @@ class HarfBuzzTextEngineTest {
     }
 
     @Test
+    fun degenerateConstraintsProducePositiveMasks() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        val style = TextStyle(fontSize = 24.sp)
+        val requests = listOf(
+            TextMeasureRequest("Components", style, 120, 0, Density.Default, LayoutDirection.Ltr),
+            TextMeasureRequest("Components", style, 0, 0, Density.Default, LayoutDirection.Ltr),
+            TextMeasureRequest("Components", style, -1, -1, Density.Default, LayoutDirection.Ltr),
+            TextMeasureRequest(
+                "Components",
+                style.copy(textAlign = TextAlign.Center),
+                0,
+                0,
+                Density.Default,
+                LayoutDirection.Rtl,
+            ),
+            TextMeasureRequest("", style, 0, 0, Density.Default, LayoutDirection.Ltr),
+            TextMeasureRequest("Components", style, Int.MAX_VALUE, 0, Density.Default, LayoutDirection.Ltr),
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            for (request in requests) {
+                val layout = engine.layout(request)
+                assertTrue(
+                    layout.width > 0 && layout.height > 0,
+                    "constraint ${request.maxWidth}x${request.maxHeight} produced ${layout.width}x${layout.height}",
+                )
+                assertTrue(
+                    layout.mask.width > 0 && layout.mask.height > 0,
+                    "constraint ${request.maxWidth}x${request.maxHeight} produced an empty mask",
+                )
+                layout.colorMask?.let { mask ->
+                    assertTrue(mask.width > 0 && mask.height > 0, "color mask has non-positive dimensions")
+                }
+            }
+        }
+    }
+
+    @Test
     fun desktopLoaderProvidesAnEngine() {
         val engine = loadDesktopHarfBuzzTextEngine()
         assumeTrue(engine != null, "no supported desktop font is installed")

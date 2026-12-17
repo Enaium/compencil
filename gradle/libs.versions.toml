@@ -1,6 +1,6 @@
 [versions]
 # Library modules and the standalone compiler artifact.
-compencil = "0.1.3"
+compencil = "0.1.4"
 # Gradle Plugin Portal marker and plugin implementation.
 compencilGradlePlugin = "0.1.1"
 # Utility artifacts are versioned independently from the core library.

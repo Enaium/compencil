@@ -332,6 +332,48 @@ class LazyColumnTest {
     }
 
     @Test
+    fun separateLazyContainersKeepSameKeyedItemsIndependent() {
+        val a = LazyListState()
+        val b = LazyListState()
+        val fields = mutableMapOf<String, MutableIntState>()
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                Column(Modifier.size(200.dp, 80.dp)) {
+                    LazyRow(Modifier.fillMaxWidth().height(40.dp), a) {
+                        items(100, key = { it }) { id ->
+                            fields["a$id"] = rememberSaveable { mutableIntStateOf(0) }
+                            Box(Modifier.size(20.dp)) {}
+                        }
+                    }
+                    LazyRow(Modifier.fillMaxWidth().height(40.dp), b) {
+                        items(100, key = { it }) { id ->
+                            fields["b$id"] = rememberSaveable { mutableIntStateOf(0) }
+                            Box(Modifier.size(20.dp)) {}
+                        }
+                    }
+                }
+            }
+            fun render() = repeat(3) { ui.render(200, 80) }
+            a.scrollToItem(6)
+            b.scrollToItem(6)
+            render()
+            fields.getValue("a6").intValue = 42
+            fields.getValue("b6").intValue = 99
+            a.scrollToItem(80)
+            render()
+            b.scrollToItem(80)
+            render()
+            a.scrollToItem(6)
+            render()
+            assertEquals(42, fields.getValue("a6").intValue)
+            b.scrollToItem(6)
+            render()
+            assertEquals(99, fields.getValue("b6").intValue)
+        }
+    }
+
+    @Test
     fun lazyColumnHonorsHorizontalAlignmentForNarrowItems() {
         val ui = UiComposition()
         val renderer = SoftwareRenderer(100, 100, Color.White)

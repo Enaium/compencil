@@ -7,8 +7,8 @@ name: Publish
 # and the standalone compiler artifact. It intentionally does not publish
 # utilities, the Gradle plugin, or any samples/benchmarks.
 #
-# Maven Central deployments are uploaded with automatic release disabled. Open
-# the Sonatype Central Portal, validate the deployment, and release it there.
+# Maven Central deployments are uploaded and automatically released after
+# validation through the Sonatype Central Portal.
 #
 # Required repository secrets:
 #   MAVEN_CENTRAL_USERNAME   Sonatype Central Portal user-token username
@@ -69,7 +69,7 @@ jobs:
             echo "SIGNING_KEY_EOF"
           } >> "$GITHUB_ENV"
 
-      - name: Upload signed artifacts to Maven Central
+      - name: Upload and release signed artifacts to Maven Central
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

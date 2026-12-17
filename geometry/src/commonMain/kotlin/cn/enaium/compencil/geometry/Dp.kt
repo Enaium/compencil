@@ -37,22 +37,33 @@ value class Dp(val value: Float) : Comparable<Dp> {
 
     val isSpecified: Boolean get() = !value.isNaN()
 
-    operator fun plus(other: Dp): Dp = Dp(value + other.value)
+    val isUnspecified: Boolean get() = value.isNaN()
 
-    operator fun minus(other: Dp): Dp = Dp(value - other.value)
+    operator fun plus(other: Dp): Dp = Dp((value + other.value) + 0f)
 
-    operator fun times(other: Float): Dp = Dp(value * other)
+    operator fun minus(other: Dp): Dp = Dp((value - other.value) + 0f)
 
-    operator fun div(other: Float): Dp = Dp(value / other)
+    operator fun times(other: Float): Dp = Dp((value * other) + 0f)
 
-    operator fun unaryMinus(): Dp = Dp(-value)
+    operator fun times(other: Int): Dp = Dp((value * other) + 0f)
 
-    override fun compareTo(other: Dp): Int = value.compareTo(other.value)
+    operator fun div(other: Float): Dp = Dp((value / other) + 0f)
+
+    operator fun div(other: Int): Dp = Dp((value / other) + 0f)
+
+    operator fun div(other: Dp): Float = value / other.value
+
+    operator fun unaryMinus(): Dp = Dp(-value + 0f)
+
+    override fun compareTo(other: Dp): Int =
+        if (value.isNaN() || other.value.isNaN()) 0 else value.compareTo(other.value)
 
     override fun toString(): String = if (this == Unspecified) "Dp.Unspecified" else "${value}dp"
 
     companion object {
         val Zero = Dp(0f)
+        val Hairline = Dp(0f)
+        val Infinity = Dp(Float.POSITIVE_INFINITY)
         val Unspecified = Dp(Float.NaN)
 
         fun max(a: Dp, b: Dp): Dp = if (a.value >= b.value) a else b
@@ -102,11 +113,21 @@ interface Density {
 
     fun Int.toDp(): Dp = Dp(this / density)
 
+    fun Int.toSp(): Sp = Sp(this / (density * fontScale))
+
     fun Sp.toPx(): Float = value * density * fontScale
 
     fun Sp.toDp(): Dp = Dp((value * fontScale * density) / density)
 
     fun Float.toSp(): Sp = Sp(this / (density * fontScale))
+
+    fun DpRect.toRect(): Rect = Rect(left.toPx(), top.toPx(), right.toPx(), bottom.toPx())
+
+    fun DpSize.toSize(): Size =
+        if (isSpecified) Size(width.toPx(), height.toPx()) else Size.Unspecified
+
+    fun Size.toDpSize(): DpSize =
+        if (isSpecified) DpSize(width.toDp(), height.toDp()) else DpSize.Unspecified
 
     companion object {
         val Default: Density = object : Density {
@@ -128,9 +149,35 @@ fun Float.roundToIntCompat(): Int {
 /** Multiplies two [Dp] values component-wise, useful for proportional sizing. */
 operator fun Dp.times(other: Dp): Dp = Dp(value * other.value)
 
+operator fun Float.times(other: Dp): Dp = Dp((this * other.value) + 0f)
+
+operator fun Double.times(other: Dp): Dp = Dp((toFloat() * other.value) + 0f)
+
+operator fun Int.times(other: Dp): Dp = Dp((this * other.value) + 0f)
+
+fun min(a: Dp, b: Dp): Dp = if (a.value <= b.value) a else b
+
+fun max(a: Dp, b: Dp): Dp = if (a.value >= b.value) a else b
+
+fun Dp.coerceIn(minimumValue: Dp, maximumValue: Dp): Dp =
+    Dp(value.coerceIn(minimumValue.value, maximumValue.value))
+
+fun Dp.coerceAtLeast(minimumValue: Dp): Dp =
+    Dp(value.coerceAtLeast(minimumValue.value))
+
+fun Dp.coerceAtMost(maximumValue: Dp): Dp =
+    Dp(value.coerceAtMost(maximumValue.value))
+
+val Dp.isFinite: Boolean get() = value.isFinite()
+
+fun Dp.takeOrElse(block: () -> Dp): Dp = if (isSpecified) this else block()
+
+fun lerp(start: Dp, stop: Dp, fraction: Float): Dp =
+    Dp(start.value + (stop.value - start.value) * fraction + 0f)
+
 val Int.dp: Dp get() = Dp(toFloat())
-val Float.dp: Dp get() = Dp(this)
-val Double.dp: Dp get() = Dp(toFloat())
+val Float.dp: Dp get() = Dp(this + 0f)
+val Double.dp: Dp get() = Dp(toFloat() + 0f)
 
 /** Creates a [Density] with the given scale factors. */
 fun Density(density: Float, fontScale: Float = 1f): Density {
@@ -144,6 +191,17 @@ fun Density(density: Float, fontScale: Float = 1f): Density {
 
 /** A two-dimensional offset expressed in density-independent pixels. */
 data class DpOffset(val x: Dp, val y: Dp) {
+
+    val isSpecified: Boolean get() = !isUnspecified
+
+    val isUnspecified: Boolean get() = x.isUnspecified && y.isUnspecified
+
+    operator fun minus(other: DpOffset): DpOffset = DpOffset(x - other.x, y - other.y)
+
+    operator fun plus(other: DpOffset): DpOffset = DpOffset(x + other.x, y + other.y)
+
+    fun takeOrElse(block: () -> DpOffset): DpOffset = if (isSpecified) this else block()
+
     companion object {
         val Zero: DpOffset = DpOffset(Dp.Zero, Dp.Zero)
         val Unspecified: DpOffset = DpOffset(Dp.Unspecified, Dp.Unspecified)
@@ -151,4 +209,70 @@ data class DpOffset(val x: Dp, val y: Dp) {
 }
 
 /** A two-dimensional size expressed in density-independent pixels. */
-data class DpSize(val width: Dp, val height: Dp)
+data class DpSize(val width: Dp, val height: Dp) {
+
+    val isSpecified: Boolean get() = !isUnspecified
+
+    val isUnspecified: Boolean get() = width.isUnspecified && height.isUnspecified
+
+    val center: DpOffset get() = DpOffset(width / 2f, height / 2f)
+
+    operator fun minus(other: DpSize): DpSize = DpSize(width - other.width, height - other.height)
+
+    operator fun plus(other: DpSize): DpSize = DpSize(width + other.width, height + other.height)
+
+    operator fun times(other: Int): DpSize = DpSize(width * other, height * other)
+
+    operator fun times(other: Float): DpSize = DpSize(width * other, height * other)
+
+    operator fun div(other: Int): DpSize = DpSize(width / other, height / other)
+
+    operator fun div(other: Float): DpSize = DpSize(width / other, height / other)
+
+    fun takeOrElse(block: () -> DpSize): DpSize = if (isSpecified) this else block()
+
+    companion object {
+        val Zero: DpSize = DpSize(Dp.Zero, Dp.Zero)
+        val Unspecified: DpSize = DpSize(Dp.Unspecified, Dp.Unspecified)
+    }
+}
+
+operator fun Int.times(size: DpSize): DpSize = size * this
+
+operator fun Float.times(size: DpSize): DpSize = size * this
+
+fun lerp(start: DpOffset, stop: DpOffset, fraction: Float): DpOffset = DpOffset(
+    lerp(start.x, stop.x, fraction),
+    lerp(start.y, stop.y, fraction),
+)
+
+fun lerp(start: DpSize, stop: DpSize, fraction: Float): DpSize = DpSize(
+    lerp(start.width, stop.width, fraction),
+    lerp(start.height, stop.height, fraction),
+)
+
+/** A four-dimensional bounds expressed in density-independent pixels. */
+data class DpRect(
+    val left: Dp,
+    val top: Dp,
+    val right: Dp,
+    val bottom: Dp,
+) {
+
+    constructor(origin: DpOffset, size: DpSize) : this(
+        origin.x,
+        origin.y,
+        origin.x + size.width,
+        origin.y + size.height,
+    )
+
+    val width: Dp get() = right - left
+
+    val height: Dp get() = bottom - top
+
+    val size: DpSize get() = DpSize(width, height)
+
+    companion object {
+        val Zero: DpRect = DpRect(Dp.Zero, Dp.Zero, Dp.Zero, Dp.Zero)
+    }
+}

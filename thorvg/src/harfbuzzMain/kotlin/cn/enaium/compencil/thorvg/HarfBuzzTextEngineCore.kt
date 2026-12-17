@@ -384,7 +384,7 @@ class HarfBuzzTextEngine(
         }
         val contentHeight = ceil(maxOf(y, maxInkBottom)).toInt().coerceAtLeast(1)
         val height = if (request.maxHeight == Int.MAX_VALUE) contentHeight
-        else minOf(request.maxHeight, contentHeight)
+        else minOf(request.maxHeight, contentHeight).coerceAtLeast(1)
         val raster = SoftwareRenderer(width, height, Color.Transparent)
         raster.render(builder.build())
         val mask = ImageBitmap(width, height, raster.pixels)

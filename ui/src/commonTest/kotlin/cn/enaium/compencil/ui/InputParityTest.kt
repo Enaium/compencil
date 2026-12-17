@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.text.AnnotatedString
@@ -276,6 +277,93 @@ class InputParityTest {
             assertEquals(1, started)
             assertEquals(listOf(Offset(30f, 0f)), deltas)
             assertEquals(1, ended)
+        }
+    }
+
+    @Test
+    fun rawPointerInputDragCoordinatesStayInThePressFrameWhileTheNodeMoves() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val origin = mutableStateOf(Offset.Zero)
+            var dragX = Float.NaN
+            ui.setContent {
+                val current = origin.value
+                Box(
+                    Modifier
+                        .offset(x = current.x.dp, y = current.y.dp)
+                        .size(100.dp, 40.dp)
+                        .pointerInput { change ->
+                            when (change.type) {
+                                PointerEventType.Press -> {
+                                    dragX = change.localPosition.x
+                                    change.consume()
+                                }
+                                PointerEventType.Move -> if (!dragX.isNaN()) {
+                                    val dx = change.localPosition.x - dragX
+                                    dragX = change.localPosition.x
+                                    origin.value = origin.value + Offset(dx, 0f)
+                                    change.consume()
+                                }
+                                PointerEventType.Release -> dragX = Float.NaN
+                                else -> Unit
+                            }
+                        },
+                ) {}
+            }
+            ui.render(300, 200)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(10f, 10f), uptimeMillis = 0))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(30f, 10f), uptimeMillis = 16))
+            ui.render(300, 200)
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(50f, 10f), uptimeMillis = 32))
+            ui.render(300, 200)
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(70f, 10f), uptimeMillis = 48))
+            ui.render(300, 200)
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(70f, 10f), uptimeMillis = 64))
+            assertEquals(Offset(60f, 0f), origin.value)
+        }
+    }
+
+    @Test
+    fun longPressDragDeltasStayStableWhenTheNodeMovesUnderThePointer() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val origin = mutableStateOf(Offset.Zero)
+            val deltas = mutableListOf<Offset>()
+            var started = 0
+            ui.setContent {
+                val current = origin.value
+                Box(
+                    Modifier
+                        .offset(x = current.x.dp, y = current.y.dp)
+                        .size(100.dp, 40.dp)
+                        .pointerInput(Unit) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { started++ },
+                            ) { change, dragAmount ->
+                                deltas.add(dragAmount)
+                                origin.value += dragAmount
+                                change.consume()
+                            }
+                        },
+                ) {}
+            }
+            ui.render(300, 200)
+            fun pointer(type: PointerEventType, x: Float, y: Float, time: Long) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y), uptimeMillis = time))
+            }
+            pointer(PointerEventType.Press, 10f, 10f, 0)
+            pointer(PointerEventType.Move, 10f, 10f, 600)
+            ui.render(300, 200)
+            pointer(PointerEventType.Move, 30f, 10f, 620)
+            ui.render(300, 200)
+            pointer(PointerEventType.Move, 50f, 10f, 640)
+            ui.render(300, 200)
+            pointer(PointerEventType.Move, 70f, 10f, 660)
+            ui.render(300, 200)
+            pointer(PointerEventType.Release, 70f, 10f, 680)
+            assertEquals(1, started)
+            assertEquals(listOf(Offset(20f, 0f), Offset(20f, 0f), Offset(20f, 0f)), deltas)
+            assertEquals(Offset(60f, 0f), origin.value)
         }
     }
 

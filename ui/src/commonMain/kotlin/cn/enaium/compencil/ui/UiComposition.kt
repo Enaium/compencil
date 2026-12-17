@@ -436,7 +436,11 @@ class UiComposition(
 
     internal fun recycleNode(node: UiNode): Boolean = nodePool?.recycle(node, this) == true
 
-    internal fun acquireNode(tag: String, key: Any?): UiNode? = nodePool?.acquire(tag, key)
+    internal fun acquireNode(parent: UiNode, tag: String, key: Any?): UiNode? = nodePool?.acquire(parent, tag, key)
+
+    internal fun releaseRecycledNodes(parent: UiNode) {
+        nodePool?.release(parent)
+    }
 
     override fun close() {
         if (closed) return

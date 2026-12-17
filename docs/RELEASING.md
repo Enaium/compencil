@@ -50,8 +50,8 @@ Both workflows require these repository secrets:
 
 The Test workflow always publishes to the runner's Maven Local repository, not
 to Central. The Publish workflow uploads a Central Portal deployment with
-automatic release disabled; release the deployment manually in the Portal after
-validation. Gradle Plugin Portal publication remains a separate manual process.
+automatic release enabled; the deployment is validated and released
+automatically. Gradle Plugin Portal publication remains a separate manual process.
 
 ## Build the staging repository
 
@@ -177,9 +177,8 @@ export ORG_GRADLE_PROJECT_signingInMemoryKeyPassword="..."
 (cd compiler && ../gradlew publishToMavenCentral)
 ```
 
-`publishToMavenCentral` uploads a deployment that must be released manually in
-the Central Portal. To release automatically after validation, use
-`publishAndReleaseToMavenCentral`. Snapshot versions go to the Central snapshot
+`publishToMavenCentral` uploads a deployment and automatically releases it after
+validation by the Central Portal. Snapshot versions go to the Central snapshot
 repository. The module tasks are created by
 `com.vanniktech.maven.publish`; do not hand-upload a staging directory.
 

@@ -130,9 +130,9 @@ value class Color(val value: ULong) {
         val Yellow = Color(0xFFFFFF00u)
         val Cyan = Color(0xFF00FFFFu)
         val Magenta = Color(0xFFFF00FFu)
-        val Gray = Color(0xFF808080u)
-        val LightGray = Color(0xFFD3D3D3u)
-        val DarkGray = Color(0xFFA9A9A9u)
+        val Gray = Color(0xFF888888u)
+        val LightGray = Color(0xFFCCCCCCu)
+        val DarkGray = Color(0xFF444444u)
 
         fun fromArgb(argb: Int): Color = Color((argb.toLong() and 0xFFFFFFFFL).toULong())
 
@@ -183,6 +183,25 @@ value class Color(val value: ULong) {
         }
     }
 }
+
+/** Creates an sRGB color from a 32-bit ARGB integer. */
+fun Color(color: Int): Color = Color.fromArgb(color)
+
+/** Creates an sRGB color from a 32-bit ARGB value, matching Compose's Long overload. */
+fun Color(color: Long): Color = Color.fromArgb(color.toInt())
+
+/** Creates an sRGB color from 8-bit red, green, blue and alpha channels. */
+fun Color(red: Int, green: Int, blue: Int, alpha: Int = 0xFF): Color =
+    Color.fromArgb(alpha, red, green, blue)
+
+/** Creates a color from normalized float channels and an optional color space. */
+fun Color(
+    red: Float,
+    green: Float,
+    blue: Float,
+    alpha: Float = 1f,
+    colorSpace: ColorSpace = ColorSpace.Srgb,
+): Color = Color.fromFloats(red, green, blue, alpha, colorSpace)
 
 /**
  * Linear interpolation in the start color's space; alpha is interpolated

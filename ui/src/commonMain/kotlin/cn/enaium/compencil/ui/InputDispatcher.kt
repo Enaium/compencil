@@ -63,6 +63,7 @@ internal class InputDispatcher(
         var lastPosition: Offset = Offset.Zero,
     ) {
         var capturedPath: List<UiNode> = emptyList()
+        var capturedBounds: Map<UiNode, List<Rect>> = emptyMap()
         var pressed: PressedState? = null
         var scrimPress: UiNode? = null
         var downPosition: Offset = Offset.Zero
@@ -76,6 +77,7 @@ internal class InputDispatcher(
             pressed = null
             scrimPress = null
             capturedPath = emptyList()
+            capturedBounds = emptyMap()
             moved = false
             longPressFired = false
             longPressJob?.cancel()
@@ -503,6 +505,7 @@ internal class InputDispatcher(
         if (target != null || modals.isEmpty()) focus(target)
         if (event.button == PointerButton.Primary && target is BasicTextFieldNode) target.selectAt(event.position, extend = false)
         track.capturedPath = path
+        track.capturedBounds = snapshotPointerBounds(path)
         track.downPosition = event.position
         track.downTime = event.uptimeMillis
         val consumer = dispatchPointerInput(path, event, pressed = true, track)
@@ -612,12 +615,13 @@ internal class InputDispatcher(
         val current = track.pressed
         val scrim = track.scrimPress
         val delivery = track.capturedPath
+        val deliveryBounds = track.capturedBounds
         val downTime = track.downTime
         val downPosition = track.downPosition
         val moved = track.moved
         val longFired = track.longPressFired
         resetPress(track, event.pointerId, cancelCurrentGesture = false)
-        dispatchPointerInput(delivery, event, pressed = false, track)
+        dispatchPointerInput(delivery, event, pressed = false, track, deliveryBounds)
         val onNode = current != null && current.node in path && inScope(current.node)
         val target = if (onNode) current?.node?.clickTarget() else null
         val duration = event.uptimeMillis - downTime
@@ -715,11 +719,30 @@ internal class InputDispatcher(
         return matched
     }
 
+    private fun snapshotPointerBounds(path: List<UiNode>): Map<UiNode, List<Rect>> {
+        var snapshot: HashMap<UiNode, List<Rect>>? = null
+        for (node in path) {
+            var bounds: MutableList<Rect>? = null
+            for (handler in node.modifierElements) {
+                if (handler is PointerInputElement || handler is SuspendPointerInputElement) {
+                    if (bounds == null) bounds = ArrayList()
+                    bounds.add(node.boundsAt(handler))
+                }
+            }
+            if (bounds != null) {
+                if (snapshot == null) snapshot = HashMap()
+                snapshot[node] = bounds
+            }
+        }
+        return snapshot ?: emptyMap()
+    }
+
     private fun dispatchPointerInput(
         path: List<UiNode>,
         event: PointerEvent,
         pressed: Boolean,
         track: PointerTrack,
+        boundsSnapshot: Map<UiNode, List<Rect>> = track.capturedBounds,
     ): UiNode? {
         val previous = track.lastPosition
         val previousPressed = when (event.type) {
@@ -728,10 +751,12 @@ internal class InputDispatcher(
             else -> pressed
         }
         for (node in path) {
+            var pointerOrdinal = 0
             for (handler in node.modifierElements) {
                 when (handler) {
                     is PointerInputElement -> {
-                        val bounds = node.boundsAt(handler)
+                        val bounds = boundsSnapshot[node]?.getOrNull(pointerOrdinal) ?: node.boundsAt(handler)
+                        pointerOrdinal++
                         val change = PointerInputChange(
                             position = event.position,
                             previousPosition = previous,
@@ -752,7 +777,8 @@ internal class InputDispatcher(
                     }
                     is SuspendPointerInputElement -> {
                         val runtime = ensureRuntime(node, handler)
-                        val bounds = node.boundsAt(handler)
+                        val bounds = boundsSnapshot[node]?.getOrNull(pointerOrdinal) ?: node.boundsAt(handler)
+                        pointerOrdinal++
                         val size = IntSize(bounds.width.toInt(), bounds.height.toInt())
                         runtime.updateSize(size)
                         val change = PointerInputChange(

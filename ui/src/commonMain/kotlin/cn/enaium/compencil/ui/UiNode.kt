@@ -503,6 +503,7 @@ open class UiNode internal constructor(
         composition.inputDispatcher.invalidateFocus(this)
         contentScope?.dispose()
         contentScope = null
+        composition.releaseRecycledNodes(this)
         val snapshot = children.toList()
         children.clear()
         snapshot.forEach { it.dispose() }
@@ -709,7 +710,7 @@ class UiScope internal constructor(
         }
 
         if (result == null) {
-            result = composition.acquireNode(tag, requestedKey) as T?
+            result = composition.acquireNode(node, tag, requestedKey) as T?
             if (result == null) {
                 result = factory()
                 result.key = requestedKey
@@ -757,20 +758,22 @@ class UiScope internal constructor(
  * recycled.
  */
 class UiNodePool internal constructor(private val capacity: Int) : AutoCloseable {
-    private data class Entry(val tag: String, val key: Any)
+
+    private data class Entry(val parent: UiNode, val tag: String, val key: Any)
 
     private val entries = LinkedHashMap<Entry, UiNode>()
     private var closed = false
 
     internal val size: Int get() = entries.size
 
-    internal fun acquire(tag: String, key: Any?): UiNode? {
+    internal fun acquire(parent: UiNode, tag: String, key: Any?): UiNode? {
         if (closed || key == null) return null
-        return entries.remove(Entry(tag, key))
+        return entries.remove(Entry(parent, tag, key))
     }
 
     internal fun recycle(node: UiNode, composition: UiComposition): Boolean {
         if (closed || node.isRoot || node.key == null) return false
+        val parent = node.parent ?: return false
         if (entries.size >= capacity) {
             val oldest = entries.entries.iterator()
             if (oldest.hasNext()) {
@@ -781,8 +784,17 @@ class UiNodePool internal constructor(private val capacity: Int) : AutoCloseable
         }
         composition.inputDispatcher.invalidateFocus(node)
         node.parent = null
-        entries[Entry(node.tag, node.key!!)] = node
+        val previous = entries.put(Entry(parent, node.tag, node.key!!), node)
+        previous?.dispose()
         return true
+    }
+
+    internal fun release(parent: UiNode) {
+        if (closed) return
+        val removed = entries.entries.filter { it.key.parent === parent }
+        if (removed.isEmpty()) return
+        removed.forEach { entries.remove(it.key) }
+        removed.forEach { it.value.dispose() }
     }
 
     override fun close() {

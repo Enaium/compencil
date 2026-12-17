@@ -377,6 +377,18 @@ public final class cn/enaium/compencil/graphics/CornerSize$Percent : cn/enaium/c
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/graphics/CornerSize$Pixels : cn/enaium/compencil/graphics/CornerSize {
+	public fun <init> (F)V
+	public final fun component1 ()F
+	public final fun copy (F)Lcn/enaium/compencil/graphics/CornerSize$Pixels;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/CornerSize$Pixels;FILjava/lang/Object;)Lcn/enaium/compencil/graphics/CornerSize$Pixels;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSize ()F
+	public fun hashCode ()I
+	public fun toPx (Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/Density;)F
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/graphics/CustomShader : cn/enaium/compencil/graphics/Shader {
 	public fun <init> (ZLkotlin/jvm/functions/Function2;)V
 	public synthetic fun <init> (ZLkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1453,14 +1465,17 @@ public final class cn/enaium/compencil/graphics/RectangleShape : cn/enaium/compe
 }
 
 public final class cn/enaium/compencil/graphics/RoundedCornerShape : cn/enaium/compencil/graphics/Shape {
-	public synthetic fun <init> (FLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (I)V
 	public fun <init> (Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;)V
+	public final fun copy (Lcn/enaium/compencil/graphics/CornerSize;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public final fun copy (Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/RoundedCornerShape;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
 	public fun createOutline (Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/LayoutDirection;Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/graphics/Outline;
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBottomEnd ()Lcn/enaium/compencil/graphics/CornerSize;
 	public final fun getBottomStart ()Lcn/enaium/compencil/graphics/CornerSize;
 	public final fun getTopEnd ()Lcn/enaium/compencil/graphics/CornerSize;
 	public final fun getTopStart ()Lcn/enaium/compencil/graphics/CornerSize;
+	public fun hashCode ()I
 }
 
 public abstract interface class cn/enaium/compencil/graphics/Shader {
@@ -1487,7 +1502,20 @@ public final class cn/enaium/compencil/graphics/Shape$DefaultImpls {
 }
 
 public final class cn/enaium/compencil/graphics/ShapeKt {
+	public static final fun CornerSize (F)Lcn/enaium/compencil/graphics/CornerSize;
+	public static final fun CornerSize (I)Lcn/enaium/compencil/graphics/CornerSize;
+	public static final fun CornerSize-mr8zSZs (F)Lcn/enaium/compencil/graphics/CornerSize;
 	public static final fun RoundedCornerShape (F)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun RoundedCornerShape (FFFF)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun RoundedCornerShape (I)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun RoundedCornerShape (IIII)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun RoundedCornerShape (Lcn/enaium/compencil/graphics/CornerSize;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static synthetic fun RoundedCornerShape$default (FFFFILjava/lang/Object;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static synthetic fun RoundedCornerShape$default (IIIIILjava/lang/Object;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun RoundedCornerShape-Q4H6VU4 (FFFF)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static synthetic fun RoundedCornerShape-Q4H6VU4$default (FFFFILjava/lang/Object;)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun RoundedCornerShape-mr8zSZs (F)Lcn/enaium/compencil/graphics/RoundedCornerShape;
+	public static final fun getZeroCornerSize ()Lcn/enaium/compencil/graphics/CornerSize;
 }
 
 public final class cn/enaium/compencil/graphics/SolidRectData {

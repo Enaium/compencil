@@ -92,7 +92,19 @@ sealed interface CornerSize {
         override fun toPx(shapeSize: Size, density: Density): Float =
             minOf(shapeSize.width, shapeSize.height) * percent / 100f
     }
+
+    data class Pixels(val size: Float) : CornerSize {
+        override fun toPx(shapeSize: Size, density: Density): Float = size
+    }
 }
+
+fun CornerSize(size: Dp): CornerSize = CornerSize.Absolute(size)
+
+fun CornerSize(size: Float): CornerSize = CornerSize.Pixels(size)
+
+fun CornerSize(percent: Int): CornerSize = CornerSize.Percent(percent)
+
+val ZeroCornerSize: CornerSize = CornerSize(Dp.Zero)
 
 /** A shape with independently sized corners. */
 class RoundedCornerShape(
@@ -102,19 +114,29 @@ class RoundedCornerShape(
     val bottomStart: CornerSize,
 ) : Shape {
 
-    constructor(all: Dp) : this(
-        CornerSize.Absolute(all),
-        CornerSize.Absolute(all),
-        CornerSize.Absolute(all),
-        CornerSize.Absolute(all),
-    )
+    fun copy(
+        topStart: CornerSize = this.topStart,
+        topEnd: CornerSize = this.topEnd,
+        bottomEnd: CornerSize = this.bottomEnd,
+        bottomStart: CornerSize = this.bottomStart,
+    ): RoundedCornerShape = RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)
 
-    constructor(percent: Int) : this(
-        CornerSize.Percent(percent),
-        CornerSize.Percent(percent),
-        CornerSize.Percent(percent),
-        CornerSize.Percent(percent),
-    )
+    fun copy(all: CornerSize): RoundedCornerShape = copy(all, all, all, all)
+
+    override fun equals(other: Any?): Boolean =
+        other is RoundedCornerShape &&
+            topStart == other.topStart &&
+            topEnd == other.topEnd &&
+            bottomEnd == other.bottomEnd &&
+            bottomStart == other.bottomStart
+
+    override fun hashCode(): Int {
+        var result = topStart.hashCode()
+        result = 31 * result + topEnd.hashCode()
+        result = 31 * result + bottomEnd.hashCode()
+        result = 31 * result + bottomStart.hashCode()
+        return result
+    }
 
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val topLeft = if (layoutDirection.isRtl) topEnd else topStart
@@ -133,7 +155,50 @@ class RoundedCornerShape(
     }
 }
 
-fun RoundedCornerShape(all: Float): RoundedCornerShape = RoundedCornerShape(Dp(all))
+fun RoundedCornerShape(corner: CornerSize): RoundedCornerShape =
+    RoundedCornerShape(corner, corner, corner, corner)
+
+fun RoundedCornerShape(size: Dp): RoundedCornerShape = RoundedCornerShape(CornerSize(size))
+
+fun RoundedCornerShape(size: Float): RoundedCornerShape = RoundedCornerShape(CornerSize(size))
+
+fun RoundedCornerShape(percent: Int): RoundedCornerShape = RoundedCornerShape(CornerSize(percent))
+
+fun RoundedCornerShape(
+    topStart: Dp = Dp.Zero,
+    topEnd: Dp = Dp.Zero,
+    bottomEnd: Dp = Dp.Zero,
+    bottomStart: Dp = Dp.Zero,
+): RoundedCornerShape = RoundedCornerShape(
+    CornerSize(topStart),
+    CornerSize(topEnd),
+    CornerSize(bottomEnd),
+    CornerSize(bottomStart),
+)
+
+fun RoundedCornerShape(
+    topStart: Float = 0f,
+    topEnd: Float = 0f,
+    bottomEnd: Float = 0f,
+    bottomStart: Float = 0f,
+): RoundedCornerShape = RoundedCornerShape(
+    CornerSize(topStart),
+    CornerSize(topEnd),
+    CornerSize(bottomEnd),
+    CornerSize(bottomStart),
+)
+
+fun RoundedCornerShape(
+    topStartPercent: Int = 0,
+    topEndPercent: Int = 0,
+    bottomEndPercent: Int = 0,
+    bottomStartPercent: Int = 0,
+): RoundedCornerShape = RoundedCornerShape(
+    CornerSize(topStartPercent),
+    CornerSize(topEndPercent),
+    CornerSize(bottomEndPercent),
+    CornerSize(bottomStartPercent),
+)
 
 /** A shape backed by an arbitrary path built for the final size. */
 class GenericShape(

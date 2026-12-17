@@ -254,7 +254,8 @@ suspend fun PointerInputScope.detectDragGestures(
             val down = awaitPointerEvent().changes.firstOrNull { it.isDownEvent() } ?: continue
             val pointerId = down.id
             val downPosition = down.localPosition
-            var lastPosition = downPosition
+            val downRootPosition = down.position
+            var lastPosition = downRootPosition
             var dragging = false
             var canceled = false
             while (true) {
@@ -274,8 +275,8 @@ suspend fun PointerInputScope.detectDragGestures(
                     break
                 }
                 if (!dragging) {
-                    val dx = change.localPosition.x - downPosition.x
-                    val dy = change.localPosition.y - downPosition.y
+                    val dx = change.position.x - downRootPosition.x
+                    val dy = change.position.y - downRootPosition.y
                     val axisDelta = when (orientationLock) {
                         Orientation.Horizontal -> abs(dx)
                         Orientation.Vertical -> abs(dy)
@@ -283,11 +284,11 @@ suspend fun PointerInputScope.detectDragGestures(
                     }
                     if (axisDelta <= touchSlop) continue
                     dragging = true
-                    lastPosition = downPosition
+                    lastPosition = downRootPosition
                     onDragStart(downPosition)
                 }
-                val raw = change.localPosition - lastPosition
-                lastPosition = change.localPosition
+                val raw = change.position - lastPosition
+                lastPosition = change.position
                 val dragAmount = when (orientationLock) {
                     Orientation.Horizontal -> Offset(raw.x, 0f)
                     Orientation.Vertical -> Offset(0f, raw.y)
@@ -319,7 +320,8 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
             val down = awaitPointerEvent().changes.firstOrNull { it.isDownEvent() } ?: continue
             val pointerId = down.id
             val downPosition = down.localPosition
-            var lastPosition = downPosition
+            val downRootPosition = down.position
+            var lastPosition = downRootPosition
             var dragging = false
             while (true) {
                 val event = if (!dragging) {
@@ -346,7 +348,7 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
                     break
                 }
                 if (!dragging) {
-                    if (change.localPosition.distanceTo(downPosition) > touchSlop) {
+                    if (change.position.distanceTo(downRootPosition) > touchSlop) {
                         // The pointer moved before the long-press timeout; this
                         // gesture never became a drag, so no cancel callback.
                         break
@@ -358,8 +360,8 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
                         continue
                     }
                 }
-                val raw = change.localPosition - lastPosition
-                lastPosition = change.localPosition
+                val raw = change.position - lastPosition
+                lastPosition = change.position
                 if (raw != Offset.Zero) {
                     onDrag(change, raw)
                     change.consume()

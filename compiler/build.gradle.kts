@@ -67,7 +67,7 @@ extensions.configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
             developerConnection.set("scm:git:git@github.com:Enaium/compencil.git")
         }
     }
-    publishToMavenCentral(automaticRelease = false)
+    publishToMavenCentral(automaticRelease = true)
     if (hasSigningKey) {
         signAllPublications()
     }

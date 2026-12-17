@@ -226,9 +226,9 @@ Two GitHub Actions workflows are triggered manually with `workflow_dispatch`:
   resolution from a separate temporary Gradle consumer. Utilities are excluded
   from CI through `ORG_GRADLE_PROJECT_compencilUtilities=false`.
 - **Publish** (`.github/workflows/publish.yml`): uploads the core library modules
-  and `compencil-compiler` to Maven Central with automatic release disabled. It
+  and `compencil-compiler` to Maven Central with automatic release enabled. It
   does not publish utilities, the Gradle plugin, samples, or benchmarks.
-  Release the Central deployment manually in the Portal after validation.
+  The deployment is validated and released automatically.
 
 Required repository secrets:
 
