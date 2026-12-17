@@ -29,6 +29,7 @@ import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CircleShape
@@ -36,10 +37,7 @@ import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.runtime.DisposableEffect
-import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BasicTextField
@@ -48,12 +46,12 @@ import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
-import cn.enaium.compencil.ui.LocalPopupHost
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PointerEventType
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
@@ -61,18 +59,16 @@ import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
-import cn.enaium.compencil.ui.fillMaxSize
-import cn.enaium.compencil.ui.focusRequester
-import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.FocusRequester
+import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.focusRequester
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.pointerInput
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.weight
@@ -145,9 +141,7 @@ private val SearchTouchSize = 48.dp
  * full-screen search surface with a scrim and a back arrow. [content] is the
  * search view's content slot, normally suggestions or results.
  *
- * A [LocalPopupHost] is used to publish the full-screen surface above the page.
- * When no host is provided the surface is rendered in place, which only fills
- * the search bar's own bounds.
+ * The active search view is a full-window modal [Popup] above the page.
  *
  * Pressing Enter in the search view invokes [onSearch] with the trimmed query;
  * the search action icon does the same.
@@ -181,37 +175,39 @@ fun SearchBar(
             onInputChange = onInputChange,
             onActivate = { if (enabled) onActiveChange(true) },
         )
-        SearchOverlaySlot(active) {
-            Box(
-                Modifier.fillMaxSize()
-                    .background(scheme.scrim.withAlpha(0.32f))
-                    .modal { onActiveChange(false) },
+        if (active) {
+            Popup(
+                popupPositionProvider = FullWindowPopupPositionProvider,
+                onDismissRequest = { onActiveChange(false) },
+                properties = PopupProperties(
+                    focusable = true,
+                    scrimAlpha = 0.32f,
+                    scrimColor = scheme.scrim,
+                ),
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    shape = SearchBarDefaults.fullScreenShape,
-                    color = scheme.surfaceContainerHigh,
-                    contentColor = scheme.onSurface,
-                ) {
-                    Column(
-                        Modifier.fillMaxSize()
-                            .pointerInput { if (it.type == PointerEventType.Press) it.consume() }
-                            .padding(8.dp),
+                PopupAppear {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        shape = SearchBarDefaults.fullScreenShape,
+                        color = scheme.surfaceContainerHigh,
+                        contentColor = scheme.onSurface,
                     ) {
-                        SearchViewHeader(
-                            input = input,
-                            onInputChange = onInputChange,
-                            onSearch = onSearch,
-                            enabled = enabled,
-                            placeholder = placeholder,
-                            leadingIcon = leadingIcon,
-                            trailingIcon = trailingIcon,
-                            shape = shape,
-                            onBack = { onActiveChange(false) },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
-                            content()
+                        Column(Modifier.fillMaxSize().padding(8.dp)) {
+                            SearchViewHeader(
+                                input = input,
+                                onInputChange = onInputChange,
+                                onSearch = onSearch,
+                                enabled = enabled,
+                                placeholder = placeholder,
+                                leadingIcon = leadingIcon,
+                                trailingIcon = trailingIcon,
+                                shape = shape,
+                                onBack = { onActiveChange(false) },
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
+                                content()
+                            }
                         }
                     }
                 }
@@ -260,13 +256,17 @@ fun DockedSearchBar(
             onInputChange = onInputChange,
             onActivate = { if (enabled) onActiveChange(true) },
         )
-        SearchOverlaySlot(active) {
-            Box(
-                Modifier.fillMaxSize()
-                    .background(scheme.scrim.withAlpha(0.32f))
-                    .modal { onActiveChange(false) },
+        if (active) {
+            Popup(
+                popupPositionProvider = rememberPopupPositionProvider(anchor.value, gap = 4.dp),
+                onDismissRequest = { onActiveChange(false) },
+                properties = PopupProperties(
+                    focusable = true,
+                    scrimAlpha = 0.32f,
+                    scrimColor = scheme.scrim,
+                ),
             ) {
-                PopupLayout(anchor = anchor.value, gap = 4.dp) {
+                PopupAppear {
                     Surface(
                         shape = SearchBarDefaults.dockedResultsShape,
                         color = scheme.surfaceContainerHigh,
@@ -276,7 +276,6 @@ fun DockedSearchBar(
                         AnchoredWidth(anchor.value.width) {
                             Column(
                                 Modifier.fillMaxWidth()
-                                    .pointerInput { if (it.type == PointerEventType.Press) it.consume() }
                                     .padding(8.dp),
                             ) {
                                 SearchViewHeader(
@@ -540,41 +539,7 @@ private fun SearchActionButton(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-private class SearchOverlayRegistration {
-    var content: (@Composable () -> Unit)? = null
-}
-
-/**
- * Publishes [overlay] to the nearest [LocalPopupHost] while [expanded], or
- * composes it in place when no host is available.
- */
-@Composable
-private fun SearchOverlaySlot(expanded: Boolean, overlay: @Composable () -> Unit) {
-    val host = LocalPopupHost.current
-    if (host == null) {
-        if (expanded) PopupAppear { overlay() }
-        return
-    }
-    val registration = remember { SearchOverlayRegistration() }
-    SideEffect {
-        if (expanded) {
-            val entry: @Composable () -> Unit = { PopupAppear { overlay() } }
-            registration.content = entry
-            host.show(entry)
-        } else {
-            val mine = registration.content
-            if (mine != null && host.content === mine) host.dismiss()
-            registration.content = null
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            val mine = registration.content
-            if (mine != null && host.content === mine) host.dismiss()
-            registration.content = null
-        }
-    }
-}
+private val FullWindowPopupPositionProvider = PopupPositionProvider { _, _, _, _ -> IntOffset.Zero }
 
 /** Measures its content at exactly [widthPx], clamped to the parent's bounds. */
 @Composable

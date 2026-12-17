@@ -28,6 +28,7 @@ import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.roundToIntCompat
@@ -44,13 +45,13 @@ import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
-import cn.enaium.compencil.ui.LocalDensity
-import cn.enaium.compencil.ui.LocalLayoutDirection
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
@@ -58,18 +59,14 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.clipToBounds
-import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.fillMaxHeight
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
-import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.size
@@ -212,8 +209,8 @@ fun NavigationDrawerItem(
  * A modal navigation drawer over page [content].
  *
  * The drawer is placed at the leading edge above a 32% scrim. Tapping the scrim
- * or pressing Escape invokes [onDismissRequest]. The overlay is part of the
- * retained tree, so place [ModalNavigationDrawer] at the root of a page.
+ * or pressing Escape invokes [onDismissRequest]. The drawer panel is a
+ * window-level modal [Popup] above the retained page content.
  */
 @Composable
 fun ModalNavigationDrawer(
@@ -240,20 +237,27 @@ fun ModalNavigationDrawer(
         if (mounted.value) {
             val visible = progress.value.value.coerceIn(0f, 1f)
             val drawerWidth = remember { mutableStateOf(0f) }
-            val slide = with(LocalDensity.current) { (drawerWidth.value * (1f - visible)).toDp() }
-            val rtl = LocalLayoutDirection.current.isRtl
-            Box(
-                Modifier.fillMaxSize()
-                    .background(scrimColor.withAlpha(scrimColor.alphaFloat * visible))
-                    .modal(onDismissRequest),
+            val slidePx = drawerWidth.value * (1f - visible)
+            val positionProvider = PopupPositionProvider { _, window, direction, popup ->
+                IntOffset(
+                    x = if (direction.isRtl) window.width - popup.width + slidePx.roundToIntCompat()
+                    else -slidePx.roundToIntCompat(),
+                    y = (window.height - popup.height) / 2,
+                )
+            }
+            Popup(
+                popupPositionProvider = positionProvider,
+                onDismissRequest = onDismissRequest,
+                properties = PopupProperties(
+                    focusable = true,
+                    scrimAlpha = visible,
+                    scrimColor = scrimColor,
+                ),
             ) {
                 Box(
-                    Modifier.align(Alignment.CenterStart)
-                        .offset(x = if (rtl) slide else -slide)
-                        .onPlaced { if (drawerWidth.value != it.width) drawerWidth.value = it.width }
-                        .pointerInput {
-                            if (it.type == PointerEventType.Press) it.consume()
-                        },
+                    Modifier.onPlaced {
+                        if (drawerWidth.value != it.width.toFloat()) drawerWidth.value = it.width.toFloat()
+                    },
                 ) {
                     drawerContent()
                 }

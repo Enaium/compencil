@@ -111,6 +111,26 @@ fun CompositionLocalProvider(
 }
 
 /**
+ * Provides an already captured local context to [content].
+ *
+ * Retained overlay layers use this to restore the locals visible at the call
+ * site of a popup.
+ */
+@Composable
+fun CompositionLocalProvider(
+    context: CompositionLocalContext,
+    content: @Composable () -> Unit,
+) {
+    val previous = ActiveComposition.locals
+    ActiveComposition.locals = context
+    try {
+        content()
+    } finally {
+        ActiveComposition.locals = previous
+    }
+}
+
+/**
  * A type-safe key used to resolve a default value from the hosting environment.
  */
 interface HostDefaultKey<T>

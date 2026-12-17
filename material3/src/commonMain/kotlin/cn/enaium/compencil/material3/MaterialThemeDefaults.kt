@@ -24,8 +24,8 @@ package cn.enaium.compencil.material3
 
 /**
  * Material 3 token factories consumed by explicit application-level theme
- * roots. These are not installed implicitly; omit [MaterialTheme] to keep the
- * unthemed white/black defaults.
+ * roots. When [MaterialTheme] is omitted, the default Material 3 light color
+ * scheme is used.
  */
 object MaterialThemeDefaults {
 

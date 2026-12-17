@@ -165,30 +165,13 @@ private fun DayDividers() {
 
 @Composable
 private fun RouteMenu() {
-    val overlay = LocalGalleryOverlay.current
     val selected = remember { mutableStateOf("All routes") }
     val anchor = remember { mutableStateOf(Rect.Empty) }
-    val close = { overlay.value = null }
-    val menu: @Composable () -> Unit = {
-        DropdownMenu(expanded = true, onDismissRequest = close, anchor = anchor.value) {
-            DropdownMenuItem("All routes", onClick = {
-                selected.value = "All routes"
-                close()
-            })
-            DropdownMenuItem("Coastal paths", onClick = {
-                selected.value = "Coastal paths"
-                close()
-            })
-            DropdownMenuDivider()
-            DropdownMenuItem("Saved places", onClick = {
-                selected.value = "Saved places"
-                close()
-            })
-        }
-    }
+    val expanded = remember { mutableStateOf(false) }
+    val close = { expanded.value = false }
     SampleGroup("Route filter") {
         OutlinedButton(
-            onClick = { overlay.value = menu },
+            onClick = { expanded.value = true },
             modifier = Modifier.onPlaced {
                 if (anchor.value != it) anchor.value = it
             }.semantics { label = "Open route menu" },
@@ -196,5 +179,20 @@ private fun RouteMenu() {
             Text("Filter routes")
         }
         SampleNote("Showing ${selected.value}")
+    }
+    DropdownMenu(expanded = expanded.value, onDismissRequest = close, anchor = anchor.value) {
+        DropdownMenuItem("All routes", onClick = {
+            selected.value = "All routes"
+            close()
+        })
+        DropdownMenuItem("Coastal paths", onClick = {
+            selected.value = "Coastal paths"
+            close()
+        })
+        DropdownMenuDivider()
+        DropdownMenuItem("Saved places", onClick = {
+            selected.value = "Saved places"
+            close()
+        })
     }
 }

@@ -750,11 +750,19 @@ private fun FluentProgressExample() {
 
 @Composable
 private fun FluentMenusExample() {
-    val overlay = LocalFluentOverlay.current
     val selected = remember { mutableStateOf("All files") }
     val anchor = remember { mutableStateOf(Rect.Empty) }
-    val close = { overlay.value = null }
-    val menu: @Composable () -> Unit = {
+    val open = remember { mutableStateOf(false) }
+    val close = { open.value = false }
+    FluentSampleGroup("Filter documents") {
+        Row(horizontalArrangement = HorizontalArrangement.spacedBy(8.dp), verticalAlignment = Alignment.Center) {
+            Button(onClick = { open.value = true }, modifier = Modifier.onPlaced {
+                if (anchor.value != it) anchor.value = it
+            }) { Text("View") }
+            FluentDetail("Showing: ${selected.value}")
+        }
+    }
+    if (open.value) {
         Menu(onDismissRequest = close, anchor = anchor.value) {
             MenuPopover {
                 MenuList {
@@ -766,22 +774,18 @@ private fun FluentMenusExample() {
             }
         }
     }
-    FluentSampleGroup("Filter documents") {
-        Row(horizontalArrangement = HorizontalArrangement.spacedBy(8.dp), verticalAlignment = Alignment.Center) {
-            Button(onClick = { overlay.value = menu }, modifier = Modifier.onPlaced {
-                if (anchor.value != it) anchor.value = it
-            }) { Text("View") }
-            FluentDetail("Showing: ${selected.value}")
-        }
-    }
 }
 
 @Composable
 private fun FluentDialogsExample() {
-    val overlay = LocalFluentOverlay.current
     val deleted = remember { mutableStateOf(false) }
-    val close = { overlay.value = null }
-    val dialog: @Composable () -> Unit = {
+    val open = remember { mutableStateOf(false) }
+    val close = { open.value = false }
+    FluentSampleGroup("Remove a workspace") {
+        Button(onClick = { open.value = true }) { Text("Open dialog") }
+        FluentDetail(if (deleted.value) "Workspace deleted" else "Deletion is permanent")
+    }
+    if (open.value) {
         Dialog(onDismissRequest = close) {
             DialogSurface {
                 DialogBody {
@@ -796,9 +800,5 @@ private fun FluentDialogsExample() {
                 }
             }
         }
-    }
-    FluentSampleGroup("Remove a workspace") {
-        Button(onClick = { overlay.value = dialog }) { Text("Open dialog") }
-        FluentDetail(if (deleted.value) "Workspace deleted" else "Deletion is permanent")
     }
 }

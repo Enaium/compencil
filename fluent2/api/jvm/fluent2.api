@@ -427,7 +427,6 @@ public final class cn/enaium/compencil/fluent2/FluentOverlayKt {
 	public static synthetic fun Tooltip$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun TooltipSurface (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;)V
 	public static synthetic fun TooltipSurface$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;ILjava/lang/Object;)V
-	public static final fun getLocalToastHost ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
 public final class cn/enaium/compencil/fluent2/FluentRadii {

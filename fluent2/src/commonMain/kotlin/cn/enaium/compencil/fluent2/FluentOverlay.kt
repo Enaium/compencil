@@ -23,37 +23,31 @@
 package cn.enaium.compencil.fluent2
 
 import cn.enaium.compencil.animation.AnimatableFloat
-import cn.enaium.compencil.animation.AnimatedVisibility
-import cn.enaium.compencil.animation.EnterTransition
-import cn.enaium.compencil.animation.ExitTransition
 import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
-import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.key
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
-import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
-import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
-import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.LocalTextStyle
-import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PopupHostState
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
@@ -62,15 +56,14 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.width
@@ -80,14 +73,10 @@ import kotlinx.coroutines.delay
 /**
  * A scrim-free Fluent 2 popover.
  *
- * The popover is published through [cn.enaium.compencil.ui.LocalPopupHost] so
- * it is placed against the viewport rather than the trigger's parent layout.
- * Without a host it renders the same modal overlay inline, which requires the
- * usual full-size root placement documented for [Menu].
- *
- * The anchor is captured with [Modifier.onPlaced] on the trigger and is
- * expressed in root pixels. Clicking outside the surface or pressing Escape
- * dismisses the popover.
+ * The popover is a window-level modal [Popup] placed against [anchor] rather
+ * than the trigger's parent layout. The anchor is captured with
+ * [Modifier.onPlaced] and is expressed in root pixels. Clicking outside the
+ * surface or pressing Escape dismisses the popover.
  */
 @Composable
 fun Popover(
@@ -96,29 +85,12 @@ fun Popover(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val host = cn.enaium.compencil.ui.LocalPopupHost.current
-    if (host == null) {
-        PopoverOverlay(onDismissRequest, anchor, modifier, content)
-    } else {
-        val overlay: @Composable () -> Unit = remember(anchor, onDismissRequest, modifier, content) {
-            { PopoverOverlay(onDismissRequest, anchor, modifier, content) }
-        }
-        HostedOverlay(host, overlay)
-    }
-}
-
-@Composable
-private fun PopoverOverlay(
-    onDismissRequest: () -> Unit,
-    anchor: Rect,
-    modifier: Modifier,
-    content: @Composable () -> Unit,
-) {
-    Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-        PopupLayout(anchor = anchor, gap = 4.dp) {
-            FluentAppear(offsetFromY = 4.dp) {
-                PopoverSurface(modifier) { content() }
-            }
+    Popup(
+        popupPositionProvider = rememberPopupPositionProvider(anchor, gap = 4.dp),
+        onDismissRequest = onDismissRequest,
+    ) {
+        FluentAppear(offsetFromY = 4.dp) {
+            PopoverSurface(modifier) { content() }
         }
     }
 }
@@ -151,12 +123,9 @@ fun PopoverSurface(modifier: Modifier = Modifier, content: @Composable () -> Uni
  * Wraps [children] with a Fluent 2 tooltip that appears after a 250ms hover or
  * focus delay.
  *
- * The tooltip is published through [cn.enaium.compencil.ui.LocalPopupHost] as a
- * non-modal overlay and starts dismissing as soon as the pointer or focus
- * leaves the trigger. Without a host the tooltip is drawn below the trigger
- * inline; that fallback keeps the trigger's measured size but can be overlapped
- * by later siblings, so wrapping the application root in
- * [cn.enaium.compencil.ui.PopupHost] is recommended.
+ * The tooltip is a non-modal window-level [Popup] placed against the trigger.
+ * It starts dismissing as soon as the pointer or focus leaves the trigger and
+ * does not intercept page input.
  */
 @Composable
 fun Tooltip(
@@ -164,7 +133,6 @@ fun Tooltip(
     modifier: Modifier = Modifier,
     children: @Composable () -> Unit,
 ) {
-    val host = cn.enaium.compencil.ui.LocalPopupHost.current
     val source = remember { MutableInteractionSource() }
     val anchor = remember { mutableStateOf(Rect.Empty) }
     val visible = remember { mutableStateOf(false) }
@@ -185,21 +153,17 @@ fun Tooltip(
         .hoverable(interactionSource = source)
         .focusable(interactionSource = source)
 
-    if (host == null) {
-        InlineTooltip(trigger, visible.value, text, children)
-    } else {
-        Box(trigger) { children() }
-        if (visible.value) {
-            val overlay: @Composable () -> Unit = remember(anchor.value, text) {
-                {
-                    Box(Modifier.fillMaxSize()) {
-                        PopupLayout(anchor = anchor.value, gap = 4.dp) {
-                            FluentAppear(scaleFrom = 0.94f) { TooltipSurface(text) }
-                        }
-                    }
-                }
-            }
-            HostedOverlay(host, overlay)
+    Box(trigger) { children() }
+    if (visible.value) {
+        Popup(
+            popupPositionProvider = rememberPopupPositionProvider(anchor.value, gap = 4.dp),
+            properties = PopupProperties(
+                focusable = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+            ),
+        ) {
+            FluentAppear(scaleFrom = 0.94f) { TooltipSurface(text) }
         }
     }
 }
@@ -237,47 +201,11 @@ fun TooltipSurface(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun InlineTooltip(
-    modifier: Modifier,
-    visible: Boolean,
-    text: String,
-    children: @Composable () -> Unit,
-) {
-    Layout(modifier, InlineTooltipPolicy) {
-        children()
-        AnimatedVisibility(
-            visible = visible,
-            enter = EnterTransition(FluentEnterMotion, initialScale = 0.94f),
-            exit = ExitTransition(FluentExitMotion, targetScale = 0.94f),
-        ) {
-            TooltipSurface(text)
-        }
-    }
-}
-
-private val InlineTooltipPolicy = MeasurePolicy { scope, measurables, constraints ->
-    val content = measurables.first().measure(constraints.loosen())
-    val tipWidth = with(scope.density) { 240.dp.roundToPx() }.coerceAtMost(constraints.maxWidth)
-    val tip = measurables.getOrNull(1)?.measure(Constraints(0, tipWidth, 0, constraints.maxHeight))
-    val gap = with(scope.density) { 4.dp.roundToPx() }
-    scope.layout(content.width, content.height) { originX, originY ->
-        content.place(originX, originY)
-        if (tip != null) {
-            val centered = (content.width - tip.width) / 2
-            val clamped = centered.coerceAtMost(constraints.maxWidth - tip.width).coerceAtLeast(0)
-            tip.place(originX + clamped, originY + content.height + gap)
-        }
-    }
-}
-
 /**
  * A Fluent 2 teaching popover with a title, body and optional action slots.
  *
- * The overlay is placed against [anchor] through
- * [cn.enaium.compencil.ui.LocalPopupHost] and dismisses on outside clicks and
- * Escape. Without a host it falls back to the inline modal overlay layout used
- * by [Popover].
+ * The teaching popover is a window-level modal [Popup] placed against [anchor]
+ * and dismisses on outside clicks and Escape.
  */
 @Composable
 fun TeachingPopover(
@@ -290,27 +218,15 @@ fun TeachingPopover(
     secondaryAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit = {},
 ) {
-    val host = cn.enaium.compencil.ui.LocalPopupHost.current
-    val slot: @Composable () -> Unit = {
+    Popup(
+        popupPositionProvider = rememberPopupPositionProvider(anchor, gap = 4.dp),
+        onDismissRequest = onDismissRequest,
+    ) {
         FluentAppear(offsetFromY = 4.dp) {
             TeachingPopoverSurface(modifier) {
                 TeachingPopoverBody(title, body, primaryAction, secondaryAction) { content() }
             }
         }
-    }
-    if (host == null) {
-        Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-            PopupLayout(anchor = anchor, gap = 4.dp) { slot() }
-        }
-    } else {
-        val overlay: @Composable () -> Unit = remember(anchor, onDismissRequest, slot) {
-            {
-                Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-                    PopupLayout(anchor = anchor, gap = 4.dp) { slot() }
-                }
-            }
-        }
-        HostedOverlay(host, overlay)
     }
 }
 
@@ -363,30 +279,6 @@ private fun TeachingPopoverBody(
     }
 }
 
-private class PublishedOverlay {
-    var published: (@Composable () -> Unit)? = null
-}
-
-@Composable
-internal fun HostedOverlay(host: PopupHostState, overlay: @Composable () -> Unit) {
-    val slot = remember { PublishedOverlay() }
-    SideEffect {
-        if (slot.published == null) {
-            // Publish once. Re-publishing from every recomposition would invalidate
-            // the host, recompose the page and allocate another overlay in a loop.
-            slot.published = overlay
-            host.show(overlay)
-        }
-    }
-    DisposableEffect(host) {
-        onDispose {
-            val current = slot.published
-            if (current != null && host.content === current) host.dismiss()
-            slot.published = null
-        }
-    }
-}
-
 /** The semantic intent of a Fluent 2 toast. */
 enum class FluentToastIntent {
     Info,
@@ -430,16 +322,13 @@ class ToastHostState {
     }
 }
 
-val LocalToastHost = staticCompositionLocalOf<ToastHostState?> { null }
-
 /**
  * Renders [content] with a bottom-end stack of toasts from [state].
  *
- * The host owns its own overlay slot, so toasts can be shown from any composable
- * below it through [LocalToastHost] without competing with
- * [cn.enaium.compencil.ui.LocalPopupHost]. Clicking a toast dismisses it, and
- * [ToastHostState.dismissToast] and [ToastHostState.dismissAll] are available
- * for programmatic dismissal.
+ * The toast stack is a non-modal window-level [Popup], so it is positioned
+ * against the viewport instead of the caller's layout and does not intercept
+ * page input. Clicking a toast dismisses it, and [ToastHostState.dismissToast]
+ * and [ToastHostState.dismissAll] are available for programmatic dismissal.
  */
 @Composable
 fun ToastHost(state: ToastHostState, content: @Composable () -> Unit) {
@@ -456,31 +345,39 @@ fun ToastHost(state: ToastHostState, content: @Composable () -> Unit) {
         }
         if (merged != current) displayed.value = merged
     }
-    CompositionLocalProvider(LocalToastHost provides state) {
-        Box(Modifier.fillMaxSize()) {
-            content()
-            if (displayed.value.isNotEmpty()) {
-                Box(
-                    Modifier.fillMaxSize().padding(24.dp),
-                    contentAlignment = Alignment.BottomEnd,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterEnd,
-                        verticalArrangement = VerticalArrangement.spacedBy(8.dp),
-                    ) {
-                        for (toast in displayed.value) {
-                            val visible = live.any { it.id == toast.id }
-                            key(toast.id) {
-                                AnimatedToast(
-                                    toast = toast,
-                                    visible = visible,
-                                    onHidden = {
-                                        displayed.value = displayed.value.filterNot { it.id == toast.id }
-                                    },
-                                    onDismiss = { state.dismissToast(toast.id) },
-                                )
-                            }
-                        }
+    content()
+    if (displayed.value.isNotEmpty()) {
+        val density = LocalDensity.current
+        val marginPx = with(density) { 24.dp.roundToPx() }
+        val positionProvider = PopupPositionProvider { _, window, _, popup ->
+            IntOffset(
+                x = (window.width - popup.width - marginPx).coerceAtLeast(0),
+                y = (window.height - popup.height - marginPx).coerceAtLeast(0),
+            )
+        }
+        Popup(
+            popupPositionProvider = positionProvider,
+            properties = PopupProperties(
+                focusable = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+            ),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterEnd,
+                verticalArrangement = VerticalArrangement.spacedBy(8.dp),
+            ) {
+                for (toast in displayed.value) {
+                    val visible = live.any { it.id == toast.id }
+                    key(toast.id) {
+                        AnimatedToast(
+                            toast = toast,
+                            visible = visible,
+                            onHidden = {
+                                displayed.value = displayed.value.filterNot { it.id == toast.id }
+                            },
+                            onDismiss = { state.dismissToast(toast.id) },
+                        )
                     }
                 }
             }

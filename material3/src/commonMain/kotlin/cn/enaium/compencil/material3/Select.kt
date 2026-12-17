@@ -26,44 +26,31 @@ import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
-import cn.enaium.compencil.foundation.ImageVector
 import cn.enaium.compencil.geometry.Alignment
-import cn.enaium.compencil.geometry.Color
-import cn.enaium.compencil.geometry.Dp
-import cn.enaium.compencil.geometry.IntSize
-import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.runtime.DisposableEffect
-import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
-import cn.enaium.compencil.ui.LocalPopupHost
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PointerEventType
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
-import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
-import cn.enaium.compencil.ui.clipToBounds
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.pointerInput
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.rotate
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
@@ -112,31 +99,31 @@ private class ExposedDropdownMenuBoxScopeImpl : ExposedDropdownMenuBoxScope {
         modifier: Modifier,
         content: @Composable () -> Unit,
     ) {
+        if (!expanded) return
         val scheme = MaterialTheme.colorScheme
-        val overlay: @Composable () -> Unit = {
-            Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-                PopupLayout(anchor = anchor.value) {
-                    Surface(
-                        modifier = modifier,
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = scheme.surfaceContainer,
-                        contentColor = scheme.onSurface,
-                        shadowElevation = 3.dp,
-                    ) {
-                        MenuFixedWidth(anchor.value.width) {
-                            Layout(
-                                Modifier.padding(vertical = 8.dp)
-                                    .pointerInput { if (it.type == PointerEventType.Press) it.consume() },
-                                ExposedMenuColumnPolicy,
-                            ) {
-                                content()
-                            }
+        Popup(
+            popupPositionProvider = rememberPopupPositionProvider(anchor.value),
+            onDismissRequest = onDismissRequest,
+        ) {
+            PopupAppear {
+                Surface(
+                    modifier = modifier,
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = scheme.surfaceContainer,
+                    contentColor = scheme.onSurface,
+                    shadowElevation = 3.dp,
+                ) {
+                    MenuFixedWidth(anchor.value.width) {
+                        Layout(
+                            Modifier.padding(vertical = 8.dp),
+                            ExposedMenuColumnPolicy,
+                        ) {
+                            content()
                         }
                     }
                 }
             }
         }
-        MenuOverlaySlot(expanded, overlay)
     }
 }
 
@@ -274,39 +261,6 @@ private fun MenuFixedWidth(widthPx: Float, content: @Composable () -> Unit) {
         scope.layout(width, child.height, child::place)
     }) {
         content()
-    }
-}
-
-private class MenuOverlayRegistration {
-    var content: (@Composable () -> Unit)? = null
-}
-
-/** Publishes [overlay] through [LocalPopupHost] while [expanded]. */
-@Composable
-private fun MenuOverlaySlot(expanded: Boolean, overlay: @Composable () -> Unit) {
-    val host = LocalPopupHost.current
-    if (host == null) {
-        if (expanded) PopupAppear { overlay() }
-        return
-    }
-    val registration = remember { MenuOverlayRegistration() }
-    SideEffect {
-        if (expanded) {
-            val entry: @Composable () -> Unit = { PopupAppear { overlay() } }
-            registration.content = entry
-            host.show(entry)
-        } else {
-            val mine = registration.content
-            if (mine != null && host.content === mine) host.dismiss()
-            registration.content = null
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            val mine = registration.content
-            if (mine != null && host.content === mine) host.dismiss()
-            registration.content = null
-        }
     }
 }
 

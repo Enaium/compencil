@@ -49,7 +49,14 @@ class FluentMenuDialogScreenshotTest {
             UiComposition().use { ui ->
                 ui.textEngine = engine
                 ui.setContent { CompositionLocalProvider(LocalTextEngine provides engine) { FluentGalleryApp() } }
-                fun draw() { repeat(3) { ui.render(1160, 800) } }
+                var frameTime = 0L
+                fun draw() {
+                    repeat(4) {
+                        ui.sendFrame(frameTime)
+                        frameTime += 300_000_000L
+                        ui.render(1160, 800)
+                    }
+                }
                 fun find(label: String) = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == label }
                 fun click(label: String) {
                     val node = assertNotNull(find(label), "Missing action '$label'")

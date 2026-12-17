@@ -66,6 +66,7 @@ public final class cn/enaium/compencil/runtime/CompositionLocalContext$Companion
 }
 
 public final class cn/enaium/compencil/runtime/CompositionLocalKt {
+	public static final fun CompositionLocalProvider (Lcn/enaium/compencil/runtime/CompositionLocalContext;Lkotlin/jvm/functions/Function0;)V
 	public static final fun CompositionLocalProvider ([Lcn/enaium/compencil/runtime/ProvidedValue;Lkotlin/jvm/functions/Function0;)V
 	public static final fun compositionLocalOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun compositionLocalWithHostDefaultOf (Lcn/enaium/compencil/runtime/HostDefaultKey;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;

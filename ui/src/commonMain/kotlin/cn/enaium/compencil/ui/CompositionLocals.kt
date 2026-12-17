@@ -26,7 +26,6 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
-import cn.enaium.compencil.runtime.compositionLocalOf
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
 
 /** The density used to convert dp/sp values while composing and measuring. */
@@ -37,6 +36,3 @@ val LocalLayoutDirection = staticCompositionLocalOf { LayoutDirection.Ltr }
 
 /** The text engine used by text components in the subtree. */
 val LocalTextEngine = staticCompositionLocalOf<TextEngine> { BitmapTextEngine }
-
-/** A mutable text engine local for platform-provided backends. */
-val LocalTextEngineOverride = compositionLocalOf<TextEngine?> { null }

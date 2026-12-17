@@ -11,10 +11,9 @@ switch without rebuilding the composition host.
 
 ## Default appearance
 
-Without a design-system theme Compencil renders a plain white window background
-with black content, matching Compose on Android without a `MaterialTheme`.
-Material components fall back to neutral white and black tokens. Pass a scheme
-such as `lightColorScheme()` or `darkColorScheme()` to apply Material 3 colors.
+Without an explicit theme, Material components use the default Material 3
+light color scheme with a purple primary palette. Pass a scheme such as
+`lightColorScheme()` or `darkColorScheme()` to select light or dark colors.
 Calling `MaterialTheme` without arguments inherits the tokens already in scope.
 
 ## Material 3

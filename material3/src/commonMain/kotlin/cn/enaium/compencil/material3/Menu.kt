@@ -23,10 +23,7 @@
 package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.animation.AnimatableFloat
-import cn.enaium.compencil.animation.AnimatedVisibility
 import cn.enaium.compencil.animation.animateFloatAsState
-import cn.enaium.compencil.animation.fadeIn
-import cn.enaium.compencil.animation.fadeOut
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
@@ -45,20 +42,21 @@ import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.align
+import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
@@ -66,10 +64,9 @@ import cn.enaium.compencil.ui.size
 /**
  * A Material 3 dropdown menu.
  *
- * The menu is a retained-tree modal overlay, so place it after the page content
- * in a full-size root container. Pass the trigger's root bounds as [anchor];
- * [Modifier.onPlaced] can capture them. A zero anchor places the menu at the
- * top-left corner.
+ * The menu is a window-level popup placed below [anchor] (captured in root
+ * pixels with [Modifier.onPlaced]). It flips above or shifts inside the window
+ * near edges and is removed after its exit fade completes.
  */
 @Composable
 fun DropdownMenu(
@@ -81,14 +78,23 @@ fun DropdownMenu(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    AnimatedVisibility(
-        visible = expanded,
-        modifier = Modifier.fillMaxSize(),
-        enter = fadeIn(tween(120)),
-        exit = fadeOut(tween(90)),
-    ) {
-        Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-            PopupLayout(anchor = anchor, gap = offset) {
+    val alpha = remember { AnimatableFloat(if (expanded) 1f else 0f) }
+    val present = remember { mutableStateOf(expanded) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            present.value = true
+            alpha.animateTo(1f, tween(120))
+        } else if (present.value) {
+            alpha.animateTo(0f, tween(90))
+            present.value = false
+        }
+    }
+    if (present.value) {
+        Popup(
+            popupPositionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+            onDismissRequest = onDismissRequest,
+        ) {
+            Box(Modifier.alpha(alpha.value.value)) {
                 MenuSurfaceScale(expanded) {
                     Surface(
                         modifier = modifier.semantics { role = SemanticsRole.Menu },

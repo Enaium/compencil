@@ -25,6 +25,7 @@ package cn.enaium.compencil.samples.fluent
 import cn.enaium.compencil.fluent2.Divider
 import cn.enaium.compencil.fluent2.FluentTheme
 import cn.enaium.compencil.fluent2.IconButton
+import cn.enaium.compencil.fluent2.OverlayDrawer
 import cn.enaium.compencil.fluent2.SearchBox
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
@@ -174,10 +175,12 @@ private fun SideItem(title: String, name: String, selected: Boolean, symbol: Sym
 
 @Composable
 internal fun CatalogDrawer(state: FluentCatalogState) {
-    val overlay = Color.Black.withAlpha(if (FluentTheme.colors.isLight) .40f else .50f)
-    Box(Modifier.fillMaxSize().background(overlay).modal { state.menuOpen = false }
-        .semantics { role = SemanticsRole.Dialog; label = "Component navigation" }) {
-        Directory(state, Modifier.width(258.dp).fillMaxHeight(), drawer = true)
+    OverlayDrawer(
+        open = state.menuOpen,
+        onDismissRequest = { state.menuOpen = false },
+        modifier = Modifier.semantics { label = "Component navigation" },
+    ) {
+        Directory(state, Modifier.fillMaxWidth().fillMaxHeight(), drawer = true)
     }
 }
 

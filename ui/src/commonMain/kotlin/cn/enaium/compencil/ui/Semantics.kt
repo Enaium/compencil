@@ -102,14 +102,13 @@ internal class ModalElement(
     val dismissOnClickOutside: Boolean = true,
 ) : ModifierElement
 
-/** Restricts focus, semantics, and pointer dispatch to the topmost modal subtree. */
-fun Modifier.modal(onDismissRequest: () -> Unit): Modifier = then(ModalElement(onDismissRequest))
-
 /**
- * Restricts focus, semantics, and pointer dispatch to the topmost modal subtree,
- * with independent control over back and outside-press dismissal.
+ * Restricts focus, semantics, and pointer dispatch to the topmost modal subtree.
+ *
+ * Modal layers are created through [Popup]; this modifier is the internal
+ * retained-tree implementation behind a modal popup.
  */
-fun Modifier.modal(
+internal fun Modifier.modal(
     onDismissRequest: () -> Unit,
     dismissOnBackPress: Boolean,
     dismissOnClickOutside: Boolean,

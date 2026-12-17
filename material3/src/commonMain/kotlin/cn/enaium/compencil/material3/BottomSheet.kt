@@ -27,6 +27,7 @@ import cn.enaium.compencil.animation.FastOutSlowInEasing
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CornerSize
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -41,22 +42,21 @@ import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
-import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.widthIn
-import cn.enaium.compencil.ui.weight
 import kotlin.math.roundToInt
 
 /** Whether a sheet is collapsed out of the tree or resting at its expanded height. */
@@ -113,8 +113,8 @@ fun rememberModalBottomSheetState(): SheetState = remember { SheetState() }
  * `surfaceContainer` role (the closest role to `surfaceContainerLow` exposed by
  * [ColorScheme]), and is at most 640dp wide and 90% of the viewport tall. Its
  * top corners are rounded by 28dp. Tapping the 32% scrim or pressing Escape
- * invokes [onDismissRequest]. The sheet is part of the retained tree, so place
- * it after the page content in a full-size root container.
+ * invokes [onDismissRequest]. The sheet is a window-level modal [Popup], so it
+ * is not constrained by or clipped to the caller's layout.
  *
  * The sheet slides and fades into place while [SheetState.show] expands it and
  * slides out while [SheetState.hide] collapses it.
@@ -133,36 +133,38 @@ fun ModalBottomSheet(
         appear.animateTo(1f, tween(220, FastOutSlowInEasing))
     }
     val progress = minOf(sheetState.progress, appear.value.value).coerceIn(0f, 1f)
-    val density = LocalDensity.current
     val sheetHeight = remember { mutableStateOf(0f) }
-    val offsetY = with(density) { (sheetHeight.value * (1f - progress)).toDp() }
-    Box(
-        Modifier.fillMaxSize()
-            .background(scheme.scrim.withAlpha(0.32f * progress))
-            .modal(onDismissRequest),
-        contentAlignment = Alignment.BottomCenter,
+    val offsetPx = sheetHeight.value * (1f - progress)
+    val positionProvider = PopupPositionProvider { _, window, _, popup ->
+        IntOffset(
+            x = (window.width - popup.width) / 2,
+            y = window.height - popup.height + offsetPx.roundToInt(),
+        )
+    }
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(
+            focusable = true,
+            scrimAlpha = 0.32f * progress,
+            scrimColor = scheme.scrim,
+        ),
     ) {
-        Box(
-            Modifier.offset(y = offsetY).pointerInput {
-                if (it.type == PointerEventType.Press) it.consume()
-            },
+        val shape = BottomSheetDefaults.shape
+        Layout(
+            modifier
+                .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
+                .fillMaxWidth()
+                .onPlaced { sheetHeight.value = it.height }
+                .alpha(progress)
+                .shadow(1.dp, shape)
+                .clip(shape)
+                .background(BottomSheetDefaults.containerColor),
+            BottomSheetHeightPolicy,
         ) {
-            val shape = BottomSheetDefaults.shape
-            Layout(
-                modifier
-                    .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
-                    .fillMaxWidth()
-                    .onPlaced { sheetHeight.value = it.height }
-                    .alpha(progress)
-                    .shadow(1.dp, shape)
-                    .clip(shape)
-                    .background(BottomSheetDefaults.containerColor),
-                BottomSheetHeightPolicy,
-            ) {
-                Column {
-                    BottomSheetDefaults.DragHandle()
-                    content()
-                }
+            Column {
+                BottomSheetDefaults.DragHandle()
+                content()
             }
         }
     }

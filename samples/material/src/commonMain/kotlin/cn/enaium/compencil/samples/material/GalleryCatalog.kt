@@ -26,9 +26,7 @@ import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.material3.MaterialTheme
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.runtime.MutableState
 import cn.enaium.compencil.runtime.mutableStateOf
-import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import cn.enaium.compencil.theme.ThemeState
 import cn.enaium.compencil.ui.*
 
@@ -55,7 +53,6 @@ internal class GalleryNavigation(val theme: ThemeState) {
     var query by mutableStateOf("")
         private set
     val dark: Boolean get() = theme.isDark
-    val overlay = mutableStateOf<(@Composable () -> Unit)?>(null)
 
     fun selectLibrary(next: GalleryLibrary) {
         library = next
@@ -74,13 +71,8 @@ internal class GalleryNavigation(val theme: ThemeState) {
     }
 
     fun open(entry: GalleryEntry?) {
-        overlay.value = null
         current = entry
     }
-}
-
-internal val LocalGalleryOverlay = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>> {
-    error("A gallery overlay requires MaterialGalleryApp")
 }
 
 @Composable

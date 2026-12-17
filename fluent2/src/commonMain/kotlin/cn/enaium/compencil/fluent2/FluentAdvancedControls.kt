@@ -22,9 +22,6 @@
 
 package cn.enaium.compencil.fluent2
 
-import cn.enaium.compencil.animation.AnimatedVisibility
-import cn.enaium.compencil.animation.EnterTransition
-import cn.enaium.compencil.animation.ExitTransition
 import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
@@ -37,8 +34,6 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.runtime.DisposableEffect
-import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
@@ -49,35 +44,30 @@ import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.LocalDensity
-import cn.enaium.compencil.ui.LocalPopupHost
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
-import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.rotate
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.width
-import cn.enaium.compencil.ui.widthIn
 
 /**
  * A Fluent 2 tag picker. Selected values are rendered as dismissible tags in a
- * 32dp trigger, and the option list opens in a PopupHost surface. Callers in a
- * plain test tree without [cn.enaium.compencil.ui.PopupHost] get an inline list.
+ * 32dp trigger, and the option list opens in a window-level modal [Popup].
  */
 @Composable
 fun TagPicker(
@@ -96,10 +86,8 @@ fun TagPicker(
     val open = remember { mutableStateOf(false) }
     val selected = remember { mutableStateOf(selectedOptions) }
     val anchor = remember { mutableStateOf(Rect.Empty) }
-    val host = LocalPopupHost.current
     val density = LocalDensity.current
     val popupWidth = with(density) { anchor.value.width.toDp() }.coerceIn(180.dp, 360.dp)
-    val published = remember { mutableStateOf(false) }
     val labelColor = animateColorAsState(
         if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
         ControlMotion,
@@ -132,38 +120,6 @@ fun TagPicker(
         onSelectionChange(next)
         open.value = false
     }
-    LaunchedEffect(open.value, host, anchor.value, popupWidth) {
-        if (host == null) return@LaunchedEffect
-        if (!open.value) {
-            if (published.value) {
-                host.dismiss()
-                published.value = false
-            }
-            return@LaunchedEffect
-        }
-        host.show {
-            Box(Modifier.fillMaxSize().modal { open.value = false }) {
-                PopupLayout(anchor = anchor.value, gap = 4.dp) {
-                    FluentAppear(scaleFrom = 0.96f, offsetFromY = 4.dp) {
-                        MenuPopover(Modifier.width(popupWidth)) {
-                            MenuList {
-                                if (options.isEmpty()) {
-                                    Text("No options", Modifier.padding(8.dp), color = colors.neutralForeground3,
-                                        style = typography.body1)
-                                } else for (option in options) {
-                                    Option(option, option in selected.value, { toggle(option) })
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        published.value = true
-    }
-    DisposableEffect(host) {
-        onDispose { if (published.value) host?.dismiss() }
-    }
     Column(modifier) {
         if (label != null) Text(label, Modifier.padding(bottom = 2.dp), style = typography.body1, color = labelColor)
         Row(
@@ -195,14 +151,26 @@ fun TagPicker(
                 drawLine(Offset(6f * unit, 8f * unit), Offset(10f * unit, 4f * unit), chevronColor, unit)
             }
         }
-        if (host == null) {
-            AnimatedVisibility(
-                visible = open.value,
-                enter = EnterTransition(FluentEnterMotion, initialOffsetY = 4.dp, initialScale = 0.96f),
-                exit = ExitTransition(FluentExitMotion, targetScale = 0.96f),
+        if (open.value) {
+            Popup(
+                popupPositionProvider = rememberPopupPositionProvider(anchor.value, gap = 4.dp),
+                onDismissRequest = { open.value = false },
             ) {
-                Box(Modifier.padding(top = 4.dp).widthIn(min = 180.dp, max = 360.dp)) {
-                    MenuPopover { MenuList { for (option in options) Option(option, option in selected.value, { toggle(option) }) } }
+                FluentAppear(scaleFrom = 0.96f, offsetFromY = 4.dp) {
+                    MenuPopover(Modifier.width(popupWidth)) {
+                        MenuList {
+                            if (options.isEmpty()) {
+                                Text(
+                                    "No options",
+                                    Modifier.padding(8.dp),
+                                    color = colors.neutralForeground3,
+                                    style = typography.body1,
+                                )
+                            } else for (option in options) {
+                                Option(option, option in selected.value, { toggle(option) })
+                            }
+                        }
+                    }
                 }
             }
         }

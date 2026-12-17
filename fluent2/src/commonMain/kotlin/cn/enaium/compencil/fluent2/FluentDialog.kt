@@ -25,6 +25,7 @@ package cn.enaium.compencil.fluent2
 import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.text.FontWeight
@@ -40,25 +41,34 @@ import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.widthIn
 
+private val CenteredPopupPositionProvider = PopupPositionProvider { _, window, _, popup ->
+    IntOffset(
+        (window.width - popup.width) / 2,
+        (window.height - popup.height) / 2,
+    )
+}
+
 /**
  * A modal Fluent 2 dialog with a 40% black scrim.
  *
- * Place the dialog after the page content in a full-size root container.
+ * The dialog is a window-level modal [Popup] with centered content and a
+ * fade-and-scale enter transition. Clicking outside the content or pressing
+ * Escape invokes [onDismissRequest].
  */
 @Composable
 fun Dialog(
@@ -71,17 +81,19 @@ fun Dialog(
         appear.animateTo(1f, FluentEnterMotion)
     }
     val progress = appear.value.value.coerceIn(0f, 1f)
-    Box(
-        modifier.fillMaxSize()
-            .background(Color.Black.withAlpha(0.4f * progress))
-            .modal(onDismissRequest),
-        contentAlignment = Alignment.Center,
+    Popup(
+        popupPositionProvider = CenteredPopupPositionProvider,
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(
+            focusable = true,
+            scrimAlpha = 0.4f * progress,
+            scrimColor = Color.Black,
+        ),
     ) {
         Box(
-            Modifier
+            modifier
                 .alpha(progress)
-                .scale(0.92f + 0.08f * progress)
-                .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
+                .scale(0.92f + 0.08f * progress),
         ) {
             content()
         }

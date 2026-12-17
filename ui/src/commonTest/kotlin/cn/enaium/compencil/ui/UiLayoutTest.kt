@@ -29,6 +29,7 @@ import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import kotlin.test.Test
@@ -111,20 +112,6 @@ class UiLayoutTest {
     }
 
     @Test
-    fun popupFlipsAndShiftsInsideTheViewport() {
-        UiComposition().use { ui ->
-            ui.setContent {
-                PopupLayout(anchor = Rect(80f, 40f, 90f, 50f), gap = 4.dp, margin = 4.dp) {
-                    Box(Modifier.size(30.dp)) {}
-                }
-            }
-            ui.render(100, 60)
-            val popup = ui.root.children.single().children.single()
-            assertEquals(Rect(66f, 6f, 96f, 36f), popup.bounds)
-        }
-    }
-
-    @Test
     fun focusRequesterAndKeyHandlerReceiveKeyboardInput() {
         UiComposition().use { ui ->
             val requester = FocusRequester()
@@ -150,28 +137,127 @@ class UiLayoutTest {
     }
 
     @Test
-    fun popupHostPublishesAndDismissesAFullSizeOverlay() {
+    fun popupRestoresCallSiteLocalsAndTreatsContentPressesAsInside() {
         UiComposition().use { ui ->
-            var host: PopupHostState? = null
+            var dismissed = 0
             ui.setContent {
-                PopupHost {
-                    host = LocalPopupHost.current
-                    Box(Modifier.fillMaxSize().background(Color.White)) {}
+                CompositionLocalProvider(LocalContentColor provides Color.Red) {
+                    Popup(
+                        popupPositionProvider = rememberPopupPositionProvider(Rect.Empty, margin = 4.dp),
+                        onDismissRequest = { dismissed++ },
+                    ) {
+                        Box(
+                            Modifier.size(20.dp)
+                                .clickable {}.background(LocalContentColor.current),
+                        ) {}
+                    }
                 }
             }
-            val renderer = SoftwareRenderer(20, 20, Color.White)
-            fun draw() = renderer.render(ui.render(20, 20))
+            val renderer = SoftwareRenderer(40, 40, Color.White)
+            fun draw() = renderer.render(ui.render(40, 40))
             fun colorAt(x: Int, y: Int): Color = Color.fromArgb(renderer.pixels[y * renderer.width + x])
             try {
                 draw()
-                assertEquals(Color.White, colorAt(10, 10))
-                val target = requireNotNull(host)
-                target.show { Box(Modifier.fillMaxSize().background(Color.Red)) {} }
+                assertEquals(Color.Red, colorAt(10, 10))
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(10f, 10f)))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(10f, 10f)))
+                assertEquals(0, dismissed)
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(35f, 35f)))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(35f, 35f)))
+                assertEquals(1, dismissed)
+            } finally { renderer.close() }
+        }
+    }
+
+    @Test
+    fun popupTreatsNonInteractiveContentPressesAsInsideAndDismissesScrim() {
+        UiComposition().use { ui ->
+            var dismissed = 0
+            ui.setContent {
+                CompositionLocalProvider(LocalContentColor provides Color.Red) {
+                    Popup(
+                        popupPositionProvider = rememberPopupPositionProvider(Rect.Empty, margin = 4.dp),
+                        onDismissRequest = { dismissed++ },
+                    ) {
+                        Box(Modifier.size(20.dp).background(LocalContentColor.current)) {}
+                    }
+                }
+            }
+            val renderer = SoftwareRenderer(40, 40, Color.White)
+            fun draw() = renderer.render(ui.render(40, 40))
+            fun colorAt(x: Int, y: Int): Color = Color.fromArgb(renderer.pixels[y * renderer.width + x])
+            try {
                 draw()
                 assertEquals(Color.Red, colorAt(10, 10))
-                target.dismiss()
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(10f, 10f)))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(10f, 10f)))
+                assertEquals(0, dismissed)
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(35f, 35f)))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(35f, 35f)))
+                assertEquals(1, dismissed)
+            } finally { renderer.close() }
+        }
+    }
+
+    @Test
+    fun popupAnchoredProviderFlipsAboveInsideTheWindow() {
+        UiComposition().use { ui ->
+            var placed = Rect.Empty
+            ui.setContent {
+                Popup(
+                    popupPositionProvider = rememberPopupPositionProvider(
+                        Rect(80f, 40f, 90f, 50f),
+                        gap = 4.dp,
+                        margin = 4.dp,
+                    ),
+                    onDismissRequest = {},
+                ) {
+                    Box(Modifier.size(30.dp).onPlaced { placed = it }) {}
+                }
+            }
+            ui.render(100, 60)
+            assertEquals(Rect(66f, 6f, 96f, 36f), placed)
+        }
+    }
+
+    @Test
+    fun popupRendersInWindowOverlayAndDismissesOutside() {
+        UiComposition().use { ui ->
+            val open = mutableStateOf(true)
+            var dismissed = 0
+            ui.setContent {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    Box(Modifier.size(10.dp, 10.dp).background(Color.Blue)) {}
+                    if (open.value) {
+                        Popup(
+                            popupPositionProvider = rememberPopupPositionProvider(
+                                Rect(10f, 10f, 20f, 20f),
+                                gap = 4.dp,
+                                margin = 2.dp,
+                            ),
+                            onDismissRequest = {
+                                dismissed++
+                                open.value = false
+                            },
+                        ) {
+                            Box(Modifier.size(8.dp, 8.dp).background(Color.Red)) {}
+                        }
+                    }
+                }
+            }
+            val renderer = SoftwareRenderer(20, 30, Color.White)
+            fun draw() = renderer.render(ui.render(20, 30))
+            fun colorAt(x: Int, y: Int): Color = Color.fromArgb(renderer.pixels[y * renderer.width + x])
+            try {
                 draw()
-                assertEquals(Color.White, colorAt(10, 10))
+                assertEquals(Color.Blue, colorAt(5, 5))
+                assertEquals(Color.Red, colorAt(11, 25))
+                assertEquals(Color.White, colorAt(18, 2))
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(18f, 2f)))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(18f, 2f)))
+                assertEquals(1, dismissed)
+                draw()
+                assertEquals(Color.White, colorAt(11, 25))
             } finally { renderer.close() }
         }
     }

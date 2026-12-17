@@ -56,6 +56,15 @@ internal class SdlDeviceWindow private constructor(
 
     private val recreated = mutableSetOf<SdlRendererPreference>()
     private val retired = mutableSetOf<SdlRendererPreference>()
+    private var presentationDeferred = false
+
+    /** Makes a window that was shown transparent for its first frame visible. */
+    fun reveal() {
+        if (!presentationDeferred) return
+        presentationDeferred = false
+        window.opacity = 1f
+        window.raise()
+    }
 
     private fun detach() {
         val device = attached
@@ -136,7 +145,11 @@ internal class SdlDeviceWindow private constructor(
         private val order = listOf(SdlRendererPreference.Vulkan, SdlRendererPreference.Metal,
             SdlRendererPreference.OpenGl, SdlRendererPreference.OpenGlEs, SdlRendererPreference.Software)
 
-        fun open(config: WindowConfig, preference: SdlRendererPreference): SdlDeviceWindow {
+        fun open(
+            config: WindowConfig,
+            preference: SdlRendererPreference,
+            deferPresentation: Boolean = false,
+        ): SdlDeviceWindow {
             val candidates = when (preference) {
                 SdlRendererPreference.Auto -> order
                 SdlRendererPreference.Software -> listOf(preference)
@@ -144,7 +157,9 @@ internal class SdlDeviceWindow private constructor(
             }
             val failures = ArrayList<String>()
             for (candidate in candidates) {
-                try { return openExact(config,candidate) } catch (error: Exception) {
+                try {
+                    return openExact(config, candidate, deferPresentation = deferPresentation)
+                } catch (error: Exception) {
                     failures.add("$candidate: ${error.message}")
                     SDL.clearError()
                 }
@@ -152,7 +167,12 @@ internal class SdlDeviceWindow private constructor(
             error("No SDL renderer available. ${failures.joinToString()}")
         }
 
-        fun openExact(config: WindowConfig, backend: SdlRendererPreference, hidden: Boolean = false): SdlDeviceWindow {
+        fun openExact(
+            config: WindowConfig,
+            backend: SdlRendererPreference,
+            hidden: Boolean = false,
+            deferPresentation: Boolean = false,
+        ): SdlDeviceWindow {
             require(backend != SdlRendererPreference.Auto)
             val gl = backend == SdlRendererPreference.OpenGl || backend == SdlRendererPreference.OpenGlEs
             val es = backend == SdlRendererPreference.OpenGlEs
@@ -176,6 +196,10 @@ internal class SdlDeviceWindow private constructor(
                 resources.releaseWith(surface::detach)
                 surface.attach(backend)
                 if (!hidden) {
+                    if (deferPresentation) {
+                        surface.presentationDeferred = true
+                        window.opacity = 0f
+                    }
                     window.show()
                     window.raise()
                 }

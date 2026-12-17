@@ -36,7 +36,6 @@ import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.geometry.CornerRadius as GfxCornerRadius
 import cn.enaium.compencil.graphics.DisplayListBuilder
-import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
@@ -189,7 +188,6 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
     for (index in start until elements.size) {
         when (val element = elements[index]) {
             is LayoutModifier -> bounds = node.innerBounds(index) ?: return
-            is OnPlacedElement -> element.callback(node.bounds)
             is BackgroundElement -> if (!bounds.isEmpty) drawBackground(node, builder, element, bounds)
             is ShadowElement -> if (!bounds.isEmpty) drawShadow(node, builder, element, bounds)
             is ClipToBoundsElement, is ClipElement -> {
@@ -449,7 +447,16 @@ internal fun UiNode.semanticsTree(clip: Rect): SemanticsNode? {
         else -> null
     }
     val childClip = contentClip(clip)
-    val descendants = if (childClip.isEmpty) emptyList() else children.mapNotNull { it.semanticsTree(childClip) }
+    val descendants = if (childClip.isEmpty) {
+        emptyList()
+    } else {
+        val result = ArrayList<SemanticsNode>(children.size + 1)
+        if (this === composition.root && composition.overlayRoot.children.isNotEmpty()) {
+            composition.overlayRoot.semanticsTree(childClip)?.let(result::add)
+        }
+        for (child in children) child.semanticsTree(childClip)?.let(result::add)
+        result
+    }
     if (visible.isEmpty) {
         if (descendants.isEmpty()) return null
         val union = Rect(descendants.minOf { it.bounds.left }, descendants.minOf { it.bounds.top },

@@ -82,9 +82,10 @@ fun App() {
 }
 ```
 
-`MaterialTheme` inherits the current tokens when called without arguments. Without
-a Material theme, Compencil uses a plain white background with black content;
-pass `lightColorScheme()` or `darkColorScheme()` to apply Material 3 colors.
+`MaterialTheme` inherits the current tokens when called without arguments.
+Without an explicit `MaterialTheme`, Material components use the default
+Material 3 light color scheme; pass `lightColorScheme()` or `darkColorScheme()`
+to select a scheme explicitly.
 
 Start a desktop window with the SDL host:
 

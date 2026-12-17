@@ -25,7 +25,6 @@ package cn.enaium.compencil.material3
 import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.animation.AnimatedVisibility
 import cn.enaium.compencil.animation.FastOutSlowInEasing
-import cn.enaium.compencil.animation.fadeOut
 import cn.enaium.compencil.animation.slideInVertically
 import cn.enaium.compencil.animation.slideOutVertically
 import cn.enaium.compencil.animation.tween
@@ -33,6 +32,7 @@ import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.text.sp
@@ -55,6 +55,9 @@ import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
@@ -63,7 +66,6 @@ import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
-import cn.enaium.compencil.ui.backdropBlur
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
@@ -72,8 +74,6 @@ import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.modal
-import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
@@ -405,13 +405,19 @@ private fun SnackbarAction(label: String, onClick: () -> Unit) {
     }
 }
 
+private val CenteredPopupPositionProvider = PopupPositionProvider { _, window, _, popup ->
+    IntOffset(
+        (window.width - popup.width) / 2,
+        (window.height - popup.height) / 2,
+    )
+}
+
 /**
- * A modal overlay covering its parent bounds with a scrim.
+ * A modal Material 3 dialog.
  *
- * Dialog is a retained-tree overlay rather than a native window. Place it after
- * the page content in a full-size root Box so it draws above the page. Pointer
- * presses on the scrim invoke [onDismissRequest]; presses inside [content] are
- * consumed by the content container.
+ * The dialog is a window-level modal [Popup] with a scrim, centered content and
+ * a fade-and-scale enter transition. Presses outside the content invoke
+ * [onDismissRequest].
  */
 @Composable
 fun Dialog(
@@ -425,16 +431,19 @@ fun Dialog(
         appear.animateTo(1f, tween(160, FastOutSlowInEasing))
     }
     val progress = appear.value.value.coerceIn(0f, 1f)
-    Box(
-        modifier.fillMaxSize().background(scheme.scrim.withAlpha(0.32f * progress))
-            .modal(onDismissRequest),
-        contentAlignment = Alignment.Center,
+    Popup(
+        popupPositionProvider = CenteredPopupPositionProvider,
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(
+            focusable = true,
+            scrimAlpha = 0.32f * progress,
+            scrimColor = scheme.scrim,
+        ),
     ) {
         Box(
-            Modifier
+            modifier
                 .alpha(progress)
-                .scale(0.92f + 0.08f * progress)
-                .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
+                .scale(0.92f + 0.08f * progress),
         ) {
             content()
         }
@@ -444,7 +453,7 @@ fun Dialog(
 /**
  * A Material alert dialog with title, text, and confirm/dismiss buttons.
  *
- * This is a retained-tree overlay; see [Dialog] for placement requirements.
+ * The dialog is a window-level modal [Popup] centered over the page.
  */
 @Composable
 fun AlertDialog(
@@ -516,9 +525,8 @@ private val DialogActionsPolicy = MeasurePolicy { scope, slots, constraints ->
 }
 
 /**
- * Platform-independent dialog configuration. Blur radii are retained in the
- * API so hosts can implement them; the software retained-tree host uses the
- * scrim alpha and window shape.
+ * Platform-independent dialog configuration. The dialog consumes the scrim
+ * alpha, dismiss flags, window shape, and background blur radius.
  */
 data class DialogProperties(
     val dismissOnBackPress: Boolean = true,
@@ -544,22 +552,23 @@ fun Dialog(
         appear.animateTo(1f, tween(160, FastOutSlowInEasing))
     }
     val progress = appear.value.value.coerceIn(0f, 1f)
-    Box(
-        modifier.fillMaxSize()
-            .background(scheme.scrim.withAlpha(properties.scrimAlpha * progress))
-            .backdropBlur(properties.backgroundBlurRadius)
-            .modal(
-                onDismissRequest = onDismissRequest,
-                dismissOnBackPress = properties.dismissOnBackPress,
-                dismissOnClickOutside = properties.dismissOnClickOutside,
-            ),
-        contentAlignment = Alignment.Center,
+    Popup(
+        popupPositionProvider = CenteredPopupPositionProvider,
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(
+            focusable = true,
+            dismissOnBackPress = properties.dismissOnBackPress,
+            dismissOnClickOutside = properties.dismissOnClickOutside,
+            scrimAlpha = properties.scrimAlpha * progress,
+            blurBehindRadius = properties.backgroundBlurRadius,
+            scrimColor = scheme.scrim,
+        ),
     ) {
         Box(
-            Modifier.alpha(progress)
+            modifier
+                .alpha(progress)
                 .scale(0.92f + 0.08f * progress)
-                .clip(properties.windowShape)
-                .pointerInput { if (it.type == cn.enaium.compencil.ui.PointerEventType.Press) it.consume() },
+                .clip(properties.windowShape),
         ) {
             content()
         }

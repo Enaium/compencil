@@ -24,64 +24,20 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.IntOffset
+import cn.enaium.compencil.geometry.IntRect
+import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
-
-/**
- * Places one popup child below [anchor] and keeps it inside the viewport.
- *
- * The layout fills the available bounds and does not add a scrim or consume
- * pointer input itself. A parent overlay should provide [Modifier.modal].
- * When the popup would cross the bottom edge it flips above the anchor, and a
- * popup that would cross the right edge is shifted left. An empty anchor
- * places the popup at the viewport's top-leading inset.
- */
-@Composable
-fun PopupLayout(
-    anchor: Rect,
-    modifier: Modifier = Modifier.fillMaxSize(),
-    gap: Dp = 0.dp,
-    margin: Dp = 8.dp,
-    content: @Composable () -> Unit,
-) {
-    val density = LocalDensity.current
-    val gapPx = with(density) { gap.roundToPx() }
-    val marginPx = with(density) { margin.roundToPx() }
-    Layout(modifier, MeasurePolicy { scope, children, constraints ->
-        val boundedWidth = constraints.maxWidth != Int.MAX_VALUE
-        val boundedHeight = constraints.maxHeight != Int.MAX_VALUE
-        val inset = marginPx * 2
-        val contentConstraints = Constraints(
-            maxWidth = if (boundedWidth) (constraints.maxWidth - inset).coerceAtLeast(0) else constraints.maxWidth,
-            maxHeight = if (boundedHeight) (constraints.maxHeight - inset).coerceAtLeast(0) else constraints.maxHeight,
-        )
-        val child = children.single().measure(contentConstraints)
-        val width = if (boundedWidth) constraints.maxWidth else child.width
-        val height = if (boundedHeight) constraints.maxHeight else child.height
-        val empty = anchor.isEmpty
-        var x = if (empty) marginPx else anchor.left.roundToIntCompat()
-        var y = if (empty) marginPx else anchor.bottom.roundToIntCompat() + gapPx
-        if (boundedWidth) {
-            x = x.coerceIn(marginPx, (width - marginPx - child.width).coerceAtLeast(marginPx))
-        }
-        if (boundedHeight) {
-            val below = y
-            val above = anchor.top.roundToIntCompat() - gapPx - child.height
-            y = if (!empty && below + child.height > height - marginPx && above >= marginPx) {
-                above
-            } else {
-                below.coerceIn(marginPx, (height - marginPx - child.height).coerceAtLeast(marginPx))
-            }
-        }
-        scope.layout(width, height) { originX, originY ->
-            child.place(originX + x, originY + y)
-        }
-    }) {
-        content()
-    }
-}
+import cn.enaium.compencil.runtime.CompositionLocalContext
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.DisposableEffect
+import cn.enaium.compencil.runtime.currentCompositionLocalContext
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
 
 /** Configuration for a popup overlay. */
 data class PopupProperties(
@@ -91,24 +47,244 @@ data class PopupProperties(
     val clippingEnabled: Boolean = true,
     val scrimAlpha: Float = 0f,
     val blurBehindRadius: Dp = 0.dp,
+    val scrimColor: Color = Color.Black,
 )
 
-/** Places a popup with explicit [properties]. */
+/**
+ * Computes the window-relative position of a popup's content.
+ *
+ * [anchorBounds] is expressed in window pixels and is empty when the popup has
+ * no anchor. The returned offset is applied by [Popup] to the measured content
+ * inside a window-sized layer.
+ */
+fun interface PopupPositionProvider {
+    fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset
+}
+
+/**
+ * Creates a position provider that places popup content below [anchor],
+ * flipping above it when needed and clamping it to the window with [margin].
+ *
+ * [anchor] is usually captured with [Modifier.onPlaced]. An empty anchor places
+ * the content at the top-leading window inset.
+ */
 @Composable
-fun PopupLayout(
+fun rememberPopupPositionProvider(
     anchor: Rect,
-    properties: PopupProperties,
-    modifier: Modifier = Modifier.fillMaxSize(),
     gap: Dp = 0.dp,
     margin: Dp = 8.dp,
+): PopupPositionProvider {
+    val density = LocalDensity.current
+    val gapPx = with(density) { gap.roundToPx() }
+    val marginPx = with(density) { margin.roundToPx() }
+    return remember(anchor, gapPx, marginPx) {
+        PopupPositionProvider { _, window, _, popup ->
+            anchoredPopupPosition(anchor, window.width, window.height, popup.width, popup.height, gapPx, marginPx)
+        }
+    }
+}
+
+internal fun anchoredPopupPosition(
+    anchor: Rect,
+    windowWidth: Int,
+    windowHeight: Int,
+    popupWidth: Int,
+    popupHeight: Int,
+    gapPx: Int,
+    marginPx: Int,
+): IntOffset {
+    val empty = anchor.isEmpty
+    var x = if (empty) marginPx else anchor.left.roundToIntCompat()
+    var y = if (empty) marginPx else anchor.bottom.roundToIntCompat() + gapPx
+    x = x.coerceIn(marginPx, (windowWidth - marginPx - popupWidth).coerceAtLeast(marginPx))
+    val below = y
+    val above = anchor.top.roundToIntCompat() - gapPx - popupHeight
+    y = if (!empty && below + popupHeight > windowHeight - marginPx && above >= marginPx) {
+        above
+    } else {
+        below.coerceIn(marginPx, (windowHeight - marginPx - popupHeight).coerceAtLeast(marginPx))
+    }
+    return IntOffset(x, y)
+}
+
+/**
+ * A window-level overlay placed above all page content.
+ *
+ * The popup content is composed in a retained layer owned by the window, not
+ * inside the caller's layout. It is positioned by [popupPositionProvider],
+ * measured against the window bounds, and draws above the entire composition.
+ * Locals visible at the call site, including theme, density and text style,
+ * are captured and restored for the popup content.
+ *
+ * When [onDismissRequest] is non-null and [PopupProperties.focusable],
+ * [PopupProperties.dismissOnBackPress] or
+ * [PopupProperties.dismissOnClickOutside] is enabled, the layer is modal:
+ * pointer and keyboard focus stay inside it, presses on the scrim invoke
+ * [onDismissRequest], and back dismisses it. A popup with `onDismissRequest =
+ * null` is non-modal and pointer events pass through to the page.
+ *
+ * @param popupPositionProvider computes the popup content origin in the window.
+ * @param onDismissRequest called for back presses or outside clicks when modal.
+ * @param properties modality, dismissal, clipping, scrim and blur options.
+ * @param content the popup content, measured within the window bounds.
+ */
+@Composable
+fun Popup(
+    popupPositionProvider: PopupPositionProvider,
+    onDismissRequest: (() -> Unit)? = null,
+    properties: PopupProperties = PopupProperties(),
     content: @Composable () -> Unit,
 ) {
-    val overlay = if (properties.scrimAlpha > 0f || properties.blurBehindRadius.value > 0f) {
-        modifier
-            .background(Color.Black.withAlpha(properties.scrimAlpha.coerceIn(0f, 1f)))
-            .backdropBlur(properties.blurBehindRadius)
-    } else {
-        modifier
+    val composition = currentUiScope.composition
+    val anchorNode = currentUiScope.node
+    val entry = remember { PopupEntry(composition, anchorNode) }
+    entry.anchorNode = anchorNode
+    entry.call = PopupCall(
+        positionProvider = popupPositionProvider,
+        onDismissRequest = onDismissRequest,
+        properties = properties,
+        content = content,
+        locals = currentCompositionLocalContext,
+    )
+    DisposableEffect(entry) {
+        composition.popupPortal.add(entry)
+        onDispose { composition.popupPortal.remove(entry) }
     }
-    PopupLayout(anchor, overlay, gap, margin, content)
+}
+
+internal class PopupEntry(
+    val composition: UiComposition,
+    var anchorNode: UiNode,
+) {
+    var call by mutableStateOf<PopupCall?>(null)
+}
+
+internal class PopupCall(
+    val positionProvider: PopupPositionProvider,
+    val onDismissRequest: (() -> Unit)?,
+    val properties: PopupProperties,
+    val content: @Composable () -> Unit,
+    val locals: CompositionLocalContext,
+)
+
+/** Retained list of popup layers owned by a [UiComposition]. */
+internal class PopupPortal {
+    private val state = mutableStateOf<List<PopupEntry>>(emptyList())
+
+    val entries: List<PopupEntry> get() = state.value
+
+    fun add(entry: PopupEntry) {
+        val current = state.value
+        if (current.any { it === entry }) return
+        state.value = current + entry
+    }
+
+    fun remove(entry: PopupEntry) {
+        val current = state.value
+        if (current.none { it === entry }) return
+        state.value = current.filter { it !== entry }
+    }
+
+    fun clear() {
+        if (state.value.isNotEmpty()) state.value = emptyList()
+    }
+}
+
+/** Marker on the content wrapper of a popup, used to distinguish inside clicks from scrim presses. */
+internal object PopupContentElement : ModifierElement
+
+internal fun Modifier.popupContentMarker(): Modifier = then(PopupContentElement)
+
+@Composable
+internal fun PopupOverlayHost(portal: PopupPortal) {
+    for (entry in portal.entries) {
+        key(entry) {
+            Layout(Modifier, PopupLayerPolicy) {
+                PopupEntryContent(entry)
+            }
+        }
+    }
+}
+
+private val PopupLayerPolicy = MeasurePolicy { scope, children, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val child = children.single().measure(Constraints(0, width, 0, height))
+    scope.layout(width, height) { originX, originY ->
+        child.place(originX, originY)
+    }
+}
+
+@Composable
+private fun PopupEntryContent(entry: PopupEntry) {
+    val call = entry.call ?: return
+    CompositionLocalProvider(call.locals) {
+        val properties = call.properties
+        var modifier: Modifier = Modifier
+        val scrimAlpha = properties.scrimAlpha.coerceIn(0f, 1f)
+        if (scrimAlpha > 0f) {
+            val scrim = properties.scrimColor.withAlpha(properties.scrimColor.alphaFloat * scrimAlpha)
+            modifier = modifier.background(scrim)
+        }
+        if (properties.blurBehindRadius.value > 0f) {
+            modifier = modifier.backdropBlur(properties.blurBehindRadius)
+        }
+        val onDismiss = call.onDismissRequest
+        if (onDismiss != null &&
+            (properties.focusable || properties.dismissOnBackPress || properties.dismissOnClickOutside)
+        ) {
+            modifier = modifier.modal(
+                onDismissRequest = onDismiss,
+                dismissOnBackPress = properties.dismissOnBackPress,
+                dismissOnClickOutside = properties.dismissOnClickOutside,
+            )
+        }
+        Layout(modifier, PopupContainerPolicy(entry, call)) {
+            Box(Modifier.popupContentMarker()) {
+                call.content()
+            }
+        }
+    }
+}
+
+private class PopupContainerPolicy(
+    private val entry: PopupEntry,
+    private val call: PopupCall,
+) : MeasurePolicy {
+
+    override fun measure(
+        scope: MeasureScope,
+        measurables: List<Measurable>,
+        constraints: Constraints,
+    ): MeasureResult {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val child = measurables.single().measure(Constraints(0, width, 0, height))
+        val anchor = entry.anchorNode
+        val anchorBounds = if (anchor.placedFrame == entry.composition.layoutFrame) {
+            val bounds = anchor.bounds
+            IntRect(
+                left = bounds.left.roundToIntCompat(),
+                top = bounds.top.roundToIntCompat(),
+                right = bounds.right.roundToIntCompat(),
+                bottom = bounds.bottom.roundToIntCompat(),
+            )
+        } else {
+            IntRect.Zero
+        }
+        val position = call.positionProvider.calculatePosition(
+            anchorBounds = anchorBounds,
+            windowSize = IntSize(width, height),
+            layoutDirection = scope.layoutDirection,
+            popupContentSize = IntSize(child.width, child.height),
+        )
+        return scope.layout(width, height) { originX, originY ->
+            child.place(originX + position.x, originY + position.y)
+        }
+    }
 }

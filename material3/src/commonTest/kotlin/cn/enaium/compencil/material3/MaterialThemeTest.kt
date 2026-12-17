@@ -97,7 +97,7 @@ class MaterialThemeTest {
     }
 
     @Test
-    fun unthemedFallbackIsPlainWhiteAndBlack() {
+    fun unthemedDefaultUsesMaterialLightScheme() {
         val recomposer = Recomposer()
         try {
             var scheme: ColorScheme? = null
@@ -112,12 +112,10 @@ class MaterialThemeTest {
             }
             scope.recomposeNow()
             val fallback = requireNotNull(scheme)
-            assertEquals(Color.White, fallback.background)
-            assertEquals(Color.White, fallback.surface)
-            assertEquals(Color.White, fallback.surfaceContainer)
-            assertEquals(Color.Black, fallback.onBackground)
-            assertEquals(Color.Black, fallback.onSurface)
-            assertNotEquals(lightColorScheme(), fallback)
+            val light = lightColorScheme()
+            assertEquals(light, fallback)
+            assertEquals(Color.parse("#FEF7FF"), fallback.background)
+            assertEquals(Color.parse("#6750A4"), fallback.primary)
             assertEquals(Color.Black, textColor)
             assertEquals(fallback, themed)
             scope.dispose()

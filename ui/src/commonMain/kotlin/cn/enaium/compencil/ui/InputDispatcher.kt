@@ -245,6 +245,9 @@ internal class InputDispatcher(
             if (node.placedFrame != composition.layoutFrame || clip.isEmpty) return
             if (node.isFocusTarget() && !node.componentBounds(clip).isEmpty) result.add(node)
             val childClip = node.contentClip(clip)
+            if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) {
+                visit(composition.overlayRoot, childClip)
+            }
             for (child in node.children) visit(child, childClip)
         }
         visit(inputRoot, inputRoot.visibleBounds())
@@ -268,7 +271,11 @@ internal class InputDispatcher(
             clickable.interactionSource.setPressed(true)
             pressed = PressedState(clickableNode, clickable.interactionSource)
         }
-        if (modals.isNotEmpty() && path.firstOrNull() === inputRoot) scrimPress = inputRoot
+        if (modals.isNotEmpty() && path.firstOrNull() === inputRoot &&
+            !insidePopupContent(inputRoot, event.position)
+        ) {
+            scrimPress = inputRoot
+        }
     }
 
     private fun handleMove(event: PointerEvent) {
@@ -299,7 +306,9 @@ internal class InputDispatcher(
         dispatchPointerInput(delivery, event, pressed = false)
         if (current != null && current.node in path && inScope(current.node)) {
             current.node.clickableElement()?.takeIf { it.enabled }?.onClick?.invoke()
-        } else if (scrim != null && path.firstOrNull() === scrim) {
+        } else if (scrim != null && path.firstOrNull() === scrim &&
+            !insidePopupContent(scrim, event.position)
+        ) {
             scrim.modifier.elements().filterIsInstance<ModalElement>().firstOrNull()
                 ?.takeIf { it.dismissOnClickOutside }
                 ?.onDismissRequest?.invoke()
@@ -392,6 +401,12 @@ internal class InputDispatcher(
             if (node.placedFrame != composition.layoutFrame) return false
             val childClip = node.contentClip(clip)
             if (childClip.contains(position)) {
+                if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) {
+                    if (visit(composition.overlayRoot, childClip)) {
+                        if (node.isInteractive() && node.componentBounds(clip).contains(position)) path.add(node)
+                        return true
+                    }
+                }
                 for (index in node.children.indices.reversed()) {
                     if (visit(node.children[index], childClip)) {
                         if (node.isInteractive() && node.componentBounds(clip).contains(position)) path.add(node)
@@ -408,6 +423,18 @@ internal class InputDispatcher(
         visit(inputRoot, viewport)
         return path
     }
+}
+
+private fun insidePopupContent(root: UiNode, position: Offset): Boolean {
+    fun visit(node: UiNode): Boolean {
+        if (node.placedFrame != node.composition.layoutFrame) return false
+        if (node.modifierElements.any { it is PopupContentElement } && node.visibleBounds().contains(position)) {
+            return true
+        }
+        for (child in node.children) if (visit(child)) return true
+        return false
+    }
+    return visit(root)
 }
 
 internal fun UiNode.clickableElement(): ClickableElement? =

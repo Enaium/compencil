@@ -79,6 +79,13 @@ class GalleryScreenshotTest {
                 if (font != null) composition.textEngine = font
                 val screen = GalleryNavigationTest.Screen(composition, 1100)
                 var frameTime = 0L
+                fun settle() {
+                    composition.sendFrame(frameTime)
+                    frameTime += 200_000_000L
+                    composition.sendFrame(frameTime)
+                    frameTime += 200_000_000L
+                    composition.render(1100, 760)
+                }
                 for ((family, visibleText) in listOf(
                     "List items" to "Market square", "Navigation bars" to "Explore",
                     "Navigation rails" to "Profile", "Chips" to "Suggest a place", "Text fields" to "Place name",
@@ -108,13 +115,16 @@ class GalleryScreenshotTest {
                 screen.search("AlertDialog")
                 screen.click("Dialogs")
                 screen.click("Clear route")
+                settle()
                 writeFrame(composition, "material-alert-dialog.png", "Clear route?")
                 screen.click("Keep")
                 screen.search("DropdownMenu")
                 screen.click("Menus")
                 screen.click("Open route menu")
+                settle()
                 writeFrame(composition, "material-menu.png", "All routes")
                 screen.click("Coastal paths")
+                settle()
                 assertTrue(screen.node("Showing Coastal paths") != null)
             }
         }

@@ -22,9 +22,6 @@
 
 package cn.enaium.compencil.fluent2
 
-import cn.enaium.compencil.animation.AnimatedVisibility
-import cn.enaium.compencil.animation.EnterTransition
-import cn.enaium.compencil.animation.ExitTransition
 import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
@@ -47,8 +44,6 @@ import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.runtime.DisposableEffect
-import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.compositionLocalOf
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -64,7 +59,7 @@ import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
@@ -83,9 +78,9 @@ import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.rotate
 import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.semantics
@@ -272,8 +267,6 @@ fun Dropdown(
     val open = remember { mutableStateOf(false) }
     val selection = remember { mutableStateOf(selectedOptions) }
     val liveOptions = remember { mutableStateOf(options) }
-    val host = cn.enaium.compencil.ui.LocalPopupHost.current
-    val publication = remember { PopupPublication() }
     SideEffect {
         selection.value = selectedOptions
         liveOptions.value = options
@@ -316,30 +309,6 @@ fun Dropdown(
         selection.value = next
         onSelectionChange(next)
         if (!multiselect) open.value = false
-    }
-
-    LaunchedEffect(open.value, host) {
-        if (host == null) return@LaunchedEffect
-        if (open.value) {
-            host.show {
-                DropdownPopup(
-                    anchor = anchor.value,
-                    minWidth = anchor.value.width,
-                    onDismiss = { open.value = false },
-                ) {
-                    DropdownOptions(liveOptions.value, selection.value) { choose(it) }
-                }
-            }
-            publication.published = true
-        } else if (publication.published) {
-            host.dismiss()
-            publication.published = false
-        }
-    }
-    DisposableEffect(host) {
-        onDispose {
-            if (publication.published) host?.dismiss()
-        }
     }
 
     Column(modifier) {
@@ -389,32 +358,16 @@ fun Dropdown(
             ).value
             Chevron(expanded = open.value, color = chevronColor)
         }
-        if (host == null) {
-            AnimatedVisibility(
-                visible = open.value,
-                enter = EnterTransition(FluentEnterMotion, initialOffsetY = 4.dp, initialScale = 0.96f),
-                exit = ExitTransition(FluentExitMotion, targetScale = 0.96f),
+        if (open.value) {
+            Popup(
+                popupPositionProvider = rememberPopupPositionProvider(anchor.value, gap = 4.dp),
+                onDismissRequest = { open.value = false },
             ) {
-                Box(Modifier.padding(top = 4.dp)) {
-                    DropdownSurface(minWidth = 0f) {
+                FluentAppear(scaleFrom = 0.96f, offsetFromY = 4.dp) {
+                    DropdownSurface(anchor.value.width) {
                         DropdownOptions(liveOptions.value, selection.value) { choose(it) }
                     }
                 }
-            }
-        }
-    }
-}
-
-private class PopupPublication {
-    var published: Boolean = false
-}
-
-@Composable
-private fun DropdownPopup(anchor: Rect, minWidth: Float, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().modal(onDismiss)) {
-        PopupLayout(anchor = anchor, gap = 4.dp) {
-            FluentAppear(scaleFrom = 0.96f, offsetFromY = 4.dp) {
-                DropdownSurface(minWidth) { content() }
             }
         }
     }
@@ -431,10 +384,10 @@ private fun DropdownSurface(minWidth: Float, content: @Composable () -> Unit) {
             .background(colors.neutralBackground1, shape)
             .clip(shape),
         MeasurePolicy { scope, children, constraints ->
-            // Overlay menus match the trigger width; the inline fallback gets a readable width.
-            val fallback = with(scope.density) { 280.dp.roundToPx() }
+            // Overlay menus match the trigger width; before the anchor is placed use a readable default.
+            val defaultWidth = with(scope.density) { 280.dp.roundToPx() }
             val maximum = with(scope.density) { 360.dp.roundToPx() }
-            val desired = (if (minimum > 0) minimum else fallback)
+            val desired = (if (minimum > 0) minimum else defaultWidth)
                 .coerceAtLeast(0)
                 .coerceAtMost(maximum)
                 .coerceAtMost(constraints.maxWidth)
@@ -582,8 +535,6 @@ fun Combobox(
     val anchor = remember { mutableStateOf(Rect.Empty) }
     val open = remember { mutableStateOf(false) }
     val liveOptions = remember { mutableStateOf(options) }
-    val host = cn.enaium.compencil.ui.LocalPopupHost.current
-    val publication = remember { PopupPublication() }
     SideEffect { liveOptions.value = options }
 
     val focused = enabled && source.isFocused.value
@@ -619,42 +570,6 @@ fun Combobox(
         onValueChange(option)
         onOptionSelected?.invoke(option)
         open.value = false
-    }
-
-    LaunchedEffect(open.value, host) {
-        if (host == null) return@LaunchedEffect
-        if (open.value) {
-            host.show {
-                DropdownPopup(
-                    anchor = anchor.value,
-                    minWidth = anchor.value.width,
-                    onDismiss = { open.value = false },
-                ) {
-                    val query = value.trim()
-                    val visible = if (query.isEmpty()) liveOptions.value
-                    else liveOptions.value.filter { it.contains(query, ignoreCase = true) }
-                    if (visible.isEmpty()) {
-                        Text(
-                            "No options",
-                            Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                            style = FluentTheme.typography.caption1,
-                            color = FluentTheme.colors.neutralForeground3,
-                        )
-                    } else {
-                        DropdownOptions(visible, listOf(value)) { select(it) }
-                    }
-                }
-            }
-            publication.published = true
-        } else if (publication.published) {
-            host.dismiss()
-            publication.published = false
-        }
-    }
-    DisposableEffect(host) {
-        onDispose {
-            if (publication.published) host?.dismiss()
-        }
     }
 
     Column(modifier) {
@@ -732,18 +647,26 @@ fun Combobox(
                 )
             }
         }
-        if (host == null) {
-            AnimatedVisibility(
-                visible = open.value,
-                enter = EnterTransition(FluentEnterMotion, initialOffsetY = 4.dp, initialScale = 0.96f),
-                exit = ExitTransition(FluentExitMotion, targetScale = 0.96f),
+        if (open.value) {
+            Popup(
+                popupPositionProvider = rememberPopupPositionProvider(anchor.value, gap = 4.dp),
+                onDismissRequest = { open.value = false },
             ) {
-                Box(Modifier.padding(top = 4.dp)) {
-                    DropdownSurface(minWidth = 0f) {
+                FluentAppear(scaleFrom = 0.96f, offsetFromY = 4.dp) {
+                    DropdownSurface(anchor.value.width) {
                         val query = value.trim()
                         val visible = if (query.isEmpty()) liveOptions.value
                         else liveOptions.value.filter { it.contains(query, ignoreCase = true) }
-                        DropdownOptions(visible, listOf(value)) { select(it) }
+                        if (visible.isEmpty()) {
+                            Text(
+                                "No options",
+                                Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                style = FluentTheme.typography.caption1,
+                                color = FluentTheme.colors.neutralForeground3,
+                            )
+                        } else {
+                            DropdownOptions(visible, listOf(value)) { select(it) }
+                        }
                     }
                 }
             }

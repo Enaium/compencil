@@ -218,11 +218,20 @@ class UiComposition(
 
     internal val inputDispatcher = InputDispatcher(this)
 
+    internal val popupPortal = PopupPortal()
+
+    internal val overlayRoot: LayoutNode = LayoutNode("PopupOverlay", this, OverlayRootMeasurePolicy())
+
     private var content: (@Composable () -> Unit)? = null
 
     private var frameInvalidated = true
     private val frameObserver = Snapshot.observe(writeObserver = { frameInvalidated = true })
     private var closed = false
+
+    init {
+        overlayRoot.parent = rootNode
+        overlayRoot.composeChildren { PopupOverlayHost(popupPortal) }
+    }
 
     val root: UiNode get() = rootNode
 
@@ -308,9 +317,11 @@ class UiComposition(
             if (recomposer.performRecompose()) more = true
         }
         inputDispatcher.finishLayout()
+        dispatchOnPlaced(rootNode)
         displayListBuilder.clear()
         val viewport = rootNode.bounds
         rootNode.children.forEach { child -> drawNode(child, displayListBuilder, viewport) }
+        if (overlayRoot.children.isNotEmpty()) drawNode(overlayRoot, displayListBuilder, viewport)
         val list = displayListBuilder.build()
         frameInvalidated = false
         return list
@@ -321,6 +332,19 @@ class UiComposition(
         layoutFrame++
         inputDispatcher.beginLayout()
         placeable.place(0, 0)
+        if (overlayRoot.children.isNotEmpty()) {
+            val overlay = overlayRoot.measureNode(constraints)
+            overlay.place(0, 0)
+        }
+    }
+
+    private fun dispatchOnPlaced(node: UiNode) {
+        if (node.placedFrame != layoutFrame) return
+        for (element in node.modifierElements) {
+            if (element is OnPlacedElement) element.callback(node.bounds)
+        }
+        for (child in node.children) dispatchOnPlaced(child)
+        if (node === rootNode && overlayRoot.children.isNotEmpty()) dispatchOnPlaced(overlayRoot)
     }
 
     /** Returns the root node's semantics tree. */
@@ -408,6 +432,8 @@ class UiComposition(
         pointerScope.cancel()
         rootNode.children.toList().forEach { it.dispose() }
         rootNode.children.clear()
+        overlayRoot.dispose()
+        popupPortal.clear()
         nodePool?.close()
         nodePool = null
         rootScope.dispose()
@@ -439,6 +465,23 @@ private fun saveableNodePath(): List<Any?> {
 }
 
 private class RootMeasurePolicy : MeasurePolicy {
+
+    override fun measure(
+        scope: MeasureScope,
+        measurables: List<Measurable>,
+        constraints: Constraints,
+    ): MeasureResult {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val childConstraints = Constraints(0, width, 0, height)
+        val placeables = measurables.map { it.measure(childConstraints) }
+        return scope.layout(width, height) { originX, originY ->
+            placeables.forEach { it.place(originX, originY) }
+        }
+    }
+}
+
+private class OverlayRootMeasurePolicy : MeasurePolicy {
 
     override fun measure(
         scope: MeasureScope,

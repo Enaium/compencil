@@ -205,8 +205,15 @@ class FluentGalleryTest {
     }
 
     private class Page(private val ui: UiComposition, var width: Int) {
+        private var frameTime = 0L
         init { ui.setContent { FluentGalleryApp() }; draw() }
-        fun draw() { repeat(3) { ui.render(width, 800) } }
+        fun draw() {
+            repeat(4) {
+                ui.sendFrame(frameTime)
+                frameTime += 300_000_000L
+                ui.render(width, 800)
+            }
+        }
         fun find(label: String) = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == label }
         fun menu(): SemanticsNode? = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.role == SemanticsRole.Menu }
         fun liveActions(): List<String> = ui.semanticsTree()?.tree()?.firstOrNull { it.properties.label == "Live example" }

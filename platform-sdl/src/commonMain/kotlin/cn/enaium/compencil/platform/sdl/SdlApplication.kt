@@ -255,7 +255,7 @@ class SdlApplication(
             pendingWindowInsets = null
         }
         try {
-            SdlDeviceWindow.open(config, preference).use { surface ->
+            SdlDeviceWindow.open(config, preference, deferPresentation = true).use { surface ->
                 activeRendererName = surface.rendererName
                 onRendererReady?.invoke(activeRendererName)
                 runLoop(surface, content)
@@ -334,7 +334,9 @@ class SdlApplication(
             var focused = window.flags and focusedMask != 0uL
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
-            var initialRaisePending = true
+            var firstFramePending = true
+            var renderedOutputWidth = -1
+            var renderedOutputHeight = -1
             var appearanceCountdown = 0
             val cocoaWheelPrecision = SDL.getCurrentVideoDriver() == "cocoa"
             var preciseWheel = false
@@ -425,7 +427,7 @@ class SdlApplication(
                 // Hidden, minimized and fully occluded windows cannot expose a new frame.
                 // Keep polling events, but do not advance animations or submit GPU work.
                 val pauseMask = SDLWindowFlags.MINIMIZED or SDLWindowFlags.HIDDEN or SDLWindowFlags.OCCLUDED
-                if (window.flags and pauseMask != 0uL) {
+                if (window.flags and pauseMask != 0uL && !firstFramePending) {
                     lastFrame = null
                     if (!paused) {
                         paused = true
@@ -458,6 +460,14 @@ class SdlApplication(
                     SDL.delay(8)
                     continue
                 }
+                // Live resizing can change the drawable size faster than (or
+                // without) SDL delivering a resize event. Always redraw with
+                // the new pixel extent so the last frame is never stretched.
+                if (output.x != renderedOutputWidth || output.y != renderedOutputHeight) {
+                    renderedOutputWidth = output.x
+                    renderedOutputHeight = output.y
+                    ui.requestFrame()
+                }
                 updateDensity(ui, window, output.x)
                 ui.windowInsets = windowInsets
                 inputBridge.sync()
@@ -473,11 +483,15 @@ class SdlApplication(
                         surface.drawFrame(displayList, output.x, output.y)
                         lastFrame = surface.renderer
                     }
-                    if (initialRaisePending) {
-                        initialRaisePending = false
-                        // macOS can finish app activation after the first show/raise pair.
-                        // Re-raise once the first frame is mapped and visible.
-                        window.raise()
+                    if (firstFramePending) {
+                        firstFramePending = false
+                        // The window is shown transparent until its first frame
+                        // is presented, so no black surface flashes during startup.
+                        // Give the submitted presentable one refresh interval so the
+                        // window becomes visible with the rendered frame already on screen.
+                        val refreshRate = window.currentRefreshRate()
+                        SDL.delay(if (refreshRate > 1f) (1000f / refreshRate).toInt() + 6 else 22)
+                        surface.reveal()
                     }
                     activeRendererName = surface.rendererName
                 }

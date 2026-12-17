@@ -31,8 +31,10 @@ import cn.enaium.compencil.foundation.rememberScrollState
 import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.runtime.Composable
@@ -48,11 +50,13 @@ import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
-import cn.enaium.compencil.ui.LocalLayoutDirection
+import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
@@ -65,15 +69,11 @@ import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxHeight
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
-import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.weight
@@ -718,12 +718,11 @@ private fun ToolbarAction(
 /**
  * A full-height Fluent overlay drawer on the leading edge.
  *
- * The caller places this composable after the page content in a full-size root
- * container. The 320dp panel is drawn over a 40% (light) or 50% (dark) black
- * scrim. Clicking the scrim or pressing Escape calls [onDismissRequest]; the
- * modal also traps focus and restores the previous focus when it leaves the
- * composition. Opening slides the panel in from the leading edge; closing
- * animates it out before removing it from composition.
+ * The 320dp panel is a window-level modal [Popup] drawn over a 40% (light) or
+ * 50% (dark) black scrim. Clicking the scrim or pressing Escape calls
+ * [onDismissRequest]; the modal also traps focus and restores the previous
+ * focus when it leaves the composition. Opening slides the panel in from the
+ * leading edge; closing animates it out before removing it from composition.
  */
 @Composable
 fun OverlayDrawer(
@@ -747,18 +746,24 @@ fun OverlayDrawer(
     val colors = FluentTheme.colors
     val value = progress.value.value.coerceIn(0f, 1f)
     val baseScrim = if (colors.isLight) 0.4f else 0.5f
-    val rtl = LocalLayoutDirection.current.isRtl
-    val slide = DrawerWidth * (1f - value)
-    val scrim = Color.Black.withAlpha(baseScrim * value)
-    Box(
-        Modifier.fillMaxSize()
-            .background(scrim)
-            .modal(onDismissRequest)
-            .semantics { role = SemanticsRole.Dialog },
+    val slidePx = with(LocalDensity.current) { (DrawerWidth * (1f - value)).toPx() }
+    val positionProvider = PopupPositionProvider { _, window, direction, popup ->
+        IntOffset(
+            x = if (direction.isRtl) window.width - popup.width + slidePx.roundToIntCompat()
+            else -slidePx.roundToIntCompat(),
+            y = 0,
+        )
+    }
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(
+            focusable = true,
+            scrimAlpha = baseScrim * value,
+            scrimColor = Color.Black,
+        ),
     ) {
-        Box(Modifier.offset(x = if (rtl) slide else -slide)) {
-            DrawerSurface(modifier, colors.neutralBackground1, consumePress = true, content = content)
-        }
+        DrawerSurface(modifier, colors.neutralBackground1, content = content)
     }
 }
 
@@ -779,17 +784,10 @@ fun InlineDrawer(
 private fun DrawerSurface(
     modifier: Modifier,
     background: Color,
-    consumePress: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = FluentTheme.colors
-    val surface = modifier.width(DrawerWidth).fillMaxHeight().background(background)
-    val interaction = if (consumePress) {
-        surface.pointerInput { change -> if (change.type == PointerEventType.Press) change.consume() }
-    } else {
-        surface
-    }
-    Column(interaction) {
+    Column(modifier.width(DrawerWidth).fillMaxHeight().background(background)) {
         CompositionLocalProvider(
             LocalContentColor provides colors.neutralForeground1,
             LocalTextStyle provides FluentTheme.typography.body1,

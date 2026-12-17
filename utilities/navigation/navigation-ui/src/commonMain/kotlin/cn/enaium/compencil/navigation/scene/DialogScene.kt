@@ -17,8 +17,8 @@
 
 package cn.enaium.compencil.navigation.scene
 
-import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.navigation.runtime.NavEntry
 import cn.enaium.compencil.navigation.runtime.NavMetadataKey
@@ -27,10 +27,18 @@ import cn.enaium.compencil.navigation.runtime.metadata
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
+import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.background
-import cn.enaium.compencil.ui.fillMaxSize
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.padding
+
+private val CenteredDialogPositionProvider = PopupPositionProvider { _, window, _, popup ->
+    IntOffset(
+        (window.width - popup.width) / 2,
+        (window.height - popup.height) / 2,
+    )
+}
 
 /** Visual and input properties of a dialog scene. */
 data class DialogProperties(
@@ -52,14 +60,16 @@ class DialogScene<T : Any>(
     override val entries: List<NavEntry<T>> = listOf(entry)
 
     override val content: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.withAlpha(dialogProperties.scrimAlpha.coerceIn(0f, 1f)))
-                .modal {
-                    if (dialogProperties.dismissOnBackPress) onBack()
-                },
-            contentAlignment = Alignment.Center,
+        Popup(
+            popupPositionProvider = CenteredDialogPositionProvider,
+            onDismissRequest = { if (dialogProperties.dismissOnBackPress) onBack() },
+            properties = PopupProperties(
+                focusable = true,
+                dismissOnBackPress = dialogProperties.dismissOnBackPress,
+                dismissOnClickOutside = true,
+                scrimAlpha = dialogProperties.scrimAlpha.coerceIn(0f, 1f),
+                scrimColor = Color.Black,
+            ),
         ) {
             Box(
                 modifier = Modifier

@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.runtime.mutableStateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -261,7 +262,12 @@ class BackHandlerTest {
             var modalDismissals = 0
             ui.setContent {
                 BackHandler { handlerCalls++ }
-                Box(Modifier.fillMaxSize().modal { modalDismissals++ }) {}
+                Popup(
+                    popupPositionProvider = rememberPopupPositionProvider(Rect.Empty),
+                    onDismissRequest = { modalDismissals++ },
+                ) {
+                    Box(Modifier.fillMaxSize()) {}
+                }
             }
             ui.render(200, 200)
             assertTrue(ui.dispatchBack())

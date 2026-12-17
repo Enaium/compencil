@@ -132,31 +132,39 @@ private fun TransferProgress() {
 @Composable
 private fun RouteDialogs() {
     val route = remember { mutableStateOf("Riverside") }
-    val overlay = LocalGalleryOverlay.current
-    val close = { overlay.value = null }
+    val showPicker = remember { mutableStateOf(false) }
+    val confirmClear = remember { mutableStateOf(false) }
     SampleNote(if (route.value.isEmpty()) "No route selected" else "Selected route: ${route.value}")
     SampleGroup("Dialog") {
-        val picker: @Composable () -> Unit = {
-            RoutePicker(close) { choice ->
+        Button(onClick = { showPicker.value = true }) { Text("Choose a route") }
+        if (showPicker.value) {
+            RoutePicker({ showPicker.value = false }) { choice ->
                 route.value = choice
-                close()
+                showPicker.value = false
             }
         }
-        Button(onClick = { overlay.value = picker }) { Text("Choose a route") }
     }
     SampleGroup("Alert dialog") {
-        val confirmation: @Composable () -> Unit = {
+        OutlinedButton(
+            onClick = { confirmClear.value = true },
+            enabled = route.value.isNotEmpty(),
+        ) { Text("Clear route") }
+        if (confirmClear.value) {
             AlertDialog(
-                onDismissRequest = close,
+                onDismissRequest = { confirmClear.value = false },
                 title = { Text("Clear route?") },
                 text = { Text("Remove ${route.value} from your itinerary?") },
                 confirmButton = {
-                    TextButton({ route.value = ""; close() }) { Text("Clear") }
+                    TextButton({
+                        route.value = ""
+                        confirmClear.value = false
+                    }) { Text("Clear") }
                 },
-                dismissButton = { TextButton(close) { Text("Keep") } },
+                dismissButton = {
+                    TextButton({ confirmClear.value = false }) { Text("Keep") }
+                },
             )
         }
-        OutlinedButton(onClick = { overlay.value = confirmation }, enabled = route.value.isNotEmpty()) { Text("Clear route") }
     }
 }
 

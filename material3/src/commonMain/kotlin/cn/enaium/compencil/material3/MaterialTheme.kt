@@ -206,53 +206,7 @@ data class Shapes(
     val extraLarge: Shape = RoundedCornerShape(28.dp),
 )
 
-/**
- * Neutral tokens used when no [MaterialTheme] wraps the content.
- *
- * Matches Compose without an applied Material theme: a plain white background
- * with black content. Material 3 color roles are only applied when a caller
- * explicitly provides [lightColorScheme] or [darkColorScheme].
- */
-private val PlainColorScheme: ColorScheme = lightColorScheme(
-    primary = Color.Black,
-    onPrimary = Color.White,
-    primaryContainer = Color.White,
-    onPrimaryContainer = Color.Black,
-    secondary = Color.Black,
-    onSecondary = Color.White,
-    secondaryContainer = Color.White,
-    onSecondaryContainer = Color.Black,
-    tertiary = Color.Black,
-    onTertiary = Color.White,
-    tertiaryContainer = Color.White,
-    onTertiaryContainer = Color.Black,
-    error = Color.parse("#B3261E"),
-    onError = Color.White,
-    errorContainer = Color.White,
-    onErrorContainer = Color.parse("#410E0B"),
-    background = Color.White,
-    onBackground = Color.Black,
-    surface = Color.White,
-    onSurface = Color.Black,
-    surfaceVariant = Color.White,
-    onSurfaceVariant = Color.Black,
-    surfaceContainer = Color.White,
-    surfaceContainerHigh = Color.White,
-    outline = Color.Black,
-    outlineVariant = Color.parse("#E0E0E0"),
-    surfaceTint = Color.White,
-    inverseSurface = Color.Black,
-    inverseOnSurface = Color.White,
-    inversePrimary = Color.White,
-    scrim = Color.Black,
-    surfaceContainerHighest = Color.White,
-    surfaceContainerLow = Color.White,
-    surfaceDim = Color.White,
-    surfaceBright = Color.White,
-    surfaceContainerLowest = Color.White,
-)
-
-val LocalColorScheme = staticCompositionLocalOf { PlainColorScheme }
+val LocalColorScheme = staticCompositionLocalOf { lightColorScheme() }
 val LocalTypography = staticCompositionLocalOf { Typography() }
 val LocalShapes = staticCompositionLocalOf { Shapes() }
 

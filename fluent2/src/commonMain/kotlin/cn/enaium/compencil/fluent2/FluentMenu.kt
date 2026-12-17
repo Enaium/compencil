@@ -38,27 +38,24 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Layout
-import cn.enaium.compencil.ui.LocalPopupHost
-import cn.enaium.compencil.ui.PopupHostState
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.PopupLayout
+import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
-import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.modal
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.size
@@ -66,8 +63,9 @@ import cn.enaium.compencil.ui.size
 /**
  * A Fluent 2 menu overlay.
  *
- * Place the menu after the page content in a full-size root container. Capture
- * the trigger bounds with [Modifier.onPlaced] and pass them as [anchor].
+ * The menu is a window-level modal [Popup] placed against [anchor], captured
+ * in root pixels with [Modifier.onPlaced]. Clicking outside the menu or pressing
+ * Escape invokes [onDismissRequest].
  */
 @Composable
 fun Menu(
@@ -77,30 +75,12 @@ fun Menu(
     offset: Dp = 4.dp,
     content: @Composable () -> Unit,
 ) {
-    val host = LocalPopupHost.current
-    if (host == null) {
-        MenuOverlay(onDismissRequest, anchor, modifier, offset, content)
-    } else {
-        val overlay: @Composable () -> Unit = remember(anchor, onDismissRequest, modifier, offset, content) {
-            { MenuOverlay(onDismissRequest, anchor, modifier, offset, content) }
-        }
-        HostedOverlay(host, overlay)
-    }
-}
-
-@Composable
-private fun MenuOverlay(
-    onDismissRequest: () -> Unit,
-    anchor: Rect,
-    modifier: Modifier,
-    offset: Dp,
-    content: @Composable () -> Unit,
-) {
-    Box(Modifier.fillMaxSize().modal(onDismissRequest)) {
-        PopupLayout(anchor = anchor, gap = offset) {
-            FluentAppear(offsetFromY = 4.dp) {
-                Box(modifier) { content() }
-            }
+    Popup(
+        popupPositionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+        onDismissRequest = onDismissRequest,
+    ) {
+        FluentAppear(offsetFromY = 4.dp) {
+            Box(modifier) { content() }
         }
     }
 }

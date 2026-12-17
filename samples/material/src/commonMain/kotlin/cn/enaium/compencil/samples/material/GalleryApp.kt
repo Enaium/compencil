@@ -41,9 +41,7 @@ import cn.enaium.compencil.material3.MaterialTheme
 import cn.enaium.compencil.material3.darkColorScheme
 import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.LaunchedEffect
-import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.theme.ThemeMode
 import cn.enaium.compencil.theme.ThemeProvider
@@ -60,11 +58,8 @@ private enum class GalleryWidth(val compact: Boolean, val columns: Int, val marg
 fun MaterialGalleryApp(initialDark: Boolean = false) {
     val theme = rememberThemeState(if (initialDark) ThemeMode.Dark else ThemeMode.Light)
     val nav = remember { GalleryNavigation(theme) }
-    BackHandler(enabled = nav.current != null || nav.overlay.value != null) {
-        when {
-            nav.overlay.value != null -> nav.overlay.value = null
-            else -> nav.open(null)
-        }
+    BackHandler(enabled = nav.current != null) {
+        nav.open(null)
     }
     val density = LocalDensity.current
     val windowWidth = LocalWindowSize.current.width
@@ -80,21 +75,16 @@ fun MaterialGalleryApp(initialDark: Boolean = false) {
     }
     ThemeProvider(theme) {
         AnimatedTheme(targetColorScheme = scheme) {
-            PopupHost {
-            CompositionLocalProvider(LocalGalleryOverlay provides nav.overlay) {
-                val insets = LocalWindowInsets.current
-                val safe = Modifier.padding(
-                    start = with(density) { maxOf(insets.systemBars.left, insets.displayCutout.left).toDp() },
-                    top = with(density) { maxOf(insets.systemBars.top, insets.displayCutout.top).toDp() },
-                    end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
-                    bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
-                )
-                    Box(Modifier.fillMaxSize().background(scheme.background)) {
-                        Box(Modifier.fillMaxSize().then(safe)) {
-                            GalleryShell(nav, width)
-                            nav.overlay.value?.invoke()
-                        }
-                    }
+            val insets = LocalWindowInsets.current
+            val safe = Modifier.padding(
+                start = with(density) { maxOf(insets.systemBars.left, insets.displayCutout.left).toDp() },
+                top = with(density) { maxOf(insets.systemBars.top, insets.displayCutout.top).toDp() },
+                end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
+                bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
+            )
+            Box(Modifier.fillMaxSize().background(scheme.background)) {
+                Box(Modifier.fillMaxSize().then(safe)) {
+                    GalleryShell(nav, width)
                 }
             }
         }

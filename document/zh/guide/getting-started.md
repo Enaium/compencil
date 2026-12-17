@@ -78,8 +78,8 @@ fun App() {
 }
 ```
 
-`MaterialTheme` 不带参数时会继承当前 token。未使用 Material 主题时，Compencil 使用纯白背景和黑色内容；
-传入 `lightColorScheme()` 或 `darkColorScheme()` 可应用 Material 3 配色。
+`MaterialTheme` 不带参数时会继承当前 token。未显式使用 `MaterialTheme` 时，Material 组件使用默认的
+Material 3 浅色配色；传入 `lightColorScheme()` 或 `darkColorScheme()` 可显式选择配色。
 
 使用 SDL 宿主启动桌面窗口：
 

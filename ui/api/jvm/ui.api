@@ -283,7 +283,6 @@ public final class cn/enaium/compencil/ui/CompositionLocalsKt {
 	public static final fun getLocalDensity ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalLayoutDirection ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalTextEngine ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
-	public static final fun getLocalTextEngineOverride ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
 public final class cn/enaium/compencil/ui/Constraints {
@@ -982,6 +981,7 @@ public final class cn/enaium/compencil/ui/ModifierKt {
 	public static final fun padding-bSgnz8s (Lcn/enaium/compencil/ui/Modifier;FFFF)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun padding-bSgnz8s$default (Lcn/enaium/compencil/ui/Modifier;FFFFILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun pointerInput (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun rotate (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun scale (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun scale (Lcn/enaium/compencil/ui/Modifier;FF)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun semantics (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/SemanticsProperties;)Lcn/enaium/compencil/ui/Modifier;
@@ -1124,37 +1124,30 @@ public final class cn/enaium/compencil/ui/PointerInputElement : cn/enaium/compen
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
-public final class cn/enaium/compencil/ui/PopupHostKt {
-	public static final fun PopupHost (Lkotlin/jvm/functions/Function0;)V
-	public static final fun getLocalPopupHost ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
-}
-
-public final class cn/enaium/compencil/ui/PopupHostState {
-	public fun <init> ()V
-	public final fun dismiss ()V
-	public final fun getContent ()Lkotlin/jvm/functions/Function0;
-	public final fun show (Lkotlin/jvm/functions/Function0;)V
-}
-
 public final class cn/enaium/compencil/ui/PopupKt {
-	public static final fun PopupLayout-TOmoiEU (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/PopupProperties;Lcn/enaium/compencil/ui/Modifier;FFLkotlin/jvm/functions/Function0;)V
-	public static synthetic fun PopupLayout-TOmoiEU$default (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/PopupProperties;Lcn/enaium/compencil/ui/Modifier;FFLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public static final fun PopupLayout-guhnoTc (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/Modifier;FFLkotlin/jvm/functions/Function0;)V
-	public static synthetic fun PopupLayout-guhnoTc$default (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/Modifier;FFLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun Popup (Lcn/enaium/compencil/ui/PopupPositionProvider;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/PopupProperties;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun Popup$default (Lcn/enaium/compencil/ui/PopupPositionProvider;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/PopupProperties;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun rememberPopupPositionProvider-ap5b2b4 (Lcn/enaium/compencil/geometry/Rect;FF)Lcn/enaium/compencil/ui/PopupPositionProvider;
+	public static synthetic fun rememberPopupPositionProvider-ap5b2b4$default (Lcn/enaium/compencil/geometry/Rect;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/PopupPositionProvider;
+}
+
+public abstract interface class cn/enaium/compencil/ui/PopupPositionProvider {
+	public abstract fun calculatePosition (Lcn/enaium/compencil/geometry/IntRect;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/LayoutDirection;Lcn/enaium/compencil/geometry/IntSize;)Lcn/enaium/compencil/geometry/IntOffset;
 }
 
 public final class cn/enaium/compencil/ui/PopupProperties {
 	public fun <init> ()V
-	public synthetic fun <init> (ZZZZFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (ZZZZFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZZZZFFJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZZZZFFJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
 	public final fun component4 ()Z
 	public final fun component5 ()F
 	public final fun component6-bmd1Vgg ()F
-	public final fun copy-JB3XTBo (ZZZZFF)Lcn/enaium/compencil/ui/PopupProperties;
-	public static synthetic fun copy-JB3XTBo$default (Lcn/enaium/compencil/ui/PopupProperties;ZZZZFFILjava/lang/Object;)Lcn/enaium/compencil/ui/PopupProperties;
+	public final fun component7-2rdLzZ0 ()J
+	public final fun copy-PC-aUPw (ZZZZFFJ)Lcn/enaium/compencil/ui/PopupProperties;
+	public static synthetic fun copy-PC-aUPw$default (Lcn/enaium/compencil/ui/PopupProperties;ZZZZFFJILjava/lang/Object;)Lcn/enaium/compencil/ui/PopupProperties;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBlurBehindRadius-bmd1Vgg ()F
 	public final fun getClippingEnabled ()Z
@@ -1162,6 +1155,7 @@ public final class cn/enaium/compencil/ui/PopupProperties {
 	public final fun getDismissOnClickOutside ()Z
 	public final fun getFocusable ()Z
 	public final fun getScrimAlpha ()F
+	public final fun getScrimColor-2rdLzZ0 ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1217,6 +1211,12 @@ public final class cn/enaium/compencil/ui/ProgressiveBlurElement : cn/enaium/com
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
+public final class cn/enaium/compencil/ui/RotateElement : cn/enaium/compencil/ui/ModifierElement {
+	public fun <init> (F)V
+	public final fun getDegrees ()F
+	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
+}
+
 public final class cn/enaium/compencil/ui/ScaleElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (FF)V
 	public final fun getScaleX ()F
@@ -1264,11 +1264,6 @@ public final class cn/enaium/compencil/ui/SemanticsElement : cn/enaium/compencil
 	public fun <init> (Lcn/enaium/compencil/ui/SemanticsProperties;)V
 	public final fun getProperties ()Lcn/enaium/compencil/ui/SemanticsProperties;
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
-}
-
-public final class cn/enaium/compencil/ui/SemanticsKt {
-	public static final fun modal (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
-	public static final fun modal (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ZZ)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/SemanticsNode {
