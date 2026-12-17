@@ -25,6 +25,7 @@ package cn.enaium.compencil.samples.tiny
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.material3.MaterialThemeDefaults
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
@@ -37,7 +38,7 @@ import kotlin.test.assertTrue
 
 class TinyTest {
     @Test
-    fun greetingRendersOnTheDefaultWhiteBackground() {
+    fun greetingRendersOnTheDefaultThemedBackground() {
         UiComposition().use { ui ->
             ui.density = Density(1f, 1f)
             ui.setContent { TinyApp() }
@@ -48,7 +49,11 @@ class TinyTest {
             SoftwareRenderer(480, 320, Color.Black).use { renderer ->
                 renderer.render(frame)
                 val background = renderer.pixels[0]
-                assertEquals(Color.White.toArgb(), background, "the tiny app did not render the default white background")
+                assertEquals(
+                    MaterialThemeDefaults.lightColorScheme().background.toArgb(),
+                    background,
+                    "the tiny app did not render the default Material 3 background",
+                )
                 assertTrue(renderer.pixels.count { it != background } > 20, "the greeting text did not paint")
             }
 
