@@ -142,6 +142,15 @@ internal class GridLines(val items: LazyIntervals, val lanes: Int) {
             recordRun(nextItem, lanes)
             nextItem += fullLines * lanes
             nextLine += fullLines
+            // A trailing default-span interval has no later custom span that
+            // could share its final partial line. Pack it now so the line
+            // count used for scroll bounds is exact at the bottom.
+            if (interval.span == null && interval.end == items.count && nextItem < items.count) {
+                val remainder = items.count - nextItem
+                recordRun(nextItem, remainder)
+                nextItem = items.count
+                nextLine++
+            }
         } else {
             val start = nextItem
             var left = lanes

@@ -142,6 +142,37 @@ class LazyGridTest {
     }
 
     @Test
+    fun trailingPartialRowReportsExactRowsAndScrollsToBottomWithoutRebound() {
+        val state = LazyGridState()
+        val ui = UiComposition()
+        try {
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                LazyVerticalGrid(GridCells.Fixed(3), Modifier.size(300.dp, 200.dp), state) {
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth().height(24.dp)) {}
+                    }
+                    items(41) { Box(Modifier.fillMaxWidth().height(40.dp)) {} }
+                }
+            }
+            repeat(2) { ui.render(300, 200) }
+            assertEquals(15, state.layoutInfo.rows, "header plus ceil(41 / 3) result rows")
+            ui.pointerEvent(PointerEvent(PointerEventType.Scroll, Offset(150f, 100f), scrollDelta = 10_000f))
+            ui.render(300, 200)
+            assertEquals(15, state.layoutInfo.rows)
+            val bottom = state.layoutInfo.visibleItems
+            assertTrue(bottom.any { it.index == 41 }, "the last result row must stay visible at the bottom")
+            val settled = state.firstVisibleItemScrollOffset
+            ui.render(300, 200)
+            assertEquals(15, state.layoutInfo.rows)
+            assertEquals(settled, state.firstVisibleItemScrollOffset)
+            assertTrue(state.layoutInfo.visibleItems.any { it.index == 41 })
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
     fun horizontalGridPacksSpansAndScrollsAlongWidth() {
         val state = LazyGridState()
         val ui = UiComposition()
