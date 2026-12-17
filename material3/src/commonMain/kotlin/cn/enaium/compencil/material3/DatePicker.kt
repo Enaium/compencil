@@ -51,6 +51,7 @@ import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
@@ -435,7 +436,9 @@ private fun MonthGrid(state: DatePickerState, today: DatePickerDate) {
     }
     val visibility = appear.value.value.coerceIn(0f, 1f)
     Column(
-        Modifier.alpha(visibility).offset(y = 8.dp * (1f - visibility)),
+        Modifier
+            .graphicsLayer { alpha = visibility }
+            .offset(y = 8.dp * (1f - visibility)),
         verticalArrangement = VerticalArrangement.spacedBy(CellGap),
     ) {
         for (row in 0 until 6) {

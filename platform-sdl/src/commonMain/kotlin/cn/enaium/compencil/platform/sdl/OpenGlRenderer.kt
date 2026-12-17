@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.ImageBitmap
@@ -46,6 +47,8 @@ private const val COLOR_ATTACHMENT0 = 0x8CE0
 private const val COLOR_BUFFER_BIT = 0x4000
 private const val ONE = 1
 private const val ZERO = 0
+private const val SRC_ALPHA = 0x0302
+private const val ONE_MINUS_SRC_ALPHA = 0x0303
 
 internal class OpenGlRenderer private constructor(
     private val window: SDLWindow,
@@ -72,11 +75,24 @@ internal class OpenGlRenderer private constructor(
         private set
     private class Texture(val name: Int, var filter: Int)
 
-    private val table = ParameterTable()
+    private class LayerTarget {
+        var width = 0
+        var height = 0
+        var texture: Texture? = null
+        var framebuffer = 0
+        var scratch: Texture? = null
+        var scratchFramebuffer = 0
+    }
+
+    private class FrameContext {
+        var nextLayer = 0
+    }
+
     private val instances = FloatArray(MAX_BATCH_DRAWS * 8)
     private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
     private val sourceTextures = resources.own(SourceTextureCache<Texture>())
+    private val layerTargets = ArrayList<LayerTarget>()
     private var backdropTextureA: Texture? = null
     private var backdropTextureB: Texture? = null
     private var backdropFramebufferA = 0
@@ -84,6 +100,7 @@ internal class OpenGlRenderer private constructor(
     private var backdropWidth = 0
     private var backdropHeight = 0
     private val backdropData = FloatArray(4 + 24)
+    private val layerData = FloatArray(4 + 24)
 
     override fun resize(width: Int, height: Int) {
         if (width == this.width && height == this.height) return
@@ -127,19 +144,164 @@ internal class OpenGlRenderer private constructor(
         gl.texParameteri(TEXTURE_2D,MAG_FILTER,value)
     }
 
+    private fun createFramebufferTexture(width: Int, height: Int, label: String): Pair<Texture, Int> {
+        val names = IntArray(1)
+        val framebuffers = IntArray(1)
+        try {
+            gl.activeTexture(TEXTURE0 + 1)
+            gl.genTextures(1, names)
+            gl.bindTexture(TEXTURE_2D, names[0])
+            gl.texParameteri(TEXTURE_2D, 0x2802, 0x812F)
+            gl.texParameteri(TEXTURE_2D, 0x2803, 0x812F)
+            filter(NEAREST)
+            gl.texImage2D(TEXTURE_2D, 0, 0x8058, width, height, 0, RGBA, UNSIGNED_BYTE,
+                ByteArray(width * height * 4))
+            gl.genFramebuffers(1, framebuffers)
+            gl.bindFramebuffer(FRAMEBUFFER, framebuffers[0])
+            gl.framebufferTexture2D(FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, names[0], 0)
+            check(gl.checkFramebufferStatus(FRAMEBUFFER) == 0x8CD5) {
+                "Incomplete OpenGL $label framebuffer"
+            }
+            return Texture(names[0], NEAREST) to framebuffers[0]
+        } catch (error: Throwable) {
+            if (framebuffers[0] != 0) gl.deleteFramebuffers(1, framebuffers)
+            if (names[0] != 0) gl.deleteTextures(1, names)
+            throw error
+        }
+    }
+
+    private fun releaseLayerTarget(target: LayerTarget) {
+        target.texture?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        target.scratch?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        if (target.framebuffer != 0) gl.deleteFramebuffers(1, intArrayOf(target.framebuffer))
+        if (target.scratchFramebuffer != 0) gl.deleteFramebuffers(1, intArrayOf(target.scratchFramebuffer))
+        target.texture = null
+        target.scratch = null
+        target.framebuffer = 0
+        target.scratchFramebuffer = 0
+        target.width = 0
+        target.height = 0
+    }
+
+    private fun releaseLayerTargets() {
+        layerTargets.forEach(::releaseLayerTarget)
+        layerTargets.clear()
+    }
+
+    private fun ensureLayerTarget(index: Int, width: Int, height: Int, blur: Boolean): LayerTarget {
+        while (layerTargets.size <= index) layerTargets.add(LayerTarget())
+        val target = layerTargets[index]
+        if (target.texture == null || target.width != width || target.height != height) {
+            releaseLayerTarget(target)
+            val created = createFramebufferTexture(width, height, "layer")
+            target.texture = created.first
+            target.framebuffer = created.second
+            target.width = width
+            target.height = height
+        }
+        if (blur && target.scratch == null) {
+            val created = createFramebufferTexture(width, height, "layer blur")
+            target.scratch = created.first
+            target.scratchFramebuffer = created.second
+        }
+        return target
+    }
+
+    private fun writeLayerQuad(width: Int, height: Int) {
+        layerData[0] = width.toFloat()
+        layerData[1] = height.toFloat()
+        val values = floatArrayOf(
+            0f, 0f, width.toFloat(), height.toFloat(),
+            0f, 0f, width.toFloat(), height.toFloat(),
+            0f, 1f, 1f, 0f,
+            1f, 1f, 1f, 1f,
+            1f, 1f, 0f, 0f,
+            0f, 0f, 0f, 0f,
+        )
+        values.copyInto(layerData, 4)
+    }
+
+    private fun blurLayerTarget(target: LayerTarget, passes: Int, width: Int, height: Int): Texture {
+        val a = checkNotNull(target.texture) { "Missing OpenGL layer texture" }
+        if (passes <= 0) return a
+        val b = checkNotNull(target.scratch) { "Missing OpenGL layer blur texture" }
+        var source = a
+        var destination = b
+        var destinationFramebuffer = target.scratchFramebuffer
+        repeat(passes) {
+            gl.bindFramebuffer(FRAMEBUFFER, destinationFramebuffer)
+            gl.viewport(0, 0, width, height)
+            gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
+            gl.activeTexture(TEXTURE0 + 1)
+            gl.bindTexture(TEXTURE_2D, source.name)
+            filter(LINEAR)
+            source.filter = LINEAR
+            gl.useProgram(blurProgram)
+            gl.uniform1i(blurSamplerLocation, 1)
+            writeLayerQuad(width, height)
+            gl.uniform4fv(blurDataLocation, 1 + 6, layerData)
+            gl.drawArraysInstanced(0x0005, 0, 4, 1)
+            val previous = source
+            source = destination
+            destination = previous
+            destinationFramebuffer = if (destinationFramebuffer == target.scratchFramebuffer) {
+                target.framebuffer
+            } else {
+                target.scratchFramebuffer
+            }
+        }
+        return source
+    }
+
     override fun render(displayList: DisplayList) {
         if (width<=0 || height<=0) return
-        gl.bindFramebuffer(FRAMEBUFFER, framebuffer)
+        sourceTextures.beginFrame()
+        try {
+            renderFrame(displayList, framebuffer, width, height, Color.White, FrameContext())
+        } finally {
+            gl.checkError("display-list draw")
+            sourceTextures.endFrame()
+        }
+    }
+
+    private fun renderFrame(
+        displayList: DisplayList,
+        targetFramebuffer: Int,
+        frameWidth: Int,
+        frameHeight: Int,
+        clearColor: Color,
+        context: FrameContext,
+    ) {
+        if (frameWidth <= 0 || frameHeight <= 0) return
+        val table = ParameterTable()
+        val frame = DeviceFrame(displayList, frameWidth, frameHeight, table,
+            enableGpuLayers = true, flipLayerV = true)
+        val renderedLayers = HashMap<DeviceLayer, Texture>()
+        for (draw in frame.draws) {
+            val layer = draw.layer ?: continue
+            val target = ensureLayerTarget(context.nextLayer++, layer.textureWidth, layer.textureHeight,
+                layer.filter != null)
+            val source = checkNotNull(target.texture) { "Missing OpenGL layer texture" }
+            renderFrame(layer.content, target.framebuffer, layer.textureWidth, layer.textureHeight,
+                Color.Transparent, context)
+            val result = if (layer.filter != null && layer.blurPasses > 0) {
+                blurLayerTarget(target, layer.blurPasses, layer.textureWidth, layer.textureHeight)
+            } else source
+            renderedLayers[layer] = result
+        }
+        gl.bindFramebuffer(FRAMEBUFFER, targetFramebuffer)
+        gl.viewport(0, 0, frameWidth, frameHeight)
+        gl.clearColor(clearColor.redFloat, clearColor.greenFloat, clearColor.blueFloat, clearColor.alphaFloat)
         gl.clear(COLOR_BUFFER_BIT)
-        val frame = DeviceFrame(displayList, width, height, table)
+        gl.enable(0x0BE2) // GL_BLEND
+        gl.blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
         gl.activeTexture(TEXTURE0)
         gl.bindTexture(TEXTURE_2D, parameters.name)
         upload(table.width, table.height, table.pixels())
         gl.activeTexture(TEXTURE0 + 1)
-        sourceTextures.beginFrame()
         var bound = 0
-        fastData[0] = width.toFloat()
-        fastData[1] = height.toFloat()
+        fastData[0] = frameWidth.toFloat()
+        fastData[1] = frameHeight.toFloat()
 
         fun drawGeneric(first: Int, count: Int, image: ImageBitmap?, linear: Boolean) {
             val sampling = if (linear) LINEAR else NEAREST
@@ -189,6 +351,26 @@ internal class OpenGlRenderer private constructor(
             gl.uniform1i(imageSamplerLocation, 1)
             gl.uniform4fv(imageDataLocation, 1 + count * 6, fastData)
             gl.drawArraysInstanced(0x0005, 0, 4, count)
+        }
+
+        fun drawLayer(index: Int) {
+            val layer = frame.draws[index].layer ?: return
+            val texture = renderedLayers[layer] ?: return
+            gl.useProgram(program)
+            gl.activeTexture(TEXTURE0 + 1)
+            if (texture.name != bound) {
+                gl.bindTexture(TEXTURE_2D, texture.name)
+                bound = texture.name
+            }
+            if (texture.filter != NEAREST) {
+                filter(NEAREST)
+                texture.filter = NEAREST
+            }
+            frame.writeInstances(index, 1) { offset, value -> instances[offset] = value }
+            gl.uniform4fv(instancesLocation, 2, instances)
+            gl.blendFuncSeparate(ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+            gl.drawArraysInstanced(0x0005, 0, 4, 1)
+            gl.blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
         }
 
         fun ensureBackdropTargets() {
@@ -309,9 +491,8 @@ internal class OpenGlRenderer private constructor(
                 bound = 0
                 drawBackdrop(command)
             },
+            layer = ::drawLayer,
         )
-        gl.checkError("display-list draw")
-        sourceTextures.endFrame()
     }
 
     override fun readPixels(): SdlFramePixels {
@@ -352,6 +533,7 @@ internal class OpenGlRenderer private constructor(
     }
 
     override fun close() {
+        releaseLayerTargets()
         releaseBackdropTargets()
         resources.close()
     }

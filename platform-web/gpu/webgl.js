@@ -6,18 +6,26 @@ function openGl(canvas) {
     const program = gl.createProgram();
     const vertices = gl.createBuffer(), records = gl.createTexture();
     const images = new Map();
+    const layerCache = new Map();
     const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    function deleteLayerTargets(entry) {
+        if (entry.base) { gl.deleteFramebuffer(entry.base.framebuffer); gl.deleteTexture(entry.base.texture); }
+        if (entry.scratch) { gl.deleteFramebuffer(entry.scratch.framebuffer); gl.deleteTexture(entry.scratch.texture); }
+        entry.base = entry.scratch = entry.output = null;
+    }
     function close() {
         for (const texture of images.values()) gl.deleteTexture(texture);
         images.clear(); gl.deleteTexture(records); gl.deleteBuffer(vertices); gl.deleteProgram(program);
+        for (const entry of layerCache.values()) deleteLayerTargets(entry);
+        layerCache.clear();
         deleteBackdropTargets(); if (backdropProgram) gl.deleteProgram(backdropProgram);
         if (copyProgram) gl.deleteProgram(copyProgram); if (fullscreen) gl.deleteBuffer(fullscreen);
     }
-    function textureParameters(filter) {
+    function textureParameters(filter, wrap) {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap || gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap || gl.CLAMP_TO_EDGE);
     }
     function upload(id, width, height, rgba) {
         let texture = images.get(id);
@@ -87,16 +95,17 @@ function openGl(canvas) {
         gl.useProgram(program);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    function applyBackdrop(width, height, backdrop) {
-        ensureBackdropTargets(width, height);
+    function applyBackdrop(targetFramebuffer, width, height, backdrop) {
         const bounds = backdrop;
         const x = Math.max(0, Math.floor(bounds.x));
         const y = Math.max(0, Math.floor(bounds.y));
         const right = Math.min(width, Math.ceil(bounds.x + bounds.width));
         const bottom = Math.min(height, Math.ceil(bounds.y + bounds.height));
         if (right <= x || bottom <= y) return;
+        ensureBackdropTargets(width, height);
         gl.disable(gl.BLEND);
         gl.disable(gl.SCISSOR_TEST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targetFramebuffer);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, captureTexture);
         gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, width, height, 0);
@@ -107,9 +116,9 @@ function openGl(canvas) {
         gl.useProgram(backdropProgram);
         gl.uniform1i(backdropProgramSource, 0);
         gl.uniform2f(backdropProgramTexel, 1 / width, 1 / height);
-        gl.uniform1f(backdropProgramRadius, Math.max(0.5, bounds.sigma));
+        gl.uniform2f(backdropProgramRadius, Math.max(0.5, bounds.sigma), Math.max(0.5, bounds.sigma));
         drawFullscreen(backdropProgram);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targetFramebuffer);
         gl.viewport(0, 0, width, height);
         gl.enable(gl.SCISSOR_TEST);
         gl.scissor(x, height - bottom, right - x, bottom - y);
@@ -156,37 +165,128 @@ function openGl(canvas) {
         bindSceneVertices();
     } catch (error) { close(); throw error; }
     let padding = new Float32Array(0);
+    function wrapForTile(tile) {
+        if (tile === 1) return gl.REPEAT;
+        if (tile === 2) return gl.MIRRORED_REPEAT;
+        return gl.CLAMP_TO_EDGE;
+    }
+    function createRenderTarget(width, height) {
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        textureParameters(gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (status !== gl.FRAMEBUFFER_COMPLETE) {
+            gl.deleteFramebuffer(framebuffer); gl.deleteTexture(texture);
+            throw Error('WebGL layer framebuffer is incomplete: ' + status);
+        }
+        return {texture, framebuffer, width, height};
+    }
+    function ensureLayerTargets(layer) {
+        const width = Math.max(1, Math.round(layer.width)), height = Math.max(1, Math.round(layer.height));
+        let entry = layerCache.get(layer.id);
+        if (entry && (entry.width !== width || entry.height !== height)) {
+            deleteLayerTargets(entry); entry = null;
+        }
+        if (!entry) {
+            entry = {width, height, base: createRenderTarget(width, height), scratch: null, output: null};
+            layerCache.set(layer.id, entry);
+        }
+        return entry;
+    }
+    function blurPass(source, destination, width, height, sigmaX, sigmaY, tile) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
+        gl.viewport(0, 0, width, height);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, source.texture);
+        textureParameters(gl.LINEAR, wrapForTile(tile));
+        gl.useProgram(backdropProgram);
+        gl.uniform1i(backdropProgramSource, 0);
+        gl.uniform2f(backdropProgramTexel, 1 / width, 1 / height);
+        gl.uniform2f(backdropProgramRadius, sigmaX, sigmaY);
+        drawFullscreen(backdropProgram);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    function renderLayer(layer, usedLayers) {
+        const entry = ensureLayerTargets(layer);
+        usedLayers.add(layer.id);
+        renderInto(layer.child, entry.base, usedLayers);
+        if (layer.filter === 1 && (layer.sigmaX > 0 || layer.sigmaY > 0)) {
+            if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
+            blurPass(entry.base, entry.scratch, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
+            blurPass(entry.scratch, entry.base, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
+            entry.output = entry.base;
+        } else {
+            entry.output = entry.base;
+        }
+    }
+    function renderInto(scene, target, usedLayers) {
+        for (const layer of scene.layers) renderLayer(layer, usedLayers);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.framebuffer : null);
+        gl.viewport(0, 0, scene.width, scene.height);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        if (!scene.batches.length) return;
+        const count = scene.records.length / 4;
+        const width = Math.min(limit, Math.max(1, count)), height = Math.ceil(count / width);
+        if (height > limit || gl.isContextLost()) throw Error('WebGL scene records exceed the texture limit');
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+        gl.bufferData(gl.ARRAY_BUFFER, scene.vertices.view, gl.STREAM_DRAW);
+        bindSceneVertices();
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, records);
+        textureParameters(gl.NEAREST);
+        let data = scene.records.view;
+        if (width * height !== count) {
+            if (padding.length < width * height * 4) padding = new Float32Array(width * height * 4);
+            padding.set(data); data = padding;
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, data);
+        gl.activeTexture(gl.TEXTURE0);
+        for (const batch of scene.batches) {
+            if (batch.backdrop) {
+                applyBackdrop(target ? target.framebuffer : null, scene.width, scene.height, batch.backdrop);
+                gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+                bindSceneVertices();
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, records); textureParameters(gl.NEAREST);
+                gl.activeTexture(gl.TEXTURE0);
+                continue;
+            }
+            gl.activeTexture(gl.TEXTURE0);
+            if (batch.layer) {
+                const entry = layerCache.get(batch.layer.id);
+                if (!entry || !entry.output) continue;
+                gl.bindTexture(gl.TEXTURE_2D, entry.output.texture);
+            } else {
+                gl.bindTexture(gl.TEXTURE_2D, images.get(batch.id));
+            }
+            textureParameters(batch.linear ? gl.LINEAR : gl.NEAREST);
+            gl.drawArrays(gl.TRIANGLES, batch.first, batch.count);
+        }
+    }
     return {
         canvas, limit, name: 'webgl2', close, upload,
         release(id) { gl.deleteTexture(images.get(id)); images.delete(id); },
         render(scene) {
-            const count = scene.records.length / 4;
-            const width = Math.min(limit, Math.max(1, count)), height = Math.ceil(count / width);
-            if (height > limit || gl.isContextLost()) return false;
+            if (gl.isContextLost()) return false;
             if (gl.drawingBufferWidth !== scene.width || gl.drawingBufferHeight !== scene.height) return false;
-            gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-            if (scene.batches.length) {
-                gl.bufferData(gl.ARRAY_BUFFER, scene.vertices.view, gl.STREAM_DRAW);
-                bindSceneVertices();
-                gl.activeTexture(gl.TEXTURE1);
-                let data = scene.records.view;
-                if (width * height !== count) {
-                    if (padding.length < width * height * 4) padding = new Float32Array(width * height * 4);
-                    padding.set(data); data = padding;
-                }
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, data);
-                gl.activeTexture(gl.TEXTURE0);
-                for (const batch of scene.batches) {
-                    if (batch.backdrop) {
-                        applyBackdrop(canvas.width, canvas.height, batch.backdrop);
-                        bindSceneVertices();
-                        gl.activeTexture(gl.TEXTURE1);
-                        gl.bindTexture(gl.TEXTURE_2D, records); textureParameters(gl.NEAREST);
-                        gl.activeTexture(gl.TEXTURE0);
-                        continue;
-                    }
-                    gl.bindTexture(gl.TEXTURE_2D, images.get(batch.id)); textureParameters(batch.linear ? gl.LINEAR : gl.NEAREST);
-                    gl.drawArrays(gl.TRIANGLES, batch.first, batch.count);
+            const usedLayers = new Set();
+            try {
+                renderInto(scene, null, usedLayers);
+            } finally {
+                for (const [id, entry] of layerCache) {
+                    if (!usedLayers.has(id)) { deleteLayerTargets(entry); layerCache.delete(id); }
                 }
             }
             const error = gl.getError();

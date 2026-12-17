@@ -55,17 +55,19 @@ import cn.enaium.compencil.graphics.colorFiltered
 import cn.enaium.compencil.graphics.strokeOutline
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.transformed
+import kotlin.math.PI
+import kotlin.math.cos
 
 /**
  * A drawing surface scoped to a node. Coordinates passed to drawing functions
  * are local to the node; the scope translates them to device pixels.
  */
-class DrawScope internal constructor(
+open class DrawScope internal constructor(
     val size: Size,
     val density: Density,
     val layoutDirection: LayoutDirection,
-    private val builder: DisplayListBuilder,
-    private val origin: Offset,
+    internal val builder: DisplayListBuilder,
+    internal val origin: Offset,
 ) {
 
     /** Font scale of this drawing surface, matching the host density. */
@@ -574,6 +576,58 @@ class DrawScope internal constructor(
     }
 }
 
+/** A draw scope that exposes [drawContent] to wrap the node's inner modifier chain and children. */
+class ContentDrawScope internal constructor(
+    size: Size,
+    density: Density,
+    layoutDirection: LayoutDirection,
+    builder: DisplayListBuilder,
+    origin: Offset,
+    private val content: () -> Unit,
+) : DrawScope(size, density, layoutDirection, builder, origin) {
+
+    /** Whether the inner content has already been drawn by this scope. */
+    internal var contentDrawn: Boolean = false
+        private set
+
+    /** Invokes the node's inner modifier chain, leaf content, and children once. */
+    fun drawContent() {
+        contentDrawn = true
+        content()
+    }
+}
+
+/** The result of a [Modifier.drawWithCache] build block. */
+interface DrawResult
+
+private class DrawResultImpl(val draw: (ContentDrawScope) -> Unit) : DrawResult
+
+/**
+ * Build scope for [Modifier.drawWithCache]. The block runs when the node's
+ * size, density, or layout direction changes, not on every draw pass.
+ */
+class CacheDrawScope internal constructor(
+    val size: Size,
+    private val sourceDensity: Density,
+    val layoutDirection: LayoutDirection,
+    internal val snapshotGeneration: Long = 0L,
+) : Density {
+
+    override val density: Float get() = sourceDensity.density
+    override val fontScale: Float get() = sourceDensity.fontScale
+
+    /** Draws [onDraw] behind the node's inner content. */
+    fun onDrawBehind(onDraw: DrawScope.() -> Unit): DrawResult = DrawResultImpl { scope ->
+        onDraw.invoke(scope)
+        if (!scope.contentDrawn) scope.drawContent()
+    }
+
+    /** Draws [onDraw] around the node's inner content; call [ContentDrawScope.drawContent]. */
+    fun onDrawWithContent(onDraw: ContentDrawScope.() -> Unit): DrawResult = DrawResultImpl { scope ->
+        onDraw.invoke(scope)
+    }
+}
+
 internal fun drawNode(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
     if (node.placedFrame == node.composition.layoutFrame) drawModifiers(node, builder, 0, node.bounds, clip)
 }
@@ -586,12 +640,62 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
             is LayoutModifier -> bounds = node.innerBounds(index) ?: return
             is BackgroundElement -> if (!bounds.isEmpty) drawBackground(node, builder, element, bounds)
             is ShadowElement -> if (!bounds.isEmpty) drawShadow(node, builder, element, bounds)
+            is DrawBehindElement -> {
+                val scope = DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft)
+                element.onDraw.invoke(scope)
+            }
+            is DrawWithContentElement -> {
+                val scope = ContentDrawScope(
+                    bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft,
+                ) { drawModifiers(node, builder, index + 1, bounds, clip) }
+                element.onDraw.invoke(scope)
+                return
+            }
+            is DrawWithCacheElement -> {
+                val scope = CacheDrawScope(
+                    bounds.size, node.density, node.layoutDirection, node.composition.snapshotGeneration,
+                )
+                val result = element.result(scope)
+                val content = ContentDrawScope(
+                    bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft,
+                ) { drawModifiers(node, builder, index + 1, bounds, clip) }
+                if (result is DrawResultImpl) result.draw(content)
+                return
+            }
+            is ClickableElement -> if (element.indication != null) {
+                drawIndication(
+                    node, builder, bounds, clip, index + 1,
+                    element.indication, element.interactionSource,
+                )
+                return
+            }
+            is CombinedClickableElement -> if (element.indication != null) {
+                drawIndication(
+                    node, builder, bounds, clip, index + 1,
+                    element.indication, element.interactionSource,
+                )
+                return
+            }
+            is SelectableElement -> if (element.indication != null) {
+                drawIndication(
+                    node, builder, bounds, clip, index + 1,
+                    element.indication, element.interactionSource,
+                )
+                return
+            }
+            is ToggleableElement -> if (element.indication != null) {
+                drawIndication(
+                    node, builder, bounds, clip, index + 1,
+                    element.indication, element.interactionSource,
+                )
+                return
+            }
             is ClipToBoundsElement, is ClipElement -> {
                 val outline = (element as? ClipElement)?.let { outlineOf(node, it.shape, bounds) }
                 val area = outline?.bounds?.translate(bounds.left, bounds.top) ?: bounds
                 val intersection = area.intersect(clip)
                 if (intersection.isEmpty) return
-                builder.pushClip(area, outline.cornerRadius())
+                if (outline == null) builder.pushClip(bounds) else pushOutlineClip(builder, outline, bounds)
                 drawModifiers(node, builder, index + 1, bounds, intersection)
                 builder.popClip()
                 return
@@ -599,9 +703,13 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
             is AlphaElement -> {
                 if (element.alpha <= 0f) return
                 if (element.alpha < 1f) {
-                    builder.pushAlpha(element.alpha)
-                    drawModifiers(node, builder, index + 1, bounds, clip)
-                    builder.popAlpha()
+                    // Compose's Modifier.alpha renders into a bounds-sized layer and clips
+                    // implicitly; content outside the composable bounds is omitted.
+                    val layerBounds = bounds.intersect(clip)
+                    if (layerBounds.isEmpty) return
+                    val inner = DisplayListBuilder()
+                    drawModifiers(node, inner, index + 1, bounds, layerBounds)
+                    builder.drawLayer(layerBounds, inner.build(), null, element.alpha)
                     return
                 }
             }
@@ -705,13 +813,19 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 val baseBounds = bounds.intersect(clip)
                 if (baseBounds.isEmpty) return
                 val hasTransform = scope.scaleX != 1f || scope.scaleY != 1f ||
+                    scope.rotationX != 0f || scope.rotationY != 0f ||
                     scope.rotationZ != 0f || scope.translationX != 0f || scope.translationY != 0f
                 val pivot = Offset(
                     bounds.left + bounds.width * scope.transformOrigin.pivotFractionX,
                     bounds.top + bounds.height * scope.transformOrigin.pivotFractionY,
                 )
                 val transform = if (hasTransform) {
+                    // Axis rotations are projected to the affine 2D plane; cos(angle) preserves
+                    // edge-on flips while the display-list renderer stays a 2D pipeline.
+                    val rotationX = cos(scope.rotationX * PI.toFloat() / 180f)
+                    val rotationY = cos(scope.rotationY * PI.toFloat() / 180f)
                     Matrix.translation(scope.translationX, scope.translationY) *
+                        Matrix.scaleAroundPivot(rotationY, rotationX, pivot) *
                         Matrix.rotationAroundPivot(scope.rotationZ, pivot) *
                         Matrix.scaleAroundPivot(scope.scaleX, scope.scaleY, pivot)
                 } else {
@@ -737,26 +851,23 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 }
                 if (shadowPx > 0f) {
                     val outline = outlineOf(node, scope.shape, bounds)
-                    val area = outline.bounds.translate(bounds.left, bounds.top)
-                    val shadowRect = capturedBounds(area, transform)
-                    builder.drawShadow(shadowRect, outline.cornerRadius(), Color.Black, shadowPx)
+                    val ambient = scope.ambientShadowColor
+                    val spot = scope.spotShadowColor
+                    if (ambient == spot) {
+                        drawShadowOutline(node, builder, outline, bounds, spot, shadowPx, transform = transform)
+                    } else {
+                        drawShadowOutline(node, builder, outline, bounds, ambient, shadowPx * 1.25f, transform = transform)
+                        drawShadowOutline(node, builder, outline, bounds, spot, shadowPx * 0.85f, transform = transform)
+                    }
                 }
                 val inner = DisplayListBuilder()
                 val outline = if (scope.clip) outlineOf(node, scope.shape, bounds) else null
-                if (outline != null) {
-                    val area = outline.bounds.translate(bounds.left, bounds.top)
-                    when (outline) {
-                        is Outline.Rectangle -> inner.pushClip(area)
-                        is Outline.RoundedRectangle -> inner.pushClip(area, outline.cornerRadius)
-                        is Outline.Arbitrary ->
-                            inner.pushClipPath(outline.path.transformed(Matrix.translation(bounds.left, bounds.top)))
-                    }
-                }
-                drawModifiers(node, inner, index + 1, bounds, baseBounds)
+                if (outline != null) pushOutlineClip(inner, outline, bounds)
+                drawModifiers(node, inner, index + 1, bounds, if (scope.clip) baseBounds else clip)
                 if (outline != null) inner.popClip()
                 val content = if (transform.isIdentity) inner.build() else inner.build().transformed(transform)
                 val contentBounds = capturedBounds(bounds, transform)
-                val layerBounds = contentBounds.intersect(clip)
+                val layerBounds = if (scope.clip) contentBounds.intersect(clip) else clip
                 if (layerBounds.isEmpty) return
                 builder.drawLayer(layerBounds, content, filter, layerAlpha)
                 return
@@ -775,9 +886,16 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                             brush,
                             1f,
                         )
-                    } else {
+                    } else if (outline is Outline.Rectangle || outline is Outline.RoundedRectangle) {
                         builder.drawBorder(outline.bounds.translate(bounds.left, bounds.top), outline.cornerRadius(),
                             element.color, width)
+                    } else {
+                        val stroke = outlinePath(outline).strokeOutline(Stroke(width = width))
+                        builder.drawPath(
+                            stroke.transformed(Matrix.translation(bounds.left, bounds.top)),
+                            Brush.Solid(element.color),
+                            1f,
+                        )
                     }
                 }
                 return
@@ -824,13 +942,12 @@ private fun drawBlurLayer(
     val layerBounds = area.intersect(clip)
     if (layerBounds.isEmpty) return
     val inner = DisplayListBuilder()
+    drawModifiers(node, inner, index + 1, bounds, layerBounds)
     if (outline != null) {
-        builder.pushClip(area, outline.cornerRadius())
-        drawModifiers(node, inner, index + 1, bounds, layerBounds)
+        pushOutlineClip(builder, outline, bounds)
         builder.drawLayer(layerBounds, inner.build(), filter, alpha)
         builder.popClip()
     } else {
-        drawModifiers(node, inner, index + 1, bounds, layerBounds)
         builder.drawLayer(layerBounds, inner.build(), filter, alpha)
     }
 }
@@ -866,6 +983,65 @@ private fun outlineOf(node: UiNode, shape: Shape, bounds: Rect): Outline =
 
 private fun Outline?.cornerRadius(): GfxCornerRadius = (this as? Outline.RoundedRectangle)?.cornerRadius ?: GfxCornerRadius.Zero
 
+private fun pushOutlineClip(builder: DisplayListBuilder, outline: Outline, bounds: Rect) {
+    val origin = Matrix.translation(bounds.left, bounds.top)
+    when (outline) {
+        is Outline.Rectangle -> builder.pushClip(outline.rect.translate(bounds.left, bounds.top))
+        is Outline.RoundedRectangle ->
+            builder.pushClip(outline.rect.translate(bounds.left, bounds.top), outline.cornerRadius)
+        is Outline.Arbitrary ->
+            builder.pushClipPath(outline.path.transformed(origin), outline.path.fillType)
+    }
+}
+
+private fun drawIndication(
+    node: UiNode,
+    builder: DisplayListBuilder,
+    bounds: Rect,
+    clip: Rect,
+    nextIndex: Int,
+    indication: Indication,
+    interactionSource: MutableInteractionSource,
+) {
+    drawModifiers(node, builder, nextIndex, bounds, clip)
+    val visible = bounds.intersect(clip)
+    if (visible.isEmpty || bounds.isEmpty) return
+    builder.pushClip(visible)
+    try {
+        val scope = DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft)
+        with(indication) {
+            scope.drawIndication(interactionSource, bounds.size, 1f)
+        }
+    } finally {
+        builder.popClip()
+    }
+}
+
+private fun drawShadowOutline(
+    node: UiNode,
+    builder: DisplayListBuilder,
+    outline: Outline,
+    bounds: Rect,
+    color: Color,
+    blur: Float,
+    transform: Matrix = Matrix.Identity,
+) {
+    if (blur <= 0f || color.alpha == 0) return
+    val area = outline.bounds.translate(bounds.left, bounds.top)
+    if (outline is Outline.Arbitrary) {
+        val localToDevice = Matrix.translation(bounds.left, bounds.top)
+        val path = outline.path.transformed(transform * localToDevice)
+        val content = DisplayListBuilder().apply {
+            drawPath(path, Brush.Solid(color))
+        }.build()
+        val sigma = blur * 0.5f
+        builder.drawLayer(path.bounds(), content, ImageFilter.Blur(sigma, sigma, TileMode.Decal), 1f)
+        return
+    }
+    val shadowRect = capturedBounds(area, transform)
+    builder.drawShadow(shadowRect, outline.cornerRadius(), color, blur)
+}
+
 private fun drawBackground(node: UiNode, builder: DisplayListBuilder, element: BackgroundElement, bounds: Rect) {
     val brush = element.brush.transformed(Matrix.translation(bounds.left, bounds.top))
     when (val outline = outlineOf(node, element.shape, bounds)) {
@@ -879,7 +1055,12 @@ private fun drawShadow(node: UiNode, builder: DisplayListBuilder, element: Shado
     val blur = with(node.density) { element.elevation.toPx() }
     if (blur <= 0f) return
     val outline = outlineOf(node, element.shape, bounds)
-    builder.drawShadow(outline.bounds.translate(bounds.left, bounds.top), outline.cornerRadius(), element.color, blur)
+    if (element.ambientColor == element.spotColor) {
+        drawShadowOutline(node, builder, outline, bounds, element.spotColor, blur)
+    } else {
+        drawShadowOutline(node, builder, outline, bounds, element.ambientColor, blur * 1.25f)
+        drawShadowOutline(node, builder, outline, bounds, element.spotColor, blur * 0.85f)
+    }
 }
 
 internal fun UiNode.semanticsTree(clip: Rect): SemanticsNode? {

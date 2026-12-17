@@ -29,11 +29,17 @@ class Scene {
         this.batches = [];
         this.clipStack = [];
         this.temporary = [];
+        this.layers = [];
+        this.root = this;
     }
-    reset(width, height, device) {
+    reset(width, height, device, root) {
         this.width = width; this.height = height; this.device = device;
+        this.root = root || this;
         this.vertices.length = this.records.length = this.batches.length = this.clipStack.length = 0;
+        this.layers.length = 0;
+        if (!root) this.temporary.length = 0;
         this.clipIndex = -1;
+        this.pathClip = null;
         this.matrix = identity;
         this.valid = true;
     }
@@ -42,10 +48,44 @@ class Scene {
         const previous = this.clipIndex;
         this.clipStack.push(previous);
         this.clipIndex = this.records.length / 4;
+        this.pathClip = null;
         // Clips in the reference display list use device coordinates.
         this.records.append(x, y, w, h, tl, tr, br, bl, previous, 0, 0, 0);
     }
-    popClip() { this.clipIndex = this.clipStack.pop(); }
+    clipPath(x, y, w, h, evenOdd) {
+        const previous = this.clipIndex;
+        this.clipStack.push(previous);
+        const first = this.records.length / 4;
+        this.clipIndex = first;
+        // Row layout: [bounds], [firstEdge, count, evenOdd, 0], [previous, kind=1, 0, 0].
+        this.records.append(x, y, w, h, first + 3, 0, evenOdd ? 1 : 0, 0, previous, 1, 0, 0);
+        this.pathClip = { header: first + 1, count: 0 };
+    }
+    clipPathEdge(x1, y1, x2, y2) {
+        this.records.append(x1, y1, x2, y2);
+        if (this.pathClip) {
+            this.records.data[this.pathClip.header * 4 + 1] = ++this.pathClip.count;
+        }
+    }
+    popClip() {
+        this.clipIndex = this.clipStack.pop();
+        this.pathClip = null;
+    }
+    compositeLayer(layer) {
+        const record = this.records.length / 4;
+        this.records.append(layer.width, layer.height, 0, 3, 0, 0, 0, 0,
+            1, 1, 1, layer.alpha, 0, 0, 0, 0, 0, 0, 0, 0, this.clipIndex, 0, 0, 0);
+        const first = this.vertices.length / 9;
+        const [a, b, c, d, tx, ty] = identity;
+        const vertex = (lx, ly, s, t) => {
+            const px = a * (layer.x + lx) + c * (layer.y + ly) + tx;
+            const py = b * (layer.x + lx) + d * (layer.y + ly) + ty;
+            this.vertices.append(px * 2 / this.width - 1, 1 - py * 2 / this.height, lx, ly, px, py, s, t, record);
+        };
+        vertex(0, 0, 0, 0); vertex(layer.width, 0, 1, 0); vertex(0, layer.height, 0, 1);
+        vertex(0, layer.height, 0, 1); vertex(layer.width, 0, 1, 0); vertex(layer.width, layer.height, 1, 1);
+        this.batches.push({ first, count: 6, id: layer.id, linear: true, layer });
+    }
     backdrop(x, y, width, height, sigma) {
         if (width <= 0 || height <= 0 || sigma <= 0) return;
         this.batches.push({first: 0, count: 0, id: -1, linear: false,
@@ -82,7 +122,7 @@ class Scene {
         vertex(0, 0, u, v); vertex(w, 0, uEnd, v); vertex(0, h, u, vEnd);
         vertex(0, h, u, vEnd); vertex(w, 0, uEnd, v); vertex(w, h, uEnd, vEnd);
         const previous = this.batches[this.batches.length - 1];
-        if (previous && !previous.backdrop && previous.id === id && previous.linear === linear) previous.count += 6;
+        if (previous && !previous.backdrop && !previous.layer && previous.id === id && previous.linear === linear) previous.count += 6;
         else this.batches.push({ first, count: 6, id, linear });
     }
     beginPath() {
@@ -101,15 +141,15 @@ class Scene {
         const x = Math.max(0, Math.floor(this.left)), y = Math.max(0, Math.floor(this.top));
         const w = Math.min(this.width, Math.ceil(this.right)) - x, h = Math.min(this.height, Math.ceil(this.bottom)) - y;
         if (w <= 0 || h <= 0) return;
-        if (w > this.device.limit || h > this.device.limit) { this.valid = false; return; }
+        if (w > this.device.limit || h > this.device.limit) { this.root.valid = false; return; }
         const canvas = this.maskCanvas || (this.maskCanvas = document.createElement('canvas'));
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d', {willReadFrequently: true});
-        if (!ctx) { this.valid = false; return; }
+        if (!ctx) { this.root.valid = false; return; }
         ctx.translate(-x, -y); ctx.fill(this.path, evenOdd ? 'evenodd' : 'nonzero');
         const data = ctx.getImageData(0, 0, w, h).data;
-        const id = -1 - this.temporary.length;
-        this.temporary.push(id);
+        const id = -1 - this.root.temporary.length;
+        this.root.temporary.push(id);
         this.upload(id, w, h, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
         const matrix = this.matrix;
         this.matrix = identity;
@@ -117,7 +157,7 @@ class Scene {
         this.matrix = matrix;
     }
     upload(id, width, height, rgba) {
-        if (width > this.device.limit || height > this.device.limit) { this.valid = false; return false; }
+        if (width > this.device.limit || height > this.device.limit) { this.root.valid = false; return false; }
         this.device.upload(id, width, height, rgba);
         return true;
     }

@@ -678,6 +678,16 @@ private class Rasterizer(
         val shifted = layer.content.translated(-renderLeft.toFloat(), -renderTop.toFloat())
         Rasterizer(layerWidth, layerHeight, innerPixels).draw(shifted)
         val filtered = ImageBitmap(layerWidth, layerHeight, innerPixels).filtered(layer.filter)
+        if (!matrix.isIdentity) {
+            drawImage(
+                filtered,
+                null,
+                Rect(renderLeft.toFloat(), renderTop.toFloat(), renderRight.toFloat(), renderBottom.toFloat()),
+                layer.alpha,
+                FilterQuality.Low,
+            )
+            return
+        }
         val x0 = max(0, renderLeft)
         val x1 = min(width, renderRight)
         val y0 = max(0, renderTop)

@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.graphics.ImageFilter
@@ -62,13 +63,21 @@ interface GraphicsLayerScope : Density {
     var alpha: Float
     var scaleX: Float
     var scaleY: Float
+    var rotationX: Float
+    var rotationY: Float
     var rotationZ: Float
     var translationX: Float
     var translationY: Float
+    var cameraDistance: Float
     var shadowElevation: Dp
     var shape: Shape
     var clip: Boolean
     var filter: ImageFilter?
+
+    /** Alias for [filter] matching Compose's layer effect naming. */
+    var renderEffect: ImageFilter?
+    var ambientShadowColor: Color
+    var spotShadowColor: Color
     var transformOrigin: TransformOrigin
     var compositingStrategy: CompositingStrategy
 }
@@ -83,13 +92,21 @@ internal class GraphicsLayerScopeImpl(
     override var alpha: Float = 1f
     override var scaleX: Float = 1f
     override var scaleY: Float = 1f
+    override var rotationX: Float = 0f
+    override var rotationY: Float = 0f
     override var rotationZ: Float = 0f
     override var translationX: Float = 0f
     override var translationY: Float = 0f
+    override var cameraDistance: Float = 8f
     override var shadowElevation: Dp = Dp.Zero
     override var shape: Shape = RectangleShape
     override var clip: Boolean = false
     override var filter: ImageFilter? = null
+    override var renderEffect: ImageFilter?
+        get() = filter
+        set(value) { filter = value }
+    override var ambientShadowColor: Color = Color.Black
+    override var spotShadowColor: Color = Color.Black
     override var transformOrigin: TransformOrigin = TransformOrigin.Center
     override var compositingStrategy: CompositingStrategy = CompositingStrategy.Auto
 }
@@ -104,6 +121,9 @@ internal fun GraphicsLayerElement.resolveScope(density: Density): GraphicsLayerS
     scope.rotationZ = rotationZ
     scope.translationX = translationX
     scope.translationY = translationY
+    scope.rotationX = rotationX
+    scope.rotationY = rotationY
+    scope.cameraDistance = cameraDistance
     scope.transformOrigin = transformOrigin
     scope.shape = shape
     scope.clip = clip

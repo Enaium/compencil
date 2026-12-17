@@ -58,6 +58,7 @@ import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.offset
@@ -404,7 +405,7 @@ private fun AnimatedToast(
     val value = progress.value.value.coerceIn(0f, 1f)
     Box(
         Modifier
-            .alpha(value)
+            .graphicsLayer { alpha = value }
             .offset(y = 8.dp * (1f - value))
             .scale(0.96f + 0.04f * value),
     ) {

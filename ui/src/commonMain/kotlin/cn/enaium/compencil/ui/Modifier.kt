@@ -29,7 +29,9 @@ import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.DpSize
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.BlurRadiusSpec
@@ -543,6 +545,39 @@ class ClipElement(val shape: Shape) : ModifierElement
 
 class AlphaElement(val alpha: Float) : ModifierElement
 
+/** Draws [onDraw] behind the node's content at this position in the modifier chain. */
+class DrawBehindElement(val onDraw: DrawScope.() -> Unit) : ModifierElement
+
+/** Draws around the node's content, allowing [ContentDrawScope.drawContent] to control the inner pass. */
+class DrawWithContentElement(val onDraw: ContentDrawScope.() -> Unit) : ModifierElement
+
+/** Builds a cached draw result for the current size, density, and layout direction. */
+class DrawWithCacheElement(val onDraw: CacheDrawScope.() -> DrawResult) : ModifierElement {
+
+    private var cachedKey: DrawCacheKey? = null
+    private var cachedResult: DrawResult? = null
+
+    internal fun result(scope: CacheDrawScope): DrawResult {
+        val key = DrawCacheKey(
+            scope.size, scope.density, scope.fontScale, scope.layoutDirection, scope.snapshotGeneration,
+        )
+        val cached = cachedResult
+        if (key == cachedKey && cached != null) return cached
+        val built = scope.onDraw()
+        cachedKey = key
+        cachedResult = built
+        return built
+    }
+}
+
+internal data class DrawCacheKey(
+    val size: Size,
+    val density: Float,
+    val fontScale: Float,
+    val layoutDirection: LayoutDirection,
+    val snapshotGeneration: Long,
+)
+
 /**
  * Applies layer transforms, clipping, effects, and opacity to a subtree.
  * Values not configured through the constructor can be supplied by [block],
@@ -556,6 +591,9 @@ class GraphicsLayerElement(
     val rotationZ: Float = 0f,
     val translationX: Float = 0f,
     val translationY: Float = 0f,
+    val rotationX: Float = 0f,
+    val rotationY: Float = 0f,
+    val cameraDistance: Float = 8f,
     val transformOrigin: TransformOrigin = TransformOrigin.Center,
     val shape: Shape = RectangleShape,
     val clip: Boolean = false,
@@ -609,6 +647,8 @@ class ShadowElement(
     val elevation: Dp,
     val shape: Shape,
     val color: Color,
+    val ambientColor: Color = color,
+    val spotColor: Color = color,
 ) : ModifierElement
 
 class ClickableElement(
@@ -779,6 +819,20 @@ fun Modifier.border(width: Dp, color: Color, shape: Shape = RectangleShape): Mod
 fun Modifier.border(width: Dp, brush: Brush, shape: Shape = RectangleShape): Modifier =
     then(BorderElement(width, Color.Transparent, shape, brush))
 
+/** Draws [onDraw] behind content and later modifiers in this chain. */
+fun Modifier.drawBehind(onDraw: DrawScope.() -> Unit): Modifier = then(DrawBehindElement(onDraw))
+
+/** Draws around content; call [ContentDrawScope.drawContent] to draw the inner chain and children. */
+fun Modifier.drawWithContent(onDraw: ContentDrawScope.() -> Unit): Modifier =
+    then(DrawWithContentElement(onDraw))
+
+/**
+ * Builds brushes, paths, or other geometry once for a given size, density, and
+ * layout direction, then draws the returned [DrawResult] in the draw phase.
+ */
+fun Modifier.drawWithCache(onBuild: CacheDrawScope.() -> DrawResult): Modifier =
+    then(DrawWithCacheElement(onBuild))
+
 fun Modifier.clip(shape: Shape): Modifier = then(ClipElement(shape))
 
 fun Modifier.alpha(alpha: Float): Modifier = then(AlphaElement(alpha.coerceIn(0f, 1f)))
@@ -851,7 +905,13 @@ fun Modifier.shadow(
     // opaque silhouettes. Callers that need a stronger shadow pass an explicit
     // opaque color and control its alpha.
     color: Color = Color.Black.withAlpha(0.12f),
-): Modifier = then(ShadowElement(elevation, shape, color))
+    ambientColor: Color = color,
+    spotColor: Color = color,
+    clip: Boolean = false,
+): Modifier {
+    val shadow = then(ShadowElement(elevation, shape, color, ambientColor, spotColor))
+    return if (clip) shadow.then(ClipElement(shape)) else shadow
+}
 
 fun Modifier.clickable(
     enabled: Boolean = true,

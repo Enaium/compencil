@@ -164,14 +164,45 @@ fun main(args: Array<String>) {
                 return ((blurRgba[at].toInt() and 255) shl 16) or ((blurRgba[at + 1].toInt() and 255) shl 8) or
                     (blurRgba[at + 2].toInt() and 255)
             }
-            if (surface.renderer.name.contains("SDL_GPU")) {
-                check((blurRgb(16, 16) shr 16) > 200) { "GPU blur center: ${blurRgb(16, 16)}" }
-            } else {
-                // The OpenGL backend composites filtered layers through the image
-                // pipeline; the SDL_GPU backend also has a hardware blur pipeline.
-                check((blurRgb(16, 16) shr 16) > 0) { "layer blur center: ${blurRgb(16, 16)}" }
-            }
+            check((blurRgb(16, 16) shr 16) > 200) { "blurred layer center: ${blurRgb(16, 16)}" }
             check((blurRgb(11, 16) shr 16) > 0) { "GPU blur did not spread outside the source rect" }
+            val alphaLayerContent = DisplayListBuilder().apply {
+                drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
+            }.build()
+            val alphaLayerList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(Rect(0f, 0f, 32f, 32f), alphaLayerContent, alpha = 0.5f)
+            }.build()
+            surface.drawFrame(alphaLayerList, 32, 32)
+            val alphaRgba = surface.renderer.readPixels().rgba
+            fun alphaRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((alphaRgba[at].toInt() and 255) shl 16) or
+                    ((alphaRgba[at + 1].toInt() and 255) shl 8) or
+                    (alphaRgba[at + 2].toInt() and 255)
+            }
+            val composited = alphaRgb(16, 16)
+            check((composited shr 16) in 120..136 && (composited and 0x00ffff) == 0) {
+                "unfiltered layer alpha composite: $composited"
+            }
+            check(alphaRgb(4, 4) == 0) { "unfiltered layer leaked outside its content: ${alphaRgb(4, 4)}" }
+            val asymmetricContent = DisplayListBuilder().apply {
+                drawRect(Rect(8f, 8f, 24f, 16f), Brush.Solid(Color(0xFF00FF00UL)))
+            }.build()
+            val asymmetricList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(Rect(0f, 0f, 32f, 32f), asymmetricContent)
+            }.build()
+            surface.drawFrame(asymmetricList, 32, 32)
+            val asymmetricRgba = surface.renderer.readPixels().rgba
+            fun asymmetricRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((asymmetricRgba[at].toInt() and 255) shl 16) or
+                    ((asymmetricRgba[at + 1].toInt() and 255) shl 8) or
+                    (asymmetricRgba[at + 2].toInt() and 255)
+            }
+            assertEquals(0x00ff00, asymmetricRgb(16, 10), "layer texture top/bottom orientation")
+            assertEquals(0, asymmetricRgb(16, 22), "layer texture flipped vertically")
             val backdropList = DisplayListBuilder().apply {
                 drawRect(Rect(0f, 0f, 16f, 32f), Brush.Solid(Color.Red))
                 drawRect(Rect(16f, 0f, 32f, 32f), Brush.Solid(Color.Blue))

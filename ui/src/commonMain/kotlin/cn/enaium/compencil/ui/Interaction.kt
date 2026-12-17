@@ -63,5 +63,30 @@ class MutableInteractionSource {
     val focused: Boolean get() = focusedState.value
 }
 
-/** Commonly used indication contract; concrete design systems draw their own. */
-interface Indication
+/** Draws interaction feedback for click-like modifiers. */
+interface Indication {
+
+    /** Draws this indication in a scope positioned at the node's bounds. */
+    fun DrawScope.drawIndication(
+        interactionSource: MutableInteractionSource,
+        size: cn.enaium.compencil.geometry.Size,
+        alpha: Float,
+    ) = Unit
+}
+
+/** Minimal pressed-state overlay used when callers do not supply a design-system indication. */
+object DefaultIndication : Indication {
+
+    override fun DrawScope.drawIndication(
+        interactionSource: MutableInteractionSource,
+        size: cn.enaium.compencil.geometry.Size,
+        alpha: Float,
+    ) {
+        if (!interactionSource.pressed || alpha <= 0f) return
+        drawRect(
+            cn.enaium.compencil.geometry.Rect(0f, 0f, size.width, size.height),
+            cn.enaium.compencil.geometry.Color.Black,
+            alpha = 0.12f * alpha,
+        )
+    }
+}

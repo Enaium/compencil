@@ -32,6 +32,31 @@ float coverage(vec2 point, vec2 size, vec4 r) {
     float distance = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     return clamp(0.5 - distance, 0.0, 1.0);
 }
+float pathCoverage(vec2 point, int first, int count, bool evenOdd) {
+    if (count == 0) return 1.0;
+    float covered = 0.0;
+    for (int sample = 0; sample < 4; ++sample) {
+        vec2 samplePoint = point + vec2(
+            (sample == 0 || sample == 2) ? -0.25 : 0.25,
+            sample < 2 ? -0.25 : 0.25
+        );
+        int winding = 0;
+        bool inside = false;
+        for (int edgeIndex = 0; edgeIndex < count; ++edgeIndex) {
+            vec4 edge = row(first + edgeIndex);
+            vec2 a = edge.xy, b = edge.zw;
+            if ((a.y <= samplePoint.y) != (b.y <= samplePoint.y)) {
+                float x = a.x + (samplePoint.y - a.y) * (b.x - a.x) / (b.y - a.y);
+                if (x > samplePoint.x) {
+                    if (evenOdd) inside = !inside;
+                    else winding += b.y > a.y ? 1 : -1;
+                }
+            }
+        }
+        if (evenOdd ? inside : winding != 0) covered += 0.25;
+    }
+    return covered;
+}
 vec4 paint(vec4 brush, vec4 axes) {
     if (brush.x == 0.0) return vec4(1);
     int first = int(brush.y), count = int(brush.z);
@@ -65,7 +90,30 @@ void main() {
     if (shape.z > 0.0) alpha = max(0.0, alpha - coverage(p - shape.z, shape.xy - 2.0 * shape.z, max(radii - shape.z, 0.0)));
     for (int i = int(row(index + 5).x); i >= 0; i = int(row(i + 2).x)) {
         vec4 clip = row(i);
-        alpha *= coverage(xy - clip.xy, clip.zw, row(i + 1));
+        vec4 info = row(i + 2);
+        if (info.y == 0.0) {
+            alpha *= coverage(xy - clip.xy, clip.zw, row(i + 1));
+        } else {
+            vec4 path = row(i + 1);
+            if (path.y > 0.0) {
+                if (xy.x < clip.x - 0.5 || xy.y < clip.y - 0.5 ||
+                    xy.x > clip.x + clip.z + 0.5 || xy.y > clip.y + clip.w + 0.5) {
+                    alpha = 0.0;
+                } else {
+                    alpha *= pathCoverage(xy, int(path.x), int(path.y), path.z != 0.0);
+                }
+            } else {
+                alpha = 0.0;
+            }
+        }
+        if (alpha <= 0.0) break;
+    }
+    if (shape.w == 3.0) {
+        // Layer targets are premultiplied; WebGL framebuffer rows run bottom-up.
+        vec4 sampleColor = texture(image, vec2(st.x, 1.0 - st.y));
+        float layerAlpha = row(index + 2).a * alpha;
+        pixel = vec4(sampleColor.rgb * layerAlpha, sampleColor.a * layerAlpha);
+        return;
     }
     vec4 color = row(index + 2) * paint(row(index + 3), row(index + 4));
     if (shape.w != 0.0) {
@@ -88,19 +136,19 @@ const backdropFragment = `#version 300 es
 precision highp float;
 uniform sampler2D source;
 uniform vec2 texel;
-uniform float radius;
+uniform vec2 radius;
 in vec2 uv;
 out vec4 pixel;
 void main() {
     vec4 c = texture(source, uv) * 0.25;
-    c += texture(source, uv + vec2(texel.x * radius, 0.0)) * 0.125;
-    c += texture(source, uv - vec2(texel.x * radius, 0.0)) * 0.125;
-    c += texture(source, uv + vec2(0.0, texel.y * radius)) * 0.125;
-    c += texture(source, uv - vec2(0.0, texel.y * radius)) * 0.125;
-    c += texture(source, uv + texel * radius) * 0.0625;
-    c += texture(source, uv - texel * radius) * 0.0625;
-    c += texture(source, uv + vec2(texel.x, -texel.y) * radius) * 0.0625;
-    c += texture(source, uv + vec2(-texel.x, texel.y) * radius) * 0.0625;
+    c += texture(source, uv + vec2(texel.x * radius.x, 0.0)) * 0.125;
+    c += texture(source, uv - vec2(texel.x * radius.x, 0.0)) * 0.125;
+    c += texture(source, uv + vec2(0.0, texel.y * radius.y)) * 0.125;
+    c += texture(source, uv - vec2(0.0, texel.y * radius.y)) * 0.125;
+    c += texture(source, uv + vec2(texel.x * radius.x, texel.y * radius.y)) * 0.0625;
+    c += texture(source, uv - vec2(texel.x * radius.x, texel.y * radius.y)) * 0.0625;
+    c += texture(source, uv + vec2(texel.x * radius.x, -texel.y * radius.y)) * 0.0625;
+    c += texture(source, uv + vec2(-texel.x * radius.x, texel.y * radius.y)) * 0.0625;
     pixel = c;
 }`;
 

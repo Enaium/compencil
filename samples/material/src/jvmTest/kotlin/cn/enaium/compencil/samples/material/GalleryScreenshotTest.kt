@@ -153,7 +153,14 @@ class GalleryScreenshotTest {
             output.parentFile.mkdirs()
             ImageIO.write(image, "png", output)
             if (expectedText != null) {
-                val text = frame.commands.filterIsInstance<DrawCommand.DrawText>().flatMap { it.layout.lines }.map { it.text }
+                fun List<DrawCommand>.textLines(): List<String> = flatMap { command ->
+                    when (command) {
+                        is DrawCommand.DrawText -> command.layout.lines.map { it.text }
+                        is DrawCommand.DrawLayer -> command.content.commands.textLines()
+                        else -> emptyList()
+                    }
+                }
+                val text = frame.commands.textLines()
                 assertTrue(expectedText in text, "$name must render $expectedText. Rendered $text")
             }
             assertTrue(renderer.pixels.count { it != renderer.pixels.first() } > 1000, "$name must show the gallery")

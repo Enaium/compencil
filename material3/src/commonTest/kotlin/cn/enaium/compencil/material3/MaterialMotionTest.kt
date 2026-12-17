@@ -269,9 +269,17 @@ class MaterialMotionTest {
                     }
                 }
             }
-            fun hasItem(): Boolean = ui.render(200, 120).commands
-                .filterIsInstance<DrawCommand.DrawText>()
-                .any { it.layout.lines.any { line -> line.text == "Item" } }
+            fun hasItem(): Boolean {
+                fun List<DrawCommand>.containsItem(): Boolean = any { command ->
+                    when (command) {
+                        is DrawCommand.DrawText ->
+                            command.layout.lines.any { line -> line.text == "Item" }
+                        is DrawCommand.DrawLayer -> command.content.commands.containsItem()
+                        else -> false
+                    }
+                }
+                return ui.render(200, 120).commands.containsItem()
+            }
             assertFalse(hasItem())
             expanded.value = true
             ui.render(200, 120)

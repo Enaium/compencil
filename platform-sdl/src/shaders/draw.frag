@@ -99,7 +99,7 @@ bool covers(vec2 samplePoint, int kind, int shape) {
         }
         return word(shape+5)==0u ? winding!=0 : (winding&1)!=0;
     }
-    if (kind == 4 || kind == 5 || kind == 0) return all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw));
+    if (kind == 4 || kind == 5 || kind == 6 || kind == 0) return all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw));
     vec4 radii = rectAt(shape+4);
     if (!rounded(p,rect,radii)) return false;
     if (kind != 2) return true;
@@ -159,11 +159,17 @@ void main() {
     }
     if (coverage==0.0) discard;
     vec4 color = brushAt(int(word(record+2)));
-    if (kind==4 || kind==5) {
+    if (kind==4 || kind==5 || kind==6) {
         vec4 rect = rectAt(shape), uv = rectAt(shape+4);
         vec2 t = (localPoint(record+4,pixel)-rect.xy)/(rect.zw-rect.xy);
         vec4 texel = texture(image,mix(uv.xy,uv.zw,t));
-        if (kind==4) color *= texel; else color.a *= texel.a;
+        if (kind==4) color *= texel;
+        else if (kind==5) color.a *= texel.a;
+        else {
+            float amount = scalar(record+3) * coverage;
+            result = vec4(color.rgb * texel.rgb * amount, color.a * texel.a * amount);
+            return;
+        }
     }
     result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
 }

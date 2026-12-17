@@ -7,11 +7,50 @@ class BrowserGpu extends Scene {
         this.generation = 0;
         this.closed = false;
         this.active = null;
+        this.top = new Scene();
+        this.current = this.top;
+        this.layerStack = [];
+        this.nextLayerId = 0;
         this.fallback('pending');
         if (preference === 'Software') return;
         if (preference === 'WebGL2' || !navigator.gpu) this.startGl();
         else this.startGpu();
     }
+    get limit() { return this.device ? this.device.limit : 4096; }
+    transform(a, b, c, d, tx, ty) { this.current.transform(a, b, c, d, tx, ty); }
+    clip(x, y, w, h, tl, tr, br, bl) { this.current.clip(x, y, w, h, tl, tr, br, bl); }
+    clipPath(x, y, w, h, evenOdd) { this.current.clipPath(x, y, w, h, evenOdd); }
+    clipPathEdge(x1, y1, x2, y2) { this.current.clipPathEdge(x1, y1, x2, y2); }
+    popClip() { this.current.popClip(); }
+    layerBegin(x, y, width, height, filter, sigmaX, sigmaY, tile, alpha) {
+        const parent = this.current;
+        const layer = { id: this.nextLayerId++, x, y, width, height, filter, sigmaX, sigmaY, tile, alpha, child: null };
+        const child = new Scene();
+        layer.child = child;
+        parent.layers.push(layer);
+        child.reset(width, height, parent.device, parent.root);
+        this.current = child;
+        this.layerStack.push({ parent, layer });
+    }
+    layerEnd() {
+        const entry = this.layerStack.pop();
+        if (!entry) return;
+        this.current = entry.parent;
+        entry.parent.compositeLayer(entry.layer);
+    }
+    solid(argb, alpha) { this.current.solid(argb, alpha); }
+    gradient(kind, x, y, dx, dy, tile, alpha) { this.current.gradient(kind, x, y, dx, dy, tile, alpha); }
+    stop(position, argb) { this.current.stop(position, argb); }
+    rect(x, y, w, h, tl, tr, br, bl, border) { this.current.rect(x, y, w, h, tl, tr, br, bl, border); }
+    upload(id, width, height, rgba) { return this.current.upload(id, width, height, rgba); }
+    release(id) { this.current.release(id); }
+    image(id, x, y, w, h, u, v, uEnd, vEnd, linear, mask) {
+        this.current.image(id, x, y, w, h, u, v, uEnd, vEnd, linear, mask);
+    }
+    beginPath() { this.current.beginPath(); }
+    point(x, y, move) { this.current.point(x, y, move); }
+    fillPath(evenOdd) { this.current.fillPath(evenOdd); }
+    backdrop(x, y, width, height, sigma) { this.current.backdrop(x, y, width, height, sigma); }
     newCanvas() {
         const canvas = document.createElement('canvas');
         canvas.style.cssText = 'display:none;position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
@@ -62,7 +101,9 @@ class BrowserGpu extends Scene {
     drop() {
         const engine = this.active;
         this.active = this.device = null;
-        this.temporary.length = 0;
+        this.current = this.top;
+        this.layerStack.length = 0;
+        if (this.top) this.top.layers.length = 0;
         this.generation++;
         if (engine) { engine.canvas.remove(); engine.close(); }
     }
@@ -76,17 +117,21 @@ class BrowserGpu extends Scene {
         if (!engine || width > engine.limit || height > engine.limit) return false;
         if (engine.canvas.width !== width) engine.canvas.width = width;
         if (engine.canvas.height !== height) engine.canvas.height = height;
-        this.reset(width, height, engine);
+        this.device = engine;
+        this.top.reset(width, height, engine);
+        this.current = this.top;
+        this.layerStack.length = 0;
+        this.nextLayerId = 0;
         return true;
     }
     finish() {
         try {
-            if (!this.valid || !this.device.render(this)) return false;
+            if (!this.top || !this.top.valid || !this.device.render(this.top)) return false;
             this.input.style.opacity = '0';
             this.active.canvas.style.display = 'block';
             this.input.dataset.compencilRenderer = this.active.name;
             return true;
-        } finally { this.endFrame(); }
+        } finally { if (this.top) this.top.endFrame(); }
     }
     fallback(name) {
         if (this.active) this.active.canvas.style.display = 'none';
@@ -96,8 +141,8 @@ class BrowserGpu extends Scene {
     close() {
         this.closed = true;
         this.fallback('closed');
+        this.top.maskCanvas = null;
         this.drop();
         this.glCanvas = null;
-        this.maskCanvas = null;
     }
 }

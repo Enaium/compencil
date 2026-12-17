@@ -32,6 +32,7 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.alpha
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.scale
@@ -95,7 +96,15 @@ fun AnimatedVisibility(
         animation.animateTo(visible, enter, exit)
     }
     if (animation.present) {
-        Box(modifier.alpha(animation.alpha).offset(y = animation.offsetY).scale(animation.scale)) {
+        Box(
+            modifier
+                .graphicsLayer {
+                    alpha = animation.alpha
+                    scaleX = animation.scale
+                    scaleY = animation.scale
+                }
+                .offset(y = animation.offsetY),
+        ) {
             content()
         }
     }

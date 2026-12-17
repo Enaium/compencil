@@ -228,7 +228,12 @@ class UiComposition(
     private var content: (@Composable () -> Unit)? = null
 
     private var frameInvalidated = true
-    private val frameObserver = Snapshot.observe(writeObserver = { frameInvalidated = true })
+    internal var snapshotGeneration = 0L
+        private set
+    private val frameObserver = Snapshot.observe(writeObserver = {
+        frameInvalidated = true
+        snapshotGeneration++
+    })
     private var closed = false
 
     init {

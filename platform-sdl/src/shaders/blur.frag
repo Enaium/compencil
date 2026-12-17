@@ -45,7 +45,7 @@ void main() {
     t = clamp(t, 0.0, 1.0);
     vec2 uv = mix(uvOut.xy, uvOut.zw, t);
     vec2 texelSize = 1.0 / vec2(textureSize(image, 0));
-    vec4 texel = texture(image, uv) * 0.2270270270;
+    vec4 texel = texture(image, uv) * 0.25;
     texel += texture(image, uv + vec2(texelSize.x, 0.0)) * 0.125;
     texel += texture(image, uv - vec2(texelSize.x, 0.0)) * 0.125;
     texel += texture(image, uv + vec2(0.0, texelSize.y)) * 0.125;

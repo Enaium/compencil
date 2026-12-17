@@ -32,6 +32,7 @@ import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.alpha
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.scale
@@ -84,9 +85,13 @@ fun <S> AnimatedContent(
                 val progress = animation.progress
                 Box(
                     Modifier
-                        .alpha(layer.alpha(progress, total))
-                        .offset(y = layer.offsetY(progress, total))
-                        .scale(layer.scale(progress, total)),
+                        .graphicsLayer {
+                            alpha = layer.alpha(progress, total)
+                            val scale = layer.scale(progress, total)
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .offset(y = layer.offsetY(progress, total)),
                 ) {
                     scope.content(layer.state)
                 }

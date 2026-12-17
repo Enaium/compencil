@@ -28,6 +28,10 @@ import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -38,6 +42,7 @@ private const val BORDER = 2
 private const val PATH = 3
 private const val IMAGE = 4
 private const val TEXT_MASK = 5
+private const val LAYER_IMAGE = 6
 
 internal data class FastRect(val bounds: Rect, val color: Int, val opaque: Boolean)
 
@@ -86,6 +91,21 @@ internal data class DeviceDraw(
     val border: FastBorder? = null,
     val imageFast: FastImage? = null,
     val backdrop: DrawCommand.DrawBackdropBlur? = null,
+    val layer: DeviceLayer? = null,
+)
+
+/**
+ * A [DrawCommand.DrawLayer] kept as an offscreen GPU layer instead of a CPU-rasterized bitmap.
+ * [content] is already translated into the layer texture coordinate space; [renderRect] is its
+ * integer pixel rectangle in the caller's coordinate space.
+ */
+internal class DeviceLayer(
+    val content: DisplayList,
+    val renderRect: Rect,
+    val textureWidth: Int,
+    val textureHeight: Int,
+    val filter: ImageFilter.Blur?,
+    val blurPasses: Int,
 )
 
 // General draws use two vec4s per instance. The OpenGL round/image shaders declare
@@ -146,6 +166,8 @@ internal class DeviceFrame(
     private val table: ParameterTable,
     private val enableFastBorders: Boolean = false,
     private val enableGpuBlur: Boolean = false,
+    private val enableGpuLayers: Boolean = false,
+    private val flipLayerV: Boolean = false,
 ) {
     val draws = ArrayList<DeviceDraw>()
     private var transform = Matrix.Identity
@@ -376,12 +398,18 @@ internal class DeviceFrame(
         fastImage: (first: Int, count: Int, image: ImageBitmap, linear: Boolean, blur: Boolean) -> Unit,
         generic: (first: Int, count: Int, image: ImageBitmap?, linear: Boolean) -> Unit,
         backdrop: (DrawCommand.DrawBackdropBlur) -> Unit = {},
+        layer: (Int) -> Unit = {},
     ) {
         var index = 0
         while (index < draws.size) {
             val draw = draws[index]
             draw.backdrop?.let {
                 backdrop(it)
+                index++
+                continue
+            }
+            if (draw.layer != null) {
+                layer(index)
                 index++
                 continue
             }
@@ -426,8 +454,8 @@ internal class DeviceFrame(
                 var linear = false
                 while (end < limit) {
                     val candidate = draws[end]
-                    if (candidate.backdrop != null || candidate.fast != null || candidate.rounded != null ||
-                        candidate.border != null || candidate.imageFast != null) break
+                    if (candidate.backdrop != null || candidate.layer != null || candidate.fast != null ||
+                        candidate.rounded != null || candidate.border != null || candidate.imageFast != null) break
                     if (candidate.image != null) {
                         if (image != null && (image !== candidate.image || linear != candidate.linear)) break
                         image = candidate.image
@@ -590,24 +618,7 @@ internal class DeviceFrame(
                 linear = false,
                 backdrop = c,
             ))
-            is DrawCommand.DrawLayer -> {
-                val raster = SoftwareRenderer(width, height, Color.Transparent)
-                raster.render(c.content.withoutBackdropBlur())
-                val layerImage = ImageBitmap(width, height, raster.pixels)
-                val blurFilter = c.filter as? ImageFilter.Blur
-                val blur = enableGpuBlur && blurFilter != null && (blurFilter.sigmaX > 0f || blurFilter.sigmaY > 0f)
-                val image = if (blur) layerImage else layerImage.filtered(c.filter)
-                val whole = Rect(0f, 0f, width.toFloat(), height.toFloat())
-                val source = c.bounds.intersect(whole)
-                if (!source.isEmpty) {
-                    shape(IMAGE, c.bounds, Brush.Solid(Color.White), c.alpha, image, false,
-                        source = Rect(source.left / width, source.top / height,
-                            source.right / width, source.bottom / height), blur = blur) {
-                        table.rect(Rect(source.left / width, source.top / height,
-                            source.right / width, source.bottom / height))
-                    }
-                }
-            }
+            is DrawCommand.DrawLayer -> encodeLayer(c)
             is DrawCommand.DrawShadow -> for (layer in 5 downTo 1) {
                 val fraction = layer/6f
                 val s = c.spread + c.blurRadius*fraction
@@ -617,6 +628,111 @@ internal class DeviceFrame(
                     Brush.Solid(c.color),c.alpha*(1f-fraction)*0.35f)
             }
         }
+    }
+
+    private fun mapRect(rect: Rect, matrix: Matrix): Rect {
+        val a = matrix.map(Offset(rect.left, rect.top))
+        val b = matrix.map(Offset(rect.right, rect.top))
+        val c = matrix.map(Offset(rect.right, rect.bottom))
+        val d = matrix.map(Offset(rect.left, rect.bottom))
+        return Rect(
+            min(min(a.x, b.x), min(c.x, d.x)),
+            min(min(a.y, b.y), min(c.y, d.y)),
+            max(max(a.x, b.x), max(c.x, d.x)),
+            max(max(a.y, b.y), max(c.y, d.y)),
+        )
+    }
+
+    private fun gpuBlurSupported(filter: ImageFilter.Blur): Boolean {
+        val sigmaX = filter.sigmaX
+        val sigmaY = filter.sigmaY
+        if (sigmaX <= 0f && sigmaY <= 0f) return true
+        if (sigmaX <= 0f || sigmaY <= 0f) return false
+        if (abs(sigmaX - sigmaY) > 0.01f) return false
+        if (sigmaX > 2.5f) return false
+        if (filter.tileMode != TileMode.Clamp && filter.tileMode != TileMode.Decal) return false
+        return true
+    }
+
+    private fun encodeLayer(c: DrawCommand.DrawLayer) {
+        if (enableGpuLayers && gpuLayerSupported(c)) {
+            val blurFilter = (c.filter as? ImageFilter.Blur)
+                ?.takeIf { it.sigmaX > 0f || it.sigmaY > 0f }
+            val padding = layerPadding(blurFilter)
+            val inverse = transform.inverted()
+            if (!visible.isEmpty && inverse != null) {
+                val localVisible = mapRect(visible, inverse)
+                val clippedBase = c.bounds.intersect(localVisible)
+                if (!clippedBase.isEmpty) {
+                    val renderRect = Rect(
+                        floor(clippedBase.left).toFloat() - padding.left,
+                        floor(clippedBase.top).toFloat() - padding.top,
+                        ceil(clippedBase.right).toFloat() + padding.right,
+                        ceil(clippedBase.bottom).toFloat() + padding.bottom,
+                    )
+                    val textureWidth = renderRect.width.toInt()
+                    val textureHeight = renderRect.height.toInt()
+                    val opacity = c.alpha * alpha
+                    if (textureWidth > 0 && textureHeight > 0 && opacity > 0f) {
+                        val device = bounds(renderRect).inflate(0.5f, 0.5f).intersect(visible.inflate(0.5f, 0.5f))
+                        if (!device.isEmpty) {
+                            val content = c.content.withoutBackdropBlur()
+                                .translated(-renderRect.left, -renderRect.top)
+                            val passes = if (blurFilter != null) {
+                                ceil(maxOf(blurFilter.sigmaX, blurFilter.sigmaY)).toInt().coerceIn(1, 6)
+                            } else 0
+                            val white = Brush.Solid(Color.White)
+                            val paint = brushes.getOrPut(white) { writeBrush(white) }
+                            draws.add(DeviceDraw(table.size, device, null, false,
+                                layer = DeviceLayer(content, renderRect, textureWidth, textureHeight, blurFilter, passes)))
+                            table.word(LAYER_IMAGE)
+                            table.word(clip)
+                            table.word(paint)
+                            table.scalar(opacity)
+                            table.matrix(inverse)
+                            table.rect(renderRect)
+                            table.rect(if (flipLayerV) Rect(0f, 1f, 1f, 0f) else Rect(0f, 0f, 1f, 1f))
+                        }
+                    }
+                }
+            }
+            return
+        }
+        val raster = SoftwareRenderer(width, height, Color.Transparent)
+        raster.render(c.content.withoutBackdropBlur())
+        val layerImage = ImageBitmap(width, height, raster.pixels)
+        val blurFilter = c.filter as? ImageFilter.Blur
+        val blur = enableGpuBlur && blurFilter != null && gpuBlurSupported(blurFilter)
+        val image = if (blur) layerImage else layerImage.filtered(c.filter)
+        val whole = Rect(0f, 0f, width.toFloat(), height.toFloat())
+        val source = c.bounds.intersect(whole)
+        if (!source.isEmpty) {
+            shape(IMAGE, c.bounds, Brush.Solid(Color.White), c.alpha, image, false,
+                source = Rect(source.left / width, source.top / height,
+                    source.right / width, source.bottom / height), blur = blur) {
+                table.rect(Rect(source.left / width, source.top / height,
+                    source.right / width, source.bottom / height))
+            }
+        }
+    }
+
+    private fun gpuLayerSupported(command: DrawCommand.DrawLayer): Boolean {
+        val filter = command.filter
+        if (filter != null && (filter !is ImageFilter.Blur || !gpuBlurSupported(filter))) return false
+        return command.content.commands.all { child ->
+            child !is DrawCommand.DrawLayer || gpuLayerSupported(child)
+        }
+    }
+
+    private class LayerPadding(val left: Int, val right: Int, val top: Int, val bottom: Int)
+
+    private fun layerPadding(filter: ImageFilter.Blur?): LayerPadding {
+        if (filter == null || filter.tileMode != TileMode.Decal) return LayerPadding(0, 0, 0, 0)
+        fun reaches(sigma: Float): Int =
+            if (sigma <= 0f) 0 else 2 * ceil(sigma * 1.5f).toInt().coerceAtLeast(1) + 1
+        val x = reaches(filter.sigmaX)
+        val y = reaches(filter.sigmaY)
+        return LayerPadding(x, x, y, y)
     }
 
     private fun bounds(r: Rect): Rect {

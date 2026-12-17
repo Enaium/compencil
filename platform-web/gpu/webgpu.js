@@ -29,9 +29,17 @@ function createGpuRenderer(canvas, device) {
 
 function gpuScene(canvas, device, context, pipeline, format) {
     const images = new Map();
-    let vertices, records, recordGroup;
+    const layerTargets = new Map();
+    const bufferPool = [];
+    let frameBuffers = [];
     const backdropModule = device.createShaderModule({code: backdropShader});
     const backdropSampler = device.createSampler({magFilter: 'linear', minFilter: 'linear'});
+    const blurSamplers = [
+        device.createSampler({magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge'}),
+        device.createSampler({magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat'}),
+        device.createSampler({magFilter: 'linear', minFilter: 'linear', addressModeU: 'mirror-repeat', addressModeV: 'mirror-repeat'}),
+    ];
+    const samplers = ['nearest', 'linear'].map(filter => device.createSampler({magFilter: filter, minFilter: filter}));
     const blurPipeline = device.createRenderPipeline({
         layout: 'auto', primitive: {topology: 'triangle-strip'},
         vertex: {module: backdropModule, entryPoint: 'vs'},
@@ -45,6 +53,7 @@ function gpuScene(canvas, device, context, pipeline, format) {
     const backdropParamsStride = 256;
     let backdropParams = null;
     let backdropParamCapacity = 0;
+    let paramCursor = 0;
     const retiredBackdropParams = [];
     function ensureBackdropParams(count) {
         if (backdropParamCapacity >= count) return;
@@ -54,10 +63,11 @@ function gpuScene(canvas, device, context, pipeline, format) {
         if (backdropParams) retiredBackdropParams.push(backdropParams);
         backdropParams = next; backdropParamCapacity = capacity;
     }
-    function backdropParamsGroup(width, height, sigma, index) {
+    function backdropParamsGroup(width, height, radiusX, radiusY) {
+        const index = paramCursor++;
         ensureBackdropParams(index + 1);
         device.queue.writeBuffer(backdropParams, index * backdropParamsStride,
-            new Float32Array([1 / width, 1 / height, Math.max(0.5, sigma), 0]));
+            new Float32Array([1 / width, 1 / height, radiusX, radiusY]));
         return device.createBindGroup({
             layout: blurPipeline.getBindGroupLayout(1),
             entries: [{binding: 0, resource: {
@@ -65,72 +75,136 @@ function gpuScene(canvas, device, context, pipeline, format) {
             }}],
         });
     }
-    let sceneTexture, sceneView, sceneGroup, captureTexture, captureView, captureGroup;
-    let blurTextureA, blurViewA, blurGroupA, blurTextureB, blurViewB, blurGroupB;
-    let backdropWidth = 0, backdropHeight = 0;
-    function textureGroup(view, layout) {
+    function textureGroup(view, layout, sampler = backdropSampler) {
         return device.createBindGroup({layout, entries: [
-            {binding: 0, resource: view}, {binding: 1, resource: backdropSampler},
+            {binding: 0, resource: view}, {binding: 1, resource: sampler},
         ]});
     }
-    function deleteBackdropTargets() {
-        for (const texture of [sceneTexture, captureTexture, blurTextureA, blurTextureB]) if (texture) texture.destroy();
-        sceneTexture = captureTexture = blurTextureA = blurTextureB = null;
-        sceneView = captureView = blurViewA = blurViewB = null;
-        sceneGroup = captureGroup = blurGroupA = blurGroupB = null;
-        backdropWidth = backdropHeight = 0;
+    const backdropTargets = new Map();
+    let usedBackdrops = new Set();
+    function deleteBackdropTargets(entry) {
+        for (const texture of [entry.sceneTexture, entry.captureTexture, entry.blurTextureA, entry.blurTextureB]) {
+            if (texture) texture.destroy();
+        }
     }
     function ensureBackdropTargets(width, height) {
-        if (sceneTexture && backdropWidth === width && backdropHeight === height) return;
-        deleteBackdropTargets();
-        sceneTexture = device.createTexture({size: [width, height], format,
+        const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
+        if (w > device.limits.maxTextureDimension2D || h > device.limits.maxTextureDimension2D) {
+            throw Error('WebGPU backdrop target exceeds texture limits');
+        }
+        const key = w + 'x' + h;
+        usedBackdrops.add(key);
+        let entry = backdropTargets.get(key);
+        if (entry) return entry;
+        const sceneTexture = device.createTexture({size: [w, h], format,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC});
-        captureTexture = device.createTexture({size: [width, height], format,
+        const captureTexture = device.createTexture({size: [w, h], format,
             usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING});
-        blurTextureA = device.createTexture({size: [width, height], format,
+        const blurTextureA = device.createTexture({size: [w, h], format,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING});
-        blurTextureB = device.createTexture({size: [width, height], format,
+        const blurTextureB = device.createTexture({size: [w, h], format,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING});
-        sceneView = sceneTexture.createView(); captureView = captureTexture.createView();
-        blurViewA = blurTextureA.createView(); blurViewB = blurTextureB.createView();
-        sceneGroup = textureGroup(sceneView, copyPipeline.getBindGroupLayout(0));
-        captureGroup = textureGroup(captureView, blurPipeline.getBindGroupLayout(0));
-        blurGroupA = textureGroup(blurViewA, blurPipeline.getBindGroupLayout(0));
-        blurGroupB = textureGroup(blurViewB, copyPipeline.getBindGroupLayout(0));
-        backdropWidth = width; backdropHeight = height;
+        const sceneView = sceneTexture.createView();
+        const captureView = captureTexture.createView();
+        const blurViewA = blurTextureA.createView();
+        const blurViewB = blurTextureB.createView();
+        entry = {
+            sceneTexture, captureTexture, blurTextureA, blurTextureB,
+            sceneView, captureView, blurViewA, blurViewB,
+            sceneGroup: textureGroup(sceneView, copyPipeline.getBindGroupLayout(0)),
+            captureGroup: textureGroup(captureView, blurPipeline.getBindGroupLayout(0)),
+            blurGroupA: textureGroup(blurViewA, blurPipeline.getBindGroupLayout(0)),
+            blurGroupB: textureGroup(blurViewB, copyPipeline.getBindGroupLayout(0)),
+        };
+        backdropTargets.set(key, entry);
+        return entry;
     }
-    function applyBackdrop(encoder, width, height, backdrop, paramsGroup) {
+    function applyBackdrop(encoder, width, height, backdrop, paramsGroup, targets) {
         const x = Math.max(0, Math.floor(backdrop.x));
         const y = Math.max(0, Math.floor(backdrop.y));
         const right = Math.min(width, Math.ceil(backdrop.x + backdrop.width));
         const bottom = Math.min(height, Math.ceil(backdrop.y + backdrop.height));
         if (right <= x || bottom <= y) return;
-        encoder.copyTextureToTexture({texture: sceneTexture}, {texture: captureTexture}, [width, height]);
+        const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
+        encoder.copyTextureToTexture({texture: targets.sceneTexture}, {texture: targets.captureTexture}, [w, h]);
         let pass = encoder.beginRenderPass({colorAttachments: [{
-            view: blurViewA, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+            view: targets.blurViewA, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
         }]});
-        pass.setPipeline(blurPipeline); pass.setBindGroup(0, captureGroup); pass.setBindGroup(1, paramsGroup);
+        pass.setPipeline(blurPipeline); pass.setBindGroup(0, targets.captureGroup); pass.setBindGroup(1, paramsGroup);
         pass.draw(4); pass.end();
         // A second pass improves the radius without changing the public API.
         pass = encoder.beginRenderPass({colorAttachments: [{
-            view: blurViewB, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+            view: targets.blurViewB, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
         }]});
-        pass.setPipeline(blurPipeline); pass.setBindGroup(0, blurGroupA); pass.setBindGroup(1, paramsGroup);
+        pass.setPipeline(blurPipeline); pass.setBindGroup(0, targets.blurGroupA); pass.setBindGroup(1, paramsGroup);
         pass.draw(4); pass.end();
         pass = encoder.beginRenderPass({colorAttachments: [{
-            view: sceneView, loadOp: 'load', storeOp: 'store',
+            view: targets.sceneView, loadOp: 'load', storeOp: 'store',
         }]});
-        pass.setPipeline(copyPipeline); pass.setBindGroup(0, blurGroupB);
+        pass.setPipeline(copyPipeline); pass.setBindGroup(0, targets.blurGroupB);
         pass.setScissorRect(x, y, right - x, bottom - y);
         pass.draw(4); pass.end();
+    }
+    function deleteLayerTargets(entry) {
+        if (entry.base) entry.base.texture.destroy();
+        if (entry.scratch) entry.scratch.texture.destroy();
+        entry.base = entry.scratch = entry.output = null;
+    }
+    function createRenderTarget(width, height) {
+        const texture = device.createTexture({size: [width, height], format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC});
+        const view = texture.createView();
+        const mainGroups = samplers.map(sampler => device.createBindGroup({layout: pipeline.getBindGroupLayout(1), entries: [
+            {binding: 0, resource: view}, {binding: 1, resource: sampler},
+        ]}));
+        const blurGroups = blurSamplers.map(sampler => device.createBindGroup({layout: blurPipeline.getBindGroupLayout(0), entries: [
+            {binding: 0, resource: view}, {binding: 1, resource: sampler},
+        ]}));
+        return {texture, view, width, height, mainGroups, blurGroups};
+    }
+    function ensureLayerTargets(layer) {
+        const width = Math.max(1, Math.round(layer.width)), height = Math.max(1, Math.round(layer.height));
+        let entry = layerTargets.get(layer.id);
+        if (entry && (entry.width !== width || entry.height !== height)) {
+            deleteLayerTargets(entry); entry = null;
+        }
+        if (!entry) {
+            entry = {width, height, base: createRenderTarget(width, height), scratch: null, output: null};
+            layerTargets.set(layer.id, entry);
+        }
+        return entry;
+    }
+    function acquireSceneBuffers(scene) {
+        const v = scene.vertices.view, r = scene.records.view;
+        if (v.byteLength > device.limits.maxBufferSize || r.byteLength > device.limits.maxStorageBufferBindingSize) return null;
+        const buffers = bufferPool.pop() || {vertices: null, records: null, recordGroup: null};
+        if (!buffers.vertices || buffers.vertices.size < v.byteLength) {
+            if (buffers.vertices) buffers.vertices.destroy();
+            buffers.vertices = device.createBuffer({size: v.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST});
+        }
+        if (!buffers.records || buffers.records.size < r.byteLength) {
+            if (buffers.records) buffers.records.destroy();
+            buffers.records = device.createBuffer({size: r.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST});
+            buffers.recordGroup = device.createBindGroup({layout: pipeline.getBindGroupLayout(0), entries: [{binding: 0, resource: {buffer: buffers.records}}]});
+        }
+        device.queue.writeBuffer(buffers.vertices, 0, v);
+        device.queue.writeBuffer(buffers.records, 0, r);
+        return buffers;
     }
     function close() {
         context.unconfigure();
         for (const image of images.values()) image.texture.destroy();
         images.clear();
-        if (vertices) vertices.destroy();
-        if (records) records.destroy();
-        deleteBackdropTargets();
+        for (const entry of layerTargets.values()) deleteLayerTargets(entry);
+        layerTargets.clear();
+        for (const buffers of bufferPool.concat(frameBuffers)) {
+            if (buffers.vertices) buffers.vertices.destroy();
+            if (buffers.records) buffers.records.destroy();
+        }
+        bufferPool.length = 0;
+        frameBuffers = [];
+        for (const entry of backdropTargets.values()) deleteBackdropTargets(entry);
+        backdropTargets.clear();
         if (backdropParams) backdropParams.destroy();
         for (const buffer of retiredBackdropParams) buffer.destroy();
         device.destroy();
@@ -140,7 +214,6 @@ function gpuScene(canvas, device, context, pipeline, format) {
         if (image) image.texture.destroy();
         images.delete(id);
     }
-    const samplers = ['nearest', 'linear'].map(filter => device.createSampler({magFilter: filter, minFilter: filter}));
     function upload(id, width, height, rgba) {
         let image = images.get(id);
         if (!image || image.texture.width !== width || image.texture.height !== height) {
@@ -154,68 +227,114 @@ function gpuScene(canvas, device, context, pipeline, format) {
         }
         device.queue.writeTexture({texture: image.texture}, rgba, {bytesPerRow: width * 4}, [width, height]);
     }
+    function blurPass(encoder, source, destination, width, height, radiusX, radiusY, tile) {
+        const samplerIndex = tile === 1 ? 1 : tile === 2 ? 2 : 0;
+        const paramsGroup = backdropParamsGroup(width, height, radiusX, radiusY);
+        const pass = encoder.beginRenderPass({colorAttachments: [{
+            view: destination.view, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+        }]});
+        pass.setPipeline(blurPipeline);
+        pass.setBindGroup(0, source.blurGroups[samplerIndex]);
+        pass.setBindGroup(1, paramsGroup);
+        pass.draw(4);
+        pass.end();
+    }
+    function renderLayer(encoder, layer, usedLayers) {
+        const entry = ensureLayerTargets(layer);
+        usedLayers.add(layer.id);
+        renderScene(encoder, layer.child, entry.base.view, usedLayers);
+        if (layer.filter === 1 && (layer.sigmaX > 0 || layer.sigmaY > 0)) {
+            if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
+            blurPass(encoder, entry.base, entry.scratch, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
+            blurPass(encoder, entry.scratch, entry.base, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
+            entry.output = entry.base;
+        } else {
+            entry.output = entry.base;
+        }
+    }
+    function renderScene(encoder, scene, targetView, usedLayers) {
+        for (const layer of scene.layers) renderLayer(encoder, layer, usedLayers);
+        let buffers = null;
+        if (scene.batches.length) {
+            buffers = acquireSceneBuffers(scene);
+            if (!buffers) throw Error('WebGPU scene exceeds buffer limits');
+            frameBuffers.push(buffers);
+        }
+        const drawBatch = (pass, batch) => {
+            pass.setPipeline(pipeline);
+            pass.setVertexBuffer(0, buffers.vertices);
+            pass.setBindGroup(0, buffers.recordGroup);
+            if (batch.layer) {
+                const entry = layerTargets.get(batch.layer.id);
+                pass.setBindGroup(1, entry.output.mainGroups[batch.linear ? 1 : 0]);
+            } else {
+                pass.setBindGroup(1, images.get(batch.id).groups[Number(batch.linear)]);
+            }
+            pass.draw(batch.count, 1, batch.first);
+        };
+        const hasBackdrop = scene.batches.some(batch => batch.backdrop);
+        if (!hasBackdrop) {
+            const pass = encoder.beginRenderPass({colorAttachments: [{
+                view: targetView,
+                clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+            }]});
+            if (buffers) for (const batch of scene.batches) drawBatch(pass, batch);
+            pass.end();
+            return;
+        }
+        const targets = ensureBackdropTargets(scene.width, scene.height);
+        let pass = encoder.beginRenderPass({colorAttachments: [{
+            view: targets.sceneView,
+            clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+        }]});
+        for (const batch of scene.batches) {
+            if (batch.backdrop) {
+                const paramsGroup = backdropParamsGroup(scene.width, scene.height,
+                    Math.max(0.5, batch.backdrop.sigma), Math.max(0.5, batch.backdrop.sigma));
+                pass.end();
+                applyBackdrop(encoder, scene.width, scene.height, batch.backdrop, paramsGroup, targets);
+                pass = encoder.beginRenderPass({colorAttachments: [{
+                    view: targets.sceneView, loadOp: 'load', storeOp: 'store',
+                }]});
+                continue;
+            }
+            drawBatch(pass, batch);
+        }
+        pass.end();
+        const finalPass = encoder.beginRenderPass({colorAttachments: [{
+            view: targetView,
+            clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+        }]});
+        finalPass.setPipeline(copyPipeline);
+        finalPass.setBindGroup(0, targets.sceneGroup);
+        finalPass.draw(4);
+        finalPass.end();
+    }
     upload(0, 1, 1, new Uint8Array([255, 255, 255, 255]));
     return {
         canvas, device, limit: device.limits.maxTextureDimension2D, name: 'webgpu', close, upload, release,
         render(scene) {
             const v = scene.vertices.view, r = scene.records.view;
-            const width = scene.width, height = scene.height;
             if (v.byteLength > device.limits.maxBufferSize || r.byteLength > device.limits.maxStorageBufferBindingSize) return false;
-            if (scene.batches.length) {
-                if (!vertices || vertices.size < v.byteLength) {
-                    if (vertices) vertices.destroy();
-                    vertices = device.createBuffer({size: v.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST});
-                }
-                if (!records || records.size < r.byteLength) {
-                    if (records) records.destroy();
-                    records = device.createBuffer({size: r.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST});
-                    recordGroup = device.createBindGroup({layout: pipeline.getBindGroupLayout(0), entries: [{binding: 0, resource: {buffer: records}}]});
-                }
-                device.queue.writeBuffer(vertices, 0, v); device.queue.writeBuffer(records, 0, r);
-            }
-
-            function drawBatch(pass, batch) {
-                pass.setPipeline(pipeline); pass.setVertexBuffer(0, vertices); pass.setBindGroup(0, recordGroup);
-                pass.setBindGroup(1, images.get(batch.id).groups[Number(batch.linear)]);
-                pass.draw(batch.count, 1, batch.first);
-            }
-
+            if (scene.width > device.limits.maxTextureDimension2D || scene.height > device.limits.maxTextureDimension2D) return false;
+            paramCursor = 0;
+            frameBuffers = [];
+            const usedLayers = new Set();
+            usedBackdrops = new Set();
             const encoder = device.createCommandEncoder();
-            const hasBackdrop = scene.batches.some(batch => batch.backdrop);
-            if (!hasBackdrop) {
-                const pass = encoder.beginRenderPass({colorAttachments: [{
-                    view: context.getCurrentTexture().createView(),
-                    clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
-                }]});
-                for (const batch of scene.batches) drawBatch(pass, batch);
-                pass.end(); device.queue.submit([encoder.finish()]);
-                return true;
-            }
-
-            ensureBackdropTargets(width, height);
-            let pass = encoder.beginRenderPass({colorAttachments: [{
-                view: sceneView, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
-            }]});
-            let backdropIndex = 0;
-            for (const batch of scene.batches) {
-                if (batch.backdrop) {
-                    const paramsGroup = backdropParamsGroup(width, height, batch.backdrop.sigma, backdropIndex++);
-                    pass.end();
-                    applyBackdrop(encoder, width, height, batch.backdrop, paramsGroup);
-                    pass = encoder.beginRenderPass({colorAttachments: [{
-                        view: sceneView, loadOp: 'load', storeOp: 'store',
-                    }]});
-                    continue;
+            try {
+                renderScene(encoder, scene, context.getCurrentTexture().createView(), usedLayers);
+                device.queue.submit([encoder.finish()]);
+            } finally {
+                for (const buffers of frameBuffers) bufferPool.push(buffers);
+                frameBuffers = [];
+                for (const [id, entry] of layerTargets) {
+                    if (!usedLayers.has(id)) { deleteLayerTargets(entry); layerTargets.delete(id); }
                 }
-                drawBatch(pass, batch);
+                for (const [key, entry] of backdropTargets) {
+                    if (!usedBackdrops.has(key)) { deleteBackdropTargets(entry); backdropTargets.delete(key); }
+                }
             }
-            pass.end();
-            const finalPass = encoder.beginRenderPass({colorAttachments: [{
-                view: context.getCurrentTexture().createView(),
-                clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
-            }]});
-            finalPass.setPipeline(copyPipeline); finalPass.setBindGroup(0, sceneGroup); finalPass.draw(4); finalPass.end();
-            device.queue.submit([encoder.finish()]);
             return true;
         },
     };

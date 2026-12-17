@@ -27,13 +27,17 @@ import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlurEffect
+import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import org.khronos.webgl.Uint8Array
@@ -41,7 +45,11 @@ import org.khronos.webgl.set
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.ImageData
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** WebGPU falls back to WebGL2, then to the CPU reference renderer. */
@@ -77,9 +85,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     }
 
     private fun renderGpu(list: DisplayList): Boolean {
-        if (list.commands.any {
-                it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer || usesShaderBrush(it)
-            }) return false
+        if (list.usesShaderBrush()) return false
         return try {
             frame++
             encode(list)
@@ -123,11 +129,18 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         textures.clear()
     }
 
-    private fun encode(list: DisplayList) {
+    private fun encode(
+        list: DisplayList,
+        initialMatrix: Matrix = Matrix.Identity,
+        initialClip: Rect = Rect(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()),
+    ) {
         val transforms = ArrayList<Matrix>()
         val opacities = ArrayList<Float>()
-        var matrix = Matrix.Identity
+        val clips = ArrayList<Rect>()
+        var clipBounds = initialClip
+        var matrix = initialMatrix
         var opacity = 1f
+        transform(matrix)
         for (command in list.commands) {
             when (command) {
                 is DrawCommand.PushTransform -> {
@@ -145,16 +158,67 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     val r = command.rect.transformedBounds(matrix)
                     val scale = hypot(matrix.a, matrix.b)
                     val c = command.cornerRadius.scaled(scale).clampedTo(r)
+                    clips.add(clipBounds)
+                    clipBounds = clipBounds.intersect(r)
                     gpu.clip(r.left, r.top, r.width, r.height, c.topLeft, c.topRight, c.bottomRight, c.bottomLeft)
                 }
-                is DrawCommand.PushClipPath -> Unit
-                is DrawCommand.DrawLayer -> Unit
-                is DrawCommand.DrawBackdropBlur -> gpu.backdrop(
-                    command.bounds.left, command.bounds.top,
-                    command.bounds.width, command.bounds.height,
-                    kotlin.math.max(command.sigmaX, command.sigmaY),
-                )
-                DrawCommand.PopClip -> gpu.popClip()
+                is DrawCommand.PushClipPath -> {
+                    val contours = command.path.flatten(flattenTolerance(matrix))
+                    var minX = Float.POSITIVE_INFINITY
+                    var minY = Float.POSITIVE_INFINITY
+                    var maxX = Float.NEGATIVE_INFINITY
+                    var maxY = Float.NEGATIVE_INFINITY
+                    for (contour in contours) {
+                        var i = 0
+                        while (i < contour.size) {
+                            val point = matrix.map(Offset(contour[i], contour[i + 1]))
+                            if (point.x < minX) minX = point.x
+                            if (point.y < minY) minY = point.y
+                            if (point.x > maxX) maxX = point.x
+                            if (point.y > maxY) maxY = point.y
+                            i += 2
+                        }
+                    }
+                    val hasBounds = minX <= maxX && minY <= maxY
+                    clips.add(clipBounds)
+                    clipBounds = if (hasBounds) {
+                        clipBounds.intersect(Rect(minX, minY, maxX, maxY))
+                    } else {
+                        Rect(0f, 0f, 0f, 0f)
+                    }
+                    gpu.clipPath(
+                        if (hasBounds) minX else 0f,
+                        if (hasBounds) minY else 0f,
+                        if (hasBounds) maxX - minX else 0f,
+                        if (hasBounds) maxY - minY else 0f,
+                        command.fillType == PathFillType.EvenOdd,
+                    )
+                    for (contour in contours) {
+                        val count = contour.size / 2
+                        if (count < 3) continue
+                        for (index in 0 until count) {
+                            val next = (index + 1) % count
+                            val a = matrix.map(Offset(contour[index * 2], contour[index * 2 + 1]))
+                            val b = matrix.map(Offset(contour[next * 2], contour[next * 2 + 1]))
+                            if (a.x == b.x && a.y == b.y) continue
+                            gpu.clipPathEdge(a.x, a.y, b.x, b.y)
+                        }
+                    }
+                }
+                is DrawCommand.DrawLayer -> encodeLayer(command, matrix, opacity, clipBounds)
+                is DrawCommand.DrawBackdropBlur -> {
+                    val bounds = command.bounds.transformedBounds(matrix)
+                    if (!bounds.isEmpty) {
+                        gpu.backdrop(
+                            bounds.left, bounds.top, bounds.width, bounds.height,
+                            max(command.sigmaX, command.sigmaY),
+                        )
+                    }
+                }
+                DrawCommand.PopClip -> {
+                    clipBounds = clips.removeLast()
+                    gpu.popClip()
+                }
                 is DrawCommand.DrawRect -> {
                     paint(command.brush, command.alpha * opacity)
                     rect(command.rect)
@@ -198,7 +262,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 }
                 is DrawCommand.DrawPath -> {
                     gpu.beginPath()
-                    for (contour in command.path.flatten(0.3f)) {
+                    for (contour in command.path.flatten(flattenTolerance(matrix))) {
                         var i = 0
                         while (i < contour.size) {
                             gpu.point(contour[i], contour[i + 1], i == 0)
@@ -236,6 +300,96 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         }
     }
 
+    private fun encodeLayer(command: DrawCommand.DrawLayer, matrix: Matrix, opacity: Float, clipBounds: Rect) {
+        if (command.alpha <= 0f) return
+        val alpha = command.alpha * opacity
+        if (alpha <= 0f) return
+        val filter = command.filter
+        val rawBounds = command.bounds.transformedBounds(matrix)
+        if (rawBounds.isEmpty) return
+        val padding = layerPadding(filter)
+        val allowed = clipBounds.inflate(padding.first.toFloat(), padding.second.toFloat())
+        val renderBounds = rawBounds.inflate(padding.first.toFloat(), padding.second.toFloat()).intersect(allowed)
+        if (renderBounds.isEmpty) return
+        val left = floor(renderBounds.left).toInt()
+        val top = floor(renderBounds.top).toInt()
+        val right = ceil(renderBounds.right).toInt()
+        val bottom = ceil(renderBounds.bottom).toInt()
+        val width = right - left
+        val height = bottom - top
+        if (width <= 0 || height <= 0) return
+        check(width <= gpu.limit && height <= gpu.limit) { "WebGPU layer target exceeds texture limits" }
+        if (filter == null || filter is ImageFilter.Blur) {
+            val blur = filter as? ImageFilter.Blur
+            val sigmaX = blur?.sigmaX ?: 0f
+            val sigmaY = blur?.sigmaY ?: 0f
+            val blurring = blur != null && (sigmaX > 0f || sigmaY > 0f)
+            val tile = blur?.tileMode ?: TileMode.Clamp
+            gpu.layerBegin(
+                left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat(),
+                if (blurring) 1 else 0, sigmaX, sigmaY, tileIndex(tile), alpha,
+            )
+            encode(
+                command.content,
+                Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix,
+                Rect(0f, 0f, width.toFloat(), height.toFloat()),
+            )
+            gpu.layerEnd()
+        } else {
+            // Filters without a GPU pass (for example ImageFilter.Color or
+            // ProgressiveBlur) are isolated on the CPU: the layer is
+            // rasterized by the reference renderer, filtered, uploaded, and
+            // composited on the GPU so the rest of the frame stays on GPU.
+            val raster = SoftwareRenderer(width, height)
+            raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
+            val filtered = ImageBitmap(width, height, raster.pixels).filtered(filter, 1f)
+            val id = texture(filtered)
+            transform(Matrix.Identity)
+            gpu.solid(Color.White.toArgb(), alpha)
+            gpu.image(id, left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat(), 0f, 0f, 1f, 1f, true, false)
+            transform(matrix)
+        }
+    }
+
+    private fun flattenTolerance(matrix: Matrix): Float {
+        val scale = max(abs(matrix.a) + abs(matrix.c), abs(matrix.b) + abs(matrix.d)).coerceAtLeast(0.0001f)
+        return 0.3f / scale
+    }
+
+    private fun blurPadding(sigma: Float): Int =
+        if (sigma <= 0f) 0 else 2 * ceil(sigma * 1.5f).toInt().coerceAtLeast(1) + 1
+
+    private fun layerPadding(filter: ImageFilter?): Pair<Int, Int> {
+        fun forBlur(sigmaX: Float, sigmaY: Float, tile: TileMode): Pair<Int, Int> =
+            if (tile != TileMode.Decal) 0 to 0 else blurPadding(sigmaX) to blurPadding(sigmaY)
+        return when (filter) {
+            null, is ImageFilter.Color -> 0 to 0
+            is ImageFilter.Blur -> forBlur(filter.sigmaX, filter.sigmaY, filter.tileMode)
+            is ImageFilter.ProgressiveBlur -> {
+                val radius = when (val spec = filter.radiusSpec) {
+                    is BlurRadiusSpec.Uniform -> spec.radius.value
+                    is BlurRadiusSpec.LinearGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.VerticalGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.HorizontalGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.RadialGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                } * filter.density
+                forBlur(radius, radius, filter.tileMode)
+            }
+            is BlurEffect -> {
+                val blur = filter.toBlur(1f)
+                forBlur(blur.sigmaX, blur.sigmaY, blur.tileMode)
+            }
+            else -> 0 to 0
+        }
+    }
+
+    private fun tileIndex(tile: TileMode): Int = when (tile) {
+        TileMode.Clamp -> 0
+        TileMode.Repeat -> 1
+        TileMode.Mirror -> 2
+        TileMode.Decal -> 3
+    }
+
     private fun Rect.transformedBounds(matrix: Matrix): Rect {
         val points = listOf(
             matrix.map(Offset(left, top)),
@@ -257,12 +411,15 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
 
     private fun transform(m: Matrix) = gpu.transform(m.a, m.b, m.c, m.d, m.tx, m.ty)
 
-    private fun usesShaderBrush(command: DrawCommand): Boolean = when (command) {
-        is DrawCommand.DrawRect -> command.brush is Brush.Shader
-        is DrawCommand.DrawRoundRect -> command.brush is Brush.Shader
-        is DrawCommand.DrawCircle -> command.brush is Brush.Shader
-        is DrawCommand.DrawPath -> command.brush is Brush.Shader
-        else -> false
+    private fun DisplayList.usesShaderBrush(): Boolean = commands.any { command ->
+        when (command) {
+            is DrawCommand.DrawRect -> command.brush is Brush.Shader
+            is DrawCommand.DrawRoundRect -> command.brush is Brush.Shader
+            is DrawCommand.DrawCircle -> command.brush is Brush.Shader
+            is DrawCommand.DrawPath -> command.brush is Brush.Shader
+            is DrawCommand.DrawLayer -> command.content.usesShaderBrush()
+            else -> false
+        }
     }
 
     private fun paint(brush: Brush, alpha: Float) {
