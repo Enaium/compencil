@@ -126,7 +126,7 @@ class Animatable<T, V : AnimationVector>(
         val initialVelocityVector = converter.convertToVector(initialVelocity)
         val animation = createVectorAnimation(animationSpec, startVector, endVector, initialVelocityVector, threshold)
         targetState.value = targetValue
-        val out = createMutableVector(dimension)
+        val out = startVector.copyToMutable()
         val velocityOut = createMutableVector(dimension)
         try {
             if (vectorsEqual(startVector, endVector) && initialVelocityVector.isZero()) {
@@ -202,7 +202,7 @@ class Animatable<T, V : AnimationVector>(
         val startVector = converter.convertToVector(valueState.value)
         val initialVelocityVector = converter.convertToVector(initialVelocity)
         val animation = createDecayAnimation(animationSpec, startVector, initialVelocityVector)
-        val out = createMutableVector(dimension)
+        val out = startVector.copyToMutable()
         val velocityOut = createMutableVector(dimension)
         animation.finalValue(out)
         val endValue = converter.convertFromVector(out.asVector())

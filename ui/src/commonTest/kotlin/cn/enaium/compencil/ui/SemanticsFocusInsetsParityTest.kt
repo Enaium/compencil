@@ -271,6 +271,80 @@ class SemanticsFocusInsetsParityTest {
         assertEquals(20f, union.safeDrawing().bottom)
         assertEquals(10, union.only(WindowInsetsType.SystemBars).systemBars.top.toInt())
     }
+
+    @Test
+    fun focusCaptureIgnoresOtherFocusChangesUntilForcedOrFreed() {
+        UiComposition().use { ui ->
+            val a = FocusRequester()
+            val b = FocusRequester()
+            val c = FocusRequester()
+            lateinit var manager: FocusManager
+            ui.setContent {
+                manager = LocalFocusManager.current
+                Column {
+                    Box(Modifier.size(50.dp, 30.dp).focusRequester(a).focusable()) {}
+                    Box(Modifier.size(50.dp, 30.dp).focusRequester(b).focusable()) {}
+                    Box(Modifier.size(50.dp, 30.dp).focusRequester(c).focusable()) {}
+                }
+            }
+            ui.render(100, 90)
+            val nodeA = assertNotNull(a.node)
+            val nodeB = assertNotNull(b.node)
+            val nodeC = assertNotNull(c.node)
+            a.requestFocus()
+            assertEquals(nodeA, ui.focusedNode)
+            assertTrue(a.captureFocus())
+            b.requestFocus()
+            assertEquals(nodeA, ui.focusedNode)
+            ui.requestFocus(nodeC)
+            assertEquals(nodeA, ui.focusedNode)
+            manager.clearFocus()
+            assertEquals(nodeA, ui.focusedNode)
+            ui.clearFocus()
+            assertEquals(nodeA, ui.focusedNode)
+            manager.clearFocus(force = true)
+            assertNull(ui.focusedNode)
+
+            b.requestFocus()
+            assertEquals(nodeB, ui.focusedNode)
+            assertTrue(c.captureFocus())
+            a.requestFocus()
+            assertEquals(nodeB, ui.focusedNode)
+            assertTrue(c.freeFocus())
+            a.requestFocus()
+            assertEquals(nodeA, ui.focusedNode)
+        }
+    }
+
+    @Test
+    fun nestedWindowInsetsPaddingConsumesCumulativeInsets() {
+        UiComposition().use { ui ->
+            ui.windowInsets = WindowInsets(systemBars = InsetsPx(bottom = 20f), ime = InsetsPx(bottom = 30f))
+            var placed = Rect.Empty
+            ui.setContent {
+                Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().imePadding()) {
+                    Box(Modifier.fillMaxSize().onPlaced { placed = it }) {}
+                }
+            }
+            ui.render(100, 100)
+            assertEquals(Rect(0f, 0f, 100f, 70f), placed)
+        }
+    }
+
+    @Test
+    fun windowInsetsPaddingContributesToIntrinsicHeight() {
+        UiComposition().use { ui ->
+            ui.windowInsets = WindowInsets(systemBars = InsetsPx(top = 20f, bottom = 20f))
+            var placed = Rect.Empty
+            ui.setContent {
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(10.dp).systemBarsPadding().onPlaced { placed = it }) {}
+                }
+            }
+            ui.render(100, 100)
+            assertEquals(40f, placed.height)
+        }
+    }
 }
 
 private fun SemanticsNode.descendants(): List<SemanticsNode> =

@@ -154,8 +154,12 @@ class SnapshotStateList<T> internal constructor(
 
     override fun listIterator(index: Int): MutableListIterator<T> {
         val snapshot = ArrayList(state.value)
-        var cursor = index.coerceIn(0, snapshot.size)
+        if (index !in 0..snapshot.size) {
+            throw IndexOutOfBoundsException("Index $index out of bounds for length ${snapshot.size}")
+        }
+        var cursor = index
         var last = -1
+        var liveReference: List<T> = state.value
         return object : MutableListIterator<T> {
             override fun hasNext(): Boolean = cursor < snapshot.size
 
@@ -179,24 +183,40 @@ class SnapshotStateList<T> internal constructor(
 
             override fun previousIndex(): Int = cursor - 1
 
+            private fun ensureLiveUnchanged() {
+                if (this@SnapshotStateList.state.value !== liveReference) {
+                    throw ConcurrentModificationException("List was modified outside its iterator")
+                }
+            }
+
+            private fun refreshLiveReference() {
+                liveReference = this@SnapshotStateList.state.value
+            }
+
             override fun remove() {
                 if (last < 0) throw IllegalStateException()
+                ensureLiveUnchanged()
                 val index = last
                 snapshot.removeAt(index)
                 this@SnapshotStateList.removeAt(index)
+                refreshLiveReference()
                 cursor = index
                 last = -1
             }
 
             override fun set(element: T) {
                 if (last < 0) throw IllegalStateException()
+                ensureLiveUnchanged()
                 snapshot[last] = element
                 this@SnapshotStateList.set(last, element)
+                refreshLiveReference()
             }
 
             override fun add(element: T) {
+                ensureLiveUnchanged()
                 snapshot.add(cursor, element)
                 this@SnapshotStateList.add(cursor, element)
+                refreshLiveReference()
                 cursor++
                 last = -1
             }
@@ -301,13 +321,26 @@ class SnapshotStateMap<K, V> internal constructor(
                     val key = keys[index++]
                     lastKey = key
                     hasLast = true
-                    val captured = this@SnapshotStateMap.value[key] as V
+                    @Suppress("UNCHECKED_CAST")
+                    val captured = snapshot[key] as V
+                    val existedInSnapshot = snapshot.containsKey(key)
                     return object : MutableMap.MutableEntry<K, V> {
                         override val key: K get() = key
-                        override val value: V get() = this@SnapshotStateMap.value[key] ?: captured
+                        override val value: V
+                            get() {
+                                val live = this@SnapshotStateMap.value
+                                if (live.containsKey(key)) {
+                                    @Suppress("UNCHECKED_CAST")
+                                    return live[key] as V
+                                }
+                                return captured
+                            }
                         override fun setValue(newValue: V): V {
-                            val old = this@SnapshotStateMap.put(key, newValue)
-                            return old as V
+                            val live = this@SnapshotStateMap.value
+                            val hadKey = live.containsKey(key)
+                            @Suppress("UNCHECKED_CAST")
+                            val old = this@SnapshotStateMap.put(key, newValue) as V
+                            return if (hadKey) old else if (existedInSnapshot) captured else old
                         }
                     }
                 }

@@ -53,6 +53,23 @@ class ImageDecoderTest {
     }
 
     @Test
+    fun shortMalformedPayloadDoesNotReadPastBounds() {
+        assertNull(detectImageFormat(byteArrayOf(0, 0, 0, '<'.code.toByte())))
+        assertNull(detectImageFormat("<sv".encodeToByteArray()))
+        assertEquals("svg", detectImageFormat("<svg width=\"1\" height=\"2\"/>".encodeToByteArray()))
+    }
+
+    @Test
+    fun unknownMimeHintsFallThroughToMagicBytesAndAspectRatioIsDerived() {
+        val png = pngHeader(10, 20)
+        val withUnknownMime = ImageSource(png, mimeType = "application/octet-stream")
+        assertEquals("png", withUnknownMime.formatName)
+        assertEquals("png", ImageSource(png, mimeType = "image/png; charset=utf-8").formatName)
+        assertEquals(IntSize(20, 40), ImageSource(png, width = 20).intrinsicSize())
+        assertEquals(IntSize(20, 40), ImageSource(png, height = 40).intrinsicSize())
+    }
+
+    @Test
     fun registryLooksUpAndDecodesRegisteredBackend() {
         val decoder = object : ImageDecoder {
             override val name: String = "TestDecoder"

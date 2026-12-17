@@ -376,6 +376,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
 
     val cursorIndex: Int get() = inputState.selection.end
     private var originalSelection: TextRange? = null
+    private var originalText: String? = null
 
     internal var isFocused: Boolean = false
 
@@ -428,10 +429,20 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         maxLines: Int = Int.MAX_VALUE,
         clipboard: ClipboardManager? = null,
         onTextFieldValueChange: ((TextFieldValue) -> Unit)? = null,
+        controlledComposition: TextRange? = null,
+        applyComposition: Boolean = false,
     ) {
         if (this.value != value) {
-            inputState = TextInputState(value, (originalSelection ?: inputState.selection).inText(value))
-            originalSelection = null
+            val keptSelection = if (applyComposition) originalSelection else null
+            val keptText = if (applyComposition) originalText else null
+            val keptComposition = if (applyComposition) inputState.composing else null
+            inputState = TextInputState(
+                value,
+                (keptSelection ?: inputState.selection).inText(value),
+                keptComposition?.inText(value),
+            )
+            originalSelection = keptSelection
+            originalText = keptText
             layout = null
             layoutKey = null
             reportedLayout = null
@@ -460,6 +471,14 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         this.onTextFieldValueChange = onTextFieldValueChange
         if (selection != null && selection != inputState.selection) {
             inputState = inputState.copy(selection = selection.inText(inputState.text))
+        }
+        if (applyComposition) {
+            val target = controlledComposition?.inText(inputState.text)
+            if (inputState.composing != target) inputState = inputState.copy(composing = target)
+            if (target == null) {
+                originalSelection = null
+                originalText = null
+            }
         }
         if (!enabled && isFocused) composition.inputDispatcher.invalidateFocus(this)
     }
@@ -660,8 +679,11 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                 return edit(TextEditEvent.Commit(""))
             }
             Key.Enter -> {
-                if (!readOnly && !singleLine) edit(TextEditEvent.Commit("\n"))
-                invokeKeyboardAction()
+                if (singleLine) {
+                    invokeKeyboardAction()
+                } else if (!readOnly) {
+                    edit(TextEditEvent.Commit("\n"))
+                }
                 return true
             }
             else -> return false
@@ -709,17 +731,22 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                 notifyTextFieldValue()
             }
             is TextEditEvent.Compose -> {
-                if (originalSelection == null) originalSelection = state.selection
+                if (originalSelection == null) {
+                    originalSelection = state.selection
+                    originalText = state.text
+                }
                 val replacement = filterInput(event.text)
                 val text = state.text.replaceRange(range.min, range.max, replacement)
                 val selection = event.selection.inText(event.text)
                 fun offset(i: Int) = range.min + if (replacement.length == event.text.length) i else filterInput(event.text.take(i)).length
                 inputState = TextInputState(text, TextRange(offset(selection.start), offset(selection.end)), TextRange(range.min, range.min + replacement.length))
+                notifyTextFieldValue()
             }
             is TextEditEvent.Commit -> {
                 val replacement = filterInput(event.text)
                 val text = state.text.replaceRange(range.min, range.max, replacement)
                 originalSelection = null
+                originalText = null
                 inputState = TextInputState(text, TextRange(range.min + replacement.length).inText(text))
                 if (text != value) {
                     value = text
@@ -735,8 +762,11 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
 
     private fun cancelComposition() {
         val selection = originalSelection ?: return
-        inputState = TextInputState(value, selection)
+        val text = originalText ?: value
+        inputState = TextInputState(text, selection.inText(text))
         originalSelection = null
+        originalText = null
+        notifyTextFieldValue()
     }
 
     private data class LayoutKey(

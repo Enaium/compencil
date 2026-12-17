@@ -64,7 +64,14 @@ data class PointerInputEvent(
     val button: PointerButton = PointerButton.Primary,
     val uptimeMillis: Long = 0L,
     val pass: PointerEventPass = PointerEventPass.Main,
-)
+) {
+
+    /**
+     * Marks a synthetic event that terminates an active gesture for a pointer
+     * whose events are no longer routed to this node.
+     */
+    internal var isCancelled: Boolean = false
+}
 
 /** The receiver of a coroutine-based [Modifier.pointerInput] block. */
 interface PointerInputScope : Density {
@@ -98,7 +105,7 @@ interface AwaitPointerEventScope : Density {
  * The coroutine is started when the node is placed and restarted whenever
  * [keys] change or the node leaves the tree.
  */
-class SuspendPointerInputElement(
+open class SuspendPointerInputElement(
     val keys: Array<out Any?>,
     val block: suspend PointerInputScope.() -> Unit,
 ) : ModifierElement {
@@ -106,6 +113,29 @@ class SuspendPointerInputElement(
     override val isInteractive: Boolean get() = true
 
     internal fun sameKeys(other: SuspendPointerInputElement): Boolean = keys.contentEquals(other.keys)
+
+    /** Transfers externally observable callback state when an element with equal keys replaces this one. */
+    internal open fun transferStateTo(next: SuspendPointerInputElement) = Unit
+}
+
+internal class DraggableCallbacks(
+    var onDragStarted: (Offset) -> Unit,
+    var onDragStopped: (Float) -> Unit,
+    var onDragCancel: () -> Unit,
+)
+
+internal class DraggablePointerInputElement(
+    keys: Array<out Any?>,
+    val callbacks: DraggableCallbacks,
+    block: suspend PointerInputScope.() -> Unit,
+) : SuspendPointerInputElement(keys, block) {
+
+    override fun transferStateTo(next: SuspendPointerInputElement) {
+        if (next !is DraggablePointerInputElement) return
+        callbacks.onDragStarted = next.callbacks.onDragStarted
+        callbacks.onDragStopped = next.callbacks.onDragStopped
+        callbacks.onDragCancel = next.callbacks.onDragCancel
+    }
 }
 
 internal class PointerInputRuntime(
@@ -132,6 +162,25 @@ internal class PointerInputRuntime(
 
     fun send(event: PointerInputEvent) {
         channel.trySend(event)
+    }
+
+    fun sendCancel(pointerId: Int) {
+        val change = PointerInputChange(
+            position = Offset.Zero,
+            previousPosition = Offset.Zero,
+            pressed = false,
+            type = PointerEventType.Release,
+            previousPressed = true,
+            id = pointerId,
+            uptimeMillis = 0L,
+        )
+        val event = PointerInputEvent(
+            changes = listOf(change),
+            type = PointerEventType.Release,
+            pass = PointerEventPass.Main,
+        )
+        event.isCancelled = true
+        send(event)
     }
 
     fun updateSize(next: IntSize) {
@@ -180,7 +229,11 @@ private class AwaitPointerEventScopeImpl(
     override suspend fun awaitPointerEvent(pass: PointerEventPass): PointerInputEvent {
         val event = runtime.channel.receive()
         currentEvent = event
-        return if (event.pass == pass) event else event.copy(pass = pass)
+        return if (event.pass == pass) {
+            event
+        } else {
+            event.copy(pass = pass).also { it.isCancelled = event.isCancelled }
+        }
     }
 }
 
@@ -191,9 +244,15 @@ private class AwaitPointerEventScopeImpl(
  * through [PointerInputScope.awaitPointerEventScope].
  */
 fun Modifier.pointerInput(
+    key1: Any?,
     vararg keys: Any?,
     block: suspend PointerInputScope.() -> Unit,
-): Modifier = then(SuspendPointerInputElement(keys, block))
+): Modifier {
+    val allKeys = arrayOfNulls<Any?>(keys.size + 1)
+    allKeys[0] = key1
+    for (index in keys.indices) allKeys[index + 1] = keys[index]
+    return then(SuspendPointerInputElement(allKeys, block))
+}
 
 /** A clickable element that also recognizes long and double clicks. */
 class CombinedClickableElement(
@@ -346,15 +405,17 @@ fun Modifier.draggable(
     onDragCancel: () -> Unit = {},
 ): Modifier {
     if (!enabled) return this
+    val callbacks = DraggableCallbacks(onDragStarted, onDragStopped, onDragCancel)
     return then(
-        SuspendPointerInputElement(
+        DraggablePointerInputElement(
             keys = arrayOf(state, orientation, enabled, reverseDirection),
+            callbacks = callbacks,
             block = {
                 detectDragGestures(
                     orientationLock = orientation,
-                    onDragStart = onDragStarted,
-                    onDragEnd = { onDragStopped(0f) },
-                    onDragCancel = onDragCancel,
+                    onDragStart = { callbacks.onDragStarted(it) },
+                    onDragEnd = { callbacks.onDragStopped(0f) },
+                    onDragCancel = { callbacks.onDragCancel() },
                 ) { change, dragAmount ->
                     val delta = when (orientation) {
                         Orientation.Horizontal -> dragAmount.x

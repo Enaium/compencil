@@ -31,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TextFieldParityTest {
@@ -135,6 +136,102 @@ class TextFieldParityTest {
     }
 
     @Test
+    fun defaultImeActionsDoNotFallBackToOnDone() {
+        var done = 0
+        val actions = KeyboardActions(onDone = { done++ })
+        assertNull(actions.forAction(ImeAction.Default))
+        assertNull(actions.forAction(ImeAction.None))
+        assertNotNull(actions.forAction(ImeAction.Done)).invoke()
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun multilineEnterInsertsNewlineWithoutImeActionAndSingleLineDefaultDoesNothing() {
+        var done = 0
+        var handler = 0
+        val value = mutableStateOf("a")
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(
+                    value = value.value,
+                    onValueChange = { value.value = it },
+                    modifier = Modifier.size(160.dp, 50.dp),
+                    singleLine = false,
+                    keyboardActionHandler = { handler++ },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { done++ }),
+                )
+            }
+            ui.render(160, 50)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.keyEvent(KeyEvent(Key.End, true))
+            ui.keyEvent(KeyEvent(Key.Enter, true))
+            assertEquals("a\n", value.value)
+            assertEquals(0, done)
+            assertEquals(0, handler)
+        }
+
+        var singleDone = 0
+        val single = mutableStateOf("abc")
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(
+                    value = single.value,
+                    onValueChange = { single.value = it },
+                    modifier = Modifier.size(160.dp, 30.dp),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                    keyboardActions = KeyboardActions(onDone = { singleDone++ }),
+                )
+            }
+            ui.render(160, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.keyEvent(KeyEvent(Key.Enter, true))
+            assertEquals("abc", single.value)
+            assertEquals(0, singleDone)
+        }
+    }
+
+    @Test
+    fun textFieldValueCallbacksReceiveComposeAndCancelUpdates() {
+        val events = mutableListOf<TextFieldValue>()
+        val field = mutableStateOf(TextFieldValue("x😀yz", TextRange(4, 1)))
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(
+                    value = field.value,
+                    onValueChange = {
+                        events.add(it)
+                        field.value = it
+                    },
+                    modifier = Modifier.size(200.dp, 40.dp),
+                )
+            }
+            ui.render(200, 40)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.editText(TextEditEvent.Compose("仮"))
+            assertEquals(1, events.size)
+            assertEquals(TextFieldValue("x仮z", TextRange(2), TextRange(1, 2)), events.last())
+            ui.render(200, 40)
+            assertEquals(TextRange(1, 2), ui.textInputState?.composing)
+            assertEquals("x仮z", field.value.text)
+
+            ui.editText(TextEditEvent.Compose("漢😀", TextRange(1, 3)))
+            assertEquals(2, events.size)
+            assertEquals(TextFieldValue("x漢😀z", TextRange(2, 4), TextRange(1, 4)), events.last())
+            ui.render(200, 40)
+            assertEquals(TextFieldValue("x漢😀z", TextRange(2, 4), TextRange(1, 4)), field.value)
+
+            ui.editText(TextEditEvent.Cancel)
+            assertEquals(3, events.size)
+            assertEquals(TextFieldValue("x😀yz", TextRange(4, 1), null), events.last())
+            ui.render(200, 40)
+            assertEquals(TextFieldValue("x😀yz", TextRange(4, 1), null), field.value)
+            assertNull(ui.textInputState?.composing)
+        }
+    }
+
+    @Test
     fun keyboardActionsRouteByImeActionAndTextFieldValueTracksSelection() {
         var done = 0
         val clipboard = TestClipboard()
@@ -146,6 +243,7 @@ class TextFieldParityTest {
                         value = field.value,
                         onValueChange = { field.value = it },
                         modifier = Modifier.size(160.dp, 30.dp),
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { done++ }),
                     )

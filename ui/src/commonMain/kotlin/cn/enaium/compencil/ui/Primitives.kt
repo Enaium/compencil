@@ -334,6 +334,8 @@ fun BasicTextField(
         cursorBrush = cursorBrush,
         minLines = minLines,
         maxLines = maxLines,
+        controlledComposition = value.composition,
+        applyControlledComposition = true,
     )
 }
 
@@ -360,6 +362,8 @@ private fun BasicTextFieldCore(
     cursorBrush: Brush?,
     minLines: Int,
     maxLines: Int,
+    controlledComposition: TextRange? = null,
+    applyControlledComposition: Boolean = false,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val engine = LocalTextEngine.current
@@ -373,6 +377,12 @@ private fun BasicTextFieldCore(
     val displayValue = transformed?.text?.text ?: value
     val mapping = transformed?.offsetMapping ?: OffsetMapping.Identity
     val displaySelection = selection?.let { range ->
+        if (transformed == null) range else TextRange(
+            mapping.originalToTransformed(range.start).coerceIn(0, displayValue.length),
+            mapping.originalToTransformed(range.end).coerceIn(0, displayValue.length),
+        )
+    }
+    val displayComposition = controlledComposition?.let { range ->
         if (transformed == null) range else TextRange(
             mapping.originalToTransformed(range.start).coerceIn(0, displayValue.length),
             mapping.originalToTransformed(range.end).coerceIn(0, displayValue.length),
@@ -436,6 +446,8 @@ private fun BasicTextFieldCore(
         maxLines = maxLines,
         clipboard = clipboard,
         onTextFieldValueChange = handleValueChange,
+        controlledComposition = displayComposition,
+        applyComposition = applyControlledComposition,
     )
     node.modifier = modifier.then(FocusableElement(enabled, source))
 }

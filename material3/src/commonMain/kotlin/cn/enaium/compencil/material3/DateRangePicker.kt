@@ -515,9 +515,7 @@ private fun RangeTextEntry(state: DateRangePickerState) {
             yearRange = state.yearRange,
         ) { year, month, day ->
             val startMillis = utcMillisFromDate(year, month, day)
-            val existingEnd = state.selectedEndDateMillis
-            val endMillis = if (existingEnd != null && existingEnd < startMillis) startMillis else existingEnd
-            state.setSelection(startMillis, endMillis)
+            state.setSelection(startMillis, state.selectedEndDateMillis)
         }
         RangeDateRow(
             prefix = "End",

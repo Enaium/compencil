@@ -157,5 +157,5 @@ internal fun KeyboardActions.forAction(action: ImeAction): (() -> Unit)? = when 
     ImeAction.Done -> onDone
     ImeAction.Next -> onNext
     ImeAction.Previous -> onPrevious
-    ImeAction.Default, ImeAction.None -> onDone
+    ImeAction.Default, ImeAction.None -> null
 }

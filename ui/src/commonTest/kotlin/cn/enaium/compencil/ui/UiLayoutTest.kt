@@ -51,8 +51,8 @@ class UiLayoutTest {
                 Box(Modifier.size(16.dp)) {
                     Canvas(Modifier.semantics { label = "Moving canvas" }.offset(x = offset.value.dp)
                         .size(16.dp).background(Color.Blue).padding(3.dp)
-                        .clipToBounds().background(Color.Red).clickable { hits++ }.pointerInput { change ->
-                            local = change.localPosition
+                        .clipToBounds().background(Color.Red).clickable { hits++ }.pointerInput {
+                            local = it.localPosition
                         }) {
                         drawRect(Rect(0f, 0f, size.width, size.height / 2f), Color.Green)
                     }

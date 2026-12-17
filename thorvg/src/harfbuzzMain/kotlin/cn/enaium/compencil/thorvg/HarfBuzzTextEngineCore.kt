@@ -138,7 +138,19 @@ class HarfBuzzTextEngine(
     private var colorFace: Face? = null
     private var colorFaceLoaded = false
     private val cache = LinkedHashMap<TextMeasureRequest, TextLayout>()
+    private var registryGeneration: Long = -1L
     private var closed = false
+
+    private fun syncRegistry() {
+        val generation = ThorVgFontRegistry.generation
+        if (generation == registryGeneration) return
+        registryGeneration = generation
+        cache.clear()
+        registryFaces.values.forEach { it.close() }
+        registryFaces.clear()
+        dynamicFaces.values.forEach { it.close() }
+        dynamicFaces.clear()
+    }
 
     private fun colorFace(): Face? {
         if (colorFaceLoaded) return colorFace
@@ -173,20 +185,33 @@ class HarfBuzzTextEngine(
     private fun ensureFace(candidate: ThorVgFontRegistry.FontCandidate): Face? {
         val registered = candidate.face
         if (registered != null) {
-            registryFaces[registered.name]?.let { return it }
             val bytes = candidate.data ?: registered.data
             if (bytes.isEmpty()) return null
+            val key = buildString {
+                append(registered.name)
+                append('|').append(registered.weight.value)
+                append('|').append(registered.style.name)
+                append('|').append(bytes.contentHashCode())
+                append('|').append(registryGeneration)
+            }
+            registryFaces[key]?.let { return it }
             val created = try {
                 createFace(bytes, registered.name, registered.family, registered.weight, registered.style)
             } catch (_: Exception) {
                 return null
             }
-            registryFaces[registered.name] = created
+            registryFaces[key] = created
             return created
         }
         val bytes = candidate.data ?: return null
         if (bytes.isEmpty()) return null
-        val key = "${candidate.name}-${candidate.weight}-${candidate.style}-${bytes.contentHashCode()}"
+        val key = buildString {
+            append(candidate.name)
+            append('-').append(candidate.weight.value)
+            append('-').append(candidate.style.name)
+            append('-').append(bytes.contentHashCode())
+            append('-').append(registryGeneration)
+        }
         dynamicFaces[key]?.let { return it }
         val created = try {
             createFace(bytes, candidate.name, candidate.name, candidate.weight, candidate.style)
@@ -198,6 +223,7 @@ class HarfBuzzTextEngine(
     }
 
     private fun orderedFaces(style: TextStyle): List<Face> {
+        syncRegistry()
         val family = style.fontFamily ?: return faces
         if (family == FontFamily.Default) return faces
         val preferred = ArrayList<Face>()
@@ -212,9 +238,13 @@ class HarfBuzzTextEngine(
         return result
     }
 
-    override fun measureAdvance(request: TextMeasureRequest): Float = shapeRequest(request).first
+    override fun measureAdvance(request: TextMeasureRequest): Float {
+        syncRegistry()
+        return shapeRequest(request).first
+    }
 
     override fun layout(request: TextMeasureRequest): TextLayout {
+        syncRegistry()
         cache[request]?.let { return it }
         val result = layoutRequest(request)
         if (cache.size >= 128) cache.remove(cache.keys.first())
@@ -224,6 +254,7 @@ class HarfBuzzTextEngine(
 
     private fun layoutRequest(request: TextMeasureRequest): TextLayout {
         check(!closed) { "text engine is closed" }
+        syncRegistry()
         val style = request.style
         val size = with(request.density) { style.fontSize.toPx() }.coerceAtLeast(1f)
         val maxWidth = if (request.maxWidth == Int.MAX_VALUE) Float.MAX_VALUE else request.maxWidth.toFloat()
@@ -391,6 +422,7 @@ class HarfBuzzTextEngine(
 
     private fun shapeRequest(request: TextMeasureRequest): Pair<Float, Unit> {
         check(!closed) { "text engine is closed" }
+        syncRegistry()
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
         val ordered = orderedFaces(request.style)
         val face = selectFace(request.text, ordered) ?: return 0f to Unit

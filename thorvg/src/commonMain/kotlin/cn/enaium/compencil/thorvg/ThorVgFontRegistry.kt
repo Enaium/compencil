@@ -48,6 +48,10 @@ object ThorVgFontRegistry {
 
     private val faces = LinkedHashMap<String, ThorVgFontFace>()
 
+    /** Monotonically increasing version bumped whenever the registry changes. */
+    internal var generation: Long = 0L
+        private set
+
     /**
      * Registers [data] under [name]. [family] defaults to [name] so
      * `Font(name)` and `FontFamily.Custom` resolve the face directly.
@@ -61,15 +65,22 @@ object ThorVgFontRegistry {
     ): Boolean {
         if (name.isEmpty() || data.isEmpty()) return false
         faces[name] = ThorVgFontFace(name, family, weight, style, data)
+        generation++
         return true
     }
 
     /** Removes a previously registered face. */
-    fun unregister(name: String): Boolean = faces.remove(name) != null
+    fun unregister(name: String): Boolean {
+        if (faces.remove(name) == null) return false
+        generation++
+        return true
+    }
 
     /** Removes every registered face. */
     fun clear() {
+        if (faces.isEmpty()) return
         faces.clear()
+        generation++
     }
 
     /** Whether a face with [name] is registered. */

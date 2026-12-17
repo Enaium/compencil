@@ -58,17 +58,48 @@ internal class LookaheadLayoutScopeImpl : LookaheadLayoutScope {
 
     override var lookaheadSize: IntSize = IntSize.Zero
 
+    private var collecting = false
+    private val pendingCallbacks = ArrayList<LookaheadScope.() -> Unit>()
+
+    internal fun beginLookaheadMeasure() {
+        pendingCallbacks.clear()
+        collecting = true
+    }
+
+    internal fun applyLookaheadBlock(block: LookaheadScope.() -> Unit) {
+        if (collecting) {
+            pendingCallbacks.add(block)
+        } else {
+            block.invoke(this)
+        }
+    }
+
+    internal fun finishLookaheadMeasure(size: IntSize) {
+        lookaheadSize = size
+        collecting = false
+        if (pendingCallbacks.isNotEmpty()) {
+            val callbacks = pendingCallbacks.toList()
+            pendingCallbacks.clear()
+            for (callback in callbacks) callback.invoke(this)
+        }
+    }
+
+    internal fun abortLookaheadMeasure() {
+        collecting = false
+        pendingCallbacks.clear()
+    }
+
     override fun Modifier.usingLookahead(block: LookaheadScope.() -> Unit): Modifier =
         then(UsingLookaheadElement(this@LookaheadLayoutScopeImpl, block))
 }
 
 private class UsingLookaheadElement(
-    private val scope: LookaheadScope,
+    private val lookaheadScope: LookaheadLayoutScopeImpl,
     private val block: LookaheadScope.() -> Unit,
 ) : LayoutModifier {
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
-        this.scope.block()
+        lookaheadScope.applyLookaheadBlock(block)
         val placeable = measurable.measure(constraints)
         return scope.layout(placeable.width, placeable.height) { originX, originY ->
             placeable.place(originX, originY)
@@ -99,35 +130,33 @@ internal class LookaheadNode(
     var policy: MeasurePolicy? = null
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
-        val lookaheadScope = LookaheadMeasureScopeImpl(scope.density, scope.layoutDirection, this.lookaheadScope)
-        this.lookaheadScope.lookaheadConstraints = constraints
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        var naturalWidth = 0
-        var naturalHeight = 0
-        for (child in children) {
-            val placeable = ChildMeasurable(child).measure(loose)
-            naturalWidth = maxOf(naturalWidth, placeable.width)
-            naturalHeight = maxOf(naturalHeight, placeable.height)
-        }
-        val lookaheadWidth = constraints.constrainWidth(maxOf(naturalWidth, constraints.minWidth))
-        val lookaheadHeight = constraints.constrainHeight(maxOf(naturalHeight, constraints.minHeight))
-        this.lookaheadScope.lookaheadSize = IntSize(lookaheadWidth, lookaheadHeight)
-
-        val policy = policy
-        if (policy != null) {
-            return policy.measure(lookaheadScope, children.map { ChildMeasurable(it) }, constraints)
-        }
-        val placeables = children.map { ChildMeasurable(it).measure(loose) }
-        var width = constraints.minWidth
-        var height = constraints.minHeight
-        for (placeable in placeables) {
-            width = maxOf(width, placeable.width)
-            height = maxOf(height, placeable.height)
-        }
-        width = constraints.constrainWidth(width)
-        height = constraints.constrainHeight(height)
-        return scope.layout(width, height) { originX, originY ->
-            for (placeable in placeables) placeable.place(originX, originY)
+        val lookaheadMeasureScope = LookaheadMeasureScopeImpl(scope.density, scope.layoutDirection, lookaheadScope)
+        lookaheadScope.lookaheadConstraints = constraints
+        lookaheadScope.beginLookaheadMeasure()
+        try {
+            val policy = policy
+            val result = if (policy != null) {
+                policy.measure(lookaheadMeasureScope, children.map { ChildMeasurable(it) }, constraints)
+            } else {
+                val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                val placeables = children.map { ChildMeasurable(it).measure(loose) }
+                var width = constraints.minWidth
+                var height = constraints.minHeight
+                for (placeable in placeables) {
+                    width = maxOf(width, placeable.width)
+                    height = maxOf(height, placeable.height)
+                }
+                width = constraints.constrainWidth(width)
+                height = constraints.constrainHeight(height)
+                scope.layout(width, height) { originX, originY ->
+                    for (placeable in placeables) placeable.place(originX, originY)
+                }
+            }
+            lookaheadScope.finishLookaheadMeasure(IntSize(result.width, result.height))
+            return result
+        } catch (throwable: Throwable) {
+            lookaheadScope.abortLookaheadMeasure()
+            throw throwable
         }
     }
 

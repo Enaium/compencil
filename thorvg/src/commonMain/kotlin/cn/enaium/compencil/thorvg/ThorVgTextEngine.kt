@@ -56,6 +56,7 @@ class ThorVgTextEngine(
     private val registration = "${Uuid.random()}-$fontName"
     private var closed = false
     private val loadedFonts = HashSet<String>()
+    private var loadedGeneration: Long = -1L
 
     init {
         require(fontData.isNotEmpty()) { "fontData must not be empty" }
@@ -145,14 +146,23 @@ class ThorVgTextEngine(
     }
 
     private fun registrationFor(style: cn.enaium.compencil.graphics.text.TextStyle): String {
+        val generation = ThorVgFontRegistry.generation
+        if (loadedGeneration != generation) {
+            loadedGeneration = generation
+            loadedFonts.clear()
+        }
         val candidates = ThorVgFontRegistry.candidates(style.fontFamily, style.fontWeight, style.fontStyle)
+        var fallback: String? = null
         for (candidate in candidates) {
-            val bytes = candidate.data
+            val bytes = candidate.data ?: candidate.face?.data
             if (bytes != null && bytes.isNotEmpty()) {
-                val key = if (candidate.face != null && ThorVgFontRegistry.isRegistered(candidate.face.name)) {
-                    "${registration}-reg-${candidate.face.name}"
-                } else {
-                    "${registration}-custom-${candidate.name}-${bytes.contentHashCode()}"
+                val key = buildString {
+                    append(registration)
+                    append("-g").append(generation)
+                    append('-').append(candidate.name)
+                    append('-').append(candidate.weight.value)
+                    append('-').append(candidate.style.name)
+                    append('-').append(bytes.contentHashCode())
                 }
                 if (key !in loadedFonts) {
                     val loaded = try {
@@ -165,15 +175,10 @@ class ThorVgTextEngine(
                 }
                 return key
             }
-            if (candidate.face != null) {
-                // Registered face data is always present, but keep the name lookup for completeness.
-                return candidate.face.name
-            }
-            // A face name may already be loaded directly through ThorVG.loadFontData by the host.
-            // FontRun falls back to the engine's primary face when the name cannot be selected.
-            return candidate.name
+            val name = candidate.face?.name ?: candidate.name
+            if (fallback == null) fallback = name
         }
-        return registration
+        return fallback ?: registration
     }
 
     private inline fun <T> withFont(request: TextMeasureRequest, block: (FontRun) -> T): T {

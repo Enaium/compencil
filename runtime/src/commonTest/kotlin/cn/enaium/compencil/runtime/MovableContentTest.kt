@@ -64,6 +64,31 @@ class MovableContentTest {
     }
 
     @Test
+    fun movableContentDisposesEffectsWhenInvocationIsSkipped() {
+        val composition = Composition()
+        val show = mutableIntStateOf(1)
+        var disposed = 0
+        try {
+            composition.setContent {
+                val content = movableContentOf<Int> {
+                    DisposableEffect(Unit) {
+                        onDispose { disposed++ }
+                    }
+                }
+                if (show.value == 1) content(1)
+            }
+            assertEquals(0, disposed)
+
+            show.value = 0
+            assertTrue(composition.recomposer.performRecompose())
+            assertEquals(1, disposed)
+        } finally {
+            composition.close()
+        }
+        assertEquals(1, disposed)
+    }
+
+    @Test
     fun movableContentWithReceiverRetainsRememberedStateAcrossCallSites() {
         val composition = Composition()
         try {

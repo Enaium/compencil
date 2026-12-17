@@ -23,6 +23,7 @@
 package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.ColorSpace
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.IntSize
@@ -73,6 +74,116 @@ class AnimationSpecTest {
         assertTrue(job.isCompleted)
         assertEquals(100f, animatable.value)
         assertFalse(animatable.isRunning)
+    }
+
+    @Test
+    fun springVisibilityThresholdSettlesEarlier() = runTest {
+        val defaultDuration = createVectorAnimation(
+            SpringSpec(dampingRatio = 1f, stiffness = 1500f),
+            AnimationVector1D(0f),
+            AnimationVector1D(100f),
+        ).durationNanos
+        val largeThresholdSpec = SpringSpec(dampingRatio = 1f, stiffness = 1500f, visibilityThreshold = 20f)
+        val largeDuration = createVectorAnimation(
+            largeThresholdSpec,
+            AnimationVector1D(0f),
+            AnimationVector1D(100f),
+        ).durationNanos
+        assertTrue(largeDuration < defaultDuration, "large threshold should settle earlier: $largeDuration vs $defaultDuration")
+
+        val clock = BroadcastFrameClock()
+        val animatable = Animatable(0f, Float.VectorConverter)
+        val job = launch(clock) { animatable.animateTo(100f, largeThresholdSpec) }
+        runCurrent()
+        clock.sendFrame(0L)
+        runCurrent()
+        var time = 0L
+        var frames = 0
+        while (!job.isCompleted && frames < 2000) {
+            time += 16_000_000L
+            clock.sendFrame(time)
+            runCurrent()
+            frames++
+        }
+        assertTrue(job.isCompleted, "spring with large visibility threshold did not settle")
+        assertTrue(time < defaultDuration, "expected settle before default duration, $time >= $defaultDuration")
+        assertEquals(100f, animatable.value)
+    }
+
+    @Test
+    fun keyframesRetainExplicitFinalValue() = runTest {
+        val spec = keyframes {
+            durationMillis = 100
+            0f at 0
+            0.5f at 100
+        }
+        assertEquals(0.5f, spec.fractionAt(100f), absoluteTolerance = 0.0001f)
+        assertEquals(0.5f, spec.ease(1f), absoluteTolerance = 0.0001f)
+        val clock = BroadcastFrameClock()
+        val animatable = Animatable(0f, Float.VectorConverter)
+        val job = launch(clock) { animatable.animateTo(100f, spec) }
+        runCurrent()
+        clock.sendFrame(0L)
+        runCurrent()
+        clock.sendFrame(50_000_000L)
+        runCurrent()
+        assertEquals(25f, animatable.value, absoluteTolerance = 0.01f)
+        clock.sendFrame(100_000_000L)
+        runCurrent()
+        assertEquals(50f, animatable.value, absoluteTolerance = 0.01f)
+        assertTrue(job.isCompleted)
+    }
+
+    @Test
+    fun colorAnimationPreservesCommonColorSpace() = runTest {
+        val p3 = Color.fromArgb(255, 200, 100, 50, ColorSpace.DisplayP3)
+        val p3End = Color.fromArgb(255, 100, 200, 150, ColorSpace.DisplayP3)
+        val linear = Color.fromArgb(255, 80, 140, 220, ColorSpace.LinearSrgb)
+        val linearEnd = Color.fromArgb(255, 40, 60, 100, ColorSpace.LinearSrgb)
+
+        for (color in listOf(p3, linear, Color.Red)) {
+            val roundTrip = Color.VectorConverter.convertFromVector(Color.VectorConverter.convertToVector(color))
+            assertEquals(color, roundTrip)
+            assertEquals(color.colorSpace, roundTrip.colorSpace)
+        }
+
+        val clock = BroadcastFrameClock()
+        val animatable = Animatable(p3, Color.VectorConverter)
+        val job = launch(clock) { animatable.animateTo(p3End, tween(100, LinearEasing)) }
+        runCurrent()
+        clock.sendFrame(0L)
+        runCurrent()
+        clock.sendFrame(50_000_000L)
+        runCurrent()
+        val mid = animatable.value
+        assertEquals(ColorSpace.DisplayP3, mid.colorSpace)
+        assertEquals(150, mid.red)
+        assertEquals(150, mid.green)
+        assertEquals(100, mid.blue)
+        clock.sendFrame(100_000_000L)
+        runCurrent()
+        assertTrue(job.isCompleted)
+        assertEquals(p3End, animatable.value)
+
+        val midP3 = interpolateColor(p3, p3End, 0.5f)
+        assertEquals(ColorSpace.DisplayP3, midP3.colorSpace)
+        assertEquals(150, midP3.red)
+        assertEquals(150, midP3.green)
+        assertEquals(100, midP3.blue)
+
+        val midLinear = interpolateColor(linear, linearEnd, 0.5f)
+        assertEquals(ColorSpace.LinearSrgb, midLinear.colorSpace)
+        assertEquals(60, midLinear.red)
+        assertEquals(100, midLinear.green)
+        assertEquals(160, midLinear.blue)
+
+        val srgb = Color.fromArgb(255, 0, 120, 240)
+        val mixed = interpolateColor(srgb, p3End, 0.5f)
+        val convertedEnd = p3End.convert(ColorSpace.Srgb)
+        assertEquals(ColorSpace.Srgb, mixed.colorSpace)
+        assertTrue(kotlin.math.abs(mixed.red - (srgb.red + convertedEnd.red) / 2) <= 1)
+        assertTrue(kotlin.math.abs(mixed.green - (srgb.green + convertedEnd.green) / 2) <= 1)
+        assertTrue(kotlin.math.abs(mixed.blue - (srgb.blue + convertedEnd.blue) / 2) <= 1)
     }
 
     @Test

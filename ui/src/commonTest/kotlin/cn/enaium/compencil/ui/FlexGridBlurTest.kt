@@ -218,6 +218,26 @@ class FlexGridBlurTest {
     }
 
     @Test
+    fun unboundedBlurKeepsHaloOutsideNodeBounds() {
+        val renderer = SoftwareRenderer(40, 40, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(
+                    Modifier.size(20.dp)
+                        .offset(x = 10.dp, y = 10.dp)
+                        .blur(4.dp, BlurredEdgeTreatment.Unbounded)
+                        .background(Color.Red),
+                ) {}
+            }
+            renderer.render(ui.render(40, 40))
+            fun pixel(x: Int, y: Int): Color = Color.fromArgb(renderer.pixels[y * 40 + x])
+            assertTrue(pixel(8, 20).green < 250, "expected unbounded blur halo outside bounds, was ${pixel(8, 20)}")
+            assertEquals(255, pixel(20, 20).red)
+        }
+        renderer.close()
+    }
+
+    @Test
     fun blurCreatesTransparentEdgesAndRoundedClips() {
         val renderer = SoftwareRenderer(32, 32, Color.White)
         UiComposition().use { ui ->

@@ -26,16 +26,20 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.fillMaxHeight
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class LazyItemScopeTest {
 
@@ -123,6 +127,142 @@ class LazyItemScopeTest {
     }
 
     @Test
+    fun fillParentMaxUsesViewportInGrid() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.size(200.dp, 100.dp),
+                ) {
+                    item {
+                        Box(
+                            Modifier.fillParentMaxWidth(0.75f)
+                                .fillParentMaxHeight(0.5f)
+                                .semantics { label = "cell" },
+                        ) {}
+                    }
+                }
+            }
+            ui.render(200, 100)
+            val cell = findLabel(ui.semanticsTree(), "cell") ?: error("missing grid cell")
+            assertEquals(150f, cell.bounds.width)
+            assertEquals(50f, cell.bounds.height)
+        }
+    }
+
+    @Test
+    fun fillParentMaxUsesViewportInStaggeredGrid() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                LazyVerticalStaggeredGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.size(200.dp, 100.dp),
+                ) {
+                    item {
+                        Box(
+                            Modifier.fillParentMaxWidth(0.75f)
+                                .height(20.dp)
+                                .semantics { label = "staggeredCell" },
+                        ) {}
+                    }
+                }
+            }
+            repeat(3) { ui.render(200, 100) }
+            val cell = findLabel(ui.semanticsTree(), "staggeredCell") ?: error("missing staggered cell")
+            assertEquals(150f, cell.bounds.width)
+        }
+    }
+
+    @Test
+    fun animateItemScrollDoesNotRestartPlacementAnimation() {
+        val state = LazyListState()
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                LazyColumn(Modifier.size(100.dp, 100.dp), state = state) {
+                    items(20) { _ ->
+                        Box(Modifier.animateItem().fillMaxWidth().height(20.dp).background(Color.Red)) {}
+                    }
+                }
+            }
+            renderPixels(ui, 100, 100).let { renderer ->
+                try {
+                    assertEquals(Color.Red, pixel(renderer, 10, 10))
+                } finally {
+                    renderer.close()
+                }
+            }
+            state.scrollBy(30f)
+            ui.render(100, 100)
+            ui.sendFrame(0L)
+            ui.sendFrame(60_000_000L)
+            renderPixels(ui, 100, 100).let { renderer ->
+                try {
+                    assertEquals(Color.Red, pixel(renderer, 10, 15))
+                } finally {
+                    renderer.close()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun animateItemRetainsStateAcrossRecomposition() {
+        val width = mutableStateOf(80)
+        val bump = mutableStateOf(0)
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                LazyColumn(Modifier.size(100.dp, 100.dp)) {
+                    item {
+                        val label = "item${bump.value}"
+                        Box(
+                            Modifier.animateItem()
+                                .size(width.value.dp, 40.dp)
+                                .background(Color.Blue)
+                                .semantics { this.label = label },
+                        ) {}
+                    }
+                }
+            }
+            renderPixels(ui, 100, 100).close()
+            width.value = 60
+            ui.render(100, 100)
+            ui.sendFrame(0L)
+            ui.sendFrame(80_000_000L)
+            val mid = renderPixels(ui, 100, 100).let { renderer ->
+                try {
+                    pixel(renderer, 20, 20)
+                } finally {
+                    renderer.close()
+                }
+            }
+            assertNotEquals(Color.Blue, mid)
+            bump.value = 1
+            ui.render(100, 100)
+            val afterRecompose = renderPixels(ui, 100, 100).let { renderer ->
+                try {
+                    pixel(renderer, 20, 20)
+                } finally {
+                    renderer.close()
+                }
+            }
+            assertEquals(mid, afterRecompose)
+            ui.sendFrame(160_000_000L)
+            val end = renderPixels(ui, 100, 100).let { renderer ->
+                try {
+                    pixel(renderer, 20, 20)
+                } finally {
+                    renderer.close()
+                }
+            }
+            assertEquals(Color.Blue, end)
+        }
+    }
+
+    @Test
     fun animateItemKeepsItemLaidOut() {
         UiComposition().use { ui ->
             ui.density = Density(1f, 1f)
@@ -150,6 +290,9 @@ class LazyItemScopeTest {
         for (child in node.children) findLabel(child, label)?.let { return it }
         return null
     }
+
+    private fun renderPixels(ui: UiComposition, width: Int, height: Int): SoftwareRenderer =
+        SoftwareRenderer(width, height, Color.White).also { it.render(ui.render(width, height)) }
 
     private fun pixel(renderer: SoftwareRenderer, x: Int, y: Int): Color =
         Color.fromArgb(renderer.pixels[y * renderer.width + x])

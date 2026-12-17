@@ -489,6 +489,7 @@ private class StaggeredPolicy(
             val maxScroll = (contentMain - state.viewportMain).coerceAtLeast(0)
             if (state.scrollOffset > maxScroll) state.scrollOffset = maxScroll
             val scroll = state.scrollOffset
+            itemScope.updateScroll(scroll.toLong(), horizontal, horizontal && scope.layoutDirection.isRtl)
             state.updateVisible(scroll)
             val visible = ArrayList<LazyStaggeredGridItemInfo>()
             for (i in measured.indices) {

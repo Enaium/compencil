@@ -24,6 +24,7 @@ package cn.enaium.compencil.renderer
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
@@ -31,6 +32,8 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageFilter
+import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import kotlin.test.Test
@@ -193,6 +196,135 @@ class SoftwareRendererTest {
         assertEquals(Color.Yellow, renderer.pixel(35, 25))
         assertEquals(Color.Transparent, renderer.pixel(5, 5))
     }
+    @Test
+    fun translatedAndRotatedImagesHonorTheActiveMatrix() {
+        val image = ImageBitmap(
+            2,
+            2,
+            intArrayOf(
+                Color.Red.toArgb(), Color.Green.toArgb(),
+                Color.Blue.toArgb(), Color.White.toArgb(),
+            ),
+        )
+        val renderer = renderer(100, 100)
+        renderer.render(DisplayListBuilder().apply {
+            pushTransform(Matrix.translation(40f, 30f))
+            drawImage(image, Rect(0f, 0f, 20f, 20f), filterQuality = cn.enaium.compencil.graphics.FilterQuality.Nearest)
+            popTransform()
+        }.build())
+        assertEquals(Color.Red, renderer.pixel(42, 32))
+        assertEquals(Color.Green, renderer.pixel(53, 32))
+        assertEquals(Color.Blue, renderer.pixel(42, 43))
+        assertEquals(Color.White, renderer.pixel(53, 43))
+        assertEquals(Color.Transparent, renderer.pixel(5, 5))
+
+        val rotated = renderer(100, 100)
+        rotated.render(DisplayListBuilder().apply {
+            pushTransform(Matrix.translation(60f, 10f) * Matrix.rotation(90f))
+            drawImage(image, Rect(0f, 0f, 20f, 20f), filterQuality = cn.enaium.compencil.graphics.FilterQuality.Nearest)
+            popTransform()
+        }.build())
+        val pixels = rotated.pixels.toSet()
+        assertTrue(Color.Red.toArgb() in pixels)
+        assertTrue(Color.Green.toArgb() in pixels)
+        assertTrue(Color.Blue.toArgb() in pixels)
+        assertTrue(Color.White.toArgb() in pixels)
+        assertEquals(Color.Transparent, rotated.pixel(55, 5))
+    }
+
+    @Test
+    fun translatedAndRotatedTextHonorTheActiveMatrix() {
+        val layout = TextMeasurer(BitmapTextEngine, Density.Default).measure("A", maxWidth = 200)
+        val mask = layout.mask
+        val translated = renderer(200, 100)
+        translated.render(DisplayListBuilder().apply {
+            pushTransform(Matrix.translation(30f, 20f))
+            drawText(Offset.Zero, layout, Color.White)
+            popTransform()
+        }.build())
+        var translatedPixels = 0
+        var originPixels = 0
+        for (y in 0 until translated.height) {
+            for (x in 0 until translated.width) {
+                if ((translated.pixels[y * translated.width + x] ushr 24) == 0) continue
+                if (x in 30 until 30 + mask.width && y in 20 until 20 + mask.height) translatedPixels++
+                if (x < mask.width && y < mask.height) originPixels++
+            }
+        }
+        assertTrue(translatedPixels > 20, "translated text produced $translatedPixels pixels")
+        assertEquals(0, originPixels)
+
+        val rotated = renderer(200, 100)
+        rotated.render(DisplayListBuilder().apply {
+            pushTransform(Matrix.translation(60f, 30f) * Matrix.rotation(90f))
+            drawText(Offset.Zero, layout, Color.White)
+            popTransform()
+        }.build())
+        var rotatedPixels = 0
+        var unrotatedOriginPixels = 0
+        for (y in 0 until rotated.height) {
+            for (x in 0 until rotated.width) {
+                if ((rotated.pixels[y * rotated.width + x] ushr 24) == 0) continue
+                if (x in 60 - mask.height until 60 && y in 30 until 30 + mask.width) rotatedPixels++
+                if (x < mask.width && y < mask.height) unrotatedOriginPixels++
+            }
+        }
+        assertTrue(rotatedPixels > 20, "rotated text produced $rotatedPixels pixels")
+        assertEquals(0, unrotatedOriginPixels)
+    }
+
+    @Test
+    fun transformedGradientsSampleInLocalCoordinates() {
+        val translated = renderer(140, 20)
+        translated.render(DisplayListBuilder().apply {
+            pushTransform(Matrix.translation(30f, 0f))
+            drawRect(
+                Rect(0f, 0f, 100f, 20f),
+                Brush.Linear(Offset.Zero, Offset(100f, 0f), listOf(Color.Black, Color.White)),
+            )
+            popTransform()
+        }.build())
+        assertTrue(translated.pixel(35, 10).red < 30)
+        assertTrue(translated.pixel(125, 10).red > 220)
+        assertEquals(Color.Transparent, translated.pixel(10, 10))
+
+        val scaled = renderer(100, 20)
+        scaled.render(DisplayListBuilder().apply {
+            pushTransform(Matrix.scale(2f, 2f))
+            drawRect(
+                Rect(0f, 0f, 50f, 10f),
+                Brush.Linear(Offset.Zero, Offset(50f, 0f), listOf(Color.Black, Color.White)),
+            )
+            popTransform()
+        }.build())
+        assertTrue(scaled.pixel(20, 10).red < 140, "scaled gradient started late: ${scaled.pixel(20, 10)}")
+        assertTrue(scaled.pixel(90, 10).red > 200, "scaled gradient ended early: ${scaled.pixel(90, 10)}")
+    }
+
+    @Test
+    fun blurLayerEdgeModesAreRelativeToLayerBounds() {
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(10f, 10f, 30f, 30f), Brush.Solid(Color.Red))
+        }.build()
+
+        val clamped = renderer(40, 40)
+        clamped.render(DisplayListBuilder().apply {
+            drawLayer(Rect(10f, 10f, 30f, 30f), content, ImageFilter.Blur(3f, 3f, TileMode.Clamp))
+        }.build())
+        assertEquals(255, clamped.pixel(10, 20).alpha)
+        assertEquals(255, clamped.pixel(29, 20).alpha)
+        assertEquals(0, clamped.pixel(8, 20).alpha)
+
+        val decal = renderer(40, 40)
+        decal.render(DisplayListBuilder().apply {
+            drawLayer(Rect(10f, 10f, 30f, 30f), content, ImageFilter.Blur(3f, 3f, TileMode.Decal))
+        }.build())
+        val halo = decal.pixel(7, 20)
+        assertTrue(halo.alpha in 1..254, "expected blur halo outside layer bounds, alpha=${halo.alpha}")
+        assertTrue(halo.red > 250)
+        assertTrue(decal.pixel(20, 20).alpha >= 240)
+    }
+
     @Test
     fun arbitraryPathClipRestrictsRendering() {
         val list = cn.enaium.compencil.graphics.DisplayListBuilder().apply {

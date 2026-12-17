@@ -132,12 +132,10 @@ private fun normalizeKeyframes(durationMillis: Int, input: List<Keyframe>): List
     val byTime = LinkedHashMap<Int, Keyframe>()
     for (frame in input) {
         val time = frame.timeMillis.coerceIn(0, durationMillis)
-        if (time >= durationMillis) continue
         byTime[time] = frame.copy(timeMillis = time)
     }
     if (!byTime.containsKey(0)) byTime[0] = Keyframe(0f, 0)
-    val endEasing = input.lastOrNull { it.timeMillis >= durationMillis }?.easing ?: LinearEasing
-    byTime[durationMillis] = Keyframe(1f, durationMillis, endEasing)
+    if (!byTime.containsKey(durationMillis)) byTime[durationMillis] = Keyframe(1f, durationMillis)
     return byTime.values.sortedBy { it.timeMillis }
 }
 

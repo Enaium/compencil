@@ -22,6 +22,8 @@
 
 package cn.enaium.compencil.graphics
 
+import kotlin.concurrent.Volatile
+
 /**
  * A backend that decodes encoded [ImageSource] data into an [ImageBitmap].
  *
@@ -47,25 +49,35 @@ interface ImageDecoder {
 /** Process-wide registry consulted by [decode] and UI image loaders. */
 object ImageDecoders {
 
-    private val decoders = ArrayList<ImageDecoder>()
+    @Volatile
+    private var decoders: List<ImageDecoder> = emptyList()
 
     /** Registers [decoder]; later registrations take priority over earlier ones. */
     fun register(decoder: ImageDecoder) {
-        decoders.removeAll { it.name == decoder.name }
-        decoders.add(0, decoder)
+        val current = decoders
+        decoders = listOf(decoder) + current.filterNot { it.name == decoder.name }
     }
 
-    fun unregister(decoder: ImageDecoder): Boolean = decoders.removeAll { it === decoder || it.name == decoder.name }
+    fun unregister(decoder: ImageDecoder): Boolean {
+        val current = decoders
+        val updated = current.filterNot { it === decoder || it.name == decoder.name }
+        if (updated.size == current.size) return false
+        decoders = updated
+        return true
+    }
 
     fun clear() {
-        decoders.clear()
+        decoders = emptyList()
     }
 
     /** Snapshot of registered decoders, highest priority first. */
-    fun all(): List<ImageDecoder> = decoders.toList()
+    fun all(): List<ImageDecoder> = decoders
 
     /** Returns the first registered decoder that supports [source]. */
-    fun lookup(source: ImageSource): ImageDecoder? = decoders.firstOrNull { it.supports(source) }
+    fun lookup(source: ImageSource): ImageDecoder? {
+        val snapshot = decoders
+        return snapshot.firstOrNull { it.supports(source) }
+    }
 
     /** Decodes [source] with the highest-priority supporting decoder. */
     fun decode(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap {

@@ -62,6 +62,59 @@ class AnnotatedStringTest {
     }
 
     @Test
+    fun nestedIdenticalRangesLetTheInnerSpanWin() {
+        val value = buildAnnotatedString {
+            withStyle(SpanStyle(color = Color.Red, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = Color.Blue)) {
+                    append("x")
+                }
+            }
+        }
+        assertEquals(2, value.spanStyles.size)
+        assertEquals(Color.Red, value.spanStyles.first().item.color)
+        assertEquals(Color.Blue, value.spanStyles.last().item.color)
+        var merged = SpanStyle()
+        for (range in value.spanStyles) merged = merged.merge(range.item)
+        assertEquals(Color.Blue, merged.color)
+        assertEquals(FontWeight.Bold, merged.fontWeight)
+    }
+
+    @Test
+    fun appendBuilderCopiesOpenRangesWithoutMutatingSource() {
+        val other = AnnotatedString.Builder().apply {
+            pushStyle(SpanStyle(color = Color.Red))
+            append("ab")
+            pushStringAnnotation("id", "1")
+            append("c")
+        }
+        val parent = AnnotatedString.Builder().apply {
+            append("pre ")
+            append(other)
+            append(" post")
+        }
+        val result = parent.toAnnotatedString()
+        assertEquals("pre abc post", result.text)
+        val style = result.spanStyles.single()
+        assertEquals(4, style.start)
+        assertEquals(7, style.end)
+        assertEquals(Color.Red, style.item.color)
+        val annotation = result.getStringAnnotations("id", 4, 7).single()
+        assertEquals(6, annotation.start)
+        assertEquals(7, annotation.end)
+
+        other.append("d")
+        other.pop()
+        other.pop()
+        val source = other.toAnnotatedString()
+        assertEquals("abcd", source.text)
+        val sourceStyle = source.spanStyles.single()
+        assertEquals(0, sourceStyle.start)
+        assertEquals(4, sourceStyle.end)
+        assertEquals(2, source.getStringAnnotations("id", 0, 4).single().start)
+        assertEquals(4, source.getStringAnnotations("id", 0, 4).single().end)
+    }
+
+    @Test
     fun builderStringAnnotationsAndSubSequenceSliceRanges() {
         val value = buildAnnotatedString {
             append("prefix ")

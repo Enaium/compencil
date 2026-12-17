@@ -26,6 +26,7 @@ private class MovableContentHolder : RememberObserver {
 
     val table = SlotTable()
     var depth = 0
+    var lastInvocationToken: Any? = null
     private var disposed = false
 
     fun enter(): Boolean {
@@ -34,6 +35,12 @@ private class MovableContentHolder : RememberObserver {
         table.reset()
         currentComposer.pushMovableTable(table)
         return true
+    }
+
+    fun disposeIfIdle() {
+        if (disposed || depth > 0) return
+        table.dispose()
+        lastInvocationToken = null
     }
 
     fun exit(entered: Boolean) {
@@ -50,6 +57,24 @@ private class MovableContentHolder : RememberObserver {
         if (disposed) return
         disposed = true
         table.dispose()
+        lastInvocationToken = null
+    }
+}
+
+private class MovableInvocationObserver(
+    private val holder: MovableContentHolder,
+) : RememberObserver {
+
+    val token = Any()
+
+    fun markInvoked() {
+        holder.lastInvocationToken = token
+    }
+
+    override fun onForgotten() {
+        // Dispose only when this is still the latest invocation site. If the same
+        // movable content was re-invoked at another site this pass, retain its table.
+        if (holder.lastInvocationToken === token) holder.disposeIfIdle()
     }
 }
 
@@ -64,6 +89,8 @@ fun <T> movableContentOf(content: @Composable (T) -> Unit): @Composable (T) -> U
     val holder = remember { MovableContentHolder() }
     return remember(holder, content) {
         val movable: @Composable (T) -> Unit = { value ->
+            val invocation = remember { MovableInvocationObserver(holder) }
+            invocation.markInvoked()
             val entered = holder.enter()
             try {
                 content(value)
@@ -83,6 +110,8 @@ fun <R, T> movableContentWithReceiverOf(content: @Composable R.(T) -> Unit): @Co
     val holder = remember { MovableContentHolder() }
     return remember(holder, content) {
         val movable: @Composable R.(T) -> Unit = { value ->
+            val invocation = remember { MovableInvocationObserver(holder) }
+            invocation.markInvoked()
             val entered = holder.enter()
             try {
                 content(value)

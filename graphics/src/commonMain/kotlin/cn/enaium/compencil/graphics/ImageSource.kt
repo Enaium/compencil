@@ -42,9 +42,13 @@ class ImageSource(
 
     /** Normalized format name resolved from [format], [mimeType] or magic bytes. */
     val formatName: String?
-        get() = normalizeImageFormat(format)
-            ?: normalizeImageFormat(mimeType)
-            ?: detectImageFormat(bytes)
+        get() {
+            val explicitFormat = normalizeImageFormat(format)
+            val explicitMime = normalizeImageFormat(mimeType)
+            val known = explicitFormat?.takeIf { it in knownImageFormats }
+                ?: explicitMime?.takeIf { it in knownImageFormats }
+            return known ?: detectImageFormat(bytes) ?: explicitFormat ?: explicitMime
+        }
 
     /** Returns a copy of this source carrying explicit target dimensions. */
     fun withSize(width: Int, height: Int): ImageSource =
@@ -57,9 +61,25 @@ class ImageSource(
         if (explicitWidth != null && explicitHeight != null) return IntSize(explicitWidth, explicitHeight)
         val detected = detectIntrinsicSize(bytes, formatName)
         if (detected != null) {
-            val w = explicitWidth ?: detected.width
-            val h = explicitHeight ?: detected.height
-            return IntSize(w, h)
+            return when {
+                explicitWidth != null -> IntSize(
+                    explicitWidth,
+                    if (detected.width > 0) {
+                        (explicitWidth.toFloat() * detected.height / detected.width).roundToInt().coerceAtLeast(1)
+                    } else {
+                        detected.height
+                    },
+                )
+                explicitHeight != null -> IntSize(
+                    if (detected.height > 0) {
+                        (explicitHeight.toFloat() * detected.width / detected.height).roundToInt().coerceAtLeast(1)
+                    } else {
+                        detected.width
+                    },
+                    explicitHeight,
+                )
+                else -> detected
+            }
         }
         if (explicitWidth != null || explicitHeight != null) {
             return IntSize(explicitWidth ?: 0, explicitHeight ?: 0)
@@ -110,9 +130,11 @@ class ImageSource(
     }
 }
 
+private val knownImageFormats = setOf("svg", "png", "jpg", "webp", "gif", "lottie")
+
 /** Normalizes format aliases and MIME types to canonical loader names. */
 fun normalizeImageFormat(format: String?): String? {
-    val trimmed = format?.trim()?.lowercase() ?: return null
+    val trimmed = format?.trim()?.lowercase()?.substringBefore(';')?.trim() ?: return null
     if (trimmed.isEmpty()) return null
     return when (trimmed) {
         "svg", "image/svg+xml", "svg+xml", "image/svg" -> "svg"
@@ -121,7 +143,7 @@ fun normalizeImageFormat(format: String?): String? {
         "webp", "image/webp" -> "webp"
         "gif", "image/gif" -> "gif"
         "lottie", "json", "application/json", "application/x-lottie" -> "lottie"
-        else -> trimmed
+        else -> if ('/' in trimmed) null else trimmed
     }
 }
 
@@ -164,10 +186,13 @@ fun detectImageFormat(bytes: ByteArray): String? {
 
 private fun containsAscii(bytes: ByteArray, needle: String, limit: Int): Boolean {
     if (needle.isEmpty()) return true
-    val first = byteArrayOf(needle[0].code.toByte())
+    val bound = minOf(bytes.size, limit)
+    if (bound < needle.length) return false
+    val first = needle[0].code.toByte()
+    val lastStart = bound - needle.length
     var start = 0
-    while (start <= limit - needle.length) {
-        val found = indexOf(bytes, first[0], start, limit)
+    while (start <= lastStart) {
+        val found = indexOf(bytes, first, start, lastStart + 1)
         if (found < 0) return false
         var matched = true
         for (index in needle.indices) {

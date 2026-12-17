@@ -241,19 +241,27 @@ private fun LifecycleStartEffectInternal(
     DisposableEffect(*combined) {
         val lifecycle = lifecycleOwner.lifecycle
         var active = false
+        var generation = 0
         var disposers: List<() -> Unit> = emptyList()
 
         fun start() {
             if (active) return
             active = true
+            val token = ++generation
             val builder = StartEffectScopeBuilder()
             val result = currentEffects.value.invoke(builder)
+            if (!active || generation != token) {
+                // The lifecycle stopped re-entrantly while the effect body was running.
+                for (dispose in result.effects) dispose()
+                return
+            }
             disposers = result.effects
         }
 
         fun stop() {
             if (!active) return
             active = false
+            generation++
             val pending = disposers
             disposers = emptyList()
             for (dispose in pending) dispose()
@@ -316,19 +324,27 @@ private fun LifecycleResumeEffectInternal(
     DisposableEffect(*combined) {
         val lifecycle = lifecycleOwner.lifecycle
         var active = false
+        var generation = 0
         var disposers: List<() -> Unit> = emptyList()
 
         fun start() {
             if (active) return
             active = true
+            val token = ++generation
             val builder = ResumeEffectScopeBuilder()
             val result = currentEffects.value.invoke(builder)
+            if (!active || generation != token) {
+                // The lifecycle paused/stopped re-entrantly while the effect body was running.
+                for (dispose in result.effects) dispose()
+                return
+            }
             disposers = result.effects
         }
 
         fun stop() {
             if (!active) return
             active = false
+            generation++
             val pending = disposers
             disposers = emptyList()
             for (dispose in pending) dispose()

@@ -98,6 +98,9 @@ private fun PointerInputChange.isDownEvent(): Boolean =
 private fun PointerInputChange.isUpEvent(): Boolean =
     type == PointerEventType.Release || (!pressed && (changedToUp || type == PointerEventType.Move))
 
+private fun PointerInputEvent.cancels(pointerId: Int): Boolean =
+    isCancelled && (changes.isEmpty() || changes.any { it.id == pointerId })
+
 /**
  * Recognizes tap, double-tap, and long-press gestures.
  *
@@ -157,6 +160,7 @@ suspend fun PointerInputScope.detectTapGestures(
                 }
                 var moved = false
                 var longFired = false
+                var cancelled = false
                 var upPosition: Offset? = null
                 var upTime = downTime
                 while (true) {
@@ -169,6 +173,10 @@ suspend fun PointerInputScope.detectTapGestures(
                         longFired = true
                         onLongPress?.invoke(downPosition)
                         continue
+                    }
+                    if (event.cancels(pointerId)) {
+                        cancelled = true
+                        break
                     }
                     val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
                     if (onLongPress != null && !longFired && !moved &&
@@ -188,8 +196,19 @@ suspend fun PointerInputScope.detectTapGestures(
                         }
                     }
                 }
-                if (pressJob != null) pressScope.signalRelease()
+                if (pressJob != null) {
+                    if (cancelled) pressScope.signalCancel() else pressScope.signalRelease()
+                }
                 pressJob?.cancel()
+                if (cancelled) {
+                    if (isSecondTapCandidate) {
+                        // The second tap was cancelled, so the first tap is a normal tap.
+                        pendingTapTime = previousPendingTime
+                        pendingTapPosition = previousPendingPosition
+                        flushPendingTap()
+                    }
+                    continue
+                }
                 val up = upPosition ?: downPosition
                 if (!longFired && !moved && onLongPress != null && upTime - downTime >= longPressTimeout) {
                     longFired = true
@@ -200,6 +219,7 @@ suspend fun PointerInputScope.detectTapGestures(
                         // The first tap remains a normal tap when the second tap turns into a drag/long press.
                         pendingTapTime = previousPendingTime
                         pendingTapPosition = previousPendingPosition
+                        flushPendingTap()
                     }
                     continue
                 }
@@ -239,6 +259,10 @@ suspend fun PointerInputScope.detectDragGestures(
             var canceled = false
             while (true) {
                 val event = awaitPointerEvent()
+                if (event.cancels(pointerId)) {
+                    if (dragging && !canceled) onDragCancel()
+                    break
+                }
                 val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
                 if (change.isUpEvent()) {
                     if (dragging && !canceled) onDragEnd()
@@ -297,9 +321,8 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
             val downPosition = down.localPosition
             var lastPosition = downPosition
             var dragging = false
-            var failed = false
             while (true) {
-                val event = if (!dragging && !failed) {
+                val event = if (!dragging) {
                     withTimeoutOrNull(longPressTimeout) { awaitPointerEvent() }
                 } else {
                     awaitPointerEvent()
@@ -309,20 +332,24 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
                     onDragStart(downPosition)
                     continue
                 }
+                if (event.cancels(pointerId)) {
+                    if (dragging) onDragCancel()
+                    break
+                }
                 val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
                 if (change.isUpEvent()) {
                     if (dragging) onDragEnd()
                     break
                 }
                 if (change.isConsumed) {
-                    if (dragging) onDragCancel() else onDragCancel()
+                    if (dragging) onDragCancel()
                     break
                 }
-                if (!dragging && !failed) {
+                if (!dragging) {
                     if (change.localPosition.distanceTo(downPosition) > touchSlop) {
-                        failed = true
-                        onDragCancel()
-                        continue
+                        // The pointer moved before the long-press timeout; this
+                        // gesture never became a drag, so no cancel callback.
+                        break
                     }
                     if (change.uptimeMillis - down.uptimeMillis >= longPressTimeout) {
                         dragging = true
@@ -331,7 +358,6 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
                         continue
                     }
                 }
-                if (!dragging) continue
                 val raw = change.localPosition - lastPosition
                 lastPosition = change.localPosition
                 if (raw != Offset.Zero) {

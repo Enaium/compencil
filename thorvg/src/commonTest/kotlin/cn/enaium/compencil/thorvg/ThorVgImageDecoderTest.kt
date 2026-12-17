@@ -63,6 +63,41 @@ class ThorVgImageDecoderTest {
     }
 
     @Test
+    fun decodesWithOneExplicitDimensionPreservingAspectRatio() {
+        val source = ImageSource.svg(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="20" viewBox="0 0 10 20">
+              <rect width="10" height="20" fill="#FF0000"/>
+            </svg>
+            """.trimIndent(),
+        )
+        val wide = decodeWithThorVg(source, width = 20)
+        assertEquals(20, wide.width)
+        assertEquals(40, wide.height)
+
+        val tall = decodeWithThorVg(source, height = 40)
+        assertEquals(20, tall.width)
+        assertEquals(40, tall.height)
+
+        val fromSourceWidth = decodeWithThorVg(ImageSource.svg(source.bytes, width = 20))
+        assertEquals(20, fromSourceWidth.width)
+        assertEquals(40, fromSourceWidth.height)
+    }
+
+    @Test
+    fun unknownMimeHintsFallThroughToMagicBytes() {
+        val source = ImageSource(svg.encodeToByteArray(), mimeType = "application/octet-stream")
+        assertTrue(ThorVgImageDecoder.supports(source))
+        val image = decodeWithThorVg(source)
+        assertEquals(32, image.width)
+        assertEquals(32, image.height)
+
+        val unsupportedHint = ImageSource(svg.encodeToByteArray(), format = "bmp")
+        assertTrue(ThorVgImageDecoder.supports(unsupportedHint))
+        assertEquals(32, decodeWithThorVg(unsupportedHint).width)
+    }
+
+    @Test
     fun helperDecodesSvgString() {
         val image = decodeSvgWithThorVg(svg, 16, 16)
         assertEquals(16, image.width)

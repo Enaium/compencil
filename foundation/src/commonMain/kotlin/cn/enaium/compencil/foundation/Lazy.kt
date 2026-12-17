@@ -253,10 +253,29 @@ class LazyItemScope internal constructor(
 
     internal var viewportWidthPx: Int = -1
     internal var viewportHeightPx: Int = -1
+    private var scrollOffsetPx: Long = 0L
+    private var scrollHorizontal: Boolean = false
+    private var scrollReversed: Boolean = false
 
     internal fun updateViewport(width: Int, height: Int) {
         viewportWidthPx = width
         viewportHeightPx = height
+    }
+
+    internal fun updateScroll(offsetPx: Long, horizontal: Boolean, reversed: Boolean) {
+        scrollOffsetPx = offsetPx
+        scrollHorizontal = horizontal
+        scrollReversed = reversed
+    }
+
+    private fun normalizeScroll(bounds: Rect): Rect {
+        if (scrollOffsetPx == 0L) return bounds
+        val delta = if (scrollHorizontal && scrollReversed) -scrollOffsetPx.toFloat() else scrollOffsetPx.toFloat()
+        return if (scrollHorizontal) {
+            Rect(bounds.left + delta, bounds.top, bounds.right + delta, bounds.bottom)
+        } else {
+            Rect(bounds.left, bounds.top + delta, bounds.right, bounds.bottom + delta)
+        }
     }
 
     /** Fills the lazy layout's viewport size, scaled by [fraction]. */
@@ -272,18 +291,24 @@ class LazyItemScope internal constructor(
         then(FillParentMaxElement(this@LazyItemScope, fraction, horizontal = false, vertical = true))
 
     /**
-     * Fades and scales the item when its placed bounds change between layout
-     * passes. The animation state is updated on frame callbacks and read while
-     * drawing the item's graphics layer.
+     * Fades and scales the item when its logical placed bounds (normalized for
+     * lazy scroll offset) change between layout passes. State is remembered for
+     * the lifetime of the item's composition and its job is cancelled when the
+     * item leaves composition.
      */
+    @Composable
     fun Modifier.animateItem(): Modifier {
-        val animation = LazyItemAnimationState()
+        val animation = remember { LazyItemAnimationState() }
+        DisposableEffect(animation) {
+            onDispose { animation.cancel() }
+        }
         val tracked = then(OnPlacedElement { bounds ->
+            val normalized = normalizeScroll(bounds)
             val previous = animation.lastBounds
-            if (previous != null && previous != bounds) {
+            if (previous != null && previous != normalized) {
                 launchAnimation(animation)
             }
-            animation.lastBounds = bounds
+            animation.lastBounds = normalized
         })
         return tracked.then(GraphicsLayerElement(block = {
             val progress = animation.progress.value
@@ -318,6 +343,11 @@ private class LazyItemAnimationState {
     val progress = mutableStateOf(1f)
     var job: Job? = null
     var lastBounds: Rect? = null
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+    }
 }
 
 internal class FillParentMaxElement(
@@ -329,24 +359,24 @@ internal class FillParentMaxElement(
 
     private fun targetWidth(constraints: Constraints): Int? {
         if (!horizontal) return null
+        if (itemScope.viewportWidthPx >= 0) {
+            return (itemScope.viewportWidthPx * fraction).roundToIntCompat().coerceAtLeast(0)
+        }
         if (constraints.hasBoundedWidth) {
             return (constraints.maxWidth * fraction).roundToIntCompat()
                 .coerceIn(constraints.minWidth, constraints.maxWidth)
-        }
-        if (itemScope.viewportWidthPx >= 0) {
-            return (itemScope.viewportWidthPx * fraction).roundToIntCompat().coerceAtLeast(constraints.minWidth)
         }
         return null
     }
 
     private fun targetHeight(constraints: Constraints): Int? {
         if (!vertical) return null
+        if (itemScope.viewportHeightPx >= 0) {
+            return (itemScope.viewportHeightPx * fraction).roundToIntCompat().coerceAtLeast(0)
+        }
         if (constraints.hasBoundedHeight) {
             return (constraints.maxHeight * fraction).roundToIntCompat()
                 .coerceIn(constraints.minHeight, constraints.maxHeight)
-        }
-        if (itemScope.viewportHeightPx >= 0) {
-            return (itemScope.viewportHeightPx * fraction).roundToIntCompat().coerceAtLeast(constraints.minHeight)
         }
         return null
     }
@@ -682,6 +712,7 @@ private class LazyPolicy(
         val rtl = horizontal && scope.layoutDirection.isRtl
         state.drag.reverseHorizontal = rtl
         val anchor = state.position(state.firstVisibleItemIndex) + state.firstVisibleItemScrollOffset
+        itemScope.updateScroll(anchor, horizontal, rtl)
         val startOffset = (state.position(window.start) - anchor).toInt()
         val positions = if (used <= main && window.start == 0 && window.end == state.count) {
             val arranged = if (horizontal) horizontalArrangement.arrange(main, sizes, scope.layoutDirection, scope.density)

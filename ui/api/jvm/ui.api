@@ -901,7 +901,7 @@ public final class cn/enaium/compencil/ui/GestureModifiersKt {
 	public static synthetic fun draggable$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/DraggableState;Lcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun pointerHoverIcon (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/PointerIcon;Z)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun pointerHoverIcon$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/PointerIcon;ZILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
-	public static final fun pointerInput (Lcn/enaium/compencil/ui/Modifier;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun pointerInput (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Object;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun rememberDraggableState (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/DraggableState;
 	public static final fun selectable (Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;ZLcn/enaium/compencil/ui/SemanticsRole;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun selectable$default (Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;ZLcn/enaium/compencil/ui/SemanticsRole;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
@@ -2334,7 +2334,7 @@ public final class cn/enaium/compencil/ui/SubcomposeMeasureScope$DefaultImpls {
 	public static fun layout (Lcn/enaium/compencil/ui/SubcomposeMeasureScope;II)Lcn/enaium/compencil/ui/MeasureResult;
 }
 
-public final class cn/enaium/compencil/ui/SuspendPointerInputElement : cn/enaium/compencil/ui/ModifierElement {
+public class cn/enaium/compencil/ui/SuspendPointerInputElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> ([Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V
 	public final fun getBlock ()Lkotlin/jvm/functions/Function2;
 	public final fun getKeys ()[Ljava/lang/Object;

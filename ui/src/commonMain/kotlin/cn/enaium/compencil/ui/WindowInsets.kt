@@ -314,6 +314,22 @@ internal class WindowInsetsPaddingElement(
     private val insets: InsetsPx,
 ) : LayoutModifier {
 
+    private fun horizontalPadding(): Int {
+        val applied = consumedAdjusted(insets)
+        return applied.left.roundToIntCompat() + applied.right.roundToIntCompat()
+    }
+
+    private fun verticalPadding(): Int {
+        val applied = consumedAdjusted(insets)
+        return applied.top.roundToIntCompat() + applied.bottom.roundToIntCompat()
+    }
+
+    private fun innerHeight(height: Int): Int =
+        if (height == Constraints.Infinity) height else (height - verticalPadding()).coerceAtLeast(0)
+
+    private fun innerWidth(width: Int): Int =
+        if (width == Constraints.Infinity) width else (width - horizontalPadding()).coerceAtLeast(0)
+
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val applied = consumedAdjusted(insets)
         val left = applied.left.roundToIntCompat()
@@ -321,7 +337,7 @@ internal class WindowInsetsPaddingElement(
         val right = applied.right.roundToIntCompat()
         val bottom = applied.bottom.roundToIntCompat()
         val innerConstraints = constraints.shrink(left + right, top + bottom)
-        return WindowInsetsConsumption.withConsumed(applied) {
+        return WindowInsetsConsumption.withConsumed(insets) {
             val placeable = measurable.measure(innerConstraints)
             val width = (placeable.width + left + right).coerceIn(constraints.minWidth, constraints.maxWidth)
             val height = (placeable.height + top + bottom).coerceIn(constraints.minHeight, constraints.maxHeight)
@@ -330,6 +346,18 @@ internal class WindowInsetsPaddingElement(
             }
         }
     }
+
+    override fun minIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        measurable.minIntrinsicWidth(innerHeight(height)) + horizontalPadding()
+
+    override fun maxIntrinsicWidth(scope: MeasureScope, measurable: Measurable, height: Int): Int =
+        measurable.maxIntrinsicWidth(innerHeight(height)) + horizontalPadding()
+
+    override fun minIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        measurable.minIntrinsicHeight(innerWidth(width)) + verticalPadding()
+
+    override fun maxIntrinsicHeight(scope: MeasureScope, measurable: Measurable, width: Int): Int =
+        measurable.maxIntrinsicHeight(innerWidth(width)) + verticalPadding()
 }
 
 /** Marks insets as consumed without adding padding. */

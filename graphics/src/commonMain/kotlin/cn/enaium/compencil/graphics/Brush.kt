@@ -124,24 +124,36 @@ fun sampleBrush(brush: Brush, x: Float, y: Float): Color = when (brush) {
         val dy = brush.end.y - brush.start.y
         val lengthSquared = dx * dx + dy * dy
         val t = if (lengthSquared == 0f) 0f else ((x - brush.start.x) * dx + (y - brush.start.y) * dy) / lengthSquared
-        sampleStops(brush.colors, brush.stops, applyTile(t, brush.tileMode))
+        sampleGradient(brush.colors, brush.stops, t, brush.tileMode)
     }
     is Brush.Radial -> {
         val dx = x - brush.center.x
         val dy = y - brush.center.y
         val t = if (brush.radius <= 0f) 0f else sqrt(dx * dx + dy * dy) / brush.radius
-        sampleStops(brush.colors, brush.stops, applyTile(t, brush.tileMode))
+        sampleGradient(brush.colors, brush.stops, t, brush.tileMode)
     }
     is Brush.Sweep -> {
         val angle = atan2(y - brush.center.y, x - brush.center.x)
         var t = (angle / (2f * PI.toFloat()) + 0.5f - brush.startAngleDegrees / 360f) % 1f
         if (t < 0f) t += 1f
-        sampleStops(brush.colors, brush.stops, applyTile(t, brush.tileMode))
+        sampleGradient(brush.colors, brush.stops, t, brush.tileMode)
     }
     is Brush.Shader -> {
+        val effectiveAlpha = if (brush.alpha.isNaN()) 0f else brush.alpha.coerceIn(0f, 1f)
         val sampled = brush.shader.colorAt(x, y)
-        if (brush.alpha >= 1f) sampled else sampled.withAlpha((sampled.alpha * brush.alpha).roundToInt())
+        if (effectiveAlpha >= 1f) {
+            sampled
+        } else if (effectiveAlpha <= 0f) {
+            sampled.withAlpha(0)
+        } else {
+            sampled.withAlpha((sampled.alpha * effectiveAlpha).roundToInt().coerceIn(0, 255))
+        }
     }
+}
+
+internal fun sampleGradient(colors: List<Color>, stops: List<Float>, t: Float, tileMode: TileMode): Color {
+    if (tileMode == TileMode.Decal && t !in 0f..1f) return Color.Transparent
+    return sampleStops(colors, stops, applyTile(t, tileMode))
 }
 
 internal fun applyTile(t: Float, tileMode: TileMode): Float = when (tileMode) {

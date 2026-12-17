@@ -66,7 +66,7 @@ data class LinearGradientShader(
         val dy = to.y - from.y
         val lengthSquared = dx * dx + dy * dy
         val t = if (lengthSquared == 0f) 0f else ((x - from.x) * dx + (y - from.y) * dy) / lengthSquared
-        return sampleStops(colors, colorStops.orEmpty(), applyTile(t, tileMode))
+        return sampleGradient(colors, colorStops.orEmpty(), t, tileMode)
     }
 
     override val isOpaque: Boolean get() = colors.isNotEmpty() && colors.all { it.isOpaque }
@@ -85,7 +85,7 @@ data class RadialGradientShader(
         val dx = x - center.x
         val dy = y - center.y
         val t = if (radius <= 0f) 0f else sqrt(dx * dx + dy * dy) / radius
-        return sampleStops(colors, colorStops.orEmpty(), applyTile(t, tileMode))
+        return sampleGradient(colors, colorStops.orEmpty(), t, tileMode)
     }
 
     override val isOpaque: Boolean get() = colors.isNotEmpty() && colors.all { it.isOpaque }
@@ -104,7 +104,7 @@ data class SweepGradientShader(
         val angle = atan2(y - center.y, x - center.x)
         var t = (angle / (2f * PI.toFloat()) + 0.5f - startAngleDegrees / 360f) % 1f
         if (t < 0f) t += 1f
-        return sampleStops(colors, colorStops.orEmpty(), applyTile(t, tileMode))
+        return sampleGradient(colors, colorStops.orEmpty(), t, tileMode)
     }
 
     override val isOpaque: Boolean get() = colors.isNotEmpty() && colors.all { it.isOpaque }
@@ -149,12 +149,30 @@ data class ImageShader(
         val p10 = tiledPixel(x0 + 1, y0, tileModeX, tileModeY)
         val p01 = tiledPixel(x0, y0 + 1, tileModeX, tileModeY)
         val p11 = tiledPixel(x0 + 1, y0 + 1, tileModeX, tileModeY)
-        val alpha = bilinear(channel(p00, 24), channel(p10, 24), channel(p01, 24), channel(p11, 24), fx, fy)
-        if (alpha == 0) return Color.Transparent
-        val red = bilinear(channel(p00, 16), channel(p10, 16), channel(p01, 16), channel(p11, 16), fx, fy)
-        val green = bilinear(channel(p00, 8), channel(p10, 8), channel(p01, 8), channel(p11, 8), fx, fy)
-        val blue = bilinear(channel(p00, 0), channel(p10, 0), channel(p01, 0), channel(p11, 0), fx, fy)
-        return Color.fromArgb(alpha, red, green, blue)
+        val a00 = channel(p00, 24) / 255f
+        val a10 = channel(p10, 24) / 255f
+        val a01 = channel(p01, 24) / 255f
+        val a11 = channel(p11, 24) / 255f
+        val alpha = bilinearFloat(a00, a10, a01, a11, fx, fy)
+        if (alpha <= 0f) return Color.Transparent
+        val red = bilinearFloat(
+            channel(p00, 16) * a00, channel(p10, 16) * a10,
+            channel(p01, 16) * a01, channel(p11, 16) * a11, fx, fy,
+        ) / alpha
+        val green = bilinearFloat(
+            channel(p00, 8) * a00, channel(p10, 8) * a10,
+            channel(p01, 8) * a01, channel(p11, 8) * a11, fx, fy,
+        ) / alpha
+        val blue = bilinearFloat(
+            channel(p00, 0) * a00, channel(p10, 0) * a10,
+            channel(p01, 0) * a01, channel(p11, 0) * a11, fx, fy,
+        ) / alpha
+        return Color.fromArgb(
+            (alpha * 255f).roundToInt().coerceIn(0, 255),
+            red.roundToInt().coerceIn(0, 255),
+            green.roundToInt().coerceIn(0, 255),
+            blue.roundToInt().coerceIn(0, 255),
+        )
     }
 
     private fun tiledPixel(x: Int, y: Int, tileModeX: TileMode, tileModeY: TileMode): Int {
@@ -166,10 +184,10 @@ data class ImageShader(
 
     private fun channel(argb: Int, shift: Int): Int = (argb ushr shift) and 0xFF
 
-    private fun bilinear(c00: Int, c10: Int, c01: Int, c11: Int, fx: Float, fy: Float): Int {
+    private fun bilinearFloat(c00: Float, c10: Float, c01: Float, c11: Float, fx: Float, fy: Float): Float {
         val top = c00 * (1f - fx) + c10 * fx
         val bottom = c01 * (1f - fx) + c11 * fx
-        return (top * (1f - fy) + bottom * fy).roundToInt().coerceIn(0, 255)
+        return top * (1f - fy) + bottom * fy
     }
 }
 

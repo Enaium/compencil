@@ -109,13 +109,43 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
 
     var clipboard: ClipboardManager? = null
 
-    override val selection: Selection? get() = currentSelection
+    override val selection: Selection?
+        get() {
+            pruneDeadNodes()
+            return currentSelection
+        }
+
+    private fun isLive(node: SelectableTextNode): Boolean =
+        composition.layoutFrame <= 1L ||
+            node.selectableNode.placedFrame == composition.layoutFrame
+
+    private fun pruneDeadNodes() {
+        val frame = composition.layoutFrame
+        if (frame <= 1L) return
+        nodes.removeAll { it.selectableNode.placedFrame >= 0L && it.selectableNode.placedFrame < frame }
+        val selected = currentSelection
+        if (selected != null && nodes.none {
+                it.selectableNode.semanticsId == selected.selectableId && isLive(it)
+            }
+        ) {
+            currentSelection = null
+            drag.active = false
+        }
+    }
 
     override fun register(node: SelectableTextNode) {
         if (nodes.none { it === node }) nodes.add(node)
         if (composition.layoutFrame > 1L) {
             nodes.removeAll { it !== node && it.selectableNode.placedFrame >= 0L &&
                 it.selectableNode.placedFrame < composition.layoutFrame }
+            val selected = currentSelection
+            if (selected != null && nodes.none {
+                    it.selectableNode.semanticsId == selected.selectableId && isLive(it)
+                }
+            ) {
+                currentSelection = null
+                drag.active = false
+            }
         }
     }
 
@@ -124,14 +154,19 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
         if (currentSelection?.selectableId == node.selectableNode.semanticsId) clearSelection()
     }
 
-    private fun liveNodes(): List<SelectableTextNode> =
-        if (composition.layoutFrame <= 1L) nodes.toList()
-        else nodes.filter { it.selectableNode.placedFrame == composition.layoutFrame }
+    private fun liveNodes(): List<SelectableTextNode> {
+        pruneDeadNodes()
+        return if (composition.layoutFrame <= 1L) nodes.toList()
+        else nodes.filter { isLive(it) }
+    }
 
-    private fun nodeById(id: Long): SelectableTextNode? =
-        nodes.firstOrNull { it.selectableNode.semanticsId == id }
+    private fun nodeById(id: Long): SelectableTextNode? {
+        pruneDeadNodes()
+        return nodes.firstOrNull { it.selectableNode.semanticsId == id }
+    }
 
     override fun getSelectedText(): AnnotatedString? {
+        pruneDeadNodes()
         val selected = currentSelection ?: return null
         if (selected.isCollapsed) return null
         val node = nodeById(selected.selectableId) ?: return null
@@ -163,6 +198,7 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
     }
 
     internal fun setSelection(selectableId: Long, start: Int, end: Int) {
+        pruneDeadNodes()
         val contentLength = nodeById(selectableId)?.selectableContent()?.length ?: return
         val next = Selection(
             selectableId,
@@ -192,7 +228,11 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
 
     internal fun dragSelection(position: Offset, dragState: SelectionDrag = drag) {
         if (!dragState.active) return
-        val node = nodeById(dragState.selectableId) ?: return
+        val node = nodeById(dragState.selectableId)
+        if (node == null) {
+            dragState.active = false
+            return
+        }
         val offset = node.selectionOffsetAt(position, clamped = true) ?: return
         setSelection(dragState.selectableId, dragState.anchor, offset)
     }

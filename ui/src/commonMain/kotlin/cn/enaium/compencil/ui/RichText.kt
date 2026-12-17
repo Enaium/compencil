@@ -437,6 +437,10 @@ private fun buildRichTextLayout(
         var index = 0
         while (index < pieces.size) {
             val piece = pieces[index]
+            if (current.runs.isEmpty() && piece.text.isBlank()) {
+                index++
+                continue
+            }
             val lineWidth = current.runs.sumOf { it.width.toDouble() }.toFloat()
             if (lineWidth + piece.width <= lineLimit || current.runs.isEmpty() && piece.width <= lineLimit) {
                 current.runs.add(piece)

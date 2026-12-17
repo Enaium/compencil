@@ -79,10 +79,10 @@ import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Fades and scales popup content in while it is first composed. */
@@ -298,9 +298,11 @@ class SnackbarHostState {
     private class PendingSnackbar(val data: SnackbarData) {
         val started = CompletableDeferred<Unit>()
         val outcome = CompletableDeferred<SnackbarResult>()
+        var settled = false
+        var settledResult: SnackbarResult? = null
     }
 
-    private val lock = Mutex()
+    private val lock = SynchronizedObject()
     private val queue = ArrayDeque<PendingSnackbar>()
     private var current: PendingSnackbar? = null
 
@@ -309,20 +311,31 @@ class SnackbarHostState {
 
     val isVisible: Boolean get() = currentSnackbarData != null
 
-    private fun promote() {
-        if (current != null) return
-        val next = queue.removeFirstOrNull() ?: return
+    private fun promoteLocked(): PendingSnackbar? {
+        if (current != null) return null
+        val next = queue.removeFirstOrNull() ?: return null
         current = next
         currentSnackbarData = next.data
-        next.started.complete(Unit)
+        return next
     }
 
-    private fun complete(result: SnackbarResult) {
-        val active = current ?: return
-        if (!active.outcome.complete(result)) return
-        current = null
-        currentSnackbarData = null
-        promote()
+    private fun complete(result: SnackbarResult, data: SnackbarData?) {
+        var promoted: PendingSnackbar? = null
+        var settled: PendingSnackbar? = null
+        synchronized(lock) {
+            val active = current ?: return@synchronized
+            if (data != null && active.data !== data) return@synchronized
+            if (!active.settled) {
+                active.settled = true
+                active.settledResult = result
+                settled = active
+            }
+            current = null
+            currentSnackbarData = null
+            promoted = promoteLocked()
+        }
+        promoted?.started?.complete(Unit)
+        settled?.let { it.outcome.complete(result) }
     }
 
     suspend fun showSnackbar(
@@ -333,10 +346,12 @@ class SnackbarHostState {
         action: (() -> Unit)? = null,
     ): SnackbarResult {
         val entry = PendingSnackbar(SnackbarData(message, actionLabel, withDismissAction, duration, action))
-        lock.withLock {
+        var promoted: PendingSnackbar? = null
+        synchronized(lock) {
             queue.addLast(entry)
-            promote()
+            promoted = promoteLocked()
         }
+        promoted?.started?.complete(Unit)
         var result: SnackbarResult? = null
         try {
             entry.started.await()
@@ -348,29 +363,37 @@ class SnackbarHostState {
             result = outcome
             return outcome
         } finally {
-            lock.withLock {
-                if (!entry.outcome.isCompleted) entry.outcome.complete(result ?: SnackbarResult.Dismissed)
+            var promotedNext: PendingSnackbar? = null
+            var settled: PendingSnackbar? = null
+            synchronized(lock) {
+                if (!entry.settled) {
+                    entry.settled = true
+                    entry.settledResult = result ?: SnackbarResult.Dismissed
+                    settled = entry
+                }
                 if (current === entry) {
                     current = null
                     currentSnackbarData = null
-                    promote()
+                    promotedNext = promoteLocked()
                 } else {
                     queue.remove(entry)
                 }
             }
+            promotedNext?.started?.complete(Unit)
+            settled?.let { it.outcome.complete(it.settledResult ?: SnackbarResult.Dismissed) }
         }
     }
 
     fun dismiss() {
-        complete(SnackbarResult.Dismissed)
+        complete(SnackbarResult.Dismissed, null)
     }
 
     internal fun actionPerformed(data: SnackbarData) {
-        if (current?.data === data) complete(SnackbarResult.ActionPerformed)
+        complete(SnackbarResult.ActionPerformed, data)
     }
 
     internal fun dismiss(data: SnackbarData) {
-        if (current?.data === data) complete(SnackbarResult.Dismissed)
+        complete(SnackbarResult.Dismissed, data)
     }
 }
 

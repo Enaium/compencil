@@ -28,6 +28,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.foundation)
+            implementation(libs.kotlinx.atomicfu)
         }
         commonTest.dependencies {
             implementation(projects.renderer)

@@ -28,6 +28,8 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlurEffect
+import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
@@ -145,6 +147,8 @@ private class Rasterizer(
 
     private var matrix = Matrix.Identity
 
+    private var inverseMatrix: Matrix? = Matrix.Identity
+
     private val matrixStack = ArrayList<Matrix>(4)
 
     private val surface = Rect(0f, 0f, width.toFloat(), height.toFloat())
@@ -202,9 +206,11 @@ private class Rasterizer(
                 is DrawCommand.PushTransform -> {
                     matrixStack.add(matrix)
                     matrix *= command.matrix
+                    inverseMatrix = matrix.inverted()
                 }
                 DrawCommand.PopTransform -> if (matrixStack.isNotEmpty()) {
                     matrix = matrixStack.removeAt(matrixStack.size - 1)
+                    inverseMatrix = matrix.inverted()
                 }
                 is DrawCommand.PushAlpha -> {
                     alphaStack.add(alpha)
@@ -232,7 +238,7 @@ private class Rasterizer(
                 if (x < 0 || x >= width) continue
                 val coverage = rectCoverage(rect, x, y) * clipCoverage(x, y) * multiplier
                 if (coverage <= 0f) continue
-                val color = sampleBrush(brush, x + 0.5f, y + 0.5f)
+                val color = sampleColor(brush, x + 0.5f, y + 0.5f)
                 blend(row + x, color, coverage)
             }
         }
@@ -258,7 +264,7 @@ private class Rasterizer(
                 if (x < 0 || x >= width) continue
                 val coverage = roundRectCoverage(rect, radius, x, y) * clipCoverage(x, y) * multiplier
                 if (coverage <= 0f) continue
-                val color = sampleBrush(brush, x + 0.5f, y + 0.5f)
+                val color = sampleColor(brush, x + 0.5f, y + 0.5f)
                 blend(row + x, color, coverage)
             }
         }
@@ -285,7 +291,7 @@ private class Rasterizer(
                 if (dx * dx + dy * dy > radiusSquared) continue
                 val coverage = clipCoverage(x, y) * multiplier
                 if (coverage <= 0f) continue
-                val color = sampleBrush(brush, x + 0.5f, y + 0.5f)
+                val color = sampleColor(brush, x + 0.5f, y + 0.5f)
                 blend(row + x, color, coverage)
             }
         }
@@ -395,7 +401,7 @@ private class Rasterizer(
                 val x = x0 + offset
                 val total = coverage * multiplier * clipCoverage(x, y)
                 if (total <= 0f) continue
-                val color = sampleBrush(brush, x + 0.5f, y + 0.5f)
+                val color = sampleColor(brush, x + 0.5f, y + 0.5f)
                 blend(row + x, color, total)
             }
         }
@@ -452,6 +458,16 @@ private class Rasterizer(
             (radius.bottomRight - borderWidth).coerceAtLeast(0f),
             (radius.bottomLeft - borderWidth).coerceAtLeast(0f),
         )
+        if (!matrix.isIdentity) {
+            val path = Path().addRoundRect(rect, radius)
+            if (innerRect.isEmpty) {
+                drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.NonZero)
+            } else {
+                path.addRoundRect(innerRect, innerRadius)
+                drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.EvenOdd)
+            }
+            return
+        }
         val bounds = rect.intersect(clipBounds()).intersect(surface)
         if (bounds.isEmpty) return
         val multiplier = commandAlpha * alpha
@@ -473,45 +489,84 @@ private class Rasterizer(
     }
 
     private fun drawText(origin: Offset, layout: TextLayout, color: Color, commandAlpha: Float) {
-        val offset = if (matrix.isIdentity || isTranslation(matrix)) {
-            matrix.map(origin)
+        val mask = layout.mask
+        val translationOnly = matrix.isIdentity || isTranslation(matrix)
+        val localOrigin = if (translationOnly) {
+            val mapped = matrix.map(origin)
+            Offset(mapped.x.roundToInt() - matrix.tx, mapped.y.roundToInt() - matrix.ty)
         } else {
             origin
         }
-        val left = offset.x.roundToInt()
-        val top = offset.y.roundToInt()
-        val mask = layout.mask
-        val bounds = Rect(
-            left.toFloat(),
-            top.toFloat(),
-            left + mask.width.toFloat(),
-            top + mask.height.toFloat(),
-        ).intersect(clipBounds()).intersect(surface)
-        if (bounds.isEmpty && layout.lines.isEmpty()) return
-        val x0 = max(0, left)
-        val x1 = min(width, left + mask.width)
-        val y0 = max(0, top)
-        val y1 = min(height, top + mask.height)
-        val multiplier = commandAlpha * alpha
-        for (y in y0 until y1) {
-            val row = y * width
-            val maskRow = (y - top) * mask.width
-            for (x in x0 until x1) {
-                val maskAlpha = (mask.pixels[maskRow + (x - left)] ushr 24) / 255f
-                if (maskAlpha <= 0f) continue
-                val coverage = maskAlpha * multiplier * clipCoverage(x, y)
-                if (coverage <= 0f) continue
-                blend(row + x, color, coverage)
+        if (mask.width > 0 && mask.height > 0) {
+            val multiplier = commandAlpha * alpha
+            if (translationOnly) {
+                val left = (localOrigin.x + matrix.tx).roundToInt()
+                val top = (localOrigin.y + matrix.ty).roundToInt()
+                val bounds = Rect(
+                    left.toFloat(),
+                    top.toFloat(),
+                    left + mask.width.toFloat(),
+                    top + mask.height.toFloat(),
+                ).intersect(clipBounds()).intersect(surface)
+                if (!bounds.isEmpty) {
+                    val x0 = max(0, left)
+                    val x1 = min(width, left + mask.width)
+                    val y0 = max(0, top)
+                    val y1 = min(height, top + mask.height)
+                    for (y in y0 until y1) {
+                        val row = y * width
+                        val maskRow = (y - top) * mask.width
+                        for (x in x0 until x1) {
+                            val maskAlpha = (mask.pixels[maskRow + (x - left)] ushr 24) / 255f
+                            if (maskAlpha <= 0f) continue
+                            val coverage = maskAlpha * multiplier * clipCoverage(x, y)
+                            if (coverage <= 0f) continue
+                            blend(row + x, color, coverage)
+                        }
+                    }
+                }
+            } else {
+                val inverse = inverseMatrix
+                if (inverse != null) {
+                    val bounds = Rect(
+                        localOrigin.x,
+                        localOrigin.y,
+                        localOrigin.x + mask.width,
+                        localOrigin.y + mask.height,
+                    ).transformedBounds(matrix).intersect(clipBounds()).intersect(surface)
+                    if (!bounds.isEmpty) {
+                        val x0 = max(0, floor(bounds.left).toInt())
+                        val x1 = min(width, ceil(bounds.right).toInt())
+                        val y0 = max(0, floor(bounds.top).toInt())
+                        val y1 = min(height, ceil(bounds.bottom).toInt())
+                        for (y in y0 until y1) {
+                            val row = y * width
+                            for (x in x0 until x1) {
+                                val local = inverse.map(Offset(x + 0.5f, y + 0.5f))
+                                val mx = local.x - localOrigin.x
+                                val my = local.y - localOrigin.y
+                                if (mx < 0f || my < 0f || mx >= mask.width || my >= mask.height) continue
+                                val ix = mx.toInt()
+                                val iy = my.toInt()
+                                val maskAlpha = (mask.pixels[iy * mask.width + ix] ushr 24) / 255f
+                                if (maskAlpha <= 0f) continue
+                                val coverage = maskAlpha * multiplier * clipCoverage(x, y)
+                                if (coverage <= 0f) continue
+                                blend(row + x, color, coverage)
+                            }
+                        }
+                    }
+                }
             }
         }
         if (layout.decoration != TextDecoration.None) {
-            drawTextDecoration(left, top, layout, color, commandAlpha)
+            drawTextDecoration(localOrigin.x, localOrigin.y, layout, color, commandAlpha)
         }
     }
 
     private fun drawTextDecoration(
-        left: Int,
-        top: Int,
+        left: Float,
+        top: Float,
         layout: TextLayout,
         color: Color,
         commandAlpha: Float,
@@ -523,10 +578,18 @@ private class Rasterizer(
                 TextDecoration.LineThrough -> top + line.baseline - layout.lineHeight / 3f
                 TextDecoration.None -> return@forEach
             }
-            drawRect(
-                Rect(left + line.left.toFloat(), y, left + line.left + line.width.toFloat(), y + thickness),
+            drawPath(
+                Path().addRect(
+                    Rect(
+                        left + line.left.toFloat(),
+                        y,
+                        left + line.left + line.width.toFloat(),
+                        y + thickness,
+                    ),
+                ),
                 Brush.Solid(color),
                 commandAlpha,
+                PathFillType.NonZero,
             )
         }
     }
@@ -542,7 +605,8 @@ private class Rasterizer(
             Rect(0f, 0f, image.width.toFloat(), image.height.toFloat()),
         ) ?: Rect(0f, 0f, image.width.toFloat(), image.height.toFloat())
         if (src.isEmpty || destination.width <= 0f || destination.height <= 0f) return
-        val bounds = destination.intersect(clipBounds()).intersect(surface)
+        val inverse = if (matrix.isIdentity) Matrix.Identity else matrix.inverted() ?: return
+        val bounds = destination.transformedBounds(matrix).intersect(clipBounds()).intersect(surface)
         if (bounds.isEmpty) return
         val x0 = max(0, floor(bounds.left).toInt())
         val x1 = min(width, ceil(bounds.right).toInt())
@@ -551,9 +615,14 @@ private class Rasterizer(
         val multiplier = commandAlpha * alpha
         for (y in y0 until y1) {
             val row = y * width
-            val v = (y + 0.5f - destination.top) / destination.height
             for (x in x0 until x1) {
-                val u = (x + 0.5f - destination.left) / destination.width
+                val local = if (matrix.isIdentity) {
+                    Offset(x + 0.5f, y + 0.5f)
+                } else {
+                    inverse.map(Offset(x + 0.5f, y + 0.5f))
+                }
+                val u = (local.x - destination.left) / destination.width
+                val v = (local.y - destination.top) / destination.height
                 if (u < 0f || u > 1f || v < 0f || v > 1f) continue
                 val sourceX = src.left + u * src.width
                 val sourceY = src.top + v * src.height
@@ -594,24 +663,79 @@ private class Rasterizer(
     }
 
     private fun drawLayer(layer: DrawCommand.DrawLayer) {
-        val bounds = layer.bounds.intersect(clipBounds()).intersect(surface)
-        if (bounds.isEmpty || layer.alpha <= 0f) return
-        val innerPixels = IntArray(width * height)
-        Rasterizer(width, height, innerPixels).draw(layer.content)
-        val filtered = ImageBitmap(width, height, innerPixels).filtered(layer.filter)
-        val x0 = max(0, floor(bounds.left).toInt())
-        val x1 = min(width, ceil(bounds.right).toInt())
-        val y0 = max(0, floor(bounds.top).toInt())
-        val y1 = min(height, ceil(bounds.bottom).toInt())
+        if (layer.alpha <= 0f) return
+        val base = layer.bounds
+        if (base.isEmpty) return
+        val padding = layerPadding(layer.filter)
+        val renderLeft = floor(base.left).toInt() - padding.left
+        val renderTop = floor(base.top).toInt() - padding.top
+        val renderRight = ceil(base.right).toInt() + padding.right
+        val renderBottom = ceil(base.bottom).toInt() + padding.bottom
+        val layerWidth = renderRight - renderLeft
+        val layerHeight = renderBottom - renderTop
+        if (layerWidth <= 0 || layerHeight <= 0) return
+        val innerPixels = IntArray(layerWidth * layerHeight)
+        val shifted = layer.content.translated(-renderLeft.toFloat(), -renderTop.toFloat())
+        Rasterizer(layerWidth, layerHeight, innerPixels).draw(shifted)
+        val filtered = ImageBitmap(layerWidth, layerHeight, innerPixels).filtered(layer.filter)
+        val x0 = max(0, renderLeft)
+        val x1 = min(width, renderRight)
+        val y0 = max(0, renderTop)
+        val y1 = min(height, renderBottom)
+        val layerAlpha = layer.alpha * alpha
+        if (layerAlpha <= 0f) return
         for (y in y0 until y1) {
             val row = y * width
+            val layerRow = (y - renderTop) * layerWidth
             for (x in x0 until x1) {
-                val pixel = filtered.pixels[row + x]
+                val pixel = filtered.pixels[layerRow + (x - renderLeft)]
                 if ((pixel ushr 24) == 0) continue
-                blend(row + x, Color.fromArgb(pixel), layer.alpha * clipCoverage(x, y))
+                val coverage = clipCoverage(x, y)
+                if (coverage <= 0f) continue
+                blend(row + x, Color.fromArgb(pixel), layerAlpha * coverage)
             }
         }
     }
+
+    private fun layerPadding(filter: ImageFilter?): LayerPadding {
+        fun reaches(sigma: Float): Int =
+            if (sigma <= 0f) 0 else 2 * ceil(sigma * 1.5f).toInt().coerceAtLeast(1) + 1
+
+        fun forBlur(sigmaX: Float, sigmaY: Float, tileMode: TileMode): LayerPadding {
+            if (tileMode != TileMode.Decal) return LayerPadding(0, 0, 0, 0)
+            val x = reaches(sigmaX)
+            val y = reaches(sigmaY)
+            return LayerPadding(x, x, y, y)
+        }
+
+        return when (filter) {
+            null, is ImageFilter.Color -> LayerPadding(0, 0, 0, 0)
+            is ImageFilter.Blur -> forBlur(filter.sigmaX, filter.sigmaY, filter.tileMode)
+            is ImageFilter.ProgressiveBlur -> {
+                val radius = when (val spec = filter.radiusSpec) {
+                    is BlurRadiusSpec.Uniform -> spec.radius.value
+                    is BlurRadiusSpec.LinearGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.VerticalGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.HorizontalGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.RadialGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    else -> 0f
+                } * filter.density
+                forBlur(radius, radius, filter.tileMode)
+            }
+            is BlurEffect -> {
+                val blur = filter.toBlur(1f)
+                forBlur(blur.sigmaX, blur.sigmaY, blur.tileMode)
+            }
+            else -> LayerPadding(0, 0, 0, 0)
+        }
+    }
+
+    private data class LayerPadding(
+        val left: Int,
+        val right: Int,
+        val top: Int,
+        val bottom: Int,
+    )
 
     private fun drawShadow(
         rect: Rect,
@@ -781,6 +905,13 @@ private class Rasterizer(
     }
 
     private fun channel(argb: Int, shift: Int): Int = (argb ushr shift) and 0xFF
+
+    private fun sampleColor(brush: Brush, x: Float, y: Float): Color {
+        if (matrix.isIdentity) return sampleBrush(brush, x, y)
+        val inverse = inverseMatrix ?: return sampleBrush(brush, x, y)
+        val local = inverse.map(Offset(x, y))
+        return sampleBrush(brush, local.x, local.y)
+    }
 
     private fun blend(index: Int, color: Color, coverage: Float) {
         if (coverage <= 0f) return

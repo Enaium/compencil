@@ -23,6 +23,7 @@
 package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.ColorSpace
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.IntSize
@@ -160,6 +161,9 @@ class AnimationVector4D(
     var v4: Float = 0f,
 ) : MutableAnimationVector {
 
+    /** Non-sRGB color space carried by [ColorConverter]; null means sRGB or non-color data. */
+    internal var colorSpace: ColorSpace? = null
+
     override val size: Int get() = 4
 
     override fun get(index: Int): Float = when (index) {
@@ -187,7 +191,7 @@ class AnimationVector4D(
         v4 = 0f
     }
 
-    override fun copy(): MutableAnimationVector = AnimationVector4D(v1, v2, v3, v4)
+    override fun copy(): MutableAnimationVector = AnimationVector4D(v1, v2, v3, v4).also { it.colorSpace = colorSpace }
 
     override fun equals(other: Any?): Boolean =
         other is AnimationVector4D && other.v1 == v1 && other.v2 == v2 && other.v3 == v3 && other.v4 == v4
@@ -270,6 +274,7 @@ internal fun createMutableVector(size: Int): MutableAnimationVector = when (size
 internal fun AnimationVector.copyToMutable(): MutableAnimationVector {
     val out = createMutableVector(size)
     for (index in 0 until size) out[index] = get(index)
+    if (this is AnimationVector4D && out is AnimationVector4D) out.colorSpace = colorSpace
     return out
 }
 
@@ -315,16 +320,49 @@ internal val DpConverter: TwoWayConverter<Dp, AnimationVector1D> =
 
 internal val ColorConverter: TwoWayConverter<Color, AnimationVector4D> =
     TwoWayConverter(
-        convertToVector = { AnimationVector4D(it.red.toFloat(), it.green.toFloat(), it.blue.toFloat(), it.alpha.toFloat()) },
+        convertToVector = {
+            AnimationVector4D(it.red.toFloat(), it.green.toFloat(), it.blue.toFloat(), it.alpha.toFloat()).also { vector ->
+                vector.colorSpace = it.colorSpace.takeIf { space -> space != ColorSpace.Srgb }
+            }
+        },
         convertFromVector = {
             Color.fromArgb(
                 alpha = colorChannel(it.v4),
                 red = colorChannel(it.v1),
                 green = colorChannel(it.v2),
                 blue = colorChannel(it.v3),
+                colorSpace = it.colorSpace ?: ColorSpace.Srgb,
             )
         },
     )
+
+/**
+ * Converts both endpoints to a common color space so channel interpolation is
+ * physically consistent. The start's color space is preserved; a null metadata
+ * value denotes sRGB.
+ */
+internal fun normalizeColorVectorSpaces(start: MutableAnimationVector, end: MutableAnimationVector) {
+    if (start !is AnimationVector4D || end !is AnimationVector4D) return
+    if (start.colorSpace == null && end.colorSpace == null) return
+    val common = start.colorSpace ?: ColorSpace.Srgb
+    val endSpace = end.colorSpace ?: ColorSpace.Srgb
+    if (endSpace != common) {
+        val converted = Color.fromArgb(
+            alpha = colorChannel(end.v4),
+            red = colorChannel(end.v1),
+            green = colorChannel(end.v2),
+            blue = colorChannel(end.v3),
+            colorSpace = endSpace,
+        ).convert(common)
+        end.v1 = converted.red.toFloat()
+        end.v2 = converted.green.toFloat()
+        end.v3 = converted.blue.toFloat()
+        end.v4 = converted.alpha.toFloat()
+    }
+    val metadata = common.takeIf { it != ColorSpace.Srgb }
+    start.colorSpace = metadata
+    end.colorSpace = metadata
+}
 
 internal val OffsetConverter: TwoWayConverter<Offset, AnimationVector2D> =
     TwoWayConverter({ AnimationVector2D(it.x, it.y) }, { Offset(it.v1, it.v2) })

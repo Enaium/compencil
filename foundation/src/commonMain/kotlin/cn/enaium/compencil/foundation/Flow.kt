@@ -133,7 +133,8 @@ private fun flowRowPolicy(
         override fun maxIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int {
             if (measurables.isEmpty()) return 0
             val gap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
-            return measurables.sumOf { it.maxIntrinsicWidth(height) } + gap * (measurables.size - 1)
+            val limit = maxItemsInEachRow.coerceAtLeast(1)
+            return maxFlowChunkSum(measurables.size, limit, gap) { measurables[it].maxIntrinsicWidth(height) }
         }
 
         override fun minIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int =
@@ -144,6 +145,23 @@ private fun flowRowPolicy(
             flowRowIntrinsicHeight(scope, measurables, width, horizontalArrangement, verticalArrangement,
                 maxItemsInEachRow, maxIntrinsic = true)
     }
+}
+
+private inline fun maxFlowChunkSum(count: Int, maxItems: Int, gap: Int, size: (Int) -> Int): Int {
+    var result = 0
+    var start = 0
+    while (start < count) {
+        val remaining = count - start
+        val end = if (maxItems >= remaining) count else start + maxItems
+        var sum = 0
+        for (index in start until end) {
+            if (index > start) sum += gap
+            sum += size(index)
+        }
+        if (sum > result) result = sum
+        start = end
+    }
+    return result
 }
 
 private fun flowRowIntrinsicHeight(
@@ -248,7 +266,8 @@ private fun flowColumnPolicy(
         override fun maxIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int {
             if (measurables.isEmpty()) return 0
             val gap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
-            return measurables.sumOf { it.maxIntrinsicHeight(width) } + gap * (measurables.size - 1)
+            val limit = maxItemsInEachColumn.coerceAtLeast(1)
+            return maxFlowChunkSum(measurables.size, limit, gap) { measurables[it].maxIntrinsicHeight(width) }
         }
 
         override fun minIntrinsicWidth(scope: MeasureScope, measurables: List<Measurable>, height: Int): Int =

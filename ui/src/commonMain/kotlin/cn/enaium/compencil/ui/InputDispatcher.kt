@@ -87,6 +87,19 @@ internal class InputDispatcher(
 
     private val pointerRuntimes = LinkedHashMap<UiNode, MutableList<PointerInputRuntime>>()
 
+    private fun cancelPointerInput(nodes: List<UiNode>, pointerId: Int) {
+        if (nodes.isEmpty()) return
+        for (node in nodes) {
+            val runtimes = pointerRuntimes[node] ?: continue
+            for (runtime in runtimes) runtime.sendCancel(pointerId)
+        }
+    }
+
+    private fun resetPress(track: PointerTrack, pointerId: Int, cancelCurrentGesture: Boolean = true) {
+        if (cancelCurrentGesture) cancelPointerInput(track.capturedPath, pointerId)
+        track.resetPress()
+    }
+
     private val focusObservers = HashMap<UiNode, FocusState>()
 
     private var lastTapNode: UiNode? = null
@@ -135,8 +148,10 @@ internal class InputDispatcher(
         if (changed) {
             clearAllPress()
         } else {
-            for (track in pointers.values) {
-                if (track.capturedPath.isNotEmpty() && track.capturedPath.any { !inScope(it) }) track.resetPress()
+            for ((pointerId, track) in pointers) {
+                if (track.capturedPath.isNotEmpty() && track.capturedPath.any { !inScope(it) }) {
+                    resetPress(track, pointerId)
+                }
             }
         }
         if (pendingClickNode?.let { !inScope(it) } == true) cancelPendingClick()
@@ -227,7 +242,7 @@ internal class InputDispatcher(
     }
 
     private fun clearAllPress() {
-        for (track in pointers.values) track.resetPress()
+        for ((pointerId, track) in pointers) resetPress(track, pointerId)
         cancelPendingClick()
         resetTapState()
     }
@@ -309,6 +324,10 @@ internal class InputDispatcher(
     }
 
     fun focus(node: UiNode?) {
+        val captured = capturedNode
+        if (captured != null) {
+            if (node == null || (node !== captured && !captured.isAncestorOf(node))) return
+        }
         if (node != null && !canFocus(node)) return
         val previous = focusedNode
         if (previous === node) return
@@ -336,7 +355,8 @@ internal class InputDispatcher(
     }
 
     fun clearFocus(force: Boolean = false) {
-        if (force && capturedNode != null) {
+        if (capturedNode != null) {
+            if (!force) return
             capturedNode = null
             notifyFocusObservers()
         }
@@ -477,7 +497,7 @@ internal class InputDispatcher(
 
     private fun handlePress(event: PointerEvent) {
         val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
-        track.resetPress()
+        resetPress(track, event.pointerId)
         val path = hitPath(event.position)
         val target = path.firstOrNull { it.isFocusTarget() }
         if (target != null || modals.isEmpty()) focus(target)
@@ -501,8 +521,6 @@ internal class InputDispatcher(
                     event.uptimeMillis - previousTapTime > ViewConfiguration.Default.doubleTapTimeoutMillis
                 ) {
                     flushPendingClick()
-                } else {
-                    cancelPendingClick()
                 }
             }
             if (lastTapNode != null && lastTapNode !== clickableNode) resetTapState()
@@ -535,6 +553,10 @@ internal class InputDispatcher(
         track.longPressJob?.cancel()
         track.longPressJob = null
         val target = node.clickTarget() ?: return
+        if (pendingClickNode === node) {
+            flushPendingClick()
+            resetTapState()
+        }
         if (target.enabled && inScope(node)) target.onLongClick?.invoke()
     }
 
@@ -547,10 +569,15 @@ internal class InputDispatcher(
                 val dy = event.position.y - track.downPosition.y
                 val slop = ViewConfiguration.Default.touchSlop
                 if (dx * dx + dy * dy > slop * slop) {
+                    val wasMoved = track.moved
                     track.moved = true
                     track.longPressJob?.cancel()
                     track.longPressJob = null
-                } else if (pressedNode.clickTarget()?.onLongClick != null &&
+                    if (!wasMoved && pendingClickNode === pressedNode) {
+                        flushPendingClick()
+                        resetTapState()
+                    }
+                } else if (!track.moved && pressedNode.clickTarget()?.onLongClick != null &&
                     event.uptimeMillis - track.downTime >= longPressThreshold()
                 ) {
                     fireLongPress(track, pressedNode)
@@ -559,7 +586,11 @@ internal class InputDispatcher(
             val consumer = dispatchPointerInput(track.capturedPath, event, pressed = true, track)
             if (consumer != null) {
                 val index = track.capturedPath.indexOf(consumer)
-                if (index > 0) track.capturedPath = track.capturedPath.drop(index)
+                if (index > 0) {
+                    val dropped = track.capturedPath.subList(0, index).toList()
+                    cancelPointerInput(dropped, event.pointerId)
+                    track.capturedPath = track.capturedPath.drop(index)
+                }
                 track.pressed?.source?.setPressed(false)
                 track.pressed = null
                 track.scrimPress = null
@@ -585,20 +616,25 @@ internal class InputDispatcher(
         val downPosition = track.downPosition
         val moved = track.moved
         val longFired = track.longPressFired
-        track.resetPress()
+        resetPress(track, event.pointerId, cancelCurrentGesture = false)
         dispatchPointerInput(delivery, event, pressed = false, track)
-        if (current != null && current.node in path && inScope(current.node)) {
-            val target = current.node.clickTarget()
-            if (target != null && target.enabled) {
-                val duration = event.uptimeMillis - downTime
-                val shouldLong = target.onLongClick != null && (longFired || duration >= longPressThreshold())
-                val combinedDrag = moved && current.node.modifierElements.any { it is CombinedClickableElement }
-                when {
-                    shouldLong -> if (!longFired) target.onLongClick?.invoke()
-                    combinedDrag -> Unit
-                    target.onDoubleClick != null -> completeClickWithDouble(current.node, target, event.uptimeMillis, downPosition)
-                    else -> target.onClick()
-                }
+        val onNode = current != null && current.node in path && inScope(current.node)
+        val target = if (onNode) current?.node?.clickTarget() else null
+        val duration = event.uptimeMillis - downTime
+        val shouldLong = target != null && target.enabled && target.onLongClick != null &&
+            (longFired || (duration >= longPressThreshold() && !moved))
+        val combinedDrag = moved && current != null &&
+            current.node.modifierElements.any { it is CombinedClickableElement }
+        if (current != null && pendingClickNode === current.node && (moved || longFired || shouldLong)) {
+            flushPendingClick()
+            resetTapState()
+        }
+        if (onNode && target != null && target.enabled) {
+            when {
+                combinedDrag -> Unit
+                shouldLong -> if (!longFired) target.onLongClick?.invoke()
+                target.onDoubleClick != null -> completeClickWithDouble(current.node, target, event.uptimeMillis, downPosition)
+                else -> target.onClick()
             }
         } else if (scrim != null && path.firstOrNull() === scrim &&
             !insidePopupContent(scrim, event.position)
@@ -629,7 +665,7 @@ internal class InputDispatcher(
             target.onDoubleClick?.invoke()
             return
         }
-        if (previousTime != null && previousNode !== node) flushPendingClick()
+        if (pendingClickNode != null) flushPendingClick()
         cancelPendingClick()
         lastTapNode = node
         lastTapTime = upTime
@@ -759,7 +795,7 @@ internal class InputDispatcher(
         val reconciled = pointerRuntimes[node]?.firstOrNull { it.element === element }
             ?: pointerRuntimes[node]?.firstOrNull { it.element.sameKeys(element) }
         if (reconciled != null) {
-            reconciled.element = element
+            if (reconciled.element !== element) reconciled.element.transferStateTo(element)
             return reconciled
         }
         val runtime = PointerInputRuntime(node, element)
@@ -806,7 +842,7 @@ internal class InputDispatcher(
             val index = available.indexOfFirst { it.element.sameKeys(element) }
             if (index >= 0) {
                 val runtime = available.removeAt(index)
-                runtime.element = element
+                if (runtime.element !== element) runtime.element.transferStateTo(element)
                 val bounds = node.boundsAt(element)
                 runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
                 next.add(runtime)

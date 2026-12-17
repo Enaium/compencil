@@ -66,7 +66,6 @@ class DrawScope internal constructor(
     val layoutDirection: LayoutDirection,
     private val builder: DisplayListBuilder,
     private val origin: Offset,
-    private val localTransform: Matrix = Matrix.Identity,
 ) {
 
     /** Font scale of this drawing surface, matching the host density. */
@@ -540,7 +539,7 @@ class DrawScope internal constructor(
         val composed = Matrix.translation(origin.x, origin.y) * transform * Matrix.translation(-origin.x, -origin.y)
         builder.pushTransform(composed)
         try {
-            DrawScope(size, density, layoutDirection, builder, origin, localTransform * transform).block()
+            DrawScope(size, density, layoutDirection, builder, origin).block()
         } finally {
             builder.popTransform()
         }
@@ -571,12 +570,7 @@ class DrawScope internal constructor(
 
     private fun translate(brush: Brush): Brush {
         if (brush is Brush.Solid) return brush
-        val originMatrix = Matrix.translation(origin.x, origin.y)
-        return if (localTransform.isIdentity) {
-            brush.transformed(originMatrix)
-        } else {
-            brush.transformed(localTransform).transformed(originMatrix)
-        }
+        return brush.transformed(Matrix.translation(origin.x, origin.y))
     }
 }
 

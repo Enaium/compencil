@@ -64,12 +64,19 @@ internal fun createVectorAnimation(
     require(start.size == end.size) { "Start and end vectors must have the same dimension" }
     val startVector = start.copyToMutable()
     val endVector = end.copyToMutable()
+    normalizeColorVectorSpaces(startVector, endVector)
     val velocity = initialVelocity?.takeIf { it.size == start.size }?.copyToMutable()
         ?: createMutableVector(start.size)
     val resolvedThreshold = threshold.coerceAtLeast(0.0001f)
     return when (spec) {
         is SnapSpec -> SnapAnimation(startVector, endVector, spec)
-        is SpringSpec -> SpringAnimation(startVector, endVector, velocity, spec, resolvedThreshold)
+        is SpringSpec -> SpringAnimation(
+            startVector,
+            endVector,
+            velocity,
+            spec,
+            (spec.visibilityThreshold ?: resolvedThreshold).coerceAtLeast(0.0001f),
+        )
         is KeyframesSpec -> KeyframesAnimation(startVector, endVector, spec)
         is RepeatableSpec -> RepeatableAnimation(startVector, endVector, velocity, spec, resolvedThreshold)
         else -> TimedAnimation(startVector, endVector, specification = spec)
@@ -128,12 +135,15 @@ private class KeyframesAnimation(
 ) : VectorAnimation {
 
     override val durationNanos: Long = spec.durationMillis.coerceAtLeast(0).toLong() * NanosPerMilli
+    private val finalFraction: Float = spec.keyframes.lastOrNull()?.value ?: 1f
+
+    override val finalValueIsEnd: Boolean get() = finalFraction == 1f
 
     override fun isFinished(elapsedNanos: Long): Boolean = elapsedNanos >= durationNanos
 
     override fun valueAt(elapsedNanos: Long, out: MutableAnimationVector) {
         if (durationNanos <= 0L) {
-            end.copyInto(out)
+            finalValue(out)
             return
         }
         val fraction = spec.fractionAt((elapsedNanos / NanosPerSecond * 1000.0).toFloat())
@@ -160,7 +170,7 @@ private class KeyframesAnimation(
     }
 
     override fun finalValue(out: MutableAnimationVector) {
-        end.copyInto(out)
+        lerpVectors(start, end, finalFraction, out)
     }
 }
 
@@ -349,6 +359,7 @@ internal class InfiniteRepeatEvaluator(
 ) {
     private val startVector = start.copyToMutable()
     private val endVector = end.copyToMutable()
+    init { normalizeColorVectorSpaces(startVector, endVector) }
     private val forwardFirst = createVectorAnimation(spec.animation, startVector, endVector, initialVelocity, threshold)
     private val forwardRest = if (initialVelocity.isZero()) {
         forwardFirst

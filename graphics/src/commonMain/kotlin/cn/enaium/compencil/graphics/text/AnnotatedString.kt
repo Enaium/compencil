@@ -252,16 +252,20 @@ class AnnotatedString(
 
     /** Builds a styled [AnnotatedString]. */
     class Builder {
+        private data class Tagged<T>(val range: Range<T>, val order: Int)
+
         private val text = StringBuilder()
-        private val spans = ArrayList<Range<SpanStyle>>()
-        private val paragraphs = ArrayList<Range<ParagraphStyle>>()
-        private val annotationRanges = ArrayList<Range<Annotation>>()
+        private val spans = ArrayList<Tagged<SpanStyle>>()
+        private val paragraphs = ArrayList<Tagged<ParagraphStyle>>()
+        private val annotationRanges = ArrayList<Tagged<Annotation>>()
+        private var nextOrder = 0
 
         private sealed interface Open {
             val start: Int
-            class Style(val style: SpanStyle, override val start: Int) : Open
-            class Paragraph(val style: ParagraphStyle, override val start: Int) : Open
-            class AnnotationRange(val item: Annotation, override val start: Int) : Open
+            val order: Int
+            class Style(val style: SpanStyle, override val start: Int, override val order: Int) : Open
+            class Paragraph(val style: ParagraphStyle, override val start: Int, override val order: Int) : Open
+            class AnnotationRange(val item: Annotation, override val start: Int, override val order: Int) : Open
         }
 
         private val open = ArrayList<Open>()
@@ -272,9 +276,9 @@ class AnnotatedString(
 
         constructor(annotatedString: AnnotatedString) {
             text.append(annotatedString.text)
-            spans.addAll(annotatedString.spanStyles)
-            paragraphs.addAll(annotatedString.paragraphStyles)
-            annotationRanges.addAll(annotatedString.annotations)
+            annotatedString.spanStyles.forEach { spans.add(Tagged(it, nextOrder++)) }
+            annotatedString.paragraphStyles.forEach { paragraphs.add(Tagged(it, nextOrder++)) }
+            annotatedString.annotations.forEach { annotationRanges.add(Tagged(it, nextOrder++)) }
         }
 
         val length: Int get() = text.length
@@ -290,25 +294,63 @@ class AnnotatedString(
         fun append(annotatedString: AnnotatedString) {
             val offset = text.length
             text.append(annotatedString.text)
-            annotatedString.spanStyles.forEach { spans.add(Range(it.item, it.start + offset, it.end + offset)) }
-            annotatedString.paragraphStyles.forEach { paragraphs.add(Range(it.item, it.start + offset, it.end + offset)) }
-            annotatedString.annotations.forEach { annotationRanges.add(Range(it.item, it.start + offset, it.end + offset)) }
+            annotatedString.spanStyles.forEach {
+                spans.add(Tagged(Range(it.item, it.start + offset, it.end + offset), nextOrder++))
+            }
+            annotatedString.paragraphStyles.forEach {
+                paragraphs.add(Tagged(Range(it.item, it.start + offset, it.end + offset), nextOrder++))
+            }
+            annotatedString.annotations.forEach {
+                annotationRanges.add(Tagged(Range(it.item, it.start + offset, it.end + offset), nextOrder++))
+            }
         }
 
         fun append(other: Builder) {
-            append(other.toAnnotatedString())
+            val offset = text.length
+            val otherEnd = other.text.length
+            val copiedSpans = ArrayList<Tagged<SpanStyle>>(other.spans.size + other.open.size)
+            copiedSpans.addAll(other.spans)
+            other.open.forEach { entry ->
+                if (entry is Open.Style && entry.start < otherEnd) {
+                    copiedSpans.add(Tagged(Range(entry.style, entry.start, otherEnd), entry.order))
+                }
+            }
+            val copiedParagraphs = ArrayList<Tagged<ParagraphStyle>>(other.paragraphs.size + other.open.size)
+            copiedParagraphs.addAll(other.paragraphs)
+            other.open.forEach { entry ->
+                if (entry is Open.Paragraph && entry.start < otherEnd) {
+                    copiedParagraphs.add(Tagged(Range(entry.style, entry.start, otherEnd), entry.order))
+                }
+            }
+            val copiedAnnotations = ArrayList<Tagged<Annotation>>(other.annotationRanges.size + other.open.size)
+            copiedAnnotations.addAll(other.annotationRanges)
+            other.open.forEach { entry ->
+                if (entry is Open.AnnotationRange && entry.start < otherEnd) {
+                    copiedAnnotations.add(Tagged(Range(entry.item, entry.start, otherEnd), entry.order))
+                }
+            }
+            text.append(other.text)
+            copiedSpans.sortedBy { it.order }.forEach {
+                spans.add(Tagged(Range(it.range.item, it.range.start + offset, it.range.end + offset), nextOrder++))
+            }
+            copiedParagraphs.sortedBy { it.order }.forEach {
+                paragraphs.add(Tagged(Range(it.range.item, it.range.start + offset, it.range.end + offset), nextOrder++))
+            }
+            copiedAnnotations.sortedBy { it.order }.forEach {
+                annotationRanges.add(Tagged(Range(it.range.item, it.range.start + offset, it.range.end + offset), nextOrder++))
+            }
         }
 
         fun pushStyle(style: SpanStyle) {
-            open.add(Open.Style(style, text.length))
+            open.add(Open.Style(style, text.length, nextOrder++))
         }
 
         fun pushParagraphStyle(style: ParagraphStyle) {
-            open.add(Open.Paragraph(style, text.length))
+            open.add(Open.Paragraph(style, text.length, nextOrder++))
         }
 
         fun pushAnnotation(annotation: Annotation) {
-            open.add(Open.AnnotationRange(annotation, text.length))
+            open.add(Open.AnnotationRange(annotation, text.length, nextOrder++))
         }
 
         fun pushStringAnnotation(tag: String, annotation: String) {
@@ -326,29 +368,31 @@ class AnnotatedString(
         fun pop() {
             if (open.isEmpty()) return
             when (val entry = open.removeAt(open.lastIndex)) {
-                is Open.Style -> if (entry.start < text.length) spans.add(Range(entry.style, entry.start, text.length))
+                is Open.Style -> if (entry.start < text.length) {
+                    spans.add(Tagged(Range(entry.style, entry.start, text.length), entry.order))
+                }
                 is Open.Paragraph -> if (entry.start < text.length) {
-                    paragraphs.add(Range(entry.style, entry.start, text.length))
+                    paragraphs.add(Tagged(Range(entry.style, entry.start, text.length), entry.order))
                 }
                 is Open.AnnotationRange -> if (entry.start < text.length) {
-                    annotationRanges.add(Range(entry.item, entry.start, text.length))
+                    annotationRanges.add(Tagged(Range(entry.item, entry.start, text.length), entry.order))
                 }
             }
         }
 
         fun addStyle(style: SpanStyle, start: Int, end: Int) {
             val clipped = clip(start, end) ?: return
-            spans.add(Range(style, clipped.first, clipped.second))
+            spans.add(Tagged(Range(style, clipped.first, clipped.second), nextOrder++))
         }
 
         fun addParagraphStyle(style: ParagraphStyle, start: Int, end: Int) {
             val clipped = clip(start, end) ?: return
-            paragraphs.add(Range(style, clipped.first, clipped.second))
+            paragraphs.add(Tagged(Range(style, clipped.first, clipped.second), nextOrder++))
         }
 
         fun addAnnotation(annotation: Annotation, start: Int, end: Int) {
             val clipped = clip(start, end) ?: return
-            annotationRanges.add(Range(annotation, clipped.first, clipped.second))
+            annotationRanges.add(Tagged(Range(annotation, clipped.first, clipped.second), nextOrder++))
         }
 
         fun addStringAnnotation(tag: String, annotation: String, start: Int, end: Int) =
@@ -367,12 +411,33 @@ class AnnotatedString(
         }
 
         fun toAnnotatedString(): AnnotatedString {
-            while (open.isNotEmpty()) pop()
+            val end = text.length
+            val allSpans = ArrayList<Tagged<SpanStyle>>(spans.size + open.size)
+            allSpans.addAll(spans)
+            val allParagraphs = ArrayList<Tagged<ParagraphStyle>>(paragraphs.size + open.size)
+            allParagraphs.addAll(paragraphs)
+            val allAnnotations = ArrayList<Tagged<Annotation>>(annotationRanges.size + open.size)
+            allAnnotations.addAll(annotationRanges)
+            open.forEach { entry ->
+                if (entry.start < end) {
+                    when (entry) {
+                        is Open.Style -> allSpans.add(Tagged(Range(entry.style, entry.start, end), entry.order))
+                        is Open.Paragraph -> allParagraphs.add(Tagged(Range(entry.style, entry.start, end), entry.order))
+                        is Open.AnnotationRange -> allAnnotations.add(Tagged(Range(entry.item, entry.start, end), entry.order))
+                    }
+                }
+            }
+            fun <T> ordered(entries: List<Tagged<T>>): List<Range<T>> =
+                entries.sortedWith(
+                    compareBy<Tagged<T>> { it.range.start }
+                        .thenByDescending { it.range.end }
+                        .thenBy { it.order },
+                ).map { it.range }
             return AnnotatedString(
                 text.toString(),
-                spans.sortedWith(compareBy<Range<SpanStyle>> { it.start }.thenByDescending { it.end }),
-                paragraphs.sortedWith(compareBy<Range<ParagraphStyle>> { it.start }.thenByDescending { it.end }),
-                annotationRanges.sortedWith(compareBy<Range<AnnotatedString.Annotation>> { it.start }.thenByDescending { it.end }),
+                ordered(allSpans),
+                ordered(allParagraphs),
+                ordered(allAnnotations),
             )
         }
     }

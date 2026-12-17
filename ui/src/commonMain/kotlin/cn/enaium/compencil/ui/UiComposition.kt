@@ -409,7 +409,7 @@ class UiComposition(
 
     fun clearFocus() {
         invalidateLayout()
-        inputDispatcher.focus(null)
+        inputDispatcher.clearFocus()
     }
 
     /** Requests focus for a node, typically a text field. */

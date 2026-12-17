@@ -44,8 +44,22 @@ private class ParityProbe {
     var childRuns = 0
     var lambdaRuns = 0
     var stableRuns = 0
+    var computedRuns = 0
+    var objectRuns = 0
+    var computedSeen = -1
+    var objectSeen = -1
     val childSeen = ArrayList<Int>()
     val stableSeen = ArrayList<Int>()
+}
+
+private var parityComputedCounter = 0
+
+private class ParityComputed(private val pad: Int) {
+    val next: Int get() = parityComputedCounter + pad
+}
+
+private object ParityMutableObject {
+    var value = 0
 }
 
 private val LocalParityProbe = staticCompositionLocalOf<ParityProbe> { error("Missing parity probe") }
@@ -63,11 +77,28 @@ private fun parityStableChild(input: StableInput) {
     probe.stableSeen.add(input.value)
 }
 
+@Composable
+private fun parityComputedChild(input: ParityComputed) {
+    val probe = LocalParityProbe.current
+    probe.computedRuns++
+    probe.computedSeen = input.next
+}
+
+@Composable
+private fun parityObjectChild(input: ParityMutableObject) {
+    val probe = LocalParityProbe.current
+    probe.objectRuns++
+    probe.objectSeen = input.value
+}
+
 class CompilerParityTest {
 
     @Test
     fun stableParametersAndMemoizedLambdasSkipButStateAndInputsRestart() {
         val probe = ParityProbe()
+        parityComputedCounter = 1
+        ParityMutableObject.value = 1
+        val computed = ParityComputed(5)
         UiComposition().use { ui ->
             ui.setContent {
                 CompositionLocalProvider(LocalParityProbe provides probe) {
@@ -79,6 +110,8 @@ class CompilerParityTest {
                         current.childSeen.add(current.childState.intValue + label)
                     }
                     parityStableChild(probe.input.value)
+                    parityComputedChild(computed)
+                    parityObjectChild(ParityMutableObject)
                 }
             }
             ui.render(100, 100)
@@ -91,6 +124,8 @@ class CompilerParityTest {
             assertEquals(1, probe.stableSeen.last())
             val childBaseline = probe.childRuns
             val stableBaseline = probe.stableRuns
+            assertEquals(6, probe.computedSeen)
+            assertEquals(1, probe.objectSeen)
 
             probe.trigger.intValue++
             ui.render(100, 100)
@@ -115,6 +150,18 @@ class CompilerParityTest {
             assertEquals(childBaseline + 2, probe.childRuns)
             assertEquals(childBaseline + 2, probe.lambdaRuns)
             assertEquals(22, probe.childSeen.last())
+
+            // Computed getters and mutable singleton objects are not stable inputs.
+            val computedBefore = probe.computedRuns
+            val objectBefore = probe.objectRuns
+            parityComputedCounter = 100
+            ParityMutableObject.value = 2
+            probe.trigger.intValue++
+            ui.render(100, 100)
+            assertEquals(computedBefore + 1, probe.computedRuns)
+            assertEquals(objectBefore + 1, probe.objectRuns)
+            assertEquals(105, probe.computedSeen)
+            assertEquals(2, probe.objectSeen)
         }
     }
-}
+ }

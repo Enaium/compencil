@@ -32,10 +32,12 @@ import cn.enaium.compencil.graphics.text.sp
 import cn.enaium.compencil.graphics.text.withStyle
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.mutableStateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SelectionTest {
@@ -103,6 +105,32 @@ class SelectionTest {
             assertFalse(current.hasSelection)
             current.selectAll()
             ui.render(220, 60)
+        }
+    }
+
+    @Test
+    fun removedTextNodeIsPrunedAndClearsSelection() {
+        var registrar: SelectionRegistrar? = null
+        UiComposition().use { ui ->
+            val visible = mutableStateOf(true)
+            ui.setContent {
+                SelectionContainer {
+                    registrar = LocalSelectionRegistrar.current
+                    if (visible.value) {
+                        Text("hello", style = TextStyle(fontSize = 20.sp))
+                    }
+                }
+            }
+            ui.render(200, 80)
+            val current = assertNotNull(registrar)
+            current.selectAll()
+            assertEquals("hello", current.getSelectedText()?.text)
+            assertTrue(current.hasSelection)
+            visible.value = false
+            ui.render(200, 80)
+            assertNull(current.getSelectedText())
+            assertNull(current.selection)
+            assertFalse(current.hasSelection)
         }
     }
 

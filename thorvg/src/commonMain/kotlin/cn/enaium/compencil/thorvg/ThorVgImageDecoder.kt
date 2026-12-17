@@ -48,12 +48,23 @@ object ThorVgImageDecoder : ImageDecoder {
         val format = resolveFormat(source)
             ?: throw IllegalArgumentException("ThorVG does not support ${source.formatName ?: "unknown"} images")
         val intrinsic = source.intrinsicSize()
-        var targetWidth = width ?: source.width ?: intrinsic?.width
-        var targetHeight = height ?: source.height ?: intrinsic?.height
-        if (targetWidth == null && targetHeight != null && intrinsic != null && intrinsic.height > 0) {
-            targetWidth = (targetHeight * intrinsic.width / intrinsic.height.toFloat()).roundToInt().coerceAtLeast(1)
-        } else if (targetHeight == null && targetWidth != null && intrinsic != null && intrinsic.width > 0) {
-            targetHeight = (targetWidth * intrinsic.height / intrinsic.width.toFloat()).roundToInt().coerceAtLeast(1)
+        var targetWidth = width ?: source.width
+        var targetHeight = height ?: source.height
+        if (targetWidth == null && targetHeight == null) {
+            targetWidth = intrinsic?.width
+            targetHeight = intrinsic?.height
+        } else if (targetWidth == null && targetHeight != null) {
+            targetWidth = if (intrinsic != null && intrinsic.height > 0) {
+                (targetHeight * intrinsic.width / intrinsic.height.toFloat()).roundToInt().coerceAtLeast(1)
+            } else {
+                intrinsic?.width
+            }
+        } else if (targetHeight == null && targetWidth != null) {
+            targetHeight = if (intrinsic != null && intrinsic.width > 0) {
+                (targetWidth * intrinsic.height / intrinsic.width.toFloat()).roundToInt().coerceAtLeast(1)
+            } else {
+                intrinsic?.height
+            }
         }
         val resolvedWidth = targetWidth
             ?: throw IllegalArgumentException("ThorVG decoder requires width/height or intrinsic dimensions for $format data")
@@ -68,11 +79,9 @@ object ThorVgImageDecoder : ImageDecoder {
     }
 
     private fun resolveFormat(source: ImageSource): String? {
-        val normalized = normalizeImageFormat(source.format)
-            ?: normalizeImageFormat(source.mimeType)
-            ?: detectImageFormat(source.bytes)
-            ?: return null
-        return normalized.takeIf { it in supported }
+        normalizeImageFormat(source.format)?.takeIf { it in supported }?.let { return it }
+        normalizeImageFormat(source.mimeType)?.takeIf { it in supported }?.let { return it }
+        return detectImageFormat(source.bytes)?.takeIf { it in supported }
     }
 }
 

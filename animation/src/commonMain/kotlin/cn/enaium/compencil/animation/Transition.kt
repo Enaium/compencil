@@ -222,12 +222,17 @@ internal class PropertyAnimation<T : Any>(
 internal fun interpolateInt(start: Int, end: Int, fraction: Float): Int =
     (start + (end.toDouble() - start) * fraction).roundToInt()
 
-internal fun interpolateColor(start: Color, end: Color, fraction: Float): Color = Color.fromArgb(
-    channel(start.alpha, end.alpha, fraction),
-    channel(start.red, end.red, fraction),
-    channel(start.green, end.green, fraction),
-    channel(start.blue, end.blue, fraction),
-)
+internal fun interpolateColor(start: Color, end: Color, fraction: Float): Color {
+    val space = start.colorSpace
+    val target = if (end.colorSpace == space) end else end.convert(space)
+    return Color.fromArgb(
+        channel(start.alpha, target.alpha, fraction),
+        channel(start.red, target.red, fraction),
+        channel(start.green, target.green, fraction),
+        channel(start.blue, target.blue, fraction),
+        colorSpace = space,
+    )
+}
 
 private fun channel(start: Int, end: Int, fraction: Float): Int =
     (start + (end - start) * fraction).roundToInt().coerceIn(0, 255)

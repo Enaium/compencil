@@ -131,6 +131,28 @@ class RichTextTest {
     }
 
     @Test
+    fun wrappedWordsDoNotProduceWhitespaceOnlyTrailingLines() {
+        var layout: cn.enaium.compencil.graphics.text.TextLayout? = null
+        UiComposition().use { ui ->
+            ui.setContent {
+                Text(
+                    text = AnnotatedString("Hello world"),
+                    modifier = Modifier.width(50.dp),
+                    style = TextStyle(fontSize = 14.sp),
+                    onTextLayout = { layout = it },
+                )
+            }
+            ui.render(200, 80)
+            val measured = assertNotNull(layout)
+            assertEquals(listOf("Hello", "world"), measured.lines.map { it.text })
+            assertEquals(0, measured.lines.first().sourceStart)
+            assertEquals(5, measured.lines.first().sourceEnd)
+            assertEquals(6, measured.lines.last().sourceStart)
+            assertEquals(11, measured.lines.last().sourceEnd)
+        }
+    }
+
+    @Test
     fun richTextSpanBackgroundAndDecorationDraw() {
         val annotated = buildAnnotatedString {
             withStyle(SpanStyle(background = Color.Yellow, textDecoration = cn.enaium.compencil.graphics.text.TextDecoration.Underline)) {

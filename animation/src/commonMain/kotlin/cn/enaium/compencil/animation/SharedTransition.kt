@@ -140,10 +140,12 @@ fun SharedTransitionLayout(
     val scope = remember { SharedTransitionScopeImpl() }
     DisposableEffect(scope) { onDispose { scope.dispose() } }
     val origin = remember { mutableStateOf(Rect.Zero) }
-    Box(modifier.onPlaced { origin.value = it }) {
-        CompositionLocalProvider(LocalSharedTransitionScope provides scope) {
-            scope.content()
-            SharedOverlayHost(scope, origin.value)
+    Box(modifier) {
+        Box(Modifier.onPlaced { origin.value = it }) {
+            CompositionLocalProvider(LocalSharedTransitionScope provides scope) {
+                scope.content()
+                SharedOverlayHost(scope, origin.value)
+            }
         }
     }
 }
@@ -304,18 +306,36 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
         overlaysState = overlaysState + overlay
     }
 
+    private fun resetState(state: SharedContentState, bounds: Rect) {
+        state.isMatchFound = false
+        state.progress = 1f
+        state.bounds = bounds
+        state.currentBounds = bounds
+    }
+
+    private fun finishOverlay(overlay: SharedOverlay) {
+        if (overlay.done) return
+        overlay.done = true
+        overlay.progress = 1f
+        overlay.currentRect = overlay.to
+        overlaysState = overlaysState.filter { it !== overlay }
+        val handled = HashSet<SharedContentState>()
+        for (record in overlay.records) {
+            record.inTransition = false
+            val live = records[overlay.key]?.any { it === record } == true
+            val finalRect = if (live) record.bounds else overlay.to
+            resetState(record.state, finalRect)
+            handled.add(record.state)
+        }
+        for (state in overlay.states) {
+            if (state in handled) continue
+            resetState(state, overlay.to)
+        }
+    }
+
     private fun cancelOverlaysForKey(key: Any?) {
         val stale = overlaysState.filter { it.key == key }
-        if (stale.isEmpty()) return
-        overlaysState = overlaysState.filter { it.key != key }
-        for (overlay in stale) {
-            overlay.done = true
-            for (record in overlay.records) record.inTransition = false
-            for (state in overlay.states) {
-                state.isMatchFound = false
-                state.progress = 1f
-            }
-        }
+        for (overlay in stale) finishOverlay(overlay)
     }
 
     internal fun updateOverlay(overlay: SharedOverlay, progress: Float) {
@@ -330,34 +350,33 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
         }
     }
 
-    internal fun completeOverlay(overlay: SharedOverlay) {
-        if (overlay.done) return
-        overlay.done = true
-        overlay.progress = 1f
-        overlay.currentRect = overlay.to
-        val handled = HashSet<SharedContentState>()
-        for (record in overlay.records) {
-            record.inTransition = false
-            val live = records[overlay.key]?.any { it === record } == true
-            val finalRect = if (live) record.bounds else overlay.to
-            record.state.bounds = finalRect
-            record.state.currentBounds = finalRect
-            record.state.progress = 1f
-            record.state.isMatchFound = false
-            handled.add(record.state)
-        }
-        for (state in overlay.states) {
-            if (state in handled) continue
-            state.bounds = overlay.to
-            state.currentBounds = overlay.to
-            state.progress = 1f
-            state.isMatchFound = false
-        }
-        overlaysState = overlaysState.filter { it !== overlay }
-    }
+    internal fun completeOverlay(overlay: SharedOverlay) = finishOverlay(overlay)
 
     internal fun dispose() {
+        val pendingOverlays = overlaysState
         overlaysState = emptyList()
+        val states = LinkedHashMap<SharedContentState, Rect>()
+        for (overlay in pendingOverlays) {
+            overlay.done = true
+            overlay.progress = 1f
+            overlay.currentRect = overlay.to
+            for (record in overlay.records) {
+                record.inTransition = false
+                val live = records[overlay.key]?.any { it === record } == true
+                val finalRect = if (live) record.bounds else overlay.to
+                if (record.state !in states) states[record.state] = finalRect
+            }
+            for (state in overlay.states) {
+                if (state !in states) states[state] = overlay.to
+            }
+        }
+        for (list in records.values) {
+            for (record in list) {
+                record.inTransition = false
+                if (record.state !in states) states[record.state] = record.bounds
+            }
+        }
+        for ((state, rect) in states) resetState(state, rect)
         records.clear()
         lastBounds.clear()
     }

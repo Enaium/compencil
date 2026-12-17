@@ -24,11 +24,18 @@ package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.ui.KeyboardActions
+import cn.enaium.compencil.ui.PointerEvent
+import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.SemanticsNode
+import cn.enaium.compencil.ui.TextEditEvent
+import cn.enaium.compencil.ui.TextRange
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.VisualTransformation
 import kotlin.test.Test
@@ -131,6 +138,69 @@ class MaterialParityTest {
     }
 
     @Test
+    fun editingRangeStartPastEndSwapsInsteadOfCollapsingRange() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val state = DateRangePickerState(
+                initialSelectedStartDateMillis = utc(2026, 12, 1),
+                initialSelectedEndDateMillis = utc(2026, 12, 5),
+                initialDisplayedMonthMillis = utc(2026, 12, 1),
+            )
+            ui.setContent {
+                MaterialExpressiveTheme(colorScheme = lightColorScheme()) {
+                    DateRangePicker(state)
+                }
+            }
+            ui.render(360, 520)
+            val toggle = ui.semanticsTree()?.tree()?.firstOrNull {
+                it.properties.label == "Switch to text input"
+            } ?: error("missing text input toggle")
+            click(ui, toggle)
+            ui.render(360, 520)
+            val startDay = ui.semanticsTree()?.tree()?.firstOrNull {
+                it.properties.label == "Start day"
+            } ?: error("missing Start day field")
+            click(ui, startDay)
+            ui.render(360, 520)
+            assertTrue(ui.editText(TextEditEvent.Select(TextRange(0, 1))))
+            assertTrue(ui.editText(TextEditEvent.Commit("20")))
+            ui.render(360, 520)
+            assertEquals(utc(2026, 12, 5), state.selectedStartDateMillis)
+            assertEquals(utc(2026, 12, 20), state.selectedEndDateMillis)
+        }
+    }
+
+    @Test
+    fun snackbarTransitionsPromoteQueuedEntriesAndResolveResults() {
+        val host = SnackbarHostState()
+        val results = ArrayList<Pair<String, SnackbarResult>>()
+        UiComposition().use { ui ->
+            ui.setContent {
+                LaunchedEffect("first") {
+                    val result = host.showSnackbar("first", duration = SnackbarDuration.Indefinite)
+                    results.add("first" to result)
+                }
+                LaunchedEffect("second") {
+                    val result = host.showSnackbar("second", duration = SnackbarDuration.Indefinite)
+                    results.add("second" to result)
+                }
+            }
+            repeat(2) { ui.render(100, 100) }
+            assertEquals("first", host.currentSnackbarData?.message)
+            host.dismiss()
+            assertEquals("second", host.currentSnackbarData?.message)
+            val second = assertNotNull(host.currentSnackbarData)
+            host.actionPerformed(second)
+            assertNull(host.currentSnackbarData)
+            assertFalse(host.isVisible)
+            assertEquals(
+                listOf("first" to SnackbarResult.Dismissed, "second" to SnackbarResult.ActionPerformed),
+                results,
+            )
+        }
+    }
+
+    @Test
     fun dateRangePickerHonorsSelectableDatesAndYearRange() {
         val blocked = utc(2026, 6, 15)
         val selectable = object : SelectableDates {
@@ -167,6 +237,20 @@ class MaterialParityTest {
         assertNotNull(actions.onSearch)
         assertNull(actions.onSend)
         assertNull(KeyboardActions.Default.onDone)
+    }
+
+    private fun SemanticsNode.tree(): Sequence<SemanticsNode> = sequence {
+        yield(this@tree)
+        for (child in children) yieldAll(child.tree())
+    }
+
+    private fun click(ui: UiComposition, node: SemanticsNode) {
+        val point = Offset(
+            node.bounds.left + node.bounds.width / 2f,
+            node.bounds.top + node.bounds.height / 2f,
+        )
+        ui.pointerEvent(PointerEvent(PointerEventType.Press, point))
+        ui.pointerEvent(PointerEvent(PointerEventType.Release, point))
     }
 
     @Test

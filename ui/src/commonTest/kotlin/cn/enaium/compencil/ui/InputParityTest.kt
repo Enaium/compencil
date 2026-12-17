@@ -396,6 +396,249 @@ class InputParityTest {
             assertEquals(true, node("toggleable").properties.toggleableState)
         }
     }
+
+    @Test
+    fun ancestorConsumedMoveCancelsDroppedGestureAndNextPressStartsFresh() {
+        UiComposition().use { ui ->
+            var starts = 0
+            var ends = 0
+            var cancels = 0
+            val startsAt = mutableListOf<Offset>()
+            val deltas = mutableListOf<Offset>()
+            var consumeMoves = true
+            ui.setContent {
+                Box(
+                    Modifier.size(100.dp, 60.dp).pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val change = awaitPointerEvent().changes.first()
+                                if (consumeMoves && change.type == PointerEventType.Move) change.consume()
+                            }
+                        }
+                    },
+                ) {
+                    Box(
+                        Modifier.size(100.dp, 60.dp).pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    starts++
+                                    startsAt.add(it)
+                                },
+                                onDragEnd = { ends++ },
+                                onDragCancel = { cancels++ },
+                            ) { change, dragAmount ->
+                                deltas.add(dragAmount)
+                                change.consume()
+                            }
+                        },
+                    ) {}
+                }
+            }
+            ui.render(100, 60)
+            fun pointer(type: PointerEventType, x: Float, y: Float, time: Long) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y), uptimeMillis = time))
+            }
+            // The child moves within touch slop; the ancestor consumes the move and
+            // drops the child from the captured path.
+            pointer(PointerEventType.Press, 10f, 10f, 0)
+            pointer(PointerEventType.Move, 13f, 10f, 10)
+            pointer(PointerEventType.Release, 13f, 10f, 20)
+            assertEquals(0, starts)
+            assertEquals(0, cancels)
+
+            // A new press must begin a fresh gesture at the new down position.
+            consumeMoves = false
+            pointer(PointerEventType.Press, 70f, 10f, 100)
+            pointer(PointerEventType.Move, 80f, 10f, 110)
+            pointer(PointerEventType.Move, 90f, 10f, 120)
+            pointer(PointerEventType.Release, 90f, 10f, 130)
+            assertEquals(1, starts)
+            assertEquals(listOf(Offset(70f, 10f)), startsAt)
+            assertEquals(listOf(Offset(10f, 0f), Offset(10f, 0f)), deltas)
+            assertEquals(1, ends)
+            assertEquals(0, cancels)
+        }
+    }
+
+    @Test
+    fun combinedClickableDragPastLongPressTimeoutDoesNotFireLongOrClick() {
+        UiComposition().use { ui ->
+            var clicks = 0
+            var doubleClicks = 0
+            var longClicks = 0
+            ui.setContent {
+                Box(
+                    Modifier.size(100.dp, 30.dp).combinedClickable(
+                        onLongClick = { longClicks++ },
+                        onDoubleClick = { doubleClicks++ },
+                        onClick = { clicks++ },
+                    ),
+                ) {}
+            }
+            ui.render(100, 30)
+            fun pointer(type: PointerEventType, x: Float, y: Float, time: Long) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y), uptimeMillis = time))
+            }
+            pointer(PointerEventType.Press, 10f, 10f, 0)
+            pointer(PointerEventType.Move, 60f, 10f, 100)
+            pointer(PointerEventType.Release, 60f, 10f, 700)
+            assertEquals(0, longClicks)
+            assertEquals(0, clicks)
+            assertEquals(0, doubleClicks)
+        }
+    }
+
+    @Test
+    fun combinedClickableSecondPressLongOrDragRestoresFirstClick() {
+        UiComposition().use { ui ->
+            var clicks = 0
+            var doubleClicks = 0
+            var longClicks = 0
+            ui.setContent {
+                Box(
+                    Modifier.size(100.dp, 30.dp).combinedClickable(
+                        onLongClick = { longClicks++ },
+                        onDoubleClick = { doubleClicks++ },
+                        onClick = { clicks++ },
+                    ),
+                ) {}
+            }
+            ui.render(100, 30)
+            fun pointer(type: PointerEventType, x: Float, y: Float, time: Long) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y), uptimeMillis = time))
+            }
+            // First tap remains pending for double-click detection.
+            pointer(PointerEventType.Press, 10f, 10f, 100)
+            pointer(PointerEventType.Release, 10f, 10f, 120)
+            assertEquals(0, clicks)
+            // Second press within double-tap timeout becomes a long click.
+            pointer(PointerEventType.Press, 10f, 10f, 200)
+            pointer(PointerEventType.Release, 10f, 10f, 750)
+            assertEquals(1, clicks)
+            assertEquals(1, longClicks)
+            assertEquals(0, doubleClicks)
+
+            // Second press within double-tap timeout becomes a drag.
+            clicks = 0
+            longClicks = 0
+            pointer(PointerEventType.Press, 10f, 10f, 1_100)
+            pointer(PointerEventType.Release, 10f, 10f, 1_120)
+            pointer(PointerEventType.Press, 10f, 10f, 1_200)
+            pointer(PointerEventType.Move, 60f, 10f, 1_220)
+            assertEquals(1, clicks)
+            pointer(PointerEventType.Release, 60f, 10f, 1_260)
+            assertEquals(1, clicks)
+            assertEquals(0, longClicks)
+            assertEquals(0, doubleClicks)
+        }
+    }
+
+    @Test
+    fun detectTapGesturesRestoresFirstTapWhenSecondPressBecomesLongPress() {
+        UiComposition().use { ui ->
+            var taps = 0
+            var doubleTaps = 0
+            var longPresses = 0
+            ui.setContent {
+                Box(
+                    Modifier.size(100.dp, 30.dp).pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = { doubleTaps++ },
+                            onLongPress = { longPresses++ },
+                            onTap = { taps++ },
+                        )
+                    },
+                ) {}
+            }
+            ui.render(100, 30)
+            fun pointer(type: PointerEventType, x: Float, y: Float, time: Long) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y), uptimeMillis = time))
+            }
+            pointer(PointerEventType.Press, 10f, 10f, 100)
+            pointer(PointerEventType.Release, 10f, 10f, 120)
+            assertEquals(0, taps)
+            pointer(PointerEventType.Press, 10f, 10f, 200)
+            pointer(PointerEventType.Release, 10f, 10f, 800)
+            assertEquals(1, taps)
+            assertEquals(1, longPresses)
+            assertEquals(0, doubleTaps)
+        }
+    }
+
+    @Test
+    fun detectDragGesturesAfterLongPressDoesNotCancelBeforeStartAndStopsAfterSlopFailure() {
+        UiComposition().use { ui ->
+            var starts = 0
+            var ends = 0
+            var cancels = 0
+            ui.setContent {
+                Box(
+                    Modifier.size(100.dp, 40.dp).pointerInput(Unit) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { starts++ },
+                            onDragEnd = { ends++ },
+                            onDragCancel = { cancels++ },
+                        ) { change, _ ->
+                            change.consume()
+                        }
+                    },
+                ) {}
+            }
+            ui.render(100, 40)
+            fun pointer(type: PointerEventType, x: Float, y: Float, time: Long) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y), uptimeMillis = time))
+            }
+            pointer(PointerEventType.Press, 10f, 10f, 0)
+            pointer(PointerEventType.Move, 50f, 10f, 100)
+            pointer(PointerEventType.Release, 50f, 10f, 120)
+            assertEquals(0, starts)
+            assertEquals(0, cancels)
+            assertEquals(0, ends)
+
+            pointer(PointerEventType.Press, 10f, 10f, 1_000)
+            pointer(PointerEventType.Move, 10f, 10f, 1_600)
+            pointer(PointerEventType.Move, 30f, 10f, 1_620)
+            pointer(PointerEventType.Release, 30f, 10f, 1_640)
+            assertEquals(1, starts)
+            assertEquals(0, cancels)
+            assertEquals(1, ends)
+        }
+    }
+
+    @Test
+    fun draggableCallbacksUseLatestRecompositionValues() {
+        UiComposition().use { ui ->
+            val generation = mutableStateOf(0)
+            var startedAt = -1
+            var stoppedAt = -1
+            var dragTotal = 0f
+            ui.setContent {
+                val current = generation.value
+                val dragState = rememberDraggableState { dragTotal += it }
+                Box(
+                    Modifier.size(100.dp, 40.dp).draggable(
+                        state = dragState,
+                        orientation = Orientation.Horizontal,
+                        onDragStarted = { startedAt = current },
+                        onDragStopped = { stoppedAt = current },
+                    ),
+                ) {}
+            }
+            ui.render(100, 40)
+            generation.value = 2
+            ui.render(100, 40)
+            fun pointer(type: PointerEventType, x: Float, y: Float) {
+                ui.pointerEvent(PointerEvent(type, Offset(x, y)))
+            }
+            pointer(PointerEventType.Press, 10f, 10f)
+            pointer(PointerEventType.Move, 30f, 10f)
+            pointer(PointerEventType.Move, 50f, 10f)
+            pointer(PointerEventType.Release, 50f, 10f)
+            assertEquals(2, startedAt)
+            assertEquals(2, stoppedAt)
+            assertEquals(40f, dragTotal)
+        }
+    }
 }
 
 private fun SemanticsNode.descendants(): List<SemanticsNode> =

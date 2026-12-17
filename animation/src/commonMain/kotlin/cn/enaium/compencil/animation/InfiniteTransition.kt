@@ -189,7 +189,7 @@ private class InfiniteVectorValue<T, V : AnimationVector>(
         spec,
         DefaultVisibilityThreshold,
     )
-    private val out = createMutableVector(startVector.size)
+    private val out = startVector.copyToMutable()
     private val mutableState = mutableStateOf(initialValue).also { state ->
         evaluator.valueAt(0L, out)
         state.value = converter.convertFromVector(out.asValueVector())

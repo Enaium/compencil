@@ -95,6 +95,58 @@ class ShaderBrushTest {
     }
 
     @Test
+    fun imageShaderBilinearInterpolatesPremultipliedChannels() {
+        val image = ImageBitmap(2, 1, intArrayOf(Color.Transparent.toArgb(), Color.White.toArgb()))
+        val midpoint = ImageShader(image, filterQuality = FilterQuality.Bilinear).colorAt(1f, 0.5f)
+        assertTrue(midpoint.alpha in 126..130, "alpha was ${midpoint.alpha}")
+        assertTrue(midpoint.red >= 245, "transparent edge darkened red: $midpoint")
+        assertTrue(midpoint.green >= 245, "transparent edge darkened green: $midpoint")
+        assertTrue(midpoint.blue >= 245, "transparent edge darkened blue: $midpoint")
+    }
+
+    @Test
+    fun decalGradientsReturnTransparentOutsideTheirDomain() {
+        val colors = listOf(Color.Black, Color.White)
+        val linear = Brush.Linear(Offset.Zero, Offset(100f, 0f), colors, tileMode = TileMode.Decal)
+        assertEquals(Color.Transparent, sampleBrush(linear, -1f, 0f))
+        assertEquals(Color.Transparent, sampleBrush(linear, 101f, 0f))
+        assertEquals(Color.Black, sampleBrush(linear, 0f, 0f))
+        assertEquals(Color.White, sampleBrush(linear, 100f, 0f))
+
+        val radial = Brush.Radial(Offset.Zero, 10f, colors, tileMode = TileMode.Decal)
+        assertEquals(Color.Transparent, sampleBrush(radial, 11f, 0f))
+        assertTrue(sampleBrush(radial, 5f, 0f).red in 100..155)
+
+        val linearShader = LinearGradientShader(Offset.Zero, Offset(100f, 0f), colors, tileMode = TileMode.Decal)
+        assertEquals(Color.Transparent, linearShader.colorAt(-1f, 0f))
+        assertEquals(Color.Transparent, linearShader.colorAt(101f, 0f))
+        assertEquals(Color.Transparent, sampleBrush(ShaderBrush(linearShader), -5f, 0f))
+
+        val radialShader = RadialGradientShader(Offset.Zero, 10f, colors, tileMode = TileMode.Decal)
+        assertEquals(Color.Transparent, radialShader.colorAt(11f, 0f))
+        assertTrue(radialShader.colorAt(5f, 0f).red in 100..155)
+    }
+
+    @Test
+    fun shaderBrushAlphaClampsOutOfRangeValues() {
+        val bright = Brush.Shader(SolidShader(Color.White), alpha = 2.5f)
+        assertTrue(bright.isOpaque)
+        assertEquals(255, sampleBrush(bright, 0f, 0f).alpha)
+
+        val negative = Brush.Shader(SolidShader(Color.White), alpha = -1f)
+        assertTrue(!negative.isOpaque)
+        assertEquals(0, sampleBrush(negative, 0f, 0f).alpha)
+
+        val nan = Brush.Shader(SolidShader(Color.White), alpha = Float.NaN)
+        assertTrue(!nan.isOpaque)
+        assertEquals(0, sampleBrush(nan, 0f, 0f).alpha)
+
+        val half = Brush.Shader(SolidShader(Color.White), alpha = 0.5f)
+        assertTrue(!half.isOpaque)
+        assertTrue(sampleBrush(half, 0f, 0f).alpha in 127..128)
+    }
+
+    @Test
     fun shaderBrushesSupportColorFilterAndTransform() {
         val filtered = Brush.Shader(SolidShader(Color.Red)).colorFiltered(ColorFilter.tint(Color.Blue))
         val filteredColor = sampleBrush(filtered, 0f, 0f)

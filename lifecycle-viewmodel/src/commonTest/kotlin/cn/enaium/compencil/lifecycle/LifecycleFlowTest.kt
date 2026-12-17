@@ -182,6 +182,29 @@ class LifecycleFlowTest {
     }
 
     @Test
+    fun lifecycleStartEffectDisposesWhenLifecycleStopsDuringStart() {
+        val owner = MutableLifecycleOwner(LifecycleState.CREATED)
+        var starts = 0
+        var stops = 0
+        val composition = Composition()
+        try {
+            composition.setContent {
+                LifecycleStartEffect(key1 = "reentrant", lifecycleOwner = owner) {
+                    starts++
+                    owner.setCurrentState(LifecycleState.CREATED)
+                    onStopOrDispose { stops++ }
+                }
+            }
+            owner.setCurrentState(LifecycleState.STARTED)
+            assertEquals(1, starts)
+            assertEquals(1, stops)
+        } finally {
+            composition.close()
+        }
+        assertEquals(1, stops)
+    }
+
+    @Test
     fun collectAsStateWithLifecycleOnlyCollectsWhileStarted() {
         val owner = MutableLifecycleOwner(LifecycleState.CREATED)
         val flow = MutableStateFlow(1)

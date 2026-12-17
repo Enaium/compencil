@@ -74,6 +74,63 @@ class FontFamilySelectionTest {
     }
 
     @Test
+    fun customFamilyTriesLaterCandidatesWhenFirstIsUnresolved() = withFixtures { proportional, mono ->
+        ThorVgTextEngine(proportional.readBytes(), "test-primary").use { engine ->
+            val normal = engine.measureAdvance(request("iiii"))
+            val fallback = engine.measureAdvance(
+                request(
+                    "iiii",
+                    TextStyle(
+                        fontSize = 24.sp,
+                        fontFamily = FontFamily.Custom(
+                            listOf(Font("missing-face"), Font("inline-mono", data = mono.readBytes())),
+                        ),
+                    ),
+                ),
+            )
+            val direct = engine.measureAdvance(
+                request(
+                    "iiii",
+                    TextStyle(
+                        fontSize = 24.sp,
+                        fontFamily = FontFamily.Custom(listOf(Font("inline-mono", data = mono.readBytes()))),
+                    ),
+                ),
+            )
+            assertTrue(fallback > normal, "fallback candidate was not loaded: normal=$normal fallback=$fallback")
+            assertEquals(direct, fallback, 0.02f)
+        }
+    }
+
+    @Test
+    fun reRegisteringFaceInvalidatesEngineCaches() = withFixtures { proportional, mono ->
+        val proportionalBytes = proportional.readBytes()
+        val monoBytes = mono.readBytes()
+        ThorVgFontRegistry.registerFontData("swappable", proportionalBytes, family = "swappable")
+        ThorVgTextEngine(proportionalBytes, "test-primary").use { engine ->
+            val first = engine.measureAdvance(request("iiii", TextStyle(fontSize = 24.sp, fontFamily = FontFamily.Custom(listOf(Font("swappable"))))))
+            ThorVgFontRegistry.registerFontData("swappable", monoBytes, family = "swappable")
+            val second = engine.measureAdvance(request("iiii", TextStyle(fontSize = 24.sp, fontFamily = FontFamily.Custom(listOf(Font("swappable"))))))
+            assertTrue(second > first, "ThorVG engine reused stale font data: first=$first second=$second")
+        }
+        ThorVgFontRegistry.registerFontData("swappable", proportionalBytes, family = "swappable")
+        HarfBuzzTextEngine(proportionalBytes).use { engine ->
+            val style = TextStyle(fontSize = 24.sp, fontFamily = FontFamily.Custom(listOf(Font("swappable"))))
+            val firstRequest = request("iiii", style)
+            val first = engine.measureAdvance(firstRequest)
+            val firstLayout = engine.layout(firstRequest)
+            ThorVgFontRegistry.registerFontData("swappable", monoBytes, family = "swappable")
+            val second = engine.measureAdvance(firstRequest)
+            val secondLayout = engine.layout(firstRequest)
+            assertTrue(second > first, "HarfBuzz engine reused stale registry face: first=$first second=$second")
+            assertTrue(
+                secondLayout.mask.pixels.contentHashCode() != firstLayout.mask.pixels.contentHashCode(),
+                "HarfBuzz engine reused cached layout after registry change",
+            )
+        }
+    }
+
+    @Test
     fun harfBuzzEngineResolvesRegisteredFamilyAndFallsBackGracefully() = withFixtures { proportional, mono ->
         ThorVgFontRegistry.registerFontData("proportional", proportional.readBytes(), family = "sans-serif")
         ThorVgFontRegistry.registerFontData("monospace", mono.readBytes(), family = "monospace")

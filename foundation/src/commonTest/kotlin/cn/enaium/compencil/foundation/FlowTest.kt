@@ -26,6 +26,8 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.HorizontalArrangement
+import cn.enaium.compencil.ui.Layout
+import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.UiComposition
@@ -67,6 +69,58 @@ class FlowTest {
             assertEquals(70f, items.getValue("item6").top)
         } finally {
             composition.close()
+        }
+    }
+
+    @Test
+    fun flowRowMaxIntrinsicWidthRespectsMaxItemsPerRow() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            var intrinsicWidth = -1
+            ui.setContent {
+                Layout(
+                    measurePolicy = MeasurePolicy { scope, measurables, _ ->
+                        intrinsicWidth = measurables[0].maxIntrinsicWidth(0)
+                        scope.layout(500, 500)
+                    },
+                ) {
+                    FlowRow(
+                        horizontalArrangement = HorizontalArrangement.spacedBy(10.dp),
+                        verticalArrangement = VerticalArrangement.spacedBy(5.dp),
+                        maxItemsInEachRow = 3,
+                    ) {
+                        repeat(7) { Box(Modifier.size(60.dp, 30.dp)) {} }
+                    }
+                }
+            }
+            ui.render(500, 500)
+            assertEquals(200, intrinsicWidth)
+        }
+    }
+
+    @Test
+    fun flowColumnMaxIntrinsicHeightRespectsMaxItemsPerColumn() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            var intrinsicHeight = -1
+            ui.setContent {
+                Layout(
+                    measurePolicy = MeasurePolicy { scope, measurables, _ ->
+                        intrinsicHeight = measurables[0].maxIntrinsicHeight(0)
+                        scope.layout(500, 500)
+                    },
+                ) {
+                    FlowColumn(
+                        verticalArrangement = VerticalArrangement.spacedBy(10.dp),
+                        horizontalArrangement = HorizontalArrangement.spacedBy(5.dp),
+                        maxItemsInEachColumn = 3,
+                    ) {
+                        repeat(7) { Box(Modifier.size(30.dp, 60.dp)) {} }
+                    }
+                }
+            }
+            ui.render(500, 500)
+            assertEquals(200, intrinsicHeight)
         }
     }
 

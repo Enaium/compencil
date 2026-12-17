@@ -24,6 +24,7 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -142,6 +143,45 @@ class SubcomposeLookaheadTest {
             } finally {
                 renderer.close()
             }
+        }
+    }
+
+    @Test
+    fun lookaheadUsesMeasurePolicyResultAndRunsUsingLookaheadOnce() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            var runs = 0
+            var policyCalls = 0
+            var observed = IntSize.Zero
+            ui.setContent {
+                LookaheadLayout(
+                    {
+                        Box(
+                            Modifier.size(30.dp, 20.dp).usingLookahead {
+                                runs++
+                                observed = lookaheadSize
+                            },
+                        ) {}
+                    },
+                    measurePolicy = object : MeasurePolicy {
+                        override fun measure(
+                            scope: MeasureScope,
+                            measurables: List<Measurable>,
+                            constraints: Constraints,
+                        ): MeasureResult {
+                            policyCalls++
+                            val placeable = measurables.single().measure(Constraints(0, 30, 0, 20))
+                            return scope.layout(50, 40) { originX, originY ->
+                                placeable.place(originX, originY)
+                            }
+                        }
+                    },
+                )
+            }
+            ui.render(60, 40)
+            assertEquals(1, policyCalls)
+            assertEquals(1, runs)
+            assertEquals(IntSize(50, 40), observed)
         }
     }
 

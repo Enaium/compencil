@@ -215,10 +215,9 @@ private class GroupCalls(
         if (simple.arguments.any { it is IrStarProjection }) return false
         val declaration = classSymbol.owner
         if (declaration.hasAnnotation(stableAnnotation) || declaration.hasAnnotation(immutableAnnotation)) return true
-        if (declaration.isEnumClass) return true
-        if (declaration.kind == ClassKind.OBJECT) return true
-        if (declaration.kind == ClassKind.INTERFACE) return false
-        if (declaration.kind != ClassKind.CLASS) return false
+        if (declaration.kind == ClassKind.INTERFACE || declaration.kind == ClassKind.ANNOTATION_CLASS) return false
+        val isEnum = declaration.isEnumClass
+        if (declaration.kind != ClassKind.CLASS && declaration.kind != ClassKind.OBJECT && !isEnum) return false
         if (!visiting.add(classSymbol)) return false
         try {
             val classSubstitutions = HashMap<IrTypeParameterSymbol, IrType>(substitutions)
@@ -232,15 +231,23 @@ private class GroupCalls(
                 return isStableType(propertyType, classSubstitutions, visiting, depth + 1)
             }
             val properties = declaration.declarations.filterIsInstance<IrProperty>()
+            // Computed getters, delegated properties, and mutable properties can change
+            // without the receiver changing, so they cannot take part in skip inputs.
             if (properties.any { it.isVar }) return false
-            val stored = properties.filter { it.backingField != null }
-            if (stored.isEmpty()) {
-                return declaration.isData && declaration.primaryConstructor?.parameters?.isEmpty() == true
-            }
-            return stored.all { property ->
+            if (properties.any { it.backingField == null && !it.isConst }) return false
+            val stored = properties.filter { it.backingField != null || it.isConst }
+            for (property in stored) {
                 val propertyType = property.backingField?.type ?: property.getter?.returnType ?: return false
-                isStableType(propertyType, classSubstitutions, visiting, depth + 1)
+                if (!isStableType(propertyType, classSubstitutions, visiting, depth + 1)) return false
             }
+            // Inherited state from class supertypes participates in equality.
+            for (superType in declaration.superTypes) {
+                val superClass = superType.classOrNull?.owner ?: continue
+                if (superClass.fqNameWhenAvailable == FqName("kotlin.Any")) continue
+                if (superClass.kind != ClassKind.CLASS) continue
+                if (!isStableType(superType, classSubstitutions, visiting, depth + 1)) return false
+            }
+            return true
         } finally {
             visiting.remove(classSymbol)
         }
@@ -320,8 +327,9 @@ private class GroupCalls(
         val previousAllowed = allowed
         val previousComposer = composerParameter
         val inline = inlineLambdas.remove(declaration)
+        val readOnly = isReadOnly(declaration) || (inline && currentReadOnly)
         allowed = inline || composableLambdas.remove(declaration) || declaration.isComposable()
-        readOnlyFunctions.add(isReadOnly(declaration))
+        readOnlyFunctions.add(readOnly)
         if (allowed && declaration is IrSimpleFunction && declaration.isSuspend) {
             diagnose(declaration, "A @Composable body cannot suspend during a composition pass")
         }
@@ -499,10 +507,23 @@ private class GroupCalls(
 
             override fun visitGetValue(expression: IrGetValue) {
                 val symbol = expression.symbol
-                if (symbol !in locals && (symbol.owner is IrValueParameter || symbol.owner is IrVariable)) {
+                val owner = symbol.owner
+                if (symbol !in locals && owner is IrVariable && owner.isVar) {
+                    // A mutable local is captured by reference through a box whose cell
+                    // changes between recompositions. Reusing the lambda would mutate stale state.
+                    opaque = true
+                } else if (symbol !in locals && (owner is IrValueParameter || owner is IrVariable)) {
                     captures.add(symbol)
                 }
                 super.visitGetValue(expression)
+            }
+
+            override fun visitSetValue(expression: IrSetValue) {
+                val symbol = expression.symbol
+                if (symbol !in locals && symbol.owner is IrVariable) {
+                    opaque = true
+                }
+                super.visitSetValue(expression)
             }
 
             // A lambda that calls a local function declared outside it transitively

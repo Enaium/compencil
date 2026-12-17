@@ -24,6 +24,7 @@ package cn.enaium.compencil.runtime
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -282,5 +283,32 @@ class StateCollectionsTest {
         assertEquals(20, sub.removeAt(1))
         assertEquals(listOf(0, 1, 3, 99, 4), list)
         assertEquals(listOf(1, 3, 99), sub)
+    }
+
+    @Test
+    fun listIteratorsValidateBoundsAndFailFastAfterExternalMutation() {
+        val list = mutableStateListOf(1, 2, 3)
+        assertFailsWith<IndexOutOfBoundsException> { list.listIterator(-1) }
+        assertFailsWith<IndexOutOfBoundsException> { list.listIterator(4) }
+        val iterator = list.listIterator()
+        assertEquals(1, iterator.next())
+        list.add(0, 0)
+        assertFailsWith<ConcurrentModificationException> { iterator.remove() }
+        assertEquals(listOf(0, 1, 2, 3), list)
+    }
+
+    @Test
+    fun mapEntryIteratorKeepsSnapshotValuesAndDistinguishesNull() {
+        val nullable = mutableStateMapOf<String, Int?>("a" to 1)
+        val entry = nullable.entries.first()
+        nullable["a"] = null
+        assertTrue(nullable.containsKey("a"))
+        assertNull(entry.value)
+
+        val map = mutableStateMapOf("a" to 1, "b" to 2)
+        val iterator = map.entries.iterator()
+        map.remove("b")
+        assertEquals("a", iterator.next().key)
+        assertEquals(2, iterator.next().value)
     }
 }
