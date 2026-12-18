@@ -110,16 +110,11 @@ private data class ScrollModifier(
             constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         }
         val placeable = measurable.measure(childConstraints)
-        val viewportWidth = if (horizontal) {
-            if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width
-        } else {
-            constraints.constrainWidth(placeable.width)
-        }
-        val viewportHeight = if (horizontal) {
-            constraints.constrainHeight(placeable.height)
-        } else {
-            if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height
-        }
+        // The scroll viewport wraps its content on the main axis and stays
+        // inside the incoming constraints so bounded popup/scroll containers do
+        // not stretch to the full window when their content is shorter.
+        val viewportWidth = constraints.constrainWidth(placeable.width)
+        val viewportHeight = constraints.constrainHeight(placeable.height)
         val maxScroll = if (horizontal) {
             max(0, placeable.width - viewportWidth)
         } else {

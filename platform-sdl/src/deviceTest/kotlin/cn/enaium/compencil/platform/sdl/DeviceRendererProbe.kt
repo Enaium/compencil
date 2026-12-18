@@ -45,6 +45,55 @@ fun main(args: Array<String>) {
     try {
         SdlDeviceWindow.openExact(WindowConfig("Compencil device readback",64,48),backend).use { surface ->
             val windowId = surface.window.id
+            val clippedBorderList = DisplayListBuilder().apply {
+                drawRoundRect(Rect(0f, 0f, 32f, 32f), CornerRadius.all(2f), Brush.Solid(Color.Black))
+                pushClip(Rect(0f, 0f, 32f, 32f), CornerRadius.Zero)
+                pushClip(Rect(0f, 0f, 15f, 32f), CornerRadius.Zero)
+                drawBorder(Rect(2f, 2f, 30f, 30f), CornerRadius.all(4f), Color.White, 2f)
+                popClip()
+                popClip()
+            }.build()
+            surface.drawOffscreen(clippedBorderList, 32, 32)
+            val clippedRgba = surface.renderer.readPixels().rgba
+            fun clippedRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((clippedRgba[at].toInt() and 255) shl 16) or
+                    ((clippedRgba[at + 1].toInt() and 255) shl 8) or
+                    (clippedRgba[at + 2].toInt() and 255)
+            }
+            assertEquals(
+                0,
+                clippedRgb(14, 16),
+                "clipped border leaked a seam along the clip boundary: " +
+                    "center=${clippedRgb(14, 16)} left=${clippedRgb(13, 16)} right=${clippedRgb(15, 16)} " +
+                    "up=${clippedRgb(14, 15)} down=${clippedRgb(14, 17)} corner=${clippedRgb(10, 2)}",
+            )
+            check((clippedRgb(10, 2) and 255) > 180) { "clipped border top edge was lost: ${clippedRgb(10, 2)}" }
+            fun checkCrispStroke(rect: Rect, height: Int) {
+                val list = DisplayListBuilder().apply {
+                    drawRoundRect(Rect(0f, 0f, 500f, height.toFloat()), CornerRadius.all(2f), Brush.Solid(Color.Blue))
+                    drawPath(Path().addRect(rect).strokeOutline(Stroke(6f)), Brush.Solid(Color.Red), 1f)
+                }.build()
+                surface.drawOffscreen(list, 500, height)
+                val pixels = surface.renderer.readPixels().rgba
+                fun rgb(x: Int, y: Int): Int {
+                    val at = (y * 500 + x) * 4
+                    return ((pixels[at].toInt() and 255) shl 16) or
+                        ((pixels[at + 1].toInt() and 255) shl 8) or
+                        (pixels[at + 2].toInt() and 255)
+                }
+                val y = (rect.top + rect.bottom).toInt() / 2
+                val ring = (37..42).map { rgb(it, y) }
+                check(ring.all { ((it shr 16) and 255) > 200 && (it and 255) < 60 }) {
+                    "stroked path blurred: mid=${ring.map { it.toString(16) }}"
+                }
+                val outside = listOf(rgb(36, y), rgb(43, y))
+                check(outside.all { (it and 255) > 200 && ((it shr 16) and 255) < 60 }) {
+                    "stroked path widened: outside=${outside.map { it.toString(16) }}"
+                }
+            }
+            checkCrispStroke(Rect(40f, 40f, 200f, 120f), 160)
+            checkCrispStroke(Rect(40f, 40f, 440f, 160f), 200)
             val image = ImageBitmap.filled(1,1,0xFF00FF00.toInt())
             val ramp = ImageBitmap(2, 1, intArrayOf(0xff000000.toInt(), -1))
             val glyph = TextLayout(3, 3, listOf(TextLine("I", 0, 0, 3, 3)),

@@ -98,7 +98,7 @@ fragment main0_out main0(main0_in in [[stage_in]])
         }
         float2 _175 = (abs(_133) - _126) + float2(_233);
         float _189 = (length(fast::max(_175, float2(0.0))) + fast::min(fast::max(_175.x, _175.y), 0.0)) - _233;
-        _238 = _103 * fast::clamp(0.5 - (_189 / fast::max(fwidth(_189), 9.9999997473787516355514526367188e-05)), 0.0, 1.0);
+        _238 = fast::min(_103, fast::clamp(0.5 - (_189 / fast::max(fwidth(_189), 9.9999997473787516355514526367188e-05)), 0.0, 1.0));
     }
     else
     {

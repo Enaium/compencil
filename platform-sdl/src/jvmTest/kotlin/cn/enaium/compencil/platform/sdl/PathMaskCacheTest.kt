@@ -23,9 +23,11 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -45,5 +47,15 @@ class PathMaskCacheTest {
         assertNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
         val mask = assertNotNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
         assertSame(mask, cache.get(path, PathFillType.NonZero, Matrix.Identity))
+        assertEquals(Rect(0f, 0f, 10f, 10f), mask.rect)
+    }
+
+    @Test
+    fun largePathStaysOnGpuInsteadOfUsingADownscaledMask() {
+        val cache = PathMaskCache()
+        val path = Path().addRect(Rect(0f, 0f, 400f, 120f))
+
+        assertNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
+        assertNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
     }
 }

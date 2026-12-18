@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.Box
@@ -38,11 +39,15 @@ import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.heightIn
+import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.width
+import cn.enaium.compencil.ui.widthIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -122,6 +127,34 @@ class ScrollTest {
                 assertEquals(56f, restored.height)
                 assertTrue(restored.bottom <= 828f)
             }
+        }
+    }
+
+    @Test
+    fun scrollViewportWrapsContentWhenParentOnlyBoundsTheMainAxis() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            var vertical = Rect.Empty
+            var horizontal = Rect.Empty
+            ui.setContent {
+                Column {
+                    Box(
+                        Modifier.width(100.dp).heightIn(max = 200.dp)
+                            .verticalScroll(ScrollState()).onPlaced { vertical = it.boundsInRoot() },
+                    ) {
+                        Box(Modifier.width(100.dp).height(40.dp)) {}
+                    }
+                    Box(
+                        Modifier.height(20.dp).widthIn(max = 100.dp)
+                            .horizontalScroll(ScrollState()).onPlaced { horizontal = it.boundsInRoot() },
+                    ) {
+                        Box(Modifier.width(40.dp).height(20.dp)) {}
+                    }
+                }
+            }
+            ui.render(120, 300)
+            assertEquals(40f, vertical.height)
+            assertEquals(40f, horizontal.width)
         }
     }
 

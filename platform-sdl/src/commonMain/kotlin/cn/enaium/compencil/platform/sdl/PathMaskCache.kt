@@ -35,7 +35,7 @@ import cn.enaium.compencil.graphics.transformed
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.max
+import kotlin.math.floor
 import kotlin.math.sqrt
 
 internal class PathMask(val image: ImageBitmap, val rect: Rect)
@@ -86,19 +86,22 @@ internal class PathMaskCache(
 
         val bounds = path.bounds()
         if (bounds.isEmpty) return null
-        var scale = initialScale
-        var rect = bounds.inflate(0.5f / scale)
-        var width = ceil(rect.width * scale).toInt().coerceAtLeast(1)
-        var height = ceil(rect.height * scale).toInt().coerceAtLeast(1)
-        val longest = max(width, height)
-        if (longest > maxDimension) {
-            scale *= maxDimension.toFloat() / longest
-            rect = bounds.inflate(0.5f / scale)
-            width = ceil(rect.width * scale).toInt().coerceAtLeast(1)
-            height = ceil(rect.height * scale).toInt().coerceAtLeast(1)
-        }
-        // Snap the sampled rectangle to the exact pixel grid of the mask.
-        rect = Rect(rect.left, rect.top, rect.left + width / scale, rect.top + height / scale)
+        val scale = initialScale
+        // Snap the mask to whole mask pixels on the render target grid. Snapping
+        // keeps every texel aligned with a device pixel, avoiding half-texel
+        // bilinear blur when the mask is sampled. Add a one-pixel transparent
+        // border so antialiased path edges are never clipped by the mask bounds.
+        val left = floor(bounds.left * scale).toInt() - 1
+        val top = floor(bounds.top * scale).toInt() - 1
+        val right = ceil(bounds.right * scale).toInt() + 1
+        val bottom = ceil(bounds.bottom * scale).toInt() + 1
+        val width = (right - left).coerceAtLeast(1)
+        val height = (bottom - top).coerceAtLeast(1)
+        // Downscaling a mask and then sampling it with bilinear filtering turns
+        // crisp strokes into wide, blurry edges. Large paths stay on the GPU
+        // vector path instead of being cached at reduced resolution.
+        if (width > maxDimension || height > maxDimension) return null
+        val rect = Rect(left / scale, top / scale, right / scale, bottom / scale)
 
         val nodes = path.toAbsoluteNodes()
         val geometry = GeometryKey(fillType, width, height, nodes)

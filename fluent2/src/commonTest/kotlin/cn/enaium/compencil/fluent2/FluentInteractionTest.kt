@@ -25,10 +25,12 @@ package cn.enaium.compencil.fluent2
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.SemanticsNode
+import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.ui.UiComposition
@@ -36,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FluentInteractionTest {
     @Test
@@ -100,6 +103,37 @@ class FluentInteractionTest {
             repeat(2) { ui.render(400, 220) }
             ui.clickLabel("Go to item 3")
             assertEquals(2, selected.value)
+        }
+    }
+
+    @Test
+    fun menuButtonPopupWrapsItsContentInsideTheWindow() {
+        UiComposition().use { ui ->
+            val open = mutableStateOf(false)
+            ui.setContent {
+                FluentTheme {
+                    Box(Modifier.width(200.dp)) {
+                        MenuButton(
+                            open = open.value,
+                            onOpenChange = { open.value = it },
+                            content = { Text("Open options") },
+                            menuContent = {
+                                MenuItem("Show completed", {})
+                                MenuItem("Comfortable", {})
+                                MenuItem("Compact", {})
+                            },
+                        )
+                    }
+                }
+            }
+            repeat(2) { ui.render(400, 300) }
+            ui.clickLabel("Open options")
+            val menu = assertNotNull(
+                ui.semanticsTree()?.tree()?.firstOrNull { it.properties.role == SemanticsRole.Menu },
+            )
+            assertTrue(menu.bounds.height < 160f, "menu stretched to ${menu.bounds.height}px")
+            assertTrue(menu.bounds.top >= 0f && menu.bounds.bottom <= 300f, "menu escaped window: ${menu.bounds}")
+            assertNotNull(ui.findLabel("Show completed"))
         }
     }
 

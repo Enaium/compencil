@@ -120,8 +120,8 @@ fragment main0_out main0(main0_in in [[stage_in]])
     }
     float2 _209 = (abs(_167) - _160) + float2(_423);
     float _223 = (length(fast::max(_209, float2(0.0))) + fast::min(fast::max(_209.x, _209.y), 0.0)) - _423;
-    float _226 = fwidth(_223);
-    float _232 = (fast::clamp(0.5 - (_321 / _138), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(fast::max(_378, float2(0.0))) + fast::min(fast::max(_378.x, _378.y), 0.0)) - _420) / _138), 0.0, 1.0))) * fast::clamp(0.5 - (_223 / fast::max(_226, 9.9999997473787516355514526367188e-05)), 0.0, 1.0);
+    float _227 = fwidth(_223);
+    float _232 = fast::min(fast::clamp(0.5 - (_321 / _138), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(fast::max(_378, float2(0.0))) + fast::min(fast::max(_378.x, _378.y), 0.0)) - _420) / _138), 0.0, 1.0)), fast::clamp(0.5 - (_223 / fast::max(_227, 9.9999997473787516355514526367188e-05)), 0.0, 1.0));
     if (_232 <= 0.0)
     {
         discard_fragment();

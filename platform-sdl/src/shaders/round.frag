@@ -53,7 +53,7 @@ void main() {
         float clipR = clipD.y < 0.0 ? (clipD.x < 0.0 ? clipRadiiOut.x : clipRadiiOut.y) : (clipD.x < 0.0 ? clipRadiiOut.w : clipRadiiOut.z);
         vec2 clipQ = abs(clipD) - clipHalf + clipR;
         float clipSd = length(max(clipQ, 0.0)) + min(max(clipQ.x, clipQ.y), 0.0) - clipR;
-        coverage *= clamp(0.5 - clipSd / max(fwidth(clipSd), 0.0001), 0.0, 1.0);
+        coverage = min(coverage, clamp(0.5 - clipSd / max(fwidth(clipSd), 0.0001), 0.0, 1.0));
     }
     if (coverage <= 0.0) discard;
     result = vec4(colorOut.rgb, colorOut.a * coverage);

@@ -20,1514 +20,621 @@ inline Tx spvSMod(Tx x, Ty y)
     return select(Tx(remainder + y), remainder, remainder == 0 || (x >= 0) == (y >= 0));
 }
 
-constant bool _17763 = {};
+constant bool _18101 = {};
 
 struct main0_out
 {
-    float4 m_966 [[color(0)]];
+    float4 m_1014 [[color(0)]];
 };
 
 struct main0_in
 {
-    float2 m_292 [[user(locn0)]];
-    int m_463 [[user(locn1)]];
+    float2 m_296 [[user(locn0)]];
+    int m_467 [[user(locn1)]];
 };
 
-fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> _73 [[texture(0)]], texture2d<float> _1281 [[texture(1)]], sampler _73Smplr [[sampler(0)]], sampler _1281Smplr [[sampler(1)]])
+fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> _77 [[texture(0)]], texture2d<float> _1339 [[texture(1)]], sampler _77Smplr [[sampler(0)]], sampler _1339Smplr [[sampler(1)]])
 {
     main0_out out = {};
     do
     {
-        int2 _1554 = int2(_73.get_width(), _73.get_height());
-        int _1555 = _1554.x;
-        uint4 _1569 = uint4((_73.read(uint2(int2(spvSMod(in.m_463, _1555), in.m_463 / _1555)), 0) * 255.0) + float4(0.5));
-        int _877 = int(((_1569.x | (_1569.y << 8u)) | (_1569.z << 16u)) | (_1569.w << 24u));
-        bool _879 = _877 == 0;
-        bool _888;
-        if (_879)
+        int2 _1616 = int2(_77.get_width(), _77.get_height());
+        int _1617 = _1616.x;
+        uint4 _1631 = uint4((_77.read(uint2(int2(spvSMod(in.m_467, _1617), in.m_467 / _1617)), 0) * 255.0) + float4(0.5));
+        int _925 = int(((_1631.x | (_1631.y << 8u)) | (_1631.z << 16u)) | (_1631.w << 24u));
+        bool _927 = _925 == 0;
+        bool _936;
+        if (_927)
         {
-            int _883 = in.m_463 + 1;
-            int2 _1595 = int2(_73.get_width(), _73.get_height());
-            int _1596 = _1595.x;
-            uint4 _1610 = uint4((_73.read(uint2(int2(spvSMod(_883, _1596), _883 / _1596)), 0) * 255.0) + float4(0.5));
-            _888 = int(((_1610.x | (_1610.y << 8u)) | (_1610.z << 16u)) | (_1610.w << 24u)) == 0;
+            int _931 = in.m_467 + 1;
+            int2 _1657 = int2(_77.get_width(), _77.get_height());
+            int _1658 = _1657.x;
+            uint4 _1672 = uint4((_77.read(uint2(int2(spvSMod(_931, _1658), _931 / _1658)), 0) * 255.0) + float4(0.5));
+            _936 = int(((_1672.x | (_1672.y << 8u)) | (_1672.z << 16u)) | (_1672.w << 24u)) == 0;
         }
         else
         {
-            _888 = _879;
+            _936 = _927;
         }
-        if (_888)
+        if (_936)
         {
-            int _893 = in.m_463 + 2;
-            int2 _1636 = int2(_73.get_width(), _73.get_height());
-            int _1637 = _1636.x;
-            uint4 _1651 = uint4((_73.read(uint2(int2(spvSMod(_893, _1637), _893 / _1637)), 0) * 255.0) + float4(0.5));
-            int _896 = int(((_1651.x | (_1651.y << 8u)) | (_1651.z << 16u)) | (_1651.w << 24u));
-            int2 _1677 = int2(_73.get_width(), _73.get_height());
-            int _1678 = _1677.x;
-            uint4 _1692 = uint4((_73.read(uint2(int2(spvSMod(_896, _1678), _896 / _1678)), 0) * 255.0) + float4(0.5));
-            if (int(((_1692.x | (_1692.y << 8u)) | (_1692.z << 16u)) | (_1692.w << 24u)) == 0)
+            int _941 = in.m_467 + 2;
+            int2 _1698 = int2(_77.get_width(), _77.get_height());
+            int _1699 = _1698.x;
+            uint4 _1713 = uint4((_77.read(uint2(int2(spvSMod(_941, _1699), _941 / _1699)), 0) * 255.0) + float4(0.5));
+            int _944 = int(((_1713.x | (_1713.y << 8u)) | (_1713.z << 16u)) | (_1713.w << 24u));
+            int2 _1739 = int2(_77.get_width(), _77.get_height());
+            int _1740 = _1739.x;
+            uint4 _1754 = uint4((_77.read(uint2(int2(spvSMod(_944, _1740), _944 / _1740)), 0) * 255.0) + float4(0.5));
+            if (int(((_1754.x | (_1754.y << 8u)) | (_1754.z << 16u)) | (_1754.w << 24u)) == 0)
             {
-                int _906 = in.m_463 + 10;
-                int2 _1748 = int2(_73.get_width(), _73.get_height());
-                int _1749 = _1748.x;
-                uint4 _1763 = uint4((_73.read(uint2(int2(spvSMod(_906, _1749), _906 / _1749)), 0) * 255.0) + float4(0.5));
-                int _1714 = in.m_463 + 11;
-                int2 _1795 = int2(_73.get_width(), _73.get_height());
-                int _1796 = _1795.x;
-                uint4 _1810 = uint4((_73.read(uint2(int2(spvSMod(_1714, _1796), _1714 / _1796)), 0) * 255.0) + float4(0.5));
-                int _1700 = in.m_463 + 12;
-                int2 _1852 = int2(_73.get_width(), _73.get_height());
-                int _1853 = _1852.x;
-                uint4 _1867 = uint4((_73.read(uint2(int2(spvSMod(_1700, _1853), _1700 / _1853)), 0) * 255.0) + float4(0.5));
-                int _1818 = in.m_463 + 13;
-                int2 _1899 = int2(_73.get_width(), _73.get_height());
-                int _1900 = _1899.x;
-                uint4 _1914 = uint4((_73.read(uint2(int2(spvSMod(_1818, _1900), _1818 / _1900)), 0) * 255.0) + float4(0.5));
-                float4 _1706 = float4(as_type<float>(((_1763.x | (_1763.y << 8u)) | (_1763.z << 16u)) | (_1763.w << 24u)), as_type<float>(((_1810.x | (_1810.y << 8u)) | (_1810.z << 16u)) | (_1810.w << 24u)), as_type<float>(((_1867.x | (_1867.y << 8u)) | (_1867.z << 16u)) | (_1867.w << 24u)), as_type<float>(((_1914.x | (_1914.y << 8u)) | (_1914.z << 16u)) | (_1914.w << 24u)));
-                int _911 = in.m_463 + 4;
-                int2 _1977 = int2(_73.get_width(), _73.get_height());
-                int _1978 = _1977.x;
-                uint4 _1992 = uint4((_73.read(uint2(int2(spvSMod(_911, _1978), _911 / _1978)), 0) * 255.0) + float4(0.5));
-                int _1943 = in.m_463 + 5;
-                int2 _2024 = int2(_73.get_width(), _73.get_height());
-                int _2025 = _2024.x;
-                uint4 _2039 = uint4((_73.read(uint2(int2(spvSMod(_1943, _2025), _1943 / _2025)), 0) * 255.0) + float4(0.5));
-                int _1926 = in.m_463 + 6;
-                int2 _2081 = int2(_73.get_width(), _73.get_height());
-                int _2082 = _2081.x;
-                uint4 _2096 = uint4((_73.read(uint2(int2(spvSMod(_1926, _2082), _1926 / _2082)), 0) * 255.0) + float4(0.5));
-                int _2047 = in.m_463 + 7;
-                int2 _2128 = int2(_73.get_width(), _73.get_height());
-                int _2129 = _2128.x;
-                uint4 _2143 = uint4((_73.read(uint2(int2(spvSMod(_2047, _2129), _2047 / _2129)), 0) * 255.0) + float4(0.5));
-                int _1933 = in.m_463 + 8;
-                int2 _2185 = int2(_73.get_width(), _73.get_height());
-                int _2186 = _2185.x;
-                uint4 _2200 = uint4((_73.read(uint2(int2(spvSMod(_1933, _2186), _1933 / _2186)), 0) * 255.0) + float4(0.5));
-                int _2151 = in.m_463 + 9;
-                int2 _2232 = int2(_73.get_width(), _73.get_height());
-                int _2233 = _2232.x;
-                uint4 _2247 = uint4((_73.read(uint2(int2(spvSMod(_2151, _2233), _2151 / _2233)), 0) * 255.0) + float4(0.5));
-                float2 _1935 = ((float2(as_type<float>(((_1992.x | (_1992.y << 8u)) | (_1992.z << 16u)) | (_1992.w << 24u)), as_type<float>(((_2039.x | (_2039.y << 8u)) | (_2039.z << 16u)) | (_2039.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_2096.x | (_2096.y << 8u)) | (_2096.z << 16u)) | (_2096.w << 24u)), as_type<float>(((_2143.x | (_2143.y << 8u)) | (_2143.z << 16u)) | (_2143.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_2200.x | (_2200.y << 8u)) | (_2200.z << 16u)) | (_2200.w << 24u)), as_type<float>(((_2247.x | (_2247.y << 8u)) | (_2247.z << 16u)) | (_2247.w << 24u)));
-                bool _920 = all(_1935 >= _1706.xy);
-                bool _928;
-                if (_920)
+                int _954 = in.m_467 + 10;
+                int2 _1810 = int2(_77.get_width(), _77.get_height());
+                int _1811 = _1810.x;
+                uint4 _1825 = uint4((_77.read(uint2(int2(spvSMod(_954, _1811), _954 / _1811)), 0) * 255.0) + float4(0.5));
+                int _1776 = in.m_467 + 11;
+                int2 _1857 = int2(_77.get_width(), _77.get_height());
+                int _1858 = _1857.x;
+                uint4 _1872 = uint4((_77.read(uint2(int2(spvSMod(_1776, _1858), _1776 / _1858)), 0) * 255.0) + float4(0.5));
+                int _1762 = in.m_467 + 12;
+                int2 _1914 = int2(_77.get_width(), _77.get_height());
+                int _1915 = _1914.x;
+                uint4 _1929 = uint4((_77.read(uint2(int2(spvSMod(_1762, _1915), _1762 / _1915)), 0) * 255.0) + float4(0.5));
+                int _1880 = in.m_467 + 13;
+                int2 _1961 = int2(_77.get_width(), _77.get_height());
+                int _1962 = _1961.x;
+                uint4 _1976 = uint4((_77.read(uint2(int2(spvSMod(_1880, _1962), _1880 / _1962)), 0) * 255.0) + float4(0.5));
+                float4 _1768 = float4(as_type<float>(((_1825.x | (_1825.y << 8u)) | (_1825.z << 16u)) | (_1825.w << 24u)), as_type<float>(((_1872.x | (_1872.y << 8u)) | (_1872.z << 16u)) | (_1872.w << 24u)), as_type<float>(((_1929.x | (_1929.y << 8u)) | (_1929.z << 16u)) | (_1929.w << 24u)), as_type<float>(((_1976.x | (_1976.y << 8u)) | (_1976.z << 16u)) | (_1976.w << 24u)));
+                int _959 = in.m_467 + 4;
+                int2 _2039 = int2(_77.get_width(), _77.get_height());
+                int _2040 = _2039.x;
+                uint4 _2054 = uint4((_77.read(uint2(int2(spvSMod(_959, _2040), _959 / _2040)), 0) * 255.0) + float4(0.5));
+                int _2005 = in.m_467 + 5;
+                int2 _2086 = int2(_77.get_width(), _77.get_height());
+                int _2087 = _2086.x;
+                uint4 _2101 = uint4((_77.read(uint2(int2(spvSMod(_2005, _2087), _2005 / _2087)), 0) * 255.0) + float4(0.5));
+                int _1988 = in.m_467 + 6;
+                int2 _2143 = int2(_77.get_width(), _77.get_height());
+                int _2144 = _2143.x;
+                uint4 _2158 = uint4((_77.read(uint2(int2(spvSMod(_1988, _2144), _1988 / _2144)), 0) * 255.0) + float4(0.5));
+                int _2109 = in.m_467 + 7;
+                int2 _2190 = int2(_77.get_width(), _77.get_height());
+                int _2191 = _2190.x;
+                uint4 _2205 = uint4((_77.read(uint2(int2(spvSMod(_2109, _2191), _2109 / _2191)), 0) * 255.0) + float4(0.5));
+                int _1995 = in.m_467 + 8;
+                int2 _2247 = int2(_77.get_width(), _77.get_height());
+                int _2248 = _2247.x;
+                uint4 _2262 = uint4((_77.read(uint2(int2(spvSMod(_1995, _2248), _1995 / _2248)), 0) * 255.0) + float4(0.5));
+                int _2213 = in.m_467 + 9;
+                int2 _2294 = int2(_77.get_width(), _77.get_height());
+                int _2295 = _2294.x;
+                uint4 _2309 = uint4((_77.read(uint2(int2(spvSMod(_2213, _2295), _2213 / _2295)), 0) * 255.0) + float4(0.5));
+                float2 _1997 = ((float2(as_type<float>(((_2054.x | (_2054.y << 8u)) | (_2054.z << 16u)) | (_2054.w << 24u)), as_type<float>(((_2101.x | (_2101.y << 8u)) | (_2101.z << 16u)) | (_2101.w << 24u))) * in.m_296.x) + (float2(as_type<float>(((_2158.x | (_2158.y << 8u)) | (_2158.z << 16u)) | (_2158.w << 24u)), as_type<float>(((_2205.x | (_2205.y << 8u)) | (_2205.z << 16u)) | (_2205.w << 24u))) * in.m_296.y)) + float2(as_type<float>(((_2262.x | (_2262.y << 8u)) | (_2262.z << 16u)) | (_2262.w << 24u)), as_type<float>(((_2309.x | (_2309.y << 8u)) | (_2309.z << 16u)) | (_2309.w << 24u)));
+                bool _968 = all(_1997 >= _1768.xy);
+                bool _976;
+                if (_968)
                 {
-                    _928 = all(_1935 < _1706.zw);
+                    _976 = all(_1997 < _1768.zw);
                 }
                 else
                 {
-                    _928 = _920;
+                    _976 = _968;
                 }
-                if (_928)
+                if (_976)
                 {
-                    int _933 = _896 + 1;
-                    int2 _2261 = int2(_73.get_width(), _73.get_height());
-                    int _2262 = _2261.x;
-                    float4 _2255 = float4(uint4((_73.read(uint2(int2(spvSMod(_933, _2262), _933 / _2262)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                    float2 _950 = fast::clamp(fast::min(_1935 - _1706.xy, _1706.zw - _1935) + float2(0.5), float2(0.0), float2(1.0));
-                    int _952 = in.m_463 + 3;
-                    int2 _2308 = int2(_73.get_width(), _73.get_height());
-                    int _2309 = _2308.x;
-                    uint4 _2323 = uint4((_73.read(uint2(int2(spvSMod(_952, _2309), _952 / _2309)), 0) * 255.0) + float4(0.5));
-                    _2255.w = _2255.w * ((as_type<float>(((_2323.x | (_2323.y << 8u)) | (_2323.z << 16u)) | (_2323.w << 24u)) * _950.x) * _950.y);
-                    out.m_966 = _2255;
+                    int _981 = _944 + 1;
+                    int2 _2323 = int2(_77.get_width(), _77.get_height());
+                    int _2324 = _2323.x;
+                    float4 _2317 = float4(uint4((_77.read(uint2(int2(spvSMod(_981, _2324), _981 / _2324)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    float2 _998 = fast::clamp(fast::min(_1997 - _1768.xy, _1768.zw - _1997) + float2(0.5), float2(0.0), float2(1.0));
+                    int _1000 = in.m_467 + 3;
+                    int2 _2370 = int2(_77.get_width(), _77.get_height());
+                    int _2371 = _2370.x;
+                    uint4 _2385 = uint4((_77.read(uint2(int2(spvSMod(_1000, _2371), _1000 / _2371)), 0) * 255.0) + float4(0.5));
+                    _2317.w = _2317.w * ((as_type<float>(((_2385.x | (_2385.y << 8u)) | (_2385.z << 16u)) | (_2385.w << 24u)) * _998.x) * _998.y);
+                    out.m_1014 = _2317;
                     break;
                 }
                 discard_fragment();
             }
         }
-        int _972 = in.m_463 + 10;
-        if (_877 == 2)
+        int _1020 = in.m_467 + 10;
+        if (_925 == 2)
         {
-            int _979 = in.m_463 + 4;
-            int2 _2386 = int2(_73.get_width(), _73.get_height());
-            int _2387 = _2386.x;
-            uint4 _2401 = uint4((_73.read(uint2(int2(spvSMod(_979, _2387), _979 / _2387)), 0) * 255.0) + float4(0.5));
-            int _2352 = in.m_463 + 5;
-            int2 _2433 = int2(_73.get_width(), _73.get_height());
-            int _2434 = _2433.x;
-            uint4 _2448 = uint4((_73.read(uint2(int2(spvSMod(_2352, _2434), _2352 / _2434)), 0) * 255.0) + float4(0.5));
-            int _2335 = in.m_463 + 6;
-            int2 _2490 = int2(_73.get_width(), _73.get_height());
-            int _2491 = _2490.x;
-            uint4 _2505 = uint4((_73.read(uint2(int2(spvSMod(_2335, _2491), _2335 / _2491)), 0) * 255.0) + float4(0.5));
-            int _2456 = in.m_463 + 7;
-            int2 _2537 = int2(_73.get_width(), _73.get_height());
-            int _2538 = _2537.x;
-            uint4 _2552 = uint4((_73.read(uint2(int2(spvSMod(_2456, _2538), _2456 / _2538)), 0) * 255.0) + float4(0.5));
-            int _2342 = in.m_463 + 8;
-            int2 _2594 = int2(_73.get_width(), _73.get_height());
-            int _2595 = _2594.x;
-            uint4 _2609 = uint4((_73.read(uint2(int2(spvSMod(_2342, _2595), _2342 / _2595)), 0) * 255.0) + float4(0.5));
-            int _2560 = in.m_463 + 9;
-            int2 _2641 = int2(_73.get_width(), _73.get_height());
-            int _2642 = _2641.x;
-            uint4 _2656 = uint4((_73.read(uint2(int2(spvSMod(_2560, _2642), _2560 / _2642)), 0) * 255.0) + float4(0.5));
-            float2 _2344 = ((float2(as_type<float>(((_2401.x | (_2401.y << 8u)) | (_2401.z << 16u)) | (_2401.w << 24u)), as_type<float>(((_2448.x | (_2448.y << 8u)) | (_2448.z << 16u)) | (_2448.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_2505.x | (_2505.y << 8u)) | (_2505.z << 16u)) | (_2505.w << 24u)), as_type<float>(((_2552.x | (_2552.y << 8u)) | (_2552.z << 16u)) | (_2552.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_2609.x | (_2609.y << 8u)) | (_2609.z << 16u)) | (_2609.w << 24u)), as_type<float>(((_2656.x | (_2656.y << 8u)) | (_2656.z << 16u)) | (_2656.w << 24u)));
-            bool _18008;
-            do
+            int _1027 = in.m_467 + 4;
+            int2 _2448 = int2(_77.get_width(), _77.get_height());
+            int _2449 = _2448.x;
+            uint4 _2463 = uint4((_77.read(uint2(int2(spvSMod(_1027, _2449), _1027 / _2449)), 0) * 255.0) + float4(0.5));
+            int _2414 = in.m_467 + 5;
+            int2 _2495 = int2(_77.get_width(), _77.get_height());
+            int _2496 = _2495.x;
+            uint4 _2510 = uint4((_77.read(uint2(int2(spvSMod(_2414, _2496), _2414 / _2496)), 0) * 255.0) + float4(0.5));
+            int _2397 = in.m_467 + 6;
+            int2 _2552 = int2(_77.get_width(), _77.get_height());
+            int _2553 = _2552.x;
+            uint4 _2567 = uint4((_77.read(uint2(int2(spvSMod(_2397, _2553), _2397 / _2553)), 0) * 255.0) + float4(0.5));
+            int _2518 = in.m_467 + 7;
+            int2 _2599 = int2(_77.get_width(), _77.get_height());
+            int _2600 = _2599.x;
+            uint4 _2614 = uint4((_77.read(uint2(int2(spvSMod(_2518, _2600), _2518 / _2600)), 0) * 255.0) + float4(0.5));
+            int _2404 = in.m_467 + 8;
+            int2 _2656 = int2(_77.get_width(), _77.get_height());
+            int _2657 = _2656.x;
+            uint4 _2671 = uint4((_77.read(uint2(int2(spvSMod(_2404, _2657), _2404 / _2657)), 0) * 255.0) + float4(0.5));
+            int _2622 = in.m_467 + 9;
+            int2 _2703 = int2(_77.get_width(), _77.get_height());
+            int _2704 = _2703.x;
+            uint4 _2718 = uint4((_77.read(uint2(int2(spvSMod(_2622, _2704), _2622 / _2704)), 0) * 255.0) + float4(0.5));
+            float2 _2406 = ((float2(as_type<float>(((_2463.x | (_2463.y << 8u)) | (_2463.z << 16u)) | (_2463.w << 24u)), as_type<float>(((_2510.x | (_2510.y << 8u)) | (_2510.z << 16u)) | (_2510.w << 24u))) * in.m_296.x) + (float2(as_type<float>(((_2567.x | (_2567.y << 8u)) | (_2567.z << 16u)) | (_2567.w << 24u)), as_type<float>(((_2614.x | (_2614.y << 8u)) | (_2614.z << 16u)) | (_2614.w << 24u))) * in.m_296.y)) + float2(as_type<float>(((_2671.x | (_2671.y << 8u)) | (_2671.z << 16u)) | (_2671.w << 24u)), as_type<float>(((_2718.x | (_2718.y << 8u)) | (_2718.z << 16u)) | (_2718.w << 24u)));
+            int2 _2774 = int2(_77.get_width(), _77.get_height());
+            int _2775 = _2774.x;
+            uint4 _2789 = uint4((_77.read(uint2(int2(spvSMod(_1020, _2775), _1020 / _2775)), 0) * 255.0) + float4(0.5));
+            int _2740 = in.m_467 + 11;
+            int2 _2821 = int2(_77.get_width(), _77.get_height());
+            int _2822 = _2821.x;
+            uint4 _2836 = uint4((_77.read(uint2(int2(spvSMod(_2740, _2822), _2740 / _2822)), 0) * 255.0) + float4(0.5));
+            int _2726 = in.m_467 + 12;
+            int2 _2878 = int2(_77.get_width(), _77.get_height());
+            int _2879 = _2878.x;
+            uint4 _2893 = uint4((_77.read(uint2(int2(spvSMod(_2726, _2879), _2726 / _2879)), 0) * 255.0) + float4(0.5));
+            int _2844 = in.m_467 + 13;
+            int2 _2925 = int2(_77.get_width(), _77.get_height());
+            int _2926 = _2925.x;
+            uint4 _2940 = uint4((_77.read(uint2(int2(spvSMod(_2844, _2926), _2844 / _2926)), 0) * 255.0) + float4(0.5));
+            float4 _2732 = float4(as_type<float>(((_2789.x | (_2789.y << 8u)) | (_2789.z << 16u)) | (_2789.w << 24u)), as_type<float>(((_2836.x | (_2836.y << 8u)) | (_2836.z << 16u)) | (_2836.w << 24u)), as_type<float>(((_2893.x | (_2893.y << 8u)) | (_2893.z << 16u)) | (_2893.w << 24u)), as_type<float>(((_2940.x | (_2940.y << 8u)) | (_2940.z << 16u)) | (_2940.w << 24u)));
+            int _1038 = in.m_467 + 14;
+            int2 _2996 = int2(_77.get_width(), _77.get_height());
+            int _2997 = _2996.x;
+            uint4 _3011 = uint4((_77.read(uint2(int2(spvSMod(_1038, _2997), _1038 / _2997)), 0) * 255.0) + float4(0.5));
+            float _2970 = as_type<float>(((_3011.x | (_3011.y << 8u)) | (_3011.z << 16u)) | (_3011.w << 24u));
+            int _2962 = in.m_467 + 15;
+            int2 _3043 = int2(_77.get_width(), _77.get_height());
+            int _3044 = _3043.x;
+            uint4 _3058 = uint4((_77.read(uint2(int2(spvSMod(_2962, _3044), _2962 / _3044)), 0) * 255.0) + float4(0.5));
+            float _3017 = as_type<float>(((_3058.x | (_3058.y << 8u)) | (_3058.z << 16u)) | (_3058.w << 24u));
+            int _2948 = in.m_467 + 16;
+            int2 _3100 = int2(_77.get_width(), _77.get_height());
+            int _3101 = _3100.x;
+            uint4 _3115 = uint4((_77.read(uint2(int2(spvSMod(_2948, _3101), _2948 / _3101)), 0) * 255.0) + float4(0.5));
+            float _3074 = as_type<float>(((_3115.x | (_3115.y << 8u)) | (_3115.z << 16u)) | (_3115.w << 24u));
+            int _3066 = in.m_467 + 17;
+            int2 _3147 = int2(_77.get_width(), _77.get_height());
+            int _3148 = _3147.x;
+            uint4 _3162 = uint4((_77.read(uint2(int2(spvSMod(_3066, _3148), _3066 / _3148)), 0) * 255.0) + float4(0.5));
+            float _3121 = as_type<float>(((_3162.x | (_3162.y << 8u)) | (_3162.z << 16u)) | (_3162.w << 24u));
+            int _1043 = in.m_467 + 18;
+            int2 _3194 = int2(_77.get_width(), _77.get_height());
+            int _3195 = _3194.x;
+            uint4 _3209 = uint4((_77.read(uint2(int2(spvSMod(_1043, _3195), _1043 / _3195)), 0) * 255.0) + float4(0.5));
+            float _1046 = fast::max(as_type<float>(((_3209.x | (_3209.y << 8u)) | (_3209.z << 16u)) | (_3209.w << 24u)), 0.0);
+            float2 _3224 = (_2732.zw - _2732.xy) * 0.5;
+            float2 _3230 = _2406 - (_2732.xy + _3224);
+            float _18373;
+            if (_3230.y < 0.0)
             {
-                int _2683 = in.m_463 + 1;
-                int2 _2832 = int2(_73.get_width(), _73.get_height());
-                int _2833 = _2832.x;
-                uint4 _2847 = uint4((_73.read(uint2(int2(spvSMod(_2683, _2833), _2683 / _2833)), 0) * 255.0) + float4(0.5));
-                int _2685 = int(((_2847.x | (_2847.y << 8u)) | (_2847.z << 16u)) | (_2847.w << 24u));
-                bool _17998;
-                bool _18009;
-                int _17982 = _2685;
-                for (;;)
-                {
-                    if (_17982 != 0)
-                    {
-                        int _2692 = _17982 + 2;
-                        int2 _2910 = int2(_73.get_width(), _73.get_height());
-                        int _2911 = _2910.x;
-                        uint4 _2925 = uint4((_73.read(uint2(int2(spvSMod(_2692, _2911), _2692 / _2911)), 0) * 255.0) + float4(0.5));
-                        int _2876 = _17982 + 3;
-                        int2 _2957 = int2(_73.get_width(), _73.get_height());
-                        int _2958 = _2957.x;
-                        uint4 _2972 = uint4((_73.read(uint2(int2(spvSMod(_2876, _2958), _2876 / _2958)), 0) * 255.0) + float4(0.5));
-                        int _2859 = _17982 + 4;
-                        int2 _3014 = int2(_73.get_width(), _73.get_height());
-                        int _3015 = _3014.x;
-                        uint4 _3029 = uint4((_73.read(uint2(int2(spvSMod(_2859, _3015), _2859 / _3015)), 0) * 255.0) + float4(0.5));
-                        int _2980 = _17982 + 5;
-                        int2 _3061 = int2(_73.get_width(), _73.get_height());
-                        int _3062 = _3061.x;
-                        uint4 _3076 = uint4((_73.read(uint2(int2(spvSMod(_2980, _3062), _2980 / _3062)), 0) * 255.0) + float4(0.5));
-                        int _2866 = _17982 + 6;
-                        int2 _3118 = int2(_73.get_width(), _73.get_height());
-                        int _3119 = _3118.x;
-                        uint4 _3133 = uint4((_73.read(uint2(int2(spvSMod(_2866, _3119), _2866 / _3119)), 0) * 255.0) + float4(0.5));
-                        int _3084 = _17982 + 7;
-                        int2 _3165 = int2(_73.get_width(), _73.get_height());
-                        int _3166 = _3165.x;
-                        uint4 _3180 = uint4((_73.read(uint2(int2(spvSMod(_3084, _3166), _3084 / _3166)), 0) * 255.0) + float4(0.5));
-                        float2 _2868 = ((float2(as_type<float>(((_2925.x | (_2925.y << 8u)) | (_2925.z << 16u)) | (_2925.w << 24u)), as_type<float>(((_2972.x | (_2972.y << 8u)) | (_2972.z << 16u)) | (_2972.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_3029.x | (_3029.y << 8u)) | (_3029.z << 16u)) | (_3029.w << 24u)), as_type<float>(((_3076.x | (_3076.y << 8u)) | (_3076.z << 16u)) | (_3076.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_3133.x | (_3133.y << 8u)) | (_3133.z << 16u)) | (_3133.w << 24u)), as_type<float>(((_3180.x | (_3180.y << 8u)) | (_3180.z << 16u)) | (_3180.w << 24u)));
-                        int _2696 = _17982 + 1;
-                        int2 _3206 = int2(_73.get_width(), _73.get_height());
-                        int _3207 = _3206.x;
-                        uint4 _3221 = uint4((_73.read(uint2(int2(spvSMod(_2696, _3207), _2696 / _3207)), 0) * 255.0) + float4(0.5));
-                        if (int(((_3221.x | (_3221.y << 8u)) | (_3221.z << 16u)) | (_3221.w << 24u)) == 1)
-                        {
-                            int _2702 = _17982 + 9;
-                            int2 _3247 = int2(_73.get_width(), _73.get_height());
-                            int _3248 = _3247.x;
-                            uint4 _3262 = uint4((_73.read(uint2(int2(spvSMod(_2702, _3248), _2702 / _3248)), 0) * 255.0) + float4(0.5));
-                            int _2704 = int(((_3262.x | (_3262.y << 8u)) | (_3262.z << 16u)) | (_3262.w << 24u));
-                            int _2706 = _17982 + 10;
-                            int _17989;
-                            _17989 = 0;
-                            int _18090;
-                            for (int _17987 = _2706; _17987 < (_2706 + (_2704 * 4)); _17989 = _18090, _17987 += 4)
-                            {
-                                int2 _3318 = int2(_73.get_width(), _73.get_height());
-                                int _3319 = _3318.x;
-                                uint4 _3333 = uint4((_73.read(uint2(int2(spvSMod(_17987, _3319), _17987 / _3319)), 0) * 255.0) + float4(0.5));
-                                float _3292 = as_type<float>(((_3333.x | (_3333.y << 8u)) | (_3333.z << 16u)) | (_3333.w << 24u));
-                                int _3284 = _17987 + 1;
-                                int2 _3365 = int2(_73.get_width(), _73.get_height());
-                                int _3366 = _3365.x;
-                                uint4 _3380 = uint4((_73.read(uint2(int2(spvSMod(_3284, _3366), _3284 / _3366)), 0) * 255.0) + float4(0.5));
-                                float _3339 = as_type<float>(((_3380.x | (_3380.y << 8u)) | (_3380.z << 16u)) | (_3380.w << 24u));
-                                int _3270 = _17987 + 2;
-                                int2 _3422 = int2(_73.get_width(), _73.get_height());
-                                int _3423 = _3422.x;
-                                uint4 _3437 = uint4((_73.read(uint2(int2(spvSMod(_3270, _3423), _3270 / _3423)), 0) * 255.0) + float4(0.5));
-                                int _3388 = _17987 + 3;
-                                int2 _3469 = int2(_73.get_width(), _73.get_height());
-                                int _3470 = _3469.x;
-                                uint4 _3484 = uint4((_73.read(uint2(int2(spvSMod(_3388, _3470), _3388 / _3470)), 0) * 255.0) + float4(0.5));
-                                float _3443 = as_type<float>(((_3484.x | (_3484.y << 8u)) | (_3484.z << 16u)) | (_3484.w << 24u));
-                                bool _2729 = (_3339 <= _2868.y) != (_3443 <= _2868.y);
-                                bool _2755;
-                                if (_2729)
-                                {
-                                    _2755 = (_3292 + (((_2868.y - _3339) * (as_type<float>(((_3437.x | (_3437.y << 8u)) | (_3437.z << 16u)) | (_3437.w << 24u)) - _3292)) / (_3443 - _3339))) > _2868.x;
-                                }
-                                else
-                                {
-                                    _2755 = _2729;
-                                }
-                                if (_2755)
-                                {
-                                    _18090 = _17989 + ((_3443 > _3339) ? 1 : (-1));
-                                }
-                                else
-                                {
-                                    _18090 = _17989;
-                                }
-                            }
-                            int _2771 = _17982 + 8;
-                            int2 _3510 = int2(_73.get_width(), _73.get_height());
-                            int _3511 = _3510.x;
-                            uint4 _3525 = uint4((_73.read(uint2(int2(spvSMod(_2771, _3511), _2771 / _3511)), 0) * 255.0) + float4(0.5));
-                            bool _17990;
-                            if ((((_3525.x | (_3525.y << 8u)) | (_3525.z << 16u)) | (_3525.w << 24u)) == 0u)
-                            {
-                                _17990 = _17989 == 0;
-                            }
-                            else
-                            {
-                                _17990 = (_17989 & 1) == 0;
-                            }
-                            if (_17990)
-                            {
-                                _18009 = false;
-                                _17998 = true;
-                                break;
-                            }
-                        }
-                        else
-                        {
-                            int _2787 = _17982 + 8;
-                            int2 _3581 = int2(_73.get_width(), _73.get_height());
-                            int _3582 = _3581.x;
-                            uint4 _3596 = uint4((_73.read(uint2(int2(spvSMod(_2787, _3582), _2787 / _3582)), 0) * 255.0) + float4(0.5));
-                            int _3547 = _17982 + 9;
-                            int2 _3628 = int2(_73.get_width(), _73.get_height());
-                            int _3629 = _3628.x;
-                            uint4 _3643 = uint4((_73.read(uint2(int2(spvSMod(_3547, _3629), _3547 / _3629)), 0) * 255.0) + float4(0.5));
-                            int _3533 = _17982 + 10;
-                            int2 _3685 = int2(_73.get_width(), _73.get_height());
-                            int _3686 = _3685.x;
-                            uint4 _3700 = uint4((_73.read(uint2(int2(spvSMod(_3533, _3686), _3533 / _3686)), 0) * 255.0) + float4(0.5));
-                            int _3651 = _17982 + 11;
-                            int2 _3732 = int2(_73.get_width(), _73.get_height());
-                            int _3733 = _3732.x;
-                            uint4 _3747 = uint4((_73.read(uint2(int2(spvSMod(_3651, _3733), _3651 / _3733)), 0) * 255.0) + float4(0.5));
-                            float4 _3539 = float4(as_type<float>(((_3596.x | (_3596.y << 8u)) | (_3596.z << 16u)) | (_3596.w << 24u)), as_type<float>(((_3643.x | (_3643.y << 8u)) | (_3643.z << 16u)) | (_3643.w << 24u)), as_type<float>(((_3700.x | (_3700.y << 8u)) | (_3700.z << 16u)) | (_3700.w << 24u)), as_type<float>(((_3747.x | (_3747.y << 8u)) | (_3747.z << 16u)) | (_3747.w << 24u)));
-                            int _2790 = _17982 + 12;
-                            int2 _3803 = int2(_73.get_width(), _73.get_height());
-                            int _3804 = _3803.x;
-                            uint4 _3818 = uint4((_73.read(uint2(int2(spvSMod(_2790, _3804), _2790 / _3804)), 0) * 255.0) + float4(0.5));
-                            int _3769 = _17982 + 13;
-                            int2 _3850 = int2(_73.get_width(), _73.get_height());
-                            int _3851 = _3850.x;
-                            uint4 _3865 = uint4((_73.read(uint2(int2(spvSMod(_3769, _3851), _3769 / _3851)), 0) * 255.0) + float4(0.5));
-                            int _3755 = _17982 + 14;
-                            int2 _3907 = int2(_73.get_width(), _73.get_height());
-                            int _3908 = _3907.x;
-                            uint4 _3922 = uint4((_73.read(uint2(int2(spvSMod(_3755, _3908), _3755 / _3908)), 0) * 255.0) + float4(0.5));
-                            int _3873 = _17982 + 15;
-                            int2 _3954 = int2(_73.get_width(), _73.get_height());
-                            int _3955 = _3954.x;
-                            uint4 _3969 = uint4((_73.read(uint2(int2(spvSMod(_3873, _3955), _3873 / _3955)), 0) * 255.0) + float4(0.5));
-                            bool _17986;
-                            do
-                            {
-                                bool _3986 = any(_2868 < _3539.xy);
-                                bool _3995;
-                                if (!_3986)
-                                {
-                                    _3995 = any(_2868 >= _3539.zw);
-                                }
-                                else
-                                {
-                                    _3995 = _3986;
-                                }
-                                if (_3995)
-                                {
-                                    _17986 = false;
-                                    break;
-                                }
-                                float2 _4003 = (_3539.zw - _3539.xy) * 0.5;
-                                float2 _4009 = _2868 - (_3539.xy + _4003);
-                                float _17985;
-                                if (_4009.y < 0.0)
-                                {
-                                    _17985 = (_4009.x < 0.0) ? as_type<float>(((_3818.x | (_3818.y << 8u)) | (_3818.z << 16u)) | (_3818.w << 24u)) : as_type<float>(((_3865.x | (_3865.y << 8u)) | (_3865.z << 16u)) | (_3865.w << 24u));
-                                }
-                                else
-                                {
-                                    _17985 = (_4009.x < 0.0) ? as_type<float>(((_3969.x | (_3969.y << 8u)) | (_3969.z << 16u)) | (_3969.w << 24u)) : as_type<float>(((_3922.x | (_3922.y << 8u)) | (_3922.z << 16u)) | (_3922.w << 24u));
-                                }
-                                float2 _4047 = fast::max((abs(_4009) - _4003) + float2(_17985), float2(0.0));
-                                _17986 = dot(_4047, _4047) <= (_17985 * _17985);
-                                break;
-                            } while(false);
-                            if (!_17986)
-                            {
-                                _18009 = false;
-                                _17998 = true;
-                                break;
-                            }
-                        }
-                        int2 _4082 = int2(_73.get_width(), _73.get_height());
-                        int _4083 = _4082.x;
-                        uint4 _4097 = uint4((_73.read(uint2(int2(spvSMod(_17982, _4083), _17982 / _4083)), 0) * 255.0) + float4(0.5));
-                        _17982 = int(((_4097.x | (_4097.y << 8u)) | (_4097.z << 16u)) | (_4097.w << 24u));
-                        continue;
-                    }
-                    else
-                    {
-                        _18009 = _17763;
-                        _17998 = false;
-                        break;
-                    }
-                }
-                if (_17998)
-                {
-                    _18008 = _18009;
-                    break;
-                }
-                _18008 = true;
-                break;
-            } while(false);
-            if (_18008)
-            {
-                int2 _4153 = int2(_73.get_width(), _73.get_height());
-                int _4154 = _4153.x;
-                uint4 _4168 = uint4((_73.read(uint2(int2(spvSMod(_972, _4154), _972 / _4154)), 0) * 255.0) + float4(0.5));
-                int _4119 = in.m_463 + 11;
-                int2 _4200 = int2(_73.get_width(), _73.get_height());
-                int _4201 = _4200.x;
-                uint4 _4215 = uint4((_73.read(uint2(int2(spvSMod(_4119, _4201), _4119 / _4201)), 0) * 255.0) + float4(0.5));
-                int _4105 = in.m_463 + 12;
-                int2 _4257 = int2(_73.get_width(), _73.get_height());
-                int _4258 = _4257.x;
-                uint4 _4272 = uint4((_73.read(uint2(int2(spvSMod(_4105, _4258), _4105 / _4258)), 0) * 255.0) + float4(0.5));
-                int _4223 = in.m_463 + 13;
-                int2 _4304 = int2(_73.get_width(), _73.get_height());
-                int _4305 = _4304.x;
-                uint4 _4319 = uint4((_73.read(uint2(int2(spvSMod(_4223, _4305), _4223 / _4305)), 0) * 255.0) + float4(0.5));
-                float4 _4111 = float4(as_type<float>(((_4168.x | (_4168.y << 8u)) | (_4168.z << 16u)) | (_4168.w << 24u)), as_type<float>(((_4215.x | (_4215.y << 8u)) | (_4215.z << 16u)) | (_4215.w << 24u)), as_type<float>(((_4272.x | (_4272.y << 8u)) | (_4272.z << 16u)) | (_4272.w << 24u)), as_type<float>(((_4319.x | (_4319.y << 8u)) | (_4319.z << 16u)) | (_4319.w << 24u)));
-                int _995 = in.m_463 + 14;
-                int2 _4375 = int2(_73.get_width(), _73.get_height());
-                int _4376 = _4375.x;
-                uint4 _4390 = uint4((_73.read(uint2(int2(spvSMod(_995, _4376), _995 / _4376)), 0) * 255.0) + float4(0.5));
-                float _4349 = as_type<float>(((_4390.x | (_4390.y << 8u)) | (_4390.z << 16u)) | (_4390.w << 24u));
-                int _4341 = in.m_463 + 15;
-                int2 _4422 = int2(_73.get_width(), _73.get_height());
-                int _4423 = _4422.x;
-                uint4 _4437 = uint4((_73.read(uint2(int2(spvSMod(_4341, _4423), _4341 / _4423)), 0) * 255.0) + float4(0.5));
-                float _4396 = as_type<float>(((_4437.x | (_4437.y << 8u)) | (_4437.z << 16u)) | (_4437.w << 24u));
-                int _4327 = in.m_463 + 16;
-                int2 _4479 = int2(_73.get_width(), _73.get_height());
-                int _4480 = _4479.x;
-                uint4 _4494 = uint4((_73.read(uint2(int2(spvSMod(_4327, _4480), _4327 / _4480)), 0) * 255.0) + float4(0.5));
-                float _4453 = as_type<float>(((_4494.x | (_4494.y << 8u)) | (_4494.z << 16u)) | (_4494.w << 24u));
-                int _4445 = in.m_463 + 17;
-                int2 _4526 = int2(_73.get_width(), _73.get_height());
-                int _4527 = _4526.x;
-                uint4 _4541 = uint4((_73.read(uint2(int2(spvSMod(_4445, _4527), _4445 / _4527)), 0) * 255.0) + float4(0.5));
-                float _4500 = as_type<float>(((_4541.x | (_4541.y << 8u)) | (_4541.z << 16u)) | (_4541.w << 24u));
-                int _1000 = in.m_463 + 18;
-                int2 _4573 = int2(_73.get_width(), _73.get_height());
-                int _4574 = _4573.x;
-                uint4 _4588 = uint4((_73.read(uint2(int2(spvSMod(_1000, _4574), _1000 / _4574)), 0) * 255.0) + float4(0.5));
-                float _4547 = as_type<float>(((_4588.x | (_4588.y << 8u)) | (_4588.z << 16u)) | (_4588.w << 24u));
-                if (_4547 > 0.0)
-                {
-                    float2 _4603 = (_4111.zw - _4111.xy) * 0.5;
-                    float2 _4609 = _2344 - (_4111.xy + _4603);
-                    float _18023;
-                    if (_4609.y < 0.0)
-                    {
-                        _18023 = (_4609.x < 0.0) ? _4349 : _4396;
-                    }
-                    else
-                    {
-                        _18023 = (_4609.x < 0.0) ? _4500 : _4453;
-                    }
-                    float2 _4645 = (abs(_4609) - _4603) + float2(_18023);
-                    float _4658 = (length(fast::max(_4645, float2(0.0))) + fast::min(fast::max(_4645.x, _4645.y), 0.0)) - _18023;
-                    float _1019 = -_4547;
-                    float4 _1023 = _4111 + float4(_4547, _4547, _1019, _1019);
-                    float4 _1029 = fast::max(float4(_4349, _4396, _4453, _4500) - float4(_4547), float4(0.0));
-                    float2 _4671 = _1023.xy;
-                    float2 _4673 = (_1023.zw - _4671) * 0.5;
-                    float2 _4679 = _2344 - (_4671 + _4673);
-                    float _18026;
-                    if (_4679.y < 0.0)
-                    {
-                        float _18025;
-                        if (_4679.x < 0.0)
-                        {
-                            _18025 = _1029.x;
-                        }
-                        else
-                        {
-                            _18025 = _1029.y;
-                        }
-                        _18026 = _18025;
-                    }
-                    else
-                    {
-                        float _18024;
-                        if (_4679.x < 0.0)
-                        {
-                            _18024 = _1029.w;
-                        }
-                        else
-                        {
-                            _18024 = _1029.z;
-                        }
-                        _18026 = _18024;
-                    }
-                    float2 _4715 = (abs(_4679) - _4673) + float2(_18026);
-                    float _1037 = fwidth(_4658);
-                    float _1039 = fast::max(_1037, 9.9999997473787516355514526367188e-05);
-                    float _1052 = fast::clamp(0.5 - (_4658 / _1039), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(fast::max(_4715, float2(0.0))) + fast::min(fast::max(_4715.x, _4715.y), 0.0)) - _18026) / _1039), 0.0, 1.0));
-                    if (_1052 > 0.0)
-                    {
-                        int _1059 = in.m_463 + 2;
-                        int2 _4754 = int2(_73.get_width(), _73.get_height());
-                        int _4755 = _4754.x;
-                        uint4 _4769 = uint4((_73.read(uint2(int2(spvSMod(_1059, _4755), _1059 / _4755)), 0) * 255.0) + float4(0.5));
-                        int _1062 = int(((_4769.x | (_4769.y << 8u)) | (_4769.z << 16u)) | (_4769.w << 24u));
-                        float4 _18038;
-                        do
-                        {
-                            int2 _4971 = int2(_73.get_width(), _73.get_height());
-                            int _4972 = _4971.x;
-                            uint4 _4986 = uint4((_73.read(uint2(int2(spvSMod(_1062, _4972), _1062 / _4972)), 0) * 255.0) + float4(0.5));
-                            int _4801 = int(((_4986.x | (_4986.y << 8u)) | (_4986.z << 16u)) | (_4986.w << 24u));
-                            if (_4801 == 0)
-                            {
-                                int _4806 = _1062 + 1;
-                                int2 _5000 = int2(_73.get_width(), _73.get_height());
-                                int _5001 = _5000.x;
-                                _18038 = float4(uint4((_73.read(uint2(int2(spvSMod(_4806, _5001), _4806 / _5001)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                                break;
-                            }
-                            int _4811 = _1062 + 1;
-                            int2 _5057 = int2(_73.get_width(), _73.get_height());
-                            int _5058 = _5057.x;
-                            uint4 _5072 = uint4((_73.read(uint2(int2(spvSMod(_4811, _5058), _4811 / _5058)), 0) * 255.0) + float4(0.5));
-                            int _5023 = _1062 + 2;
-                            int2 _5104 = int2(_73.get_width(), _73.get_height());
-                            int _5105 = _5104.x;
-                            uint4 _5119 = uint4((_73.read(uint2(int2(spvSMod(_5023, _5105), _5023 / _5105)), 0) * 255.0) + float4(0.5));
-                            float2 _4813 = in.m_292 - float2(as_type<float>(((_5072.x | (_5072.y << 8u)) | (_5072.z << 16u)) | (_5072.w << 24u)), as_type<float>(((_5119.x | (_5119.y << 8u)) | (_5119.z << 16u)) | (_5119.w << 24u)));
-                            int _4815 = _1062 + 3;
-                            int2 _5161 = int2(_73.get_width(), _73.get_height());
-                            int _5162 = _5161.x;
-                            uint4 _5176 = uint4((_73.read(uint2(int2(spvSMod(_4815, _5162), _4815 / _5162)), 0) * 255.0) + float4(0.5));
-                            float _5135 = as_type<float>(((_5176.x | (_5176.y << 8u)) | (_5176.z << 16u)) | (_5176.w << 24u));
-                            int _5127 = _1062 + 4;
-                            int2 _5208 = int2(_73.get_width(), _73.get_height());
-                            int _5209 = _5208.x;
-                            uint4 _5223 = uint4((_73.read(uint2(int2(spvSMod(_5127, _5209), _5127 / _5209)), 0) * 255.0) + float4(0.5));
-                            float _18027;
-                            if (_4801 == 1)
-                            {
-                                _18027 = dot(_4813, float2(_5135, as_type<float>(((_5223.x | (_5223.y << 8u)) | (_5223.z << 16u)) | (_5223.w << 24u))));
-                            }
-                            else
-                            {
-                                float _18028;
-                                if (_4801 == 2)
-                                {
-                                    _18028 = length(_4813) * _5135;
-                                }
-                                else
-                                {
-                                    _18028 = fract(((precise::atan2(_4813.y, _4813.x) * 0.15915493667125701904296875) + 0.5) - _5135);
-                                }
-                                _18027 = _18028;
-                            }
-                            int _4847 = _1062 + 5;
-                            int2 _5249 = int2(_73.get_width(), _73.get_height());
-                            int _5250 = _5249.x;
-                            uint4 _5264 = uint4((_73.read(uint2(int2(spvSMod(_4847, _5250), _4847 / _5250)), 0) * 255.0) + float4(0.5));
-                            int _4849 = int(((_5264.x | (_5264.y << 8u)) | (_5264.z << 16u)) | (_5264.w << 24u));
-                            float _18029;
-                            if (_4849 == 1)
-                            {
-                                _18029 = fract(_18027);
-                            }
-                            else
-                            {
-                                _18029 = _18027;
-                            }
-                            float _18030;
-                            if (_4849 == 2)
-                            {
-                                _18030 = 1.0 - abs(mod(_18029, 2.0) - 1.0);
-                            }
-                            else
-                            {
-                                _18030 = _18029;
-                            }
-                            int _4866 = _1062 + 6;
-                            int2 _5290 = int2(_73.get_width(), _73.get_height());
-                            int _5291 = _5290.x;
-                            uint4 _5305 = uint4((_73.read(uint2(int2(spvSMod(_4866, _5291), _4866 / _5291)), 0) * 255.0) + float4(0.5));
-                            int _4868 = int(((_5305.x | (_5305.y << 8u)) | (_5305.z << 16u)) | (_5305.w << 24u));
-                            int _4870 = _1062 + 7;
-                            if (_4868 == 0)
-                            {
-                                _18038 = float4(0.0);
-                                break;
-                            }
-                            if ((_4868 == 1) || (_18030 <= 0.0))
-                            {
-                                int _4882 = _1062 + 8;
-                                int2 _5319 = int2(_73.get_width(), _73.get_height());
-                                int _5320 = _5319.x;
-                                _18038 = float4(uint4((_73.read(uint2(int2(spvSMod(_4882, _5320), _4882 / _5320)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                                break;
-                            }
-                            if (_18030 >= 1.0)
-                            {
-                                int _4892 = (_4870 + (2 * _4868)) - 1;
-                                int2 _5348 = int2(_73.get_width(), _73.get_height());
-                                int _5349 = _5348.x;
-                                _18038 = float4(uint4((_73.read(uint2(int2(spvSMod(_4892, _5349), _4892 / _5349)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                                break;
-                            }
-                            int _18033;
-                            _18033 = _4870;
-                            int _18031 = 1;
-                            for (;;)
-                            {
-                                bool _4900 = _18031 < (_4868 - 1);
-                                bool _4908;
-                                if (_4900)
-                                {
-                                    int _4904 = _18033 + 2;
-                                    int2 _5395 = int2(_73.get_width(), _73.get_height());
-                                    int _5396 = _5395.x;
-                                    uint4 _5410 = uint4((_73.read(uint2(int2(spvSMod(_4904, _5396), _4904 / _5396)), 0) * 255.0) + float4(0.5));
-                                    _4908 = _18030 > as_type<float>(((_5410.x | (_5410.y << 8u)) | (_5410.z << 16u)) | (_5410.w << 24u));
-                                }
-                                else
-                                {
-                                    _4908 = _4900;
-                                }
-                                if (_4908)
-                                {
-                                    _18033 += 2;
-                                    _18031++;
-                                    continue;
-                                }
-                                else
-                                {
-                                    break;
-                                }
-                            }
-                            int2 _5442 = int2(_73.get_width(), _73.get_height());
-                            int _5443 = _5442.x;
-                            uint4 _5457 = uint4((_73.read(uint2(int2(spvSMod(_18033, _5443), _18033 / _5443)), 0) * 255.0) + float4(0.5));
-                            float _5416 = as_type<float>(((_5457.x | (_5457.y << 8u)) | (_5457.z << 16u)) | (_5457.w << 24u));
-                            int _4919 = _18033 + 2;
-                            int2 _5489 = int2(_73.get_width(), _73.get_height());
-                            int _5490 = _5489.x;
-                            uint4 _5504 = uint4((_73.read(uint2(int2(spvSMod(_4919, _5490), _4919 / _5490)), 0) * 255.0) + float4(0.5));
-                            float _5463 = as_type<float>(((_5504.x | (_5504.y << 8u)) | (_5504.z << 16u)) | (_5504.w << 24u));
-                            int _4922 = _18033 + 1;
-                            int2 _5518 = int2(_73.get_width(), _73.get_height());
-                            int _5519 = _5518.x;
-                            int _4925 = _18033 + 3;
-                            int2 _5547 = int2(_73.get_width(), _73.get_height());
-                            int _5548 = _5547.x;
-                            float _18036;
-                            if (_5463 > _5416)
-                            {
-                                _18036 = fast::clamp((_18030 - _5416) / (_5463 - _5416), 0.0, 1.0);
-                            }
-                            else
-                            {
-                                _18036 = 0.0;
-                            }
-                            _18038 = mix(float4(uint4((_73.read(uint2(int2(spvSMod(_4922, _5519), _4922 / _5519)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_73.read(uint2(int2(spvSMod(_4925, _5548), _4925 / _5548)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_18036));
-                            break;
-                        } while(false);
-                        int _1071 = in.m_463 + 3;
-                        int2 _5594 = int2(_73.get_width(), _73.get_height());
-                        int _5595 = _5594.x;
-                        uint4 _5609 = uint4((_73.read(uint2(int2(spvSMod(_1071, _5595), _1071 / _5595)), 0) * 255.0) + float4(0.5));
-                        out.m_966 = float4(_18038.xyz, (_18038.w * as_type<float>(((_5609.x | (_5609.y << 8u)) | (_5609.z << 16u)) | (_5609.w << 24u))) * _1052);
-                        break;
-                    }
-                }
-            }
-            discard_fragment();
-        }
-        if (_879 || (_877 == 1))
-        {
-            int _1092 = in.m_463 + 4;
-            int2 _5672 = int2(_73.get_width(), _73.get_height());
-            int _5673 = _5672.x;
-            uint4 _5687 = uint4((_73.read(uint2(int2(spvSMod(_1092, _5673), _1092 / _5673)), 0) * 255.0) + float4(0.5));
-            int _5638 = in.m_463 + 5;
-            int2 _5719 = int2(_73.get_width(), _73.get_height());
-            int _5720 = _5719.x;
-            uint4 _5734 = uint4((_73.read(uint2(int2(spvSMod(_5638, _5720), _5638 / _5720)), 0) * 255.0) + float4(0.5));
-            int _5621 = in.m_463 + 6;
-            int2 _5776 = int2(_73.get_width(), _73.get_height());
-            int _5777 = _5776.x;
-            uint4 _5791 = uint4((_73.read(uint2(int2(spvSMod(_5621, _5777), _5621 / _5777)), 0) * 255.0) + float4(0.5));
-            int _5742 = in.m_463 + 7;
-            int2 _5823 = int2(_73.get_width(), _73.get_height());
-            int _5824 = _5823.x;
-            uint4 _5838 = uint4((_73.read(uint2(int2(spvSMod(_5742, _5824), _5742 / _5824)), 0) * 255.0) + float4(0.5));
-            int _5628 = in.m_463 + 8;
-            int2 _5880 = int2(_73.get_width(), _73.get_height());
-            int _5881 = _5880.x;
-            uint4 _5895 = uint4((_73.read(uint2(int2(spvSMod(_5628, _5881), _5628 / _5881)), 0) * 255.0) + float4(0.5));
-            int _5846 = in.m_463 + 9;
-            int2 _5927 = int2(_73.get_width(), _73.get_height());
-            int _5928 = _5927.x;
-            uint4 _5942 = uint4((_73.read(uint2(int2(spvSMod(_5846, _5928), _5846 / _5928)), 0) * 255.0) + float4(0.5));
-            float2 _5630 = ((float2(as_type<float>(((_5687.x | (_5687.y << 8u)) | (_5687.z << 16u)) | (_5687.w << 24u)), as_type<float>(((_5734.x | (_5734.y << 8u)) | (_5734.z << 16u)) | (_5734.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_5791.x | (_5791.y << 8u)) | (_5791.z << 16u)) | (_5791.w << 24u)), as_type<float>(((_5838.x | (_5838.y << 8u)) | (_5838.z << 16u)) | (_5838.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_5895.x | (_5895.y << 8u)) | (_5895.z << 16u)) | (_5895.w << 24u)), as_type<float>(((_5942.x | (_5942.y << 8u)) | (_5942.z << 16u)) | (_5942.w << 24u)));
-            int2 _5998 = int2(_73.get_width(), _73.get_height());
-            int _5999 = _5998.x;
-            uint4 _6013 = uint4((_73.read(uint2(int2(spvSMod(_972, _5999), _972 / _5999)), 0) * 255.0) + float4(0.5));
-            int _5964 = in.m_463 + 11;
-            int2 _6045 = int2(_73.get_width(), _73.get_height());
-            int _6046 = _6045.x;
-            uint4 _6060 = uint4((_73.read(uint2(int2(spvSMod(_5964, _6046), _5964 / _6046)), 0) * 255.0) + float4(0.5));
-            int _5950 = in.m_463 + 12;
-            int2 _6102 = int2(_73.get_width(), _73.get_height());
-            int _6103 = _6102.x;
-            uint4 _6117 = uint4((_73.read(uint2(int2(spvSMod(_5950, _6103), _5950 / _6103)), 0) * 255.0) + float4(0.5));
-            int _6068 = in.m_463 + 13;
-            int2 _6149 = int2(_73.get_width(), _73.get_height());
-            int _6150 = _6149.x;
-            uint4 _6164 = uint4((_73.read(uint2(int2(spvSMod(_6068, _6150), _6068 / _6150)), 0) * 255.0) + float4(0.5));
-            float4 _5956 = float4(as_type<float>(((_6013.x | (_6013.y << 8u)) | (_6013.z << 16u)) | (_6013.w << 24u)), as_type<float>(((_6060.x | (_6060.y << 8u)) | (_6060.z << 16u)) | (_6060.w << 24u)), as_type<float>(((_6117.x | (_6117.y << 8u)) | (_6117.z << 16u)) | (_6117.w << 24u)), as_type<float>(((_6164.x | (_6164.y << 8u)) | (_6164.z << 16u)) | (_6164.w << 24u)));
-            float _17903;
-            if (_879)
-            {
-                float2 _1109 = fast::max(fwidth(_5630), float2(9.9999997473787516355514526367188e-05));
-                float2 _1119 = fast::min(_5630 - _5956.xy, _5956.zw - _5630);
-                _17903 = fast::clamp((_1119.x / _1109.x) + 0.5, 0.0, 1.0) * fast::clamp((_1119.y / _1109.y) + 0.5, 0.0, 1.0);
+                _18373 = (_3230.x < 0.0) ? _2970 : _3017;
             }
             else
             {
-                int _1139 = in.m_463 + 14;
-                int2 _6220 = int2(_73.get_width(), _73.get_height());
-                int _6221 = _6220.x;
-                uint4 _6235 = uint4((_73.read(uint2(int2(spvSMod(_1139, _6221), _1139 / _6221)), 0) * 255.0) + float4(0.5));
-                int _6186 = in.m_463 + 15;
-                int2 _6267 = int2(_73.get_width(), _73.get_height());
-                int _6268 = _6267.x;
-                uint4 _6282 = uint4((_73.read(uint2(int2(spvSMod(_6186, _6268), _6186 / _6268)), 0) * 255.0) + float4(0.5));
-                int _6172 = in.m_463 + 16;
-                int2 _6324 = int2(_73.get_width(), _73.get_height());
-                int _6325 = _6324.x;
-                uint4 _6339 = uint4((_73.read(uint2(int2(spvSMod(_6172, _6325), _6172 / _6325)), 0) * 255.0) + float4(0.5));
-                int _6290 = in.m_463 + 17;
-                int2 _6371 = int2(_73.get_width(), _73.get_height());
-                int _6372 = _6371.x;
-                uint4 _6386 = uint4((_73.read(uint2(int2(spvSMod(_6290, _6372), _6290 / _6372)), 0) * 255.0) + float4(0.5));
-                float2 _6401 = (_5956.zw - _5956.xy) * 0.5;
-                float2 _6407 = _5630 - (_5956.xy + _6401);
-                float _17902;
-                if (_6407.y < 0.0)
+                _18373 = (_3230.x < 0.0) ? _3121 : _3074;
+            }
+            float2 _3266 = (abs(_3230) - _3224) + float2(_18373);
+            float _3279 = (length(fast::max(_3266, float2(0.0))) + fast::min(fast::max(_3266.x, _3266.y), 0.0)) - _18373;
+            float _1059 = -_1046;
+            float4 _1063 = _2732 + float4(_1046, _1046, _1059, _1059);
+            float4 _1069 = fast::max(float4(_2970, _3017, _3074, _3121) - float4(_1046), float4(0.0));
+            float2 _3292 = _1063.xy;
+            float2 _3294 = (_1063.zw - _3292) * 0.5;
+            float2 _3300 = _2406 - (_3292 + _3294);
+            float _18376;
+            if (_3300.y < 0.0)
+            {
+                float _18375;
+                if (_3300.x < 0.0)
                 {
-                    _17902 = (_6407.x < 0.0) ? as_type<float>(((_6235.x | (_6235.y << 8u)) | (_6235.z << 16u)) | (_6235.w << 24u)) : as_type<float>(((_6282.x | (_6282.y << 8u)) | (_6282.z << 16u)) | (_6282.w << 24u));
+                    _18375 = _1069.x;
                 }
                 else
                 {
-                    _17902 = (_6407.x < 0.0) ? as_type<float>(((_6386.x | (_6386.y << 8u)) | (_6386.z << 16u)) | (_6386.w << 24u)) : as_type<float>(((_6339.x | (_6339.y << 8u)) | (_6339.z << 16u)) | (_6339.w << 24u));
+                    _18375 = _1069.y;
                 }
-                float2 _6443 = (abs(_6407) - _6401) + float2(_17902);
-                float _6456 = (length(fast::max(_6443, float2(0.0))) + fast::min(fast::max(_6443.x, _6443.y), 0.0)) - _17902;
-                _17903 = fast::clamp(0.5 - (_6456 / fast::max(fwidth(_6456), 9.9999997473787516355514526367188e-05)), 0.0, 1.0);
+                _18376 = _18375;
             }
-            bool _1156 = _17903 <= 0.0;
-            bool _1164;
-            if (!_1156)
+            else
             {
-                bool _17930;
-                do
+                float _18374;
+                if (_3300.x < 0.0)
                 {
-                    int _6483 = in.m_463 + 1;
-                    int2 _6632 = int2(_73.get_width(), _73.get_height());
-                    int _6633 = _6632.x;
-                    uint4 _6647 = uint4((_73.read(uint2(int2(spvSMod(_6483, _6633), _6483 / _6633)), 0) * 255.0) + float4(0.5));
-                    int _6485 = int(((_6647.x | (_6647.y << 8u)) | (_6647.z << 16u)) | (_6647.w << 24u));
-                    bool _17920;
-                    bool _17931;
-                    int _17904 = _6485;
-                    for (;;)
+                    _18374 = _1069.w;
+                }
+                else
+                {
+                    _18374 = _1069.z;
+                }
+                _18376 = _18374;
+            }
+            float2 _3336 = (abs(_3300) - _3294) + float2(_18376);
+            float _1077 = fwidth(_3279);
+            float _1079 = fast::max(_1077, 9.9999997473787516355514526367188e-05);
+            float _18563 = (_1046 <= 0.0) ? 0.0 : (fast::clamp(0.5 - (_3279 / _1079), 0.0, 1.0) * (1.0 - fast::clamp(0.5 - (((length(fast::max(_3336, float2(0.0))) + fast::min(fast::max(_3336.x, _3336.y), 0.0)) - _18376) / _1079), 0.0, 1.0)));
+            if (_18563 <= 0.0)
+            {
+                discard_fragment();
+            }
+            float _18453;
+            do
+            {
+                int _3361 = in.m_467 + 1;
+                int2 _3422 = int2(_77.get_width(), _77.get_height());
+                int _3423 = _3422.x;
+                uint4 _3437 = uint4((_77.read(uint2(int2(spvSMod(_3361, _3423), _3361 / _3423)), 0) * 255.0) + float4(0.5));
+                if (int(((_3437.x | (_3437.y << 8u)) | (_3437.z << 16u)) | (_3437.w << 24u)) == 0)
+                {
+                    _18453 = 1.0;
+                    break;
+                }
+                float _18379;
+                _18379 = 0.0;
+                bool _18406;
+                float _18530;
+                bool _18409;
+                for (int _18378 = 0; _18378 < 4; _18409 = _18406, _18379 = _18530, _18378++)
+                {
+                    float2 _3384 = in.m_296 + ((float2(float(_18378 & 1), float(_18378 >> 1)) * 0.5) - float2(0.25));
+                    do
                     {
-                        if (_17904 != 0)
+                        int2 _3613 = int2(_77.get_width(), _77.get_height());
+                        int _3614 = _3613.x;
+                        uint4 _3628 = uint4((_77.read(uint2(int2(spvSMod(_3361, _3614), _3361 / _3614)), 0) * 255.0) + float4(0.5));
+                        int _3466 = int(((_3628.x | (_3628.y << 8u)) | (_3628.z << 16u)) | (_3628.w << 24u));
+                        bool _18396;
+                        bool _18407;
+                        int _18380 = _3466;
+                        for (;;)
                         {
-                            int _6492 = _17904 + 2;
-                            int2 _6710 = int2(_73.get_width(), _73.get_height());
-                            int _6711 = _6710.x;
-                            uint4 _6725 = uint4((_73.read(uint2(int2(spvSMod(_6492, _6711), _6492 / _6711)), 0) * 255.0) + float4(0.5));
-                            int _6676 = _17904 + 3;
-                            int2 _6757 = int2(_73.get_width(), _73.get_height());
-                            int _6758 = _6757.x;
-                            uint4 _6772 = uint4((_73.read(uint2(int2(spvSMod(_6676, _6758), _6676 / _6758)), 0) * 255.0) + float4(0.5));
-                            int _6659 = _17904 + 4;
-                            int2 _6814 = int2(_73.get_width(), _73.get_height());
-                            int _6815 = _6814.x;
-                            uint4 _6829 = uint4((_73.read(uint2(int2(spvSMod(_6659, _6815), _6659 / _6815)), 0) * 255.0) + float4(0.5));
-                            int _6780 = _17904 + 5;
-                            int2 _6861 = int2(_73.get_width(), _73.get_height());
-                            int _6862 = _6861.x;
-                            uint4 _6876 = uint4((_73.read(uint2(int2(spvSMod(_6780, _6862), _6780 / _6862)), 0) * 255.0) + float4(0.5));
-                            int _6666 = _17904 + 6;
-                            int2 _6918 = int2(_73.get_width(), _73.get_height());
-                            int _6919 = _6918.x;
-                            uint4 _6933 = uint4((_73.read(uint2(int2(spvSMod(_6666, _6919), _6666 / _6919)), 0) * 255.0) + float4(0.5));
-                            int _6884 = _17904 + 7;
-                            int2 _6965 = int2(_73.get_width(), _73.get_height());
-                            int _6966 = _6965.x;
-                            uint4 _6980 = uint4((_73.read(uint2(int2(spvSMod(_6884, _6966), _6884 / _6966)), 0) * 255.0) + float4(0.5));
-                            float2 _6668 = ((float2(as_type<float>(((_6725.x | (_6725.y << 8u)) | (_6725.z << 16u)) | (_6725.w << 24u)), as_type<float>(((_6772.x | (_6772.y << 8u)) | (_6772.z << 16u)) | (_6772.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_6829.x | (_6829.y << 8u)) | (_6829.z << 16u)) | (_6829.w << 24u)), as_type<float>(((_6876.x | (_6876.y << 8u)) | (_6876.z << 16u)) | (_6876.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_6933.x | (_6933.y << 8u)) | (_6933.z << 16u)) | (_6933.w << 24u)), as_type<float>(((_6980.x | (_6980.y << 8u)) | (_6980.z << 16u)) | (_6980.w << 24u)));
-                            int _6496 = _17904 + 1;
-                            int2 _7006 = int2(_73.get_width(), _73.get_height());
-                            int _7007 = _7006.x;
-                            uint4 _7021 = uint4((_73.read(uint2(int2(spvSMod(_6496, _7007), _6496 / _7007)), 0) * 255.0) + float4(0.5));
-                            if (int(((_7021.x | (_7021.y << 8u)) | (_7021.z << 16u)) | (_7021.w << 24u)) == 1)
+                            if (_18380 != 0)
                             {
-                                int _6502 = _17904 + 9;
-                                int2 _7047 = int2(_73.get_width(), _73.get_height());
-                                int _7048 = _7047.x;
-                                uint4 _7062 = uint4((_73.read(uint2(int2(spvSMod(_6502, _7048), _6502 / _7048)), 0) * 255.0) + float4(0.5));
-                                int _6504 = int(((_7062.x | (_7062.y << 8u)) | (_7062.z << 16u)) | (_7062.w << 24u));
-                                int _6506 = _17904 + 10;
-                                int _17911;
-                                _17911 = 0;
-                                int _18081;
-                                for (int _17909 = _6506; _17909 < (_6506 + (_6504 * 4)); _17911 = _18081, _17909 += 4)
+                                int _3473 = _18380 + 2;
+                                int2 _3691 = int2(_77.get_width(), _77.get_height());
+                                int _3692 = _3691.x;
+                                uint4 _3706 = uint4((_77.read(uint2(int2(spvSMod(_3473, _3692), _3473 / _3692)), 0) * 255.0) + float4(0.5));
+                                int _3657 = _18380 + 3;
+                                int2 _3738 = int2(_77.get_width(), _77.get_height());
+                                int _3739 = _3738.x;
+                                uint4 _3753 = uint4((_77.read(uint2(int2(spvSMod(_3657, _3739), _3657 / _3739)), 0) * 255.0) + float4(0.5));
+                                int _3640 = _18380 + 4;
+                                int2 _3795 = int2(_77.get_width(), _77.get_height());
+                                int _3796 = _3795.x;
+                                uint4 _3810 = uint4((_77.read(uint2(int2(spvSMod(_3640, _3796), _3640 / _3796)), 0) * 255.0) + float4(0.5));
+                                int _3761 = _18380 + 5;
+                                int2 _3842 = int2(_77.get_width(), _77.get_height());
+                                int _3843 = _3842.x;
+                                uint4 _3857 = uint4((_77.read(uint2(int2(spvSMod(_3761, _3843), _3761 / _3843)), 0) * 255.0) + float4(0.5));
+                                int _3647 = _18380 + 6;
+                                int2 _3899 = int2(_77.get_width(), _77.get_height());
+                                int _3900 = _3899.x;
+                                uint4 _3914 = uint4((_77.read(uint2(int2(spvSMod(_3647, _3900), _3647 / _3900)), 0) * 255.0) + float4(0.5));
+                                int _3865 = _18380 + 7;
+                                int2 _3946 = int2(_77.get_width(), _77.get_height());
+                                int _3947 = _3946.x;
+                                uint4 _3961 = uint4((_77.read(uint2(int2(spvSMod(_3865, _3947), _3865 / _3947)), 0) * 255.0) + float4(0.5));
+                                float2 _3649 = ((float2(as_type<float>(((_3706.x | (_3706.y << 8u)) | (_3706.z << 16u)) | (_3706.w << 24u)), as_type<float>(((_3753.x | (_3753.y << 8u)) | (_3753.z << 16u)) | (_3753.w << 24u))) * _3384.x) + (float2(as_type<float>(((_3810.x | (_3810.y << 8u)) | (_3810.z << 16u)) | (_3810.w << 24u)), as_type<float>(((_3857.x | (_3857.y << 8u)) | (_3857.z << 16u)) | (_3857.w << 24u))) * _3384.y)) + float2(as_type<float>(((_3914.x | (_3914.y << 8u)) | (_3914.z << 16u)) | (_3914.w << 24u)), as_type<float>(((_3961.x | (_3961.y << 8u)) | (_3961.z << 16u)) | (_3961.w << 24u)));
+                                int _3477 = _18380 + 1;
+                                int2 _3987 = int2(_77.get_width(), _77.get_height());
+                                int _3988 = _3987.x;
+                                uint4 _4002 = uint4((_77.read(uint2(int2(spvSMod(_3477, _3988), _3477 / _3988)), 0) * 255.0) + float4(0.5));
+                                if (int(((_4002.x | (_4002.y << 8u)) | (_4002.z << 16u)) | (_4002.w << 24u)) == 1)
                                 {
-                                    int2 _7118 = int2(_73.get_width(), _73.get_height());
-                                    int _7119 = _7118.x;
-                                    uint4 _7133 = uint4((_73.read(uint2(int2(spvSMod(_17909, _7119), _17909 / _7119)), 0) * 255.0) + float4(0.5));
-                                    float _7092 = as_type<float>(((_7133.x | (_7133.y << 8u)) | (_7133.z << 16u)) | (_7133.w << 24u));
-                                    int _7084 = _17909 + 1;
-                                    int2 _7165 = int2(_73.get_width(), _73.get_height());
-                                    int _7166 = _7165.x;
-                                    uint4 _7180 = uint4((_73.read(uint2(int2(spvSMod(_7084, _7166), _7084 / _7166)), 0) * 255.0) + float4(0.5));
-                                    float _7139 = as_type<float>(((_7180.x | (_7180.y << 8u)) | (_7180.z << 16u)) | (_7180.w << 24u));
-                                    int _7070 = _17909 + 2;
-                                    int2 _7222 = int2(_73.get_width(), _73.get_height());
-                                    int _7223 = _7222.x;
-                                    uint4 _7237 = uint4((_73.read(uint2(int2(spvSMod(_7070, _7223), _7070 / _7223)), 0) * 255.0) + float4(0.5));
-                                    int _7188 = _17909 + 3;
-                                    int2 _7269 = int2(_73.get_width(), _73.get_height());
-                                    int _7270 = _7269.x;
-                                    uint4 _7284 = uint4((_73.read(uint2(int2(spvSMod(_7188, _7270), _7188 / _7270)), 0) * 255.0) + float4(0.5));
-                                    float _7243 = as_type<float>(((_7284.x | (_7284.y << 8u)) | (_7284.z << 16u)) | (_7284.w << 24u));
-                                    bool _6529 = (_7139 <= _6668.y) != (_7243 <= _6668.y);
-                                    bool _6555;
-                                    if (_6529)
+                                    int _3483 = _18380 + 9;
+                                    int2 _4028 = int2(_77.get_width(), _77.get_height());
+                                    int _4029 = _4028.x;
+                                    uint4 _4043 = uint4((_77.read(uint2(int2(spvSMod(_3483, _4029), _3483 / _4029)), 0) * 255.0) + float4(0.5));
+                                    int _3485 = int(((_4043.x | (_4043.y << 8u)) | (_4043.z << 16u)) | (_4043.w << 24u));
+                                    int _3487 = _18380 + 10;
+                                    int _18387;
+                                    _18387 = 0;
+                                    int _18533;
+                                    for (int _18385 = _3487; _18385 < (_3487 + (_3485 * 4)); _18387 = _18533, _18385 += 4)
                                     {
-                                        _6555 = (_7092 + (((_6668.y - _7139) * (as_type<float>(((_7237.x | (_7237.y << 8u)) | (_7237.z << 16u)) | (_7237.w << 24u)) - _7092)) / (_7243 - _7139))) > _6668.x;
+                                        int2 _4099 = int2(_77.get_width(), _77.get_height());
+                                        int _4100 = _4099.x;
+                                        uint4 _4114 = uint4((_77.read(uint2(int2(spvSMod(_18385, _4100), _18385 / _4100)), 0) * 255.0) + float4(0.5));
+                                        float _4073 = as_type<float>(((_4114.x | (_4114.y << 8u)) | (_4114.z << 16u)) | (_4114.w << 24u));
+                                        int _4065 = _18385 + 1;
+                                        int2 _4146 = int2(_77.get_width(), _77.get_height());
+                                        int _4147 = _4146.x;
+                                        uint4 _4161 = uint4((_77.read(uint2(int2(spvSMod(_4065, _4147), _4065 / _4147)), 0) * 255.0) + float4(0.5));
+                                        float _4120 = as_type<float>(((_4161.x | (_4161.y << 8u)) | (_4161.z << 16u)) | (_4161.w << 24u));
+                                        int _4051 = _18385 + 2;
+                                        int2 _4203 = int2(_77.get_width(), _77.get_height());
+                                        int _4204 = _4203.x;
+                                        uint4 _4218 = uint4((_77.read(uint2(int2(spvSMod(_4051, _4204), _4051 / _4204)), 0) * 255.0) + float4(0.5));
+                                        int _4169 = _18385 + 3;
+                                        int2 _4250 = int2(_77.get_width(), _77.get_height());
+                                        int _4251 = _4250.x;
+                                        uint4 _4265 = uint4((_77.read(uint2(int2(spvSMod(_4169, _4251), _4169 / _4251)), 0) * 255.0) + float4(0.5));
+                                        float _4224 = as_type<float>(((_4265.x | (_4265.y << 8u)) | (_4265.z << 16u)) | (_4265.w << 24u));
+                                        bool _3510 = (_4120 <= _3649.y) != (_4224 <= _3649.y);
+                                        bool _3536;
+                                        if (_3510)
+                                        {
+                                            _3536 = (_4073 + (((_3649.y - _4120) * (as_type<float>(((_4218.x | (_4218.y << 8u)) | (_4218.z << 16u)) | (_4218.w << 24u)) - _4073)) / (_4224 - _4120))) > _3649.x;
+                                        }
+                                        else
+                                        {
+                                            _3536 = _3510;
+                                        }
+                                        if (_3536)
+                                        {
+                                            _18533 = _18387 + ((_4224 > _4120) ? 1 : (-1));
+                                        }
+                                        else
+                                        {
+                                            _18533 = _18387;
+                                        }
+                                    }
+                                    int _3552 = _18380 + 8;
+                                    int2 _4291 = int2(_77.get_width(), _77.get_height());
+                                    int _4292 = _4291.x;
+                                    uint4 _4306 = uint4((_77.read(uint2(int2(spvSMod(_3552, _4292), _3552 / _4292)), 0) * 255.0) + float4(0.5));
+                                    bool _18388;
+                                    if ((((_4306.x | (_4306.y << 8u)) | (_4306.z << 16u)) | (_4306.w << 24u)) == 0u)
+                                    {
+                                        _18388 = _18387 == 0;
                                     }
                                     else
                                     {
-                                        _6555 = _6529;
+                                        _18388 = (_18387 & 1) == 0;
                                     }
-                                    if (_6555)
+                                    if (_18388)
                                     {
-                                        _18081 = _17911 + ((_7243 > _7139) ? 1 : (-1));
-                                    }
-                                    else
-                                    {
-                                        _18081 = _17911;
-                                    }
-                                }
-                                int _6571 = _17904 + 8;
-                                int2 _7310 = int2(_73.get_width(), _73.get_height());
-                                int _7311 = _7310.x;
-                                uint4 _7325 = uint4((_73.read(uint2(int2(spvSMod(_6571, _7311), _6571 / _7311)), 0) * 255.0) + float4(0.5));
-                                bool _17912;
-                                if ((((_7325.x | (_7325.y << 8u)) | (_7325.z << 16u)) | (_7325.w << 24u)) == 0u)
-                                {
-                                    _17912 = _17911 == 0;
-                                }
-                                else
-                                {
-                                    _17912 = (_17911 & 1) == 0;
-                                }
-                                if (_17912)
-                                {
-                                    _17931 = false;
-                                    _17920 = true;
-                                    break;
-                                }
-                            }
-                            else
-                            {
-                                int _6587 = _17904 + 8;
-                                int2 _7381 = int2(_73.get_width(), _73.get_height());
-                                int _7382 = _7381.x;
-                                uint4 _7396 = uint4((_73.read(uint2(int2(spvSMod(_6587, _7382), _6587 / _7382)), 0) * 255.0) + float4(0.5));
-                                int _7347 = _17904 + 9;
-                                int2 _7428 = int2(_73.get_width(), _73.get_height());
-                                int _7429 = _7428.x;
-                                uint4 _7443 = uint4((_73.read(uint2(int2(spvSMod(_7347, _7429), _7347 / _7429)), 0) * 255.0) + float4(0.5));
-                                int _7333 = _17904 + 10;
-                                int2 _7485 = int2(_73.get_width(), _73.get_height());
-                                int _7486 = _7485.x;
-                                uint4 _7500 = uint4((_73.read(uint2(int2(spvSMod(_7333, _7486), _7333 / _7486)), 0) * 255.0) + float4(0.5));
-                                int _7451 = _17904 + 11;
-                                int2 _7532 = int2(_73.get_width(), _73.get_height());
-                                int _7533 = _7532.x;
-                                uint4 _7547 = uint4((_73.read(uint2(int2(spvSMod(_7451, _7533), _7451 / _7533)), 0) * 255.0) + float4(0.5));
-                                float4 _7339 = float4(as_type<float>(((_7396.x | (_7396.y << 8u)) | (_7396.z << 16u)) | (_7396.w << 24u)), as_type<float>(((_7443.x | (_7443.y << 8u)) | (_7443.z << 16u)) | (_7443.w << 24u)), as_type<float>(((_7500.x | (_7500.y << 8u)) | (_7500.z << 16u)) | (_7500.w << 24u)), as_type<float>(((_7547.x | (_7547.y << 8u)) | (_7547.z << 16u)) | (_7547.w << 24u)));
-                                int _6590 = _17904 + 12;
-                                int2 _7603 = int2(_73.get_width(), _73.get_height());
-                                int _7604 = _7603.x;
-                                uint4 _7618 = uint4((_73.read(uint2(int2(spvSMod(_6590, _7604), _6590 / _7604)), 0) * 255.0) + float4(0.5));
-                                int _7569 = _17904 + 13;
-                                int2 _7650 = int2(_73.get_width(), _73.get_height());
-                                int _7651 = _7650.x;
-                                uint4 _7665 = uint4((_73.read(uint2(int2(spvSMod(_7569, _7651), _7569 / _7651)), 0) * 255.0) + float4(0.5));
-                                int _7555 = _17904 + 14;
-                                int2 _7707 = int2(_73.get_width(), _73.get_height());
-                                int _7708 = _7707.x;
-                                uint4 _7722 = uint4((_73.read(uint2(int2(spvSMod(_7555, _7708), _7555 / _7708)), 0) * 255.0) + float4(0.5));
-                                int _7673 = _17904 + 15;
-                                int2 _7754 = int2(_73.get_width(), _73.get_height());
-                                int _7755 = _7754.x;
-                                uint4 _7769 = uint4((_73.read(uint2(int2(spvSMod(_7673, _7755), _7673 / _7755)), 0) * 255.0) + float4(0.5));
-                                bool _17908;
-                                do
-                                {
-                                    bool _7786 = any(_6668 < _7339.xy);
-                                    bool _7795;
-                                    if (!_7786)
-                                    {
-                                        _7795 = any(_6668 >= _7339.zw);
-                                    }
-                                    else
-                                    {
-                                        _7795 = _7786;
-                                    }
-                                    if (_7795)
-                                    {
-                                        _17908 = false;
+                                        _18407 = false;
+                                        _18396 = true;
                                         break;
                                     }
-                                    float2 _7803 = (_7339.zw - _7339.xy) * 0.5;
-                                    float2 _7809 = _6668 - (_7339.xy + _7803);
-                                    float _17907;
-                                    if (_7809.y < 0.0)
-                                    {
-                                        _17907 = (_7809.x < 0.0) ? as_type<float>(((_7618.x | (_7618.y << 8u)) | (_7618.z << 16u)) | (_7618.w << 24u)) : as_type<float>(((_7665.x | (_7665.y << 8u)) | (_7665.z << 16u)) | (_7665.w << 24u));
-                                    }
-                                    else
-                                    {
-                                        _17907 = (_7809.x < 0.0) ? as_type<float>(((_7769.x | (_7769.y << 8u)) | (_7769.z << 16u)) | (_7769.w << 24u)) : as_type<float>(((_7722.x | (_7722.y << 8u)) | (_7722.z << 16u)) | (_7722.w << 24u));
-                                    }
-                                    float2 _7847 = fast::max((abs(_7809) - _7803) + float2(_17907), float2(0.0));
-                                    _17908 = dot(_7847, _7847) <= (_17907 * _17907);
-                                    break;
-                                } while(false);
-                                if (!_17908)
-                                {
-                                    _17931 = false;
-                                    _17920 = true;
-                                    break;
-                                }
-                            }
-                            int2 _7882 = int2(_73.get_width(), _73.get_height());
-                            int _7883 = _7882.x;
-                            uint4 _7897 = uint4((_73.read(uint2(int2(spvSMod(_17904, _7883), _17904 / _7883)), 0) * 255.0) + float4(0.5));
-                            _17904 = int(((_7897.x | (_7897.y << 8u)) | (_7897.z << 16u)) | (_7897.w << 24u));
-                            continue;
-                        }
-                        else
-                        {
-                            _17931 = _17763;
-                            _17920 = false;
-                            break;
-                        }
-                    }
-                    if (_17920)
-                    {
-                        _17930 = _17931;
-                        break;
-                    }
-                    _17930 = true;
-                    break;
-                } while(false);
-                _1164 = !_17930;
-            }
-            else
-            {
-                _1164 = _1156;
-            }
-            if (_1164)
-            {
-                discard_fragment();
-            }
-            int _1170 = in.m_463 + 2;
-            int2 _7923 = int2(_73.get_width(), _73.get_height());
-            int _7924 = _7923.x;
-            uint4 _7938 = uint4((_73.read(uint2(int2(spvSMod(_1170, _7924), _1170 / _7924)), 0) * 255.0) + float4(0.5));
-            int _1173 = int(((_7938.x | (_7938.y << 8u)) | (_7938.z << 16u)) | (_7938.w << 24u));
-            float4 _17958;
-            do
-            {
-                int2 _8140 = int2(_73.get_width(), _73.get_height());
-                int _8141 = _8140.x;
-                uint4 _8155 = uint4((_73.read(uint2(int2(spvSMod(_1173, _8141), _1173 / _8141)), 0) * 255.0) + float4(0.5));
-                int _7970 = int(((_8155.x | (_8155.y << 8u)) | (_8155.z << 16u)) | (_8155.w << 24u));
-                if (_7970 == 0)
-                {
-                    int _7975 = _1173 + 1;
-                    int2 _8169 = int2(_73.get_width(), _73.get_height());
-                    int _8170 = _8169.x;
-                    _17958 = float4(uint4((_73.read(uint2(int2(spvSMod(_7975, _8170), _7975 / _8170)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                    break;
-                }
-                int _7980 = _1173 + 1;
-                int2 _8226 = int2(_73.get_width(), _73.get_height());
-                int _8227 = _8226.x;
-                uint4 _8241 = uint4((_73.read(uint2(int2(spvSMod(_7980, _8227), _7980 / _8227)), 0) * 255.0) + float4(0.5));
-                int _8192 = _1173 + 2;
-                int2 _8273 = int2(_73.get_width(), _73.get_height());
-                int _8274 = _8273.x;
-                uint4 _8288 = uint4((_73.read(uint2(int2(spvSMod(_8192, _8274), _8192 / _8274)), 0) * 255.0) + float4(0.5));
-                float2 _7982 = in.m_292 - float2(as_type<float>(((_8241.x | (_8241.y << 8u)) | (_8241.z << 16u)) | (_8241.w << 24u)), as_type<float>(((_8288.x | (_8288.y << 8u)) | (_8288.z << 16u)) | (_8288.w << 24u)));
-                int _7984 = _1173 + 3;
-                int2 _8330 = int2(_73.get_width(), _73.get_height());
-                int _8331 = _8330.x;
-                uint4 _8345 = uint4((_73.read(uint2(int2(spvSMod(_7984, _8331), _7984 / _8331)), 0) * 255.0) + float4(0.5));
-                float _8304 = as_type<float>(((_8345.x | (_8345.y << 8u)) | (_8345.z << 16u)) | (_8345.w << 24u));
-                int _8296 = _1173 + 4;
-                int2 _8377 = int2(_73.get_width(), _73.get_height());
-                int _8378 = _8377.x;
-                uint4 _8392 = uint4((_73.read(uint2(int2(spvSMod(_8296, _8378), _8296 / _8378)), 0) * 255.0) + float4(0.5));
-                float _17947;
-                if (_7970 == 1)
-                {
-                    _17947 = dot(_7982, float2(_8304, as_type<float>(((_8392.x | (_8392.y << 8u)) | (_8392.z << 16u)) | (_8392.w << 24u))));
-                }
-                else
-                {
-                    float _17948;
-                    if (_7970 == 2)
-                    {
-                        _17948 = length(_7982) * _8304;
-                    }
-                    else
-                    {
-                        _17948 = fract(((precise::atan2(_7982.y, _7982.x) * 0.15915493667125701904296875) + 0.5) - _8304);
-                    }
-                    _17947 = _17948;
-                }
-                int _8016 = _1173 + 5;
-                int2 _8418 = int2(_73.get_width(), _73.get_height());
-                int _8419 = _8418.x;
-                uint4 _8433 = uint4((_73.read(uint2(int2(spvSMod(_8016, _8419), _8016 / _8419)), 0) * 255.0) + float4(0.5));
-                int _8018 = int(((_8433.x | (_8433.y << 8u)) | (_8433.z << 16u)) | (_8433.w << 24u));
-                float _17949;
-                if (_8018 == 1)
-                {
-                    _17949 = fract(_17947);
-                }
-                else
-                {
-                    _17949 = _17947;
-                }
-                float _17950;
-                if (_8018 == 2)
-                {
-                    _17950 = 1.0 - abs(mod(_17949, 2.0) - 1.0);
-                }
-                else
-                {
-                    _17950 = _17949;
-                }
-                int _8035 = _1173 + 6;
-                int2 _8459 = int2(_73.get_width(), _73.get_height());
-                int _8460 = _8459.x;
-                uint4 _8474 = uint4((_73.read(uint2(int2(spvSMod(_8035, _8460), _8035 / _8460)), 0) * 255.0) + float4(0.5));
-                int _8037 = int(((_8474.x | (_8474.y << 8u)) | (_8474.z << 16u)) | (_8474.w << 24u));
-                int _8039 = _1173 + 7;
-                if (_8037 == 0)
-                {
-                    _17958 = float4(0.0);
-                    break;
-                }
-                if ((_8037 == 1) || (_17950 <= 0.0))
-                {
-                    int _8051 = _1173 + 8;
-                    int2 _8488 = int2(_73.get_width(), _73.get_height());
-                    int _8489 = _8488.x;
-                    _17958 = float4(uint4((_73.read(uint2(int2(spvSMod(_8051, _8489), _8051 / _8489)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                    break;
-                }
-                if (_17950 >= 1.0)
-                {
-                    int _8061 = (_8039 + (2 * _8037)) - 1;
-                    int2 _8517 = int2(_73.get_width(), _73.get_height());
-                    int _8518 = _8517.x;
-                    _17958 = float4(uint4((_73.read(uint2(int2(spvSMod(_8061, _8518), _8061 / _8518)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
-                    break;
-                }
-                int _17953;
-                _17953 = _8039;
-                int _17951 = 1;
-                for (;;)
-                {
-                    bool _8069 = _17951 < (_8037 - 1);
-                    bool _8077;
-                    if (_8069)
-                    {
-                        int _8073 = _17953 + 2;
-                        int2 _8564 = int2(_73.get_width(), _73.get_height());
-                        int _8565 = _8564.x;
-                        uint4 _8579 = uint4((_73.read(uint2(int2(spvSMod(_8073, _8565), _8073 / _8565)), 0) * 255.0) + float4(0.5));
-                        _8077 = _17950 > as_type<float>(((_8579.x | (_8579.y << 8u)) | (_8579.z << 16u)) | (_8579.w << 24u));
-                    }
-                    else
-                    {
-                        _8077 = _8069;
-                    }
-                    if (_8077)
-                    {
-                        _17953 += 2;
-                        _17951++;
-                        continue;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-                int2 _8611 = int2(_73.get_width(), _73.get_height());
-                int _8612 = _8611.x;
-                uint4 _8626 = uint4((_73.read(uint2(int2(spvSMod(_17953, _8612), _17953 / _8612)), 0) * 255.0) + float4(0.5));
-                float _8585 = as_type<float>(((_8626.x | (_8626.y << 8u)) | (_8626.z << 16u)) | (_8626.w << 24u));
-                int _8088 = _17953 + 2;
-                int2 _8658 = int2(_73.get_width(), _73.get_height());
-                int _8659 = _8658.x;
-                uint4 _8673 = uint4((_73.read(uint2(int2(spvSMod(_8088, _8659), _8088 / _8659)), 0) * 255.0) + float4(0.5));
-                float _8632 = as_type<float>(((_8673.x | (_8673.y << 8u)) | (_8673.z << 16u)) | (_8673.w << 24u));
-                int _8091 = _17953 + 1;
-                int2 _8687 = int2(_73.get_width(), _73.get_height());
-                int _8688 = _8687.x;
-                int _8094 = _17953 + 3;
-                int2 _8716 = int2(_73.get_width(), _73.get_height());
-                int _8717 = _8716.x;
-                float _17956;
-                if (_8632 > _8585)
-                {
-                    _17956 = fast::clamp((_17950 - _8585) / (_8632 - _8585), 0.0, 1.0);
-                }
-                else
-                {
-                    _17956 = 0.0;
-                }
-                _17958 = mix(float4(uint4((_73.read(uint2(int2(spvSMod(_8091, _8688), _8091 / _8688)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_73.read(uint2(int2(spvSMod(_8094, _8717), _8094 / _8717)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_17956));
-                break;
-            } while(false);
-            int _1181 = in.m_463 + 3;
-            int2 _8763 = int2(_73.get_width(), _73.get_height());
-            int _8764 = _8763.x;
-            uint4 _8778 = uint4((_73.read(uint2(int2(spvSMod(_1181, _8764), _1181 / _8764)), 0) * 255.0) + float4(0.5));
-            out.m_966 = float4(_17958.xyz, (_17958.w * as_type<float>(((_8778.x | (_8778.y << 8u)) | (_8778.z << 16u)) | (_8778.w << 24u))) * _17903);
-            break;
-        }
-        bool _1193 = _877 == 4;
-        bool _1195 = _877 == 5;
-        bool _1199 = (_1193 || _1195) || (_877 == 6);
-        if (_1199)
-        {
-            int _1204 = in.m_463 + 4;
-            int2 _8841 = int2(_73.get_width(), _73.get_height());
-            int _8842 = _8841.x;
-            uint4 _8856 = uint4((_73.read(uint2(int2(spvSMod(_1204, _8842), _1204 / _8842)), 0) * 255.0) + float4(0.5));
-            int _8807 = in.m_463 + 5;
-            int2 _8888 = int2(_73.get_width(), _73.get_height());
-            int _8889 = _8888.x;
-            uint4 _8903 = uint4((_73.read(uint2(int2(spvSMod(_8807, _8889), _8807 / _8889)), 0) * 255.0) + float4(0.5));
-            int _8790 = in.m_463 + 6;
-            int2 _8945 = int2(_73.get_width(), _73.get_height());
-            int _8946 = _8945.x;
-            uint4 _8960 = uint4((_73.read(uint2(int2(spvSMod(_8790, _8946), _8790 / _8946)), 0) * 255.0) + float4(0.5));
-            int _8911 = in.m_463 + 7;
-            int2 _8992 = int2(_73.get_width(), _73.get_height());
-            int _8993 = _8992.x;
-            uint4 _9007 = uint4((_73.read(uint2(int2(spvSMod(_8911, _8993), _8911 / _8993)), 0) * 255.0) + float4(0.5));
-            int _8797 = in.m_463 + 8;
-            int2 _9049 = int2(_73.get_width(), _73.get_height());
-            int _9050 = _9049.x;
-            uint4 _9064 = uint4((_73.read(uint2(int2(spvSMod(_8797, _9050), _8797 / _9050)), 0) * 255.0) + float4(0.5));
-            int _9015 = in.m_463 + 9;
-            int2 _9096 = int2(_73.get_width(), _73.get_height());
-            int _9097 = _9096.x;
-            uint4 _9111 = uint4((_73.read(uint2(int2(spvSMod(_9015, _9097), _9015 / _9097)), 0) * 255.0) + float4(0.5));
-            float2 _8799 = ((float2(as_type<float>(((_8856.x | (_8856.y << 8u)) | (_8856.z << 16u)) | (_8856.w << 24u)), as_type<float>(((_8903.x | (_8903.y << 8u)) | (_8903.z << 16u)) | (_8903.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_8960.x | (_8960.y << 8u)) | (_8960.z << 16u)) | (_8960.w << 24u)), as_type<float>(((_9007.x | (_9007.y << 8u)) | (_9007.z << 16u)) | (_9007.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_9064.x | (_9064.y << 8u)) | (_9064.z << 16u)) | (_9064.w << 24u)), as_type<float>(((_9111.x | (_9111.y << 8u)) | (_9111.z << 16u)) | (_9111.w << 24u)));
-            int2 _9167 = int2(_73.get_width(), _73.get_height());
-            int _9168 = _9167.x;
-            uint4 _9182 = uint4((_73.read(uint2(int2(spvSMod(_972, _9168), _972 / _9168)), 0) * 255.0) + float4(0.5));
-            int _9133 = in.m_463 + 11;
-            int2 _9214 = int2(_73.get_width(), _73.get_height());
-            int _9215 = _9214.x;
-            uint4 _9229 = uint4((_73.read(uint2(int2(spvSMod(_9133, _9215), _9133 / _9215)), 0) * 255.0) + float4(0.5));
-            int _9119 = in.m_463 + 12;
-            int2 _9271 = int2(_73.get_width(), _73.get_height());
-            int _9272 = _9271.x;
-            uint4 _9286 = uint4((_73.read(uint2(int2(spvSMod(_9119, _9272), _9119 / _9272)), 0) * 255.0) + float4(0.5));
-            int _9237 = in.m_463 + 13;
-            int2 _9318 = int2(_73.get_width(), _73.get_height());
-            int _9319 = _9318.x;
-            uint4 _9333 = uint4((_73.read(uint2(int2(spvSMod(_9237, _9319), _9237 / _9319)), 0) * 255.0) + float4(0.5));
-            float4 _9125 = float4(as_type<float>(((_9182.x | (_9182.y << 8u)) | (_9182.z << 16u)) | (_9182.w << 24u)), as_type<float>(((_9229.x | (_9229.y << 8u)) | (_9229.z << 16u)) | (_9229.w << 24u)), as_type<float>(((_9286.x | (_9286.y << 8u)) | (_9286.z << 16u)) | (_9286.w << 24u)), as_type<float>(((_9333.x | (_9333.y << 8u)) | (_9333.z << 16u)) | (_9333.w << 24u)));
-            float2 _1215 = fwidth(_8799);
-            float2 _1216 = fast::max(_1215, float2(9.9999997473787516355514526367188e-05));
-            float2 _1221 = _8799 - _9125.xy;
-            float2 _1226 = fast::min(_1221, _9125.zw - _8799);
-            float _1242 = fast::clamp((_1226.x / _1216.x) + 0.5, 0.0, 1.0) * fast::clamp((_1226.y / _1216.y) + 0.5, 0.0, 1.0);
-            bool _1244 = _1242 <= 0.0;
-            bool _1252;
-            if (!_1244)
-            {
-                bool _17871;
-                do
-                {
-                    int _9360 = in.m_463 + 1;
-                    int2 _9509 = int2(_73.get_width(), _73.get_height());
-                    int _9510 = _9509.x;
-                    uint4 _9524 = uint4((_73.read(uint2(int2(spvSMod(_9360, _9510), _9360 / _9510)), 0) * 255.0) + float4(0.5));
-                    int _9362 = int(((_9524.x | (_9524.y << 8u)) | (_9524.z << 16u)) | (_9524.w << 24u));
-                    bool _17861;
-                    bool _17872;
-                    int _17845 = _9362;
-                    for (;;)
-                    {
-                        if (_17845 != 0)
-                        {
-                            int _9369 = _17845 + 2;
-                            int2 _9587 = int2(_73.get_width(), _73.get_height());
-                            int _9588 = _9587.x;
-                            uint4 _9602 = uint4((_73.read(uint2(int2(spvSMod(_9369, _9588), _9369 / _9588)), 0) * 255.0) + float4(0.5));
-                            int _9553 = _17845 + 3;
-                            int2 _9634 = int2(_73.get_width(), _73.get_height());
-                            int _9635 = _9634.x;
-                            uint4 _9649 = uint4((_73.read(uint2(int2(spvSMod(_9553, _9635), _9553 / _9635)), 0) * 255.0) + float4(0.5));
-                            int _9536 = _17845 + 4;
-                            int2 _9691 = int2(_73.get_width(), _73.get_height());
-                            int _9692 = _9691.x;
-                            uint4 _9706 = uint4((_73.read(uint2(int2(spvSMod(_9536, _9692), _9536 / _9692)), 0) * 255.0) + float4(0.5));
-                            int _9657 = _17845 + 5;
-                            int2 _9738 = int2(_73.get_width(), _73.get_height());
-                            int _9739 = _9738.x;
-                            uint4 _9753 = uint4((_73.read(uint2(int2(spvSMod(_9657, _9739), _9657 / _9739)), 0) * 255.0) + float4(0.5));
-                            int _9543 = _17845 + 6;
-                            int2 _9795 = int2(_73.get_width(), _73.get_height());
-                            int _9796 = _9795.x;
-                            uint4 _9810 = uint4((_73.read(uint2(int2(spvSMod(_9543, _9796), _9543 / _9796)), 0) * 255.0) + float4(0.5));
-                            int _9761 = _17845 + 7;
-                            int2 _9842 = int2(_73.get_width(), _73.get_height());
-                            int _9843 = _9842.x;
-                            uint4 _9857 = uint4((_73.read(uint2(int2(spvSMod(_9761, _9843), _9761 / _9843)), 0) * 255.0) + float4(0.5));
-                            float2 _9545 = ((float2(as_type<float>(((_9602.x | (_9602.y << 8u)) | (_9602.z << 16u)) | (_9602.w << 24u)), as_type<float>(((_9649.x | (_9649.y << 8u)) | (_9649.z << 16u)) | (_9649.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_9706.x | (_9706.y << 8u)) | (_9706.z << 16u)) | (_9706.w << 24u)), as_type<float>(((_9753.x | (_9753.y << 8u)) | (_9753.z << 16u)) | (_9753.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_9810.x | (_9810.y << 8u)) | (_9810.z << 16u)) | (_9810.w << 24u)), as_type<float>(((_9857.x | (_9857.y << 8u)) | (_9857.z << 16u)) | (_9857.w << 24u)));
-                            int _9373 = _17845 + 1;
-                            int2 _9883 = int2(_73.get_width(), _73.get_height());
-                            int _9884 = _9883.x;
-                            uint4 _9898 = uint4((_73.read(uint2(int2(spvSMod(_9373, _9884), _9373 / _9884)), 0) * 255.0) + float4(0.5));
-                            if (int(((_9898.x | (_9898.y << 8u)) | (_9898.z << 16u)) | (_9898.w << 24u)) == 1)
-                            {
-                                int _9379 = _17845 + 9;
-                                int2 _9924 = int2(_73.get_width(), _73.get_height());
-                                int _9925 = _9924.x;
-                                uint4 _9939 = uint4((_73.read(uint2(int2(spvSMod(_9379, _9925), _9379 / _9925)), 0) * 255.0) + float4(0.5));
-                                int _9381 = int(((_9939.x | (_9939.y << 8u)) | (_9939.z << 16u)) | (_9939.w << 24u));
-                                int _9383 = _17845 + 10;
-                                int _17852;
-                                _17852 = 0;
-                                int _18074;
-                                for (int _17850 = _9383; _17850 < (_9383 + (_9381 * 4)); _17852 = _18074, _17850 += 4)
-                                {
-                                    int2 _9995 = int2(_73.get_width(), _73.get_height());
-                                    int _9996 = _9995.x;
-                                    uint4 _10010 = uint4((_73.read(uint2(int2(spvSMod(_17850, _9996), _17850 / _9996)), 0) * 255.0) + float4(0.5));
-                                    float _9969 = as_type<float>(((_10010.x | (_10010.y << 8u)) | (_10010.z << 16u)) | (_10010.w << 24u));
-                                    int _9961 = _17850 + 1;
-                                    int2 _10042 = int2(_73.get_width(), _73.get_height());
-                                    int _10043 = _10042.x;
-                                    uint4 _10057 = uint4((_73.read(uint2(int2(spvSMod(_9961, _10043), _9961 / _10043)), 0) * 255.0) + float4(0.5));
-                                    float _10016 = as_type<float>(((_10057.x | (_10057.y << 8u)) | (_10057.z << 16u)) | (_10057.w << 24u));
-                                    int _9947 = _17850 + 2;
-                                    int2 _10099 = int2(_73.get_width(), _73.get_height());
-                                    int _10100 = _10099.x;
-                                    uint4 _10114 = uint4((_73.read(uint2(int2(spvSMod(_9947, _10100), _9947 / _10100)), 0) * 255.0) + float4(0.5));
-                                    int _10065 = _17850 + 3;
-                                    int2 _10146 = int2(_73.get_width(), _73.get_height());
-                                    int _10147 = _10146.x;
-                                    uint4 _10161 = uint4((_73.read(uint2(int2(spvSMod(_10065, _10147), _10065 / _10147)), 0) * 255.0) + float4(0.5));
-                                    float _10120 = as_type<float>(((_10161.x | (_10161.y << 8u)) | (_10161.z << 16u)) | (_10161.w << 24u));
-                                    bool _9406 = (_10016 <= _9545.y) != (_10120 <= _9545.y);
-                                    bool _9432;
-                                    if (_9406)
-                                    {
-                                        _9432 = (_9969 + (((_9545.y - _10016) * (as_type<float>(((_10114.x | (_10114.y << 8u)) | (_10114.z << 16u)) | (_10114.w << 24u)) - _9969)) / (_10120 - _10016))) > _9545.x;
-                                    }
-                                    else
-                                    {
-                                        _9432 = _9406;
-                                    }
-                                    if (_9432)
-                                    {
-                                        _18074 = _17852 + ((_10120 > _10016) ? 1 : (-1));
-                                    }
-                                    else
-                                    {
-                                        _18074 = _17852;
-                                    }
-                                }
-                                int _9448 = _17845 + 8;
-                                int2 _10187 = int2(_73.get_width(), _73.get_height());
-                                int _10188 = _10187.x;
-                                uint4 _10202 = uint4((_73.read(uint2(int2(spvSMod(_9448, _10188), _9448 / _10188)), 0) * 255.0) + float4(0.5));
-                                bool _17853;
-                                if ((((_10202.x | (_10202.y << 8u)) | (_10202.z << 16u)) | (_10202.w << 24u)) == 0u)
-                                {
-                                    _17853 = _17852 == 0;
                                 }
                                 else
                                 {
-                                    _17853 = (_17852 & 1) == 0;
-                                }
-                                if (_17853)
-                                {
-                                    _17872 = false;
-                                    _17861 = true;
-                                    break;
-                                }
-                            }
-                            else
-                            {
-                                int _9464 = _17845 + 8;
-                                int2 _10258 = int2(_73.get_width(), _73.get_height());
-                                int _10259 = _10258.x;
-                                uint4 _10273 = uint4((_73.read(uint2(int2(spvSMod(_9464, _10259), _9464 / _10259)), 0) * 255.0) + float4(0.5));
-                                int _10224 = _17845 + 9;
-                                int2 _10305 = int2(_73.get_width(), _73.get_height());
-                                int _10306 = _10305.x;
-                                uint4 _10320 = uint4((_73.read(uint2(int2(spvSMod(_10224, _10306), _10224 / _10306)), 0) * 255.0) + float4(0.5));
-                                int _10210 = _17845 + 10;
-                                int2 _10362 = int2(_73.get_width(), _73.get_height());
-                                int _10363 = _10362.x;
-                                uint4 _10377 = uint4((_73.read(uint2(int2(spvSMod(_10210, _10363), _10210 / _10363)), 0) * 255.0) + float4(0.5));
-                                int _10328 = _17845 + 11;
-                                int2 _10409 = int2(_73.get_width(), _73.get_height());
-                                int _10410 = _10409.x;
-                                uint4 _10424 = uint4((_73.read(uint2(int2(spvSMod(_10328, _10410), _10328 / _10410)), 0) * 255.0) + float4(0.5));
-                                float4 _10216 = float4(as_type<float>(((_10273.x | (_10273.y << 8u)) | (_10273.z << 16u)) | (_10273.w << 24u)), as_type<float>(((_10320.x | (_10320.y << 8u)) | (_10320.z << 16u)) | (_10320.w << 24u)), as_type<float>(((_10377.x | (_10377.y << 8u)) | (_10377.z << 16u)) | (_10377.w << 24u)), as_type<float>(((_10424.x | (_10424.y << 8u)) | (_10424.z << 16u)) | (_10424.w << 24u)));
-                                int _9467 = _17845 + 12;
-                                int2 _10480 = int2(_73.get_width(), _73.get_height());
-                                int _10481 = _10480.x;
-                                uint4 _10495 = uint4((_73.read(uint2(int2(spvSMod(_9467, _10481), _9467 / _10481)), 0) * 255.0) + float4(0.5));
-                                int _10446 = _17845 + 13;
-                                int2 _10527 = int2(_73.get_width(), _73.get_height());
-                                int _10528 = _10527.x;
-                                uint4 _10542 = uint4((_73.read(uint2(int2(spvSMod(_10446, _10528), _10446 / _10528)), 0) * 255.0) + float4(0.5));
-                                int _10432 = _17845 + 14;
-                                int2 _10584 = int2(_73.get_width(), _73.get_height());
-                                int _10585 = _10584.x;
-                                uint4 _10599 = uint4((_73.read(uint2(int2(spvSMod(_10432, _10585), _10432 / _10585)), 0) * 255.0) + float4(0.5));
-                                int _10550 = _17845 + 15;
-                                int2 _10631 = int2(_73.get_width(), _73.get_height());
-                                int _10632 = _10631.x;
-                                uint4 _10646 = uint4((_73.read(uint2(int2(spvSMod(_10550, _10632), _10550 / _10632)), 0) * 255.0) + float4(0.5));
-                                bool _17849;
-                                do
-                                {
-                                    bool _10663 = any(_9545 < _10216.xy);
-                                    bool _10672;
-                                    if (!_10663)
+                                    int _3568 = _18380 + 8;
+                                    int2 _4362 = int2(_77.get_width(), _77.get_height());
+                                    int _4363 = _4362.x;
+                                    uint4 _4377 = uint4((_77.read(uint2(int2(spvSMod(_3568, _4363), _3568 / _4363)), 0) * 255.0) + float4(0.5));
+                                    int _4328 = _18380 + 9;
+                                    int2 _4409 = int2(_77.get_width(), _77.get_height());
+                                    int _4410 = _4409.x;
+                                    uint4 _4424 = uint4((_77.read(uint2(int2(spvSMod(_4328, _4410), _4328 / _4410)), 0) * 255.0) + float4(0.5));
+                                    int _4314 = _18380 + 10;
+                                    int2 _4466 = int2(_77.get_width(), _77.get_height());
+                                    int _4467 = _4466.x;
+                                    uint4 _4481 = uint4((_77.read(uint2(int2(spvSMod(_4314, _4467), _4314 / _4467)), 0) * 255.0) + float4(0.5));
+                                    int _4432 = _18380 + 11;
+                                    int2 _4513 = int2(_77.get_width(), _77.get_height());
+                                    int _4514 = _4513.x;
+                                    uint4 _4528 = uint4((_77.read(uint2(int2(spvSMod(_4432, _4514), _4432 / _4514)), 0) * 255.0) + float4(0.5));
+                                    float4 _4320 = float4(as_type<float>(((_4377.x | (_4377.y << 8u)) | (_4377.z << 16u)) | (_4377.w << 24u)), as_type<float>(((_4424.x | (_4424.y << 8u)) | (_4424.z << 16u)) | (_4424.w << 24u)), as_type<float>(((_4481.x | (_4481.y << 8u)) | (_4481.z << 16u)) | (_4481.w << 24u)), as_type<float>(((_4528.x | (_4528.y << 8u)) | (_4528.z << 16u)) | (_4528.w << 24u)));
+                                    int _3571 = _18380 + 12;
+                                    int2 _4584 = int2(_77.get_width(), _77.get_height());
+                                    int _4585 = _4584.x;
+                                    uint4 _4599 = uint4((_77.read(uint2(int2(spvSMod(_3571, _4585), _3571 / _4585)), 0) * 255.0) + float4(0.5));
+                                    int _4550 = _18380 + 13;
+                                    int2 _4631 = int2(_77.get_width(), _77.get_height());
+                                    int _4632 = _4631.x;
+                                    uint4 _4646 = uint4((_77.read(uint2(int2(spvSMod(_4550, _4632), _4550 / _4632)), 0) * 255.0) + float4(0.5));
+                                    int _4536 = _18380 + 14;
+                                    int2 _4688 = int2(_77.get_width(), _77.get_height());
+                                    int _4689 = _4688.x;
+                                    uint4 _4703 = uint4((_77.read(uint2(int2(spvSMod(_4536, _4689), _4536 / _4689)), 0) * 255.0) + float4(0.5));
+                                    int _4654 = _18380 + 15;
+                                    int2 _4735 = int2(_77.get_width(), _77.get_height());
+                                    int _4736 = _4735.x;
+                                    uint4 _4750 = uint4((_77.read(uint2(int2(spvSMod(_4654, _4736), _4654 / _4736)), 0) * 255.0) + float4(0.5));
+                                    bool _18384;
+                                    do
                                     {
-                                        _10672 = any(_9545 >= _10216.zw);
-                                    }
-                                    else
+                                        bool _4767 = any(_3649 < _4320.xy);
+                                        bool _4776;
+                                        if (!_4767)
+                                        {
+                                            _4776 = any(_3649 >= _4320.zw);
+                                        }
+                                        else
+                                        {
+                                            _4776 = _4767;
+                                        }
+                                        if (_4776)
+                                        {
+                                            _18384 = false;
+                                            break;
+                                        }
+                                        float2 _4784 = (_4320.zw - _4320.xy) * 0.5;
+                                        float2 _4790 = _3649 - (_4320.xy + _4784);
+                                        float _18383;
+                                        if (_4790.y < 0.0)
+                                        {
+                                            _18383 = (_4790.x < 0.0) ? as_type<float>(((_4599.x | (_4599.y << 8u)) | (_4599.z << 16u)) | (_4599.w << 24u)) : as_type<float>(((_4646.x | (_4646.y << 8u)) | (_4646.z << 16u)) | (_4646.w << 24u));
+                                        }
+                                        else
+                                        {
+                                            _18383 = (_4790.x < 0.0) ? as_type<float>(((_4750.x | (_4750.y << 8u)) | (_4750.z << 16u)) | (_4750.w << 24u)) : as_type<float>(((_4703.x | (_4703.y << 8u)) | (_4703.z << 16u)) | (_4703.w << 24u));
+                                        }
+                                        float2 _4828 = fast::max((abs(_4790) - _4784) + float2(_18383), float2(0.0));
+                                        _18384 = dot(_4828, _4828) <= (_18383 * _18383);
+                                        break;
+                                    } while(false);
+                                    if (!_18384)
                                     {
-                                        _10672 = _10663;
-                                    }
-                                    if (_10672)
-                                    {
-                                        _17849 = false;
+                                        _18407 = false;
+                                        _18396 = true;
                                         break;
                                     }
-                                    float2 _10680 = (_10216.zw - _10216.xy) * 0.5;
-                                    float2 _10686 = _9545 - (_10216.xy + _10680);
-                                    float _17848;
-                                    if (_10686.y < 0.0)
-                                    {
-                                        _17848 = (_10686.x < 0.0) ? as_type<float>(((_10495.x | (_10495.y << 8u)) | (_10495.z << 16u)) | (_10495.w << 24u)) : as_type<float>(((_10542.x | (_10542.y << 8u)) | (_10542.z << 16u)) | (_10542.w << 24u));
-                                    }
-                                    else
-                                    {
-                                        _17848 = (_10686.x < 0.0) ? as_type<float>(((_10646.x | (_10646.y << 8u)) | (_10646.z << 16u)) | (_10646.w << 24u)) : as_type<float>(((_10599.x | (_10599.y << 8u)) | (_10599.z << 16u)) | (_10599.w << 24u));
-                                    }
-                                    float2 _10724 = fast::max((abs(_10686) - _10680) + float2(_17848), float2(0.0));
-                                    _17849 = dot(_10724, _10724) <= (_17848 * _17848);
-                                    break;
-                                } while(false);
-                                if (!_17849)
-                                {
-                                    _17872 = false;
-                                    _17861 = true;
-                                    break;
                                 }
+                                int2 _4863 = int2(_77.get_width(), _77.get_height());
+                                int _4864 = _4863.x;
+                                uint4 _4878 = uint4((_77.read(uint2(int2(spvSMod(_18380, _4864), _18380 / _4864)), 0) * 255.0) + float4(0.5));
+                                _18380 = int(((_4878.x | (_4878.y << 8u)) | (_4878.z << 16u)) | (_4878.w << 24u));
+                                continue;
                             }
-                            int2 _10759 = int2(_73.get_width(), _73.get_height());
-                            int _10760 = _10759.x;
-                            uint4 _10774 = uint4((_73.read(uint2(int2(spvSMod(_17845, _10760), _17845 / _10760)), 0) * 255.0) + float4(0.5));
-                            _17845 = int(((_10774.x | (_10774.y << 8u)) | (_10774.z << 16u)) | (_10774.w << 24u));
-                            continue;
+                            else
+                            {
+                                _18407 = _18409;
+                                _18396 = false;
+                                break;
+                            }
                         }
-                        else
+                        if (_18396)
                         {
-                            _17872 = _17763;
-                            _17861 = false;
+                            _18406 = _18407;
                             break;
                         }
-                    }
-                    if (_17861)
-                    {
-                        _17871 = _17872;
+                        _18406 = true;
                         break;
+                    } while(false);
+                    if (_18406)
+                    {
+                        _18530 = _18379 + 0.25;
                     }
-                    _17871 = true;
-                    break;
-                } while(false);
-                _1252 = !_17871;
-            }
-            else
-            {
-                _1252 = _1244;
-            }
-            if (_1252)
+                    else
+                    {
+                        _18530 = _18379;
+                    }
+                }
+                _18453 = _18379;
+                break;
+            } while(false);
+            float _1106 = fast::min(_18563, _18453);
+            if (_1106 <= 0.0)
             {
                 discard_fragment();
             }
-            int _1258 = in.m_463 + 2;
-            int2 _10800 = int2(_73.get_width(), _73.get_height());
-            int _10801 = _10800.x;
-            uint4 _10815 = uint4((_73.read(uint2(int2(spvSMod(_1258, _10801), _1258 / _10801)), 0) * 255.0) + float4(0.5));
-            int _1261 = int(((_10815.x | (_10815.y << 8u)) | (_10815.z << 16u)) | (_10815.w << 24u));
-            float4 _17895;
+            int _1114 = in.m_467 + 2;
+            int2 _4904 = int2(_77.get_width(), _77.get_height());
+            int _4905 = _4904.x;
+            uint4 _4919 = uint4((_77.read(uint2(int2(spvSMod(_1114, _4905), _1114 / _4905)), 0) * 255.0) + float4(0.5));
+            int _1117 = int(((_4919.x | (_4919.y << 8u)) | (_4919.z << 16u)) | (_4919.w << 24u));
+            float4 _18465;
             do
             {
-                int2 _11017 = int2(_73.get_width(), _73.get_height());
-                int _11018 = _11017.x;
-                uint4 _11032 = uint4((_73.read(uint2(int2(spvSMod(_1261, _11018), _1261 / _11018)), 0) * 255.0) + float4(0.5));
-                int _10847 = int(((_11032.x | (_11032.y << 8u)) | (_11032.z << 16u)) | (_11032.w << 24u));
-                if (_10847 == 0)
+                int2 _5121 = int2(_77.get_width(), _77.get_height());
+                int _5122 = _5121.x;
+                uint4 _5136 = uint4((_77.read(uint2(int2(spvSMod(_1117, _5122), _1117 / _5122)), 0) * 255.0) + float4(0.5));
+                int _4951 = int(((_5136.x | (_5136.y << 8u)) | (_5136.z << 16u)) | (_5136.w << 24u));
+                if (_4951 == 0)
                 {
-                    int _10852 = _1261 + 1;
-                    int2 _11046 = int2(_73.get_width(), _73.get_height());
-                    int _11047 = _11046.x;
-                    _17895 = float4(uint4((_73.read(uint2(int2(spvSMod(_10852, _11047), _10852 / _11047)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    int _4956 = _1117 + 1;
+                    int2 _5150 = int2(_77.get_width(), _77.get_height());
+                    int _5151 = _5150.x;
+                    _18465 = float4(uint4((_77.read(uint2(int2(spvSMod(_4956, _5151), _4956 / _5151)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
                     break;
                 }
-                int _10857 = _1261 + 1;
-                int2 _11103 = int2(_73.get_width(), _73.get_height());
-                int _11104 = _11103.x;
-                uint4 _11118 = uint4((_73.read(uint2(int2(spvSMod(_10857, _11104), _10857 / _11104)), 0) * 255.0) + float4(0.5));
-                int _11069 = _1261 + 2;
-                int2 _11150 = int2(_73.get_width(), _73.get_height());
-                int _11151 = _11150.x;
-                uint4 _11165 = uint4((_73.read(uint2(int2(spvSMod(_11069, _11151), _11069 / _11151)), 0) * 255.0) + float4(0.5));
-                float2 _10859 = in.m_292 - float2(as_type<float>(((_11118.x | (_11118.y << 8u)) | (_11118.z << 16u)) | (_11118.w << 24u)), as_type<float>(((_11165.x | (_11165.y << 8u)) | (_11165.z << 16u)) | (_11165.w << 24u)));
-                int _10861 = _1261 + 3;
-                int2 _11207 = int2(_73.get_width(), _73.get_height());
-                int _11208 = _11207.x;
-                uint4 _11222 = uint4((_73.read(uint2(int2(spvSMod(_10861, _11208), _10861 / _11208)), 0) * 255.0) + float4(0.5));
-                float _11181 = as_type<float>(((_11222.x | (_11222.y << 8u)) | (_11222.z << 16u)) | (_11222.w << 24u));
-                int _11173 = _1261 + 4;
-                int2 _11254 = int2(_73.get_width(), _73.get_height());
-                int _11255 = _11254.x;
-                uint4 _11269 = uint4((_73.read(uint2(int2(spvSMod(_11173, _11255), _11173 / _11255)), 0) * 255.0) + float4(0.5));
-                float _17884;
-                if (_10847 == 1)
+                int _4961 = _1117 + 1;
+                int2 _5207 = int2(_77.get_width(), _77.get_height());
+                int _5208 = _5207.x;
+                uint4 _5222 = uint4((_77.read(uint2(int2(spvSMod(_4961, _5208), _4961 / _5208)), 0) * 255.0) + float4(0.5));
+                int _5173 = _1117 + 2;
+                int2 _5254 = int2(_77.get_width(), _77.get_height());
+                int _5255 = _5254.x;
+                uint4 _5269 = uint4((_77.read(uint2(int2(spvSMod(_5173, _5255), _5173 / _5255)), 0) * 255.0) + float4(0.5));
+                float2 _4963 = in.m_296 - float2(as_type<float>(((_5222.x | (_5222.y << 8u)) | (_5222.z << 16u)) | (_5222.w << 24u)), as_type<float>(((_5269.x | (_5269.y << 8u)) | (_5269.z << 16u)) | (_5269.w << 24u)));
+                int _4965 = _1117 + 3;
+                int2 _5311 = int2(_77.get_width(), _77.get_height());
+                int _5312 = _5311.x;
+                uint4 _5326 = uint4((_77.read(uint2(int2(spvSMod(_4965, _5312), _4965 / _5312)), 0) * 255.0) + float4(0.5));
+                float _5285 = as_type<float>(((_5326.x | (_5326.y << 8u)) | (_5326.z << 16u)) | (_5326.w << 24u));
+                int _5277 = _1117 + 4;
+                int2 _5358 = int2(_77.get_width(), _77.get_height());
+                int _5359 = _5358.x;
+                uint4 _5373 = uint4((_77.read(uint2(int2(spvSMod(_5277, _5359), _5277 / _5359)), 0) * 255.0) + float4(0.5));
+                float _18454;
+                if (_4951 == 1)
                 {
-                    _17884 = dot(_10859, float2(_11181, as_type<float>(((_11269.x | (_11269.y << 8u)) | (_11269.z << 16u)) | (_11269.w << 24u))));
+                    _18454 = dot(_4963, float2(_5285, as_type<float>(((_5373.x | (_5373.y << 8u)) | (_5373.z << 16u)) | (_5373.w << 24u))));
                 }
                 else
                 {
-                    float _17885;
-                    if (_10847 == 2)
+                    float _18455;
+                    if (_4951 == 2)
                     {
-                        _17885 = length(_10859) * _11181;
+                        _18455 = length(_4963) * _5285;
                     }
                     else
                     {
-                        _17885 = fract(((precise::atan2(_10859.y, _10859.x) * 0.15915493667125701904296875) + 0.5) - _11181);
+                        _18455 = fract(((precise::atan2(_4963.y, _4963.x) * 0.15915493667125701904296875) + 0.5) - _5285);
                     }
-                    _17884 = _17885;
+                    _18454 = _18455;
                 }
-                int _10893 = _1261 + 5;
-                int2 _11295 = int2(_73.get_width(), _73.get_height());
-                int _11296 = _11295.x;
-                uint4 _11310 = uint4((_73.read(uint2(int2(spvSMod(_10893, _11296), _10893 / _11296)), 0) * 255.0) + float4(0.5));
-                int _10895 = int(((_11310.x | (_11310.y << 8u)) | (_11310.z << 16u)) | (_11310.w << 24u));
-                float _17886;
-                if (_10895 == 1)
+                int _4997 = _1117 + 5;
+                int2 _5399 = int2(_77.get_width(), _77.get_height());
+                int _5400 = _5399.x;
+                uint4 _5414 = uint4((_77.read(uint2(int2(spvSMod(_4997, _5400), _4997 / _5400)), 0) * 255.0) + float4(0.5));
+                int _4999 = int(((_5414.x | (_5414.y << 8u)) | (_5414.z << 16u)) | (_5414.w << 24u));
+                float _18456;
+                if (_4999 == 1)
                 {
-                    _17886 = fract(_17884);
+                    _18456 = fract(_18454);
                 }
                 else
                 {
-                    _17886 = _17884;
+                    _18456 = _18454;
                 }
-                float _17887;
-                if (_10895 == 2)
+                float _18457;
+                if (_4999 == 2)
                 {
-                    _17887 = 1.0 - abs(mod(_17886, 2.0) - 1.0);
+                    _18457 = 1.0 - abs(mod(_18456, 2.0) - 1.0);
                 }
                 else
                 {
-                    _17887 = _17886;
+                    _18457 = _18456;
                 }
-                int _10912 = _1261 + 6;
-                int2 _11336 = int2(_73.get_width(), _73.get_height());
-                int _11337 = _11336.x;
-                uint4 _11351 = uint4((_73.read(uint2(int2(spvSMod(_10912, _11337), _10912 / _11337)), 0) * 255.0) + float4(0.5));
-                int _10914 = int(((_11351.x | (_11351.y << 8u)) | (_11351.z << 16u)) | (_11351.w << 24u));
-                int _10916 = _1261 + 7;
-                if (_10914 == 0)
+                int _5016 = _1117 + 6;
+                int2 _5440 = int2(_77.get_width(), _77.get_height());
+                int _5441 = _5440.x;
+                uint4 _5455 = uint4((_77.read(uint2(int2(spvSMod(_5016, _5441), _5016 / _5441)), 0) * 255.0) + float4(0.5));
+                int _5018 = int(((_5455.x | (_5455.y << 8u)) | (_5455.z << 16u)) | (_5455.w << 24u));
+                int _5020 = _1117 + 7;
+                if (_5018 == 0)
                 {
-                    _17895 = float4(0.0);
+                    _18465 = float4(0.0);
                     break;
                 }
-                if ((_10914 == 1) || (_17887 <= 0.0))
+                if ((_5018 == 1) || (_18457 <= 0.0))
                 {
-                    int _10928 = _1261 + 8;
-                    int2 _11365 = int2(_73.get_width(), _73.get_height());
-                    int _11366 = _11365.x;
-                    _17895 = float4(uint4((_73.read(uint2(int2(spvSMod(_10928, _11366), _10928 / _11366)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    int _5032 = _1117 + 8;
+                    int2 _5469 = int2(_77.get_width(), _77.get_height());
+                    int _5470 = _5469.x;
+                    _18465 = float4(uint4((_77.read(uint2(int2(spvSMod(_5032, _5470), _5032 / _5470)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
                     break;
                 }
-                if (_17887 >= 1.0)
+                if (_18457 >= 1.0)
                 {
-                    int _10938 = (_10916 + (2 * _10914)) - 1;
-                    int2 _11394 = int2(_73.get_width(), _73.get_height());
-                    int _11395 = _11394.x;
-                    _17895 = float4(uint4((_73.read(uint2(int2(spvSMod(_10938, _11395), _10938 / _11395)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    int _5042 = (_5020 + (2 * _5018)) - 1;
+                    int2 _5498 = int2(_77.get_width(), _77.get_height());
+                    int _5499 = _5498.x;
+                    _18465 = float4(uint4((_77.read(uint2(int2(spvSMod(_5042, _5499), _5042 / _5499)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
                     break;
                 }
-                int _17890;
-                _17890 = _10916;
-                int _17888 = 1;
+                int _18460;
+                _18460 = _5020;
+                int _18458 = 1;
                 for (;;)
                 {
-                    bool _10946 = _17888 < (_10914 - 1);
-                    bool _10954;
-                    if (_10946)
+                    bool _5050 = _18458 < (_5018 - 1);
+                    bool _5058;
+                    if (_5050)
                     {
-                        int _10950 = _17890 + 2;
-                        int2 _11441 = int2(_73.get_width(), _73.get_height());
-                        int _11442 = _11441.x;
-                        uint4 _11456 = uint4((_73.read(uint2(int2(spvSMod(_10950, _11442), _10950 / _11442)), 0) * 255.0) + float4(0.5));
-                        _10954 = _17887 > as_type<float>(((_11456.x | (_11456.y << 8u)) | (_11456.z << 16u)) | (_11456.w << 24u));
+                        int _5054 = _18460 + 2;
+                        int2 _5545 = int2(_77.get_width(), _77.get_height());
+                        int _5546 = _5545.x;
+                        uint4 _5560 = uint4((_77.read(uint2(int2(spvSMod(_5054, _5546), _5054 / _5546)), 0) * 255.0) + float4(0.5));
+                        _5058 = _18457 > as_type<float>(((_5560.x | (_5560.y << 8u)) | (_5560.z << 16u)) | (_5560.w << 24u));
                     }
                     else
                     {
-                        _10954 = _10946;
+                        _5058 = _5050;
                     }
-                    if (_10954)
+                    if (_5058)
                     {
-                        _17890 += 2;
-                        _17888++;
+                        _18460 += 2;
+                        _18458++;
                         continue;
                     }
                     else
@@ -1535,694 +642,1666 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> _73 [[textur
                         break;
                     }
                 }
-                int2 _11488 = int2(_73.get_width(), _73.get_height());
-                int _11489 = _11488.x;
-                uint4 _11503 = uint4((_73.read(uint2(int2(spvSMod(_17890, _11489), _17890 / _11489)), 0) * 255.0) + float4(0.5));
-                float _11462 = as_type<float>(((_11503.x | (_11503.y << 8u)) | (_11503.z << 16u)) | (_11503.w << 24u));
-                int _10965 = _17890 + 2;
-                int2 _11535 = int2(_73.get_width(), _73.get_height());
-                int _11536 = _11535.x;
-                uint4 _11550 = uint4((_73.read(uint2(int2(spvSMod(_10965, _11536), _10965 / _11536)), 0) * 255.0) + float4(0.5));
-                float _11509 = as_type<float>(((_11550.x | (_11550.y << 8u)) | (_11550.z << 16u)) | (_11550.w << 24u));
-                int _10968 = _17890 + 1;
-                int2 _11564 = int2(_73.get_width(), _73.get_height());
-                int _11565 = _11564.x;
-                int _10971 = _17890 + 3;
-                int2 _11593 = int2(_73.get_width(), _73.get_height());
-                int _11594 = _11593.x;
-                float _17893;
-                if (_11509 > _11462)
+                int2 _5592 = int2(_77.get_width(), _77.get_height());
+                int _5593 = _5592.x;
+                uint4 _5607 = uint4((_77.read(uint2(int2(spvSMod(_18460, _5593), _18460 / _5593)), 0) * 255.0) + float4(0.5));
+                float _5566 = as_type<float>(((_5607.x | (_5607.y << 8u)) | (_5607.z << 16u)) | (_5607.w << 24u));
+                int _5069 = _18460 + 2;
+                int2 _5639 = int2(_77.get_width(), _77.get_height());
+                int _5640 = _5639.x;
+                uint4 _5654 = uint4((_77.read(uint2(int2(spvSMod(_5069, _5640), _5069 / _5640)), 0) * 255.0) + float4(0.5));
+                float _5613 = as_type<float>(((_5654.x | (_5654.y << 8u)) | (_5654.z << 16u)) | (_5654.w << 24u));
+                int _5072 = _18460 + 1;
+                int2 _5668 = int2(_77.get_width(), _77.get_height());
+                int _5669 = _5668.x;
+                int _5075 = _18460 + 3;
+                int2 _5697 = int2(_77.get_width(), _77.get_height());
+                int _5698 = _5697.x;
+                float _18463;
+                if (_5613 > _5566)
                 {
-                    _17893 = fast::clamp((_17887 - _11462) / (_11509 - _11462), 0.0, 1.0);
+                    _18463 = fast::clamp((_18457 - _5566) / (_5613 - _5566), 0.0, 1.0);
                 }
                 else
                 {
-                    _17893 = 0.0;
+                    _18463 = 0.0;
                 }
-                _17895 = mix(float4(uint4((_73.read(uint2(int2(spvSMod(_10968, _11565), _10968 / _11565)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_73.read(uint2(int2(spvSMod(_10971, _11594), _10971 / _11594)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_17893));
+                _18465 = mix(float4(uint4((_77.read(uint2(int2(spvSMod(_5072, _5669), _5072 / _5669)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_77.read(uint2(int2(spvSMod(_5075, _5698), _5075 / _5698)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_18463));
                 break;
             } while(false);
-            int _1266 = in.m_463 + 14;
-            int2 _11664 = int2(_73.get_width(), _73.get_height());
-            int _11665 = _11664.x;
-            uint4 _11679 = uint4((_73.read(uint2(int2(spvSMod(_1266, _11665), _1266 / _11665)), 0) * 255.0) + float4(0.5));
-            int _11630 = in.m_463 + 15;
-            int2 _11711 = int2(_73.get_width(), _73.get_height());
-            int _11712 = _11711.x;
-            uint4 _11726 = uint4((_73.read(uint2(int2(spvSMod(_11630, _11712), _11630 / _11712)), 0) * 255.0) + float4(0.5));
-            int _11616 = in.m_463 + 16;
-            int2 _11768 = int2(_73.get_width(), _73.get_height());
-            int _11769 = _11768.x;
-            uint4 _11783 = uint4((_73.read(uint2(int2(spvSMod(_11616, _11769), _11616 / _11769)), 0) * 255.0) + float4(0.5));
-            int _11734 = in.m_463 + 17;
-            int2 _11815 = int2(_73.get_width(), _73.get_height());
-            int _11816 = _11815.x;
-            uint4 _11830 = uint4((_73.read(uint2(int2(spvSMod(_11734, _11816), _11734 / _11816)), 0) * 255.0) + float4(0.5));
-            float4 _11622 = float4(as_type<float>(((_11679.x | (_11679.y << 8u)) | (_11679.z << 16u)) | (_11679.w << 24u)), as_type<float>(((_11726.x | (_11726.y << 8u)) | (_11726.z << 16u)) | (_11726.w << 24u)), as_type<float>(((_11783.x | (_11783.y << 8u)) | (_11783.z << 16u)) | (_11783.w << 24u)), as_type<float>(((_11830.x | (_11830.y << 8u)) | (_11830.z << 16u)) | (_11830.w << 24u)));
-            float4 _1289 = _1281.sample(_1281Smplr, mix(_11622.xy, _11622.zw, _1221 / (_9125.zw - _9125.xy)));
-            float4 _17896;
-            if (_1193)
+            int _1126 = in.m_467 + 3;
+            int2 _5744 = int2(_77.get_width(), _77.get_height());
+            int _5745 = _5744.x;
+            uint4 _5759 = uint4((_77.read(uint2(int2(spvSMod(_1126, _5745), _1126 / _5745)), 0) * 255.0) + float4(0.5));
+            out.m_1014 = float4(_18465.xyz, (_18465.w * as_type<float>(((_5759.x | (_5759.y << 8u)) | (_5759.z << 16u)) | (_5759.w << 24u))) * _1106);
+            break;
+        }
+        if (_927 || (_925 == 1))
+        {
+            int _1146 = in.m_467 + 4;
+            int2 _5822 = int2(_77.get_width(), _77.get_height());
+            int _5823 = _5822.x;
+            uint4 _5837 = uint4((_77.read(uint2(int2(spvSMod(_1146, _5823), _1146 / _5823)), 0) * 255.0) + float4(0.5));
+            int _5788 = in.m_467 + 5;
+            int2 _5869 = int2(_77.get_width(), _77.get_height());
+            int _5870 = _5869.x;
+            uint4 _5884 = uint4((_77.read(uint2(int2(spvSMod(_5788, _5870), _5788 / _5870)), 0) * 255.0) + float4(0.5));
+            int _5771 = in.m_467 + 6;
+            int2 _5926 = int2(_77.get_width(), _77.get_height());
+            int _5927 = _5926.x;
+            uint4 _5941 = uint4((_77.read(uint2(int2(spvSMod(_5771, _5927), _5771 / _5927)), 0) * 255.0) + float4(0.5));
+            int _5892 = in.m_467 + 7;
+            int2 _5973 = int2(_77.get_width(), _77.get_height());
+            int _5974 = _5973.x;
+            uint4 _5988 = uint4((_77.read(uint2(int2(spvSMod(_5892, _5974), _5892 / _5974)), 0) * 255.0) + float4(0.5));
+            int _5778 = in.m_467 + 8;
+            int2 _6030 = int2(_77.get_width(), _77.get_height());
+            int _6031 = _6030.x;
+            uint4 _6045 = uint4((_77.read(uint2(int2(spvSMod(_5778, _6031), _5778 / _6031)), 0) * 255.0) + float4(0.5));
+            int _5996 = in.m_467 + 9;
+            int2 _6077 = int2(_77.get_width(), _77.get_height());
+            int _6078 = _6077.x;
+            uint4 _6092 = uint4((_77.read(uint2(int2(spvSMod(_5996, _6078), _5996 / _6078)), 0) * 255.0) + float4(0.5));
+            float2 _5780 = ((float2(as_type<float>(((_5837.x | (_5837.y << 8u)) | (_5837.z << 16u)) | (_5837.w << 24u)), as_type<float>(((_5884.x | (_5884.y << 8u)) | (_5884.z << 16u)) | (_5884.w << 24u))) * in.m_296.x) + (float2(as_type<float>(((_5941.x | (_5941.y << 8u)) | (_5941.z << 16u)) | (_5941.w << 24u)), as_type<float>(((_5988.x | (_5988.y << 8u)) | (_5988.z << 16u)) | (_5988.w << 24u))) * in.m_296.y)) + float2(as_type<float>(((_6045.x | (_6045.y << 8u)) | (_6045.z << 16u)) | (_6045.w << 24u)), as_type<float>(((_6092.x | (_6092.y << 8u)) | (_6092.z << 16u)) | (_6092.w << 24u)));
+            int2 _6148 = int2(_77.get_width(), _77.get_height());
+            int _6149 = _6148.x;
+            uint4 _6163 = uint4((_77.read(uint2(int2(spvSMod(_1020, _6149), _1020 / _6149)), 0) * 255.0) + float4(0.5));
+            int _6114 = in.m_467 + 11;
+            int2 _6195 = int2(_77.get_width(), _77.get_height());
+            int _6196 = _6195.x;
+            uint4 _6210 = uint4((_77.read(uint2(int2(spvSMod(_6114, _6196), _6114 / _6196)), 0) * 255.0) + float4(0.5));
+            int _6100 = in.m_467 + 12;
+            int2 _6252 = int2(_77.get_width(), _77.get_height());
+            int _6253 = _6252.x;
+            uint4 _6267 = uint4((_77.read(uint2(int2(spvSMod(_6100, _6253), _6100 / _6253)), 0) * 255.0) + float4(0.5));
+            int _6218 = in.m_467 + 13;
+            int2 _6299 = int2(_77.get_width(), _77.get_height());
+            int _6300 = _6299.x;
+            uint4 _6314 = uint4((_77.read(uint2(int2(spvSMod(_6218, _6300), _6218 / _6300)), 0) * 255.0) + float4(0.5));
+            float4 _6106 = float4(as_type<float>(((_6163.x | (_6163.y << 8u)) | (_6163.z << 16u)) | (_6163.w << 24u)), as_type<float>(((_6210.x | (_6210.y << 8u)) | (_6210.z << 16u)) | (_6210.w << 24u)), as_type<float>(((_6267.x | (_6267.y << 8u)) | (_6267.z << 16u)) | (_6267.w << 24u)), as_type<float>(((_6314.x | (_6314.y << 8u)) | (_6314.z << 16u)) | (_6314.w << 24u)));
+            float _18277;
+            if (_927)
             {
-                _17896 = _17895 * _1289;
+                float2 _1163 = fast::max(fwidth(_5780), float2(9.9999997473787516355514526367188e-05));
+                float2 _1173 = fast::min(_5780 - _6106.xy, _6106.zw - _5780);
+                _18277 = fast::clamp((_1173.x / _1163.x) + 0.5, 0.0, 1.0) * fast::clamp((_1173.y / _1163.y) + 0.5, 0.0, 1.0);
             }
             else
             {
-                if (!_1195)
+                int _1193 = in.m_467 + 14;
+                int2 _6370 = int2(_77.get_width(), _77.get_height());
+                int _6371 = _6370.x;
+                uint4 _6385 = uint4((_77.read(uint2(int2(spvSMod(_1193, _6371), _1193 / _6371)), 0) * 255.0) + float4(0.5));
+                int _6336 = in.m_467 + 15;
+                int2 _6417 = int2(_77.get_width(), _77.get_height());
+                int _6418 = _6417.x;
+                uint4 _6432 = uint4((_77.read(uint2(int2(spvSMod(_6336, _6418), _6336 / _6418)), 0) * 255.0) + float4(0.5));
+                int _6322 = in.m_467 + 16;
+                int2 _6474 = int2(_77.get_width(), _77.get_height());
+                int _6475 = _6474.x;
+                uint4 _6489 = uint4((_77.read(uint2(int2(spvSMod(_6322, _6475), _6322 / _6475)), 0) * 255.0) + float4(0.5));
+                int _6440 = in.m_467 + 17;
+                int2 _6521 = int2(_77.get_width(), _77.get_height());
+                int _6522 = _6521.x;
+                uint4 _6536 = uint4((_77.read(uint2(int2(spvSMod(_6440, _6522), _6440 / _6522)), 0) * 255.0) + float4(0.5));
+                float2 _6551 = (_6106.zw - _6106.xy) * 0.5;
+                float2 _6557 = _5780 - (_6106.xy + _6551);
+                float _18276;
+                if (_6557.y < 0.0)
                 {
-                    int _1311 = in.m_463 + 3;
-                    int2 _11862 = int2(_73.get_width(), _73.get_height());
-                    int _11863 = _11862.x;
-                    uint4 _11877 = uint4((_73.read(uint2(int2(spvSMod(_1311, _11863), _1311 / _11863)), 0) * 255.0) + float4(0.5));
-                    float _1315 = as_type<float>(((_11877.x | (_11877.y << 8u)) | (_11877.z << 16u)) | (_11877.w << 24u)) * _1242;
-                    out.m_966 = float4((_17895.xyz * _1289.xyz) * _1315, (_17895.w * _1289.w) * _1315);
+                    _18276 = (_6557.x < 0.0) ? as_type<float>(((_6385.x | (_6385.y << 8u)) | (_6385.z << 16u)) | (_6385.w << 24u)) : as_type<float>(((_6432.x | (_6432.y << 8u)) | (_6432.z << 16u)) | (_6432.w << 24u));
+                }
+                else
+                {
+                    _18276 = (_6557.x < 0.0) ? as_type<float>(((_6536.x | (_6536.y << 8u)) | (_6536.z << 16u)) | (_6536.w << 24u)) : as_type<float>(((_6489.x | (_6489.y << 8u)) | (_6489.z << 16u)) | (_6489.w << 24u));
+                }
+                float2 _6593 = (abs(_6557) - _6551) + float2(_18276);
+                float _6606 = (length(fast::max(_6593, float2(0.0))) + fast::min(fast::max(_6593.x, _6593.y), 0.0)) - _18276;
+                _18277 = fast::clamp(0.5 - (_6606 / fast::max(fwidth(_6606), 9.9999997473787516355514526367188e-05)), 0.0, 1.0);
+            }
+            if (_18277 <= 0.0)
+            {
+                discard_fragment();
+            }
+            float _18350;
+            do
+            {
+                int _6618 = in.m_467 + 1;
+                int2 _6679 = int2(_77.get_width(), _77.get_height());
+                int _6680 = _6679.x;
+                uint4 _6694 = uint4((_77.read(uint2(int2(spvSMod(_6618, _6680), _6618 / _6680)), 0) * 255.0) + float4(0.5));
+                if (int(((_6694.x | (_6694.y << 8u)) | (_6694.z << 16u)) | (_6694.w << 24u)) == 0)
+                {
+                    _18350 = 1.0;
                     break;
                 }
-                float4 _17343 = _17895;
-                _17343.w = _17895.w * _1289.w;
-                _17896 = _17343;
+                float _18279;
+                _18279 = 0.0;
+                bool _18306;
+                float _18517;
+                bool _18309;
+                for (int _18278 = 0; _18278 < 4; _18309 = _18306, _18279 = _18517, _18278++)
+                {
+                    float2 _6641 = in.m_296 + ((float2(float(_18278 & 1), float(_18278 >> 1)) * 0.5) - float2(0.25));
+                    do
+                    {
+                        int2 _6870 = int2(_77.get_width(), _77.get_height());
+                        int _6871 = _6870.x;
+                        uint4 _6885 = uint4((_77.read(uint2(int2(spvSMod(_6618, _6871), _6618 / _6871)), 0) * 255.0) + float4(0.5));
+                        int _6723 = int(((_6885.x | (_6885.y << 8u)) | (_6885.z << 16u)) | (_6885.w << 24u));
+                        bool _18296;
+                        bool _18307;
+                        int _18280 = _6723;
+                        for (;;)
+                        {
+                            if (_18280 != 0)
+                            {
+                                int _6730 = _18280 + 2;
+                                int2 _6948 = int2(_77.get_width(), _77.get_height());
+                                int _6949 = _6948.x;
+                                uint4 _6963 = uint4((_77.read(uint2(int2(spvSMod(_6730, _6949), _6730 / _6949)), 0) * 255.0) + float4(0.5));
+                                int _6914 = _18280 + 3;
+                                int2 _6995 = int2(_77.get_width(), _77.get_height());
+                                int _6996 = _6995.x;
+                                uint4 _7010 = uint4((_77.read(uint2(int2(spvSMod(_6914, _6996), _6914 / _6996)), 0) * 255.0) + float4(0.5));
+                                int _6897 = _18280 + 4;
+                                int2 _7052 = int2(_77.get_width(), _77.get_height());
+                                int _7053 = _7052.x;
+                                uint4 _7067 = uint4((_77.read(uint2(int2(spvSMod(_6897, _7053), _6897 / _7053)), 0) * 255.0) + float4(0.5));
+                                int _7018 = _18280 + 5;
+                                int2 _7099 = int2(_77.get_width(), _77.get_height());
+                                int _7100 = _7099.x;
+                                uint4 _7114 = uint4((_77.read(uint2(int2(spvSMod(_7018, _7100), _7018 / _7100)), 0) * 255.0) + float4(0.5));
+                                int _6904 = _18280 + 6;
+                                int2 _7156 = int2(_77.get_width(), _77.get_height());
+                                int _7157 = _7156.x;
+                                uint4 _7171 = uint4((_77.read(uint2(int2(spvSMod(_6904, _7157), _6904 / _7157)), 0) * 255.0) + float4(0.5));
+                                int _7122 = _18280 + 7;
+                                int2 _7203 = int2(_77.get_width(), _77.get_height());
+                                int _7204 = _7203.x;
+                                uint4 _7218 = uint4((_77.read(uint2(int2(spvSMod(_7122, _7204), _7122 / _7204)), 0) * 255.0) + float4(0.5));
+                                float2 _6906 = ((float2(as_type<float>(((_6963.x | (_6963.y << 8u)) | (_6963.z << 16u)) | (_6963.w << 24u)), as_type<float>(((_7010.x | (_7010.y << 8u)) | (_7010.z << 16u)) | (_7010.w << 24u))) * _6641.x) + (float2(as_type<float>(((_7067.x | (_7067.y << 8u)) | (_7067.z << 16u)) | (_7067.w << 24u)), as_type<float>(((_7114.x | (_7114.y << 8u)) | (_7114.z << 16u)) | (_7114.w << 24u))) * _6641.y)) + float2(as_type<float>(((_7171.x | (_7171.y << 8u)) | (_7171.z << 16u)) | (_7171.w << 24u)), as_type<float>(((_7218.x | (_7218.y << 8u)) | (_7218.z << 16u)) | (_7218.w << 24u)));
+                                int _6734 = _18280 + 1;
+                                int2 _7244 = int2(_77.get_width(), _77.get_height());
+                                int _7245 = _7244.x;
+                                uint4 _7259 = uint4((_77.read(uint2(int2(spvSMod(_6734, _7245), _6734 / _7245)), 0) * 255.0) + float4(0.5));
+                                if (int(((_7259.x | (_7259.y << 8u)) | (_7259.z << 16u)) | (_7259.w << 24u)) == 1)
+                                {
+                                    int _6740 = _18280 + 9;
+                                    int2 _7285 = int2(_77.get_width(), _77.get_height());
+                                    int _7286 = _7285.x;
+                                    uint4 _7300 = uint4((_77.read(uint2(int2(spvSMod(_6740, _7286), _6740 / _7286)), 0) * 255.0) + float4(0.5));
+                                    int _6742 = int(((_7300.x | (_7300.y << 8u)) | (_7300.z << 16u)) | (_7300.w << 24u));
+                                    int _6744 = _18280 + 10;
+                                    int _18287;
+                                    _18287 = 0;
+                                    int _18520;
+                                    for (int _18285 = _6744; _18285 < (_6744 + (_6742 * 4)); _18287 = _18520, _18285 += 4)
+                                    {
+                                        int2 _7356 = int2(_77.get_width(), _77.get_height());
+                                        int _7357 = _7356.x;
+                                        uint4 _7371 = uint4((_77.read(uint2(int2(spvSMod(_18285, _7357), _18285 / _7357)), 0) * 255.0) + float4(0.5));
+                                        float _7330 = as_type<float>(((_7371.x | (_7371.y << 8u)) | (_7371.z << 16u)) | (_7371.w << 24u));
+                                        int _7322 = _18285 + 1;
+                                        int2 _7403 = int2(_77.get_width(), _77.get_height());
+                                        int _7404 = _7403.x;
+                                        uint4 _7418 = uint4((_77.read(uint2(int2(spvSMod(_7322, _7404), _7322 / _7404)), 0) * 255.0) + float4(0.5));
+                                        float _7377 = as_type<float>(((_7418.x | (_7418.y << 8u)) | (_7418.z << 16u)) | (_7418.w << 24u));
+                                        int _7308 = _18285 + 2;
+                                        int2 _7460 = int2(_77.get_width(), _77.get_height());
+                                        int _7461 = _7460.x;
+                                        uint4 _7475 = uint4((_77.read(uint2(int2(spvSMod(_7308, _7461), _7308 / _7461)), 0) * 255.0) + float4(0.5));
+                                        int _7426 = _18285 + 3;
+                                        int2 _7507 = int2(_77.get_width(), _77.get_height());
+                                        int _7508 = _7507.x;
+                                        uint4 _7522 = uint4((_77.read(uint2(int2(spvSMod(_7426, _7508), _7426 / _7508)), 0) * 255.0) + float4(0.5));
+                                        float _7481 = as_type<float>(((_7522.x | (_7522.y << 8u)) | (_7522.z << 16u)) | (_7522.w << 24u));
+                                        bool _6767 = (_7377 <= _6906.y) != (_7481 <= _6906.y);
+                                        bool _6793;
+                                        if (_6767)
+                                        {
+                                            _6793 = (_7330 + (((_6906.y - _7377) * (as_type<float>(((_7475.x | (_7475.y << 8u)) | (_7475.z << 16u)) | (_7475.w << 24u)) - _7330)) / (_7481 - _7377))) > _6906.x;
+                                        }
+                                        else
+                                        {
+                                            _6793 = _6767;
+                                        }
+                                        if (_6793)
+                                        {
+                                            _18520 = _18287 + ((_7481 > _7377) ? 1 : (-1));
+                                        }
+                                        else
+                                        {
+                                            _18520 = _18287;
+                                        }
+                                    }
+                                    int _6809 = _18280 + 8;
+                                    int2 _7548 = int2(_77.get_width(), _77.get_height());
+                                    int _7549 = _7548.x;
+                                    uint4 _7563 = uint4((_77.read(uint2(int2(spvSMod(_6809, _7549), _6809 / _7549)), 0) * 255.0) + float4(0.5));
+                                    bool _18288;
+                                    if ((((_7563.x | (_7563.y << 8u)) | (_7563.z << 16u)) | (_7563.w << 24u)) == 0u)
+                                    {
+                                        _18288 = _18287 == 0;
+                                    }
+                                    else
+                                    {
+                                        _18288 = (_18287 & 1) == 0;
+                                    }
+                                    if (_18288)
+                                    {
+                                        _18307 = false;
+                                        _18296 = true;
+                                        break;
+                                    }
+                                }
+                                else
+                                {
+                                    int _6825 = _18280 + 8;
+                                    int2 _7619 = int2(_77.get_width(), _77.get_height());
+                                    int _7620 = _7619.x;
+                                    uint4 _7634 = uint4((_77.read(uint2(int2(spvSMod(_6825, _7620), _6825 / _7620)), 0) * 255.0) + float4(0.5));
+                                    int _7585 = _18280 + 9;
+                                    int2 _7666 = int2(_77.get_width(), _77.get_height());
+                                    int _7667 = _7666.x;
+                                    uint4 _7681 = uint4((_77.read(uint2(int2(spvSMod(_7585, _7667), _7585 / _7667)), 0) * 255.0) + float4(0.5));
+                                    int _7571 = _18280 + 10;
+                                    int2 _7723 = int2(_77.get_width(), _77.get_height());
+                                    int _7724 = _7723.x;
+                                    uint4 _7738 = uint4((_77.read(uint2(int2(spvSMod(_7571, _7724), _7571 / _7724)), 0) * 255.0) + float4(0.5));
+                                    int _7689 = _18280 + 11;
+                                    int2 _7770 = int2(_77.get_width(), _77.get_height());
+                                    int _7771 = _7770.x;
+                                    uint4 _7785 = uint4((_77.read(uint2(int2(spvSMod(_7689, _7771), _7689 / _7771)), 0) * 255.0) + float4(0.5));
+                                    float4 _7577 = float4(as_type<float>(((_7634.x | (_7634.y << 8u)) | (_7634.z << 16u)) | (_7634.w << 24u)), as_type<float>(((_7681.x | (_7681.y << 8u)) | (_7681.z << 16u)) | (_7681.w << 24u)), as_type<float>(((_7738.x | (_7738.y << 8u)) | (_7738.z << 16u)) | (_7738.w << 24u)), as_type<float>(((_7785.x | (_7785.y << 8u)) | (_7785.z << 16u)) | (_7785.w << 24u)));
+                                    int _6828 = _18280 + 12;
+                                    int2 _7841 = int2(_77.get_width(), _77.get_height());
+                                    int _7842 = _7841.x;
+                                    uint4 _7856 = uint4((_77.read(uint2(int2(spvSMod(_6828, _7842), _6828 / _7842)), 0) * 255.0) + float4(0.5));
+                                    int _7807 = _18280 + 13;
+                                    int2 _7888 = int2(_77.get_width(), _77.get_height());
+                                    int _7889 = _7888.x;
+                                    uint4 _7903 = uint4((_77.read(uint2(int2(spvSMod(_7807, _7889), _7807 / _7889)), 0) * 255.0) + float4(0.5));
+                                    int _7793 = _18280 + 14;
+                                    int2 _7945 = int2(_77.get_width(), _77.get_height());
+                                    int _7946 = _7945.x;
+                                    uint4 _7960 = uint4((_77.read(uint2(int2(spvSMod(_7793, _7946), _7793 / _7946)), 0) * 255.0) + float4(0.5));
+                                    int _7911 = _18280 + 15;
+                                    int2 _7992 = int2(_77.get_width(), _77.get_height());
+                                    int _7993 = _7992.x;
+                                    uint4 _8007 = uint4((_77.read(uint2(int2(spvSMod(_7911, _7993), _7911 / _7993)), 0) * 255.0) + float4(0.5));
+                                    bool _18284;
+                                    do
+                                    {
+                                        bool _8024 = any(_6906 < _7577.xy);
+                                        bool _8033;
+                                        if (!_8024)
+                                        {
+                                            _8033 = any(_6906 >= _7577.zw);
+                                        }
+                                        else
+                                        {
+                                            _8033 = _8024;
+                                        }
+                                        if (_8033)
+                                        {
+                                            _18284 = false;
+                                            break;
+                                        }
+                                        float2 _8041 = (_7577.zw - _7577.xy) * 0.5;
+                                        float2 _8047 = _6906 - (_7577.xy + _8041);
+                                        float _18283;
+                                        if (_8047.y < 0.0)
+                                        {
+                                            _18283 = (_8047.x < 0.0) ? as_type<float>(((_7856.x | (_7856.y << 8u)) | (_7856.z << 16u)) | (_7856.w << 24u)) : as_type<float>(((_7903.x | (_7903.y << 8u)) | (_7903.z << 16u)) | (_7903.w << 24u));
+                                        }
+                                        else
+                                        {
+                                            _18283 = (_8047.x < 0.0) ? as_type<float>(((_8007.x | (_8007.y << 8u)) | (_8007.z << 16u)) | (_8007.w << 24u)) : as_type<float>(((_7960.x | (_7960.y << 8u)) | (_7960.z << 16u)) | (_7960.w << 24u));
+                                        }
+                                        float2 _8085 = fast::max((abs(_8047) - _8041) + float2(_18283), float2(0.0));
+                                        _18284 = dot(_8085, _8085) <= (_18283 * _18283);
+                                        break;
+                                    } while(false);
+                                    if (!_18284)
+                                    {
+                                        _18307 = false;
+                                        _18296 = true;
+                                        break;
+                                    }
+                                }
+                                int2 _8120 = int2(_77.get_width(), _77.get_height());
+                                int _8121 = _8120.x;
+                                uint4 _8135 = uint4((_77.read(uint2(int2(spvSMod(_18280, _8121), _18280 / _8121)), 0) * 255.0) + float4(0.5));
+                                _18280 = int(((_8135.x | (_8135.y << 8u)) | (_8135.z << 16u)) | (_8135.w << 24u));
+                                continue;
+                            }
+                            else
+                            {
+                                _18307 = _18309;
+                                _18296 = false;
+                                break;
+                            }
+                        }
+                        if (_18296)
+                        {
+                            _18306 = _18307;
+                            break;
+                        }
+                        _18306 = true;
+                        break;
+                    } while(false);
+                    if (_18306)
+                    {
+                        _18517 = _18279 + 0.25;
+                    }
+                    else
+                    {
+                        _18517 = _18279;
+                    }
+                }
+                _18350 = _18279;
+                break;
+            } while(false);
+            float _1218 = fast::min(_18277, _18350);
+            if (_1218 <= 0.0)
+            {
+                discard_fragment();
             }
-            int _1340 = in.m_463 + 3;
-            int2 _11909 = int2(_73.get_width(), _73.get_height());
-            int _11910 = _11909.x;
-            uint4 _11924 = uint4((_73.read(uint2(int2(spvSMod(_1340, _11910), _1340 / _11910)), 0) * 255.0) + float4(0.5));
-            out.m_966 = float4(_17896.xyz, (_17896.w * as_type<float>(((_11924.x | (_11924.y << 8u)) | (_11924.z << 16u)) | (_11924.w << 24u))) * _1242);
+            int _1226 = in.m_467 + 2;
+            int2 _8161 = int2(_77.get_width(), _77.get_height());
+            int _8162 = _8161.x;
+            uint4 _8176 = uint4((_77.read(uint2(int2(spvSMod(_1226, _8162), _1226 / _8162)), 0) * 255.0) + float4(0.5));
+            int _1229 = int(((_8176.x | (_8176.y << 8u)) | (_8176.z << 16u)) | (_8176.w << 24u));
+            float4 _18362;
+            do
+            {
+                int2 _8378 = int2(_77.get_width(), _77.get_height());
+                int _8379 = _8378.x;
+                uint4 _8393 = uint4((_77.read(uint2(int2(spvSMod(_1229, _8379), _1229 / _8379)), 0) * 255.0) + float4(0.5));
+                int _8208 = int(((_8393.x | (_8393.y << 8u)) | (_8393.z << 16u)) | (_8393.w << 24u));
+                if (_8208 == 0)
+                {
+                    int _8213 = _1229 + 1;
+                    int2 _8407 = int2(_77.get_width(), _77.get_height());
+                    int _8408 = _8407.x;
+                    _18362 = float4(uint4((_77.read(uint2(int2(spvSMod(_8213, _8408), _8213 / _8408)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                int _8218 = _1229 + 1;
+                int2 _8464 = int2(_77.get_width(), _77.get_height());
+                int _8465 = _8464.x;
+                uint4 _8479 = uint4((_77.read(uint2(int2(spvSMod(_8218, _8465), _8218 / _8465)), 0) * 255.0) + float4(0.5));
+                int _8430 = _1229 + 2;
+                int2 _8511 = int2(_77.get_width(), _77.get_height());
+                int _8512 = _8511.x;
+                uint4 _8526 = uint4((_77.read(uint2(int2(spvSMod(_8430, _8512), _8430 / _8512)), 0) * 255.0) + float4(0.5));
+                float2 _8220 = in.m_296 - float2(as_type<float>(((_8479.x | (_8479.y << 8u)) | (_8479.z << 16u)) | (_8479.w << 24u)), as_type<float>(((_8526.x | (_8526.y << 8u)) | (_8526.z << 16u)) | (_8526.w << 24u)));
+                int _8222 = _1229 + 3;
+                int2 _8568 = int2(_77.get_width(), _77.get_height());
+                int _8569 = _8568.x;
+                uint4 _8583 = uint4((_77.read(uint2(int2(spvSMod(_8222, _8569), _8222 / _8569)), 0) * 255.0) + float4(0.5));
+                float _8542 = as_type<float>(((_8583.x | (_8583.y << 8u)) | (_8583.z << 16u)) | (_8583.w << 24u));
+                int _8534 = _1229 + 4;
+                int2 _8615 = int2(_77.get_width(), _77.get_height());
+                int _8616 = _8615.x;
+                uint4 _8630 = uint4((_77.read(uint2(int2(spvSMod(_8534, _8616), _8534 / _8616)), 0) * 255.0) + float4(0.5));
+                float _18351;
+                if (_8208 == 1)
+                {
+                    _18351 = dot(_8220, float2(_8542, as_type<float>(((_8630.x | (_8630.y << 8u)) | (_8630.z << 16u)) | (_8630.w << 24u))));
+                }
+                else
+                {
+                    float _18352;
+                    if (_8208 == 2)
+                    {
+                        _18352 = length(_8220) * _8542;
+                    }
+                    else
+                    {
+                        _18352 = fract(((precise::atan2(_8220.y, _8220.x) * 0.15915493667125701904296875) + 0.5) - _8542);
+                    }
+                    _18351 = _18352;
+                }
+                int _8254 = _1229 + 5;
+                int2 _8656 = int2(_77.get_width(), _77.get_height());
+                int _8657 = _8656.x;
+                uint4 _8671 = uint4((_77.read(uint2(int2(spvSMod(_8254, _8657), _8254 / _8657)), 0) * 255.0) + float4(0.5));
+                int _8256 = int(((_8671.x | (_8671.y << 8u)) | (_8671.z << 16u)) | (_8671.w << 24u));
+                float _18353;
+                if (_8256 == 1)
+                {
+                    _18353 = fract(_18351);
+                }
+                else
+                {
+                    _18353 = _18351;
+                }
+                float _18354;
+                if (_8256 == 2)
+                {
+                    _18354 = 1.0 - abs(mod(_18353, 2.0) - 1.0);
+                }
+                else
+                {
+                    _18354 = _18353;
+                }
+                int _8273 = _1229 + 6;
+                int2 _8697 = int2(_77.get_width(), _77.get_height());
+                int _8698 = _8697.x;
+                uint4 _8712 = uint4((_77.read(uint2(int2(spvSMod(_8273, _8698), _8273 / _8698)), 0) * 255.0) + float4(0.5));
+                int _8275 = int(((_8712.x | (_8712.y << 8u)) | (_8712.z << 16u)) | (_8712.w << 24u));
+                int _8277 = _1229 + 7;
+                if (_8275 == 0)
+                {
+                    _18362 = float4(0.0);
+                    break;
+                }
+                if ((_8275 == 1) || (_18354 <= 0.0))
+                {
+                    int _8289 = _1229 + 8;
+                    int2 _8726 = int2(_77.get_width(), _77.get_height());
+                    int _8727 = _8726.x;
+                    _18362 = float4(uint4((_77.read(uint2(int2(spvSMod(_8289, _8727), _8289 / _8727)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                if (_18354 >= 1.0)
+                {
+                    int _8299 = (_8277 + (2 * _8275)) - 1;
+                    int2 _8755 = int2(_77.get_width(), _77.get_height());
+                    int _8756 = _8755.x;
+                    _18362 = float4(uint4((_77.read(uint2(int2(spvSMod(_8299, _8756), _8299 / _8756)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                int _18357;
+                _18357 = _8277;
+                int _18355 = 1;
+                for (;;)
+                {
+                    bool _8307 = _18355 < (_8275 - 1);
+                    bool _8315;
+                    if (_8307)
+                    {
+                        int _8311 = _18357 + 2;
+                        int2 _8802 = int2(_77.get_width(), _77.get_height());
+                        int _8803 = _8802.x;
+                        uint4 _8817 = uint4((_77.read(uint2(int2(spvSMod(_8311, _8803), _8311 / _8803)), 0) * 255.0) + float4(0.5));
+                        _8315 = _18354 > as_type<float>(((_8817.x | (_8817.y << 8u)) | (_8817.z << 16u)) | (_8817.w << 24u));
+                    }
+                    else
+                    {
+                        _8315 = _8307;
+                    }
+                    if (_8315)
+                    {
+                        _18357 += 2;
+                        _18355++;
+                        continue;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                int2 _8849 = int2(_77.get_width(), _77.get_height());
+                int _8850 = _8849.x;
+                uint4 _8864 = uint4((_77.read(uint2(int2(spvSMod(_18357, _8850), _18357 / _8850)), 0) * 255.0) + float4(0.5));
+                float _8823 = as_type<float>(((_8864.x | (_8864.y << 8u)) | (_8864.z << 16u)) | (_8864.w << 24u));
+                int _8326 = _18357 + 2;
+                int2 _8896 = int2(_77.get_width(), _77.get_height());
+                int _8897 = _8896.x;
+                uint4 _8911 = uint4((_77.read(uint2(int2(spvSMod(_8326, _8897), _8326 / _8897)), 0) * 255.0) + float4(0.5));
+                float _8870 = as_type<float>(((_8911.x | (_8911.y << 8u)) | (_8911.z << 16u)) | (_8911.w << 24u));
+                int _8329 = _18357 + 1;
+                int2 _8925 = int2(_77.get_width(), _77.get_height());
+                int _8926 = _8925.x;
+                int _8332 = _18357 + 3;
+                int2 _8954 = int2(_77.get_width(), _77.get_height());
+                int _8955 = _8954.x;
+                float _18360;
+                if (_8870 > _8823)
+                {
+                    _18360 = fast::clamp((_18354 - _8823) / (_8870 - _8823), 0.0, 1.0);
+                }
+                else
+                {
+                    _18360 = 0.0;
+                }
+                _18362 = mix(float4(uint4((_77.read(uint2(int2(spvSMod(_8329, _8926), _8329 / _8926)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_77.read(uint2(int2(spvSMod(_8332, _8955), _8332 / _8955)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_18360));
+                break;
+            } while(false);
+            int _1237 = in.m_467 + 3;
+            int2 _9001 = int2(_77.get_width(), _77.get_height());
+            int _9002 = _9001.x;
+            uint4 _9016 = uint4((_77.read(uint2(int2(spvSMod(_1237, _9002), _1237 / _9002)), 0) * 255.0) + float4(0.5));
+            out.m_1014 = float4(_18362.xyz, (_18362.w * as_type<float>(((_9016.x | (_9016.y << 8u)) | (_9016.z << 16u)) | (_9016.w << 24u))) * _1218);
             break;
         }
-        float _17706;
-        _17706 = 0.0;
-        bool _17757;
-        float _18042;
-        bool _17760;
-        for (int _17705 = 0; _17705 < 4; _17760 = _17757, _17706 = _18042, _17705++)
+        bool _1249 = _925 == 4;
+        bool _1251 = _925 == 5;
+        bool _1255 = (_1249 || _1251) || (_925 == 6);
+        if (_1255)
         {
-            float2 _1374 = in.m_292 + ((float2(float(_17705 & 1), float(_17705 >> 1)) * 0.5) - float2(0.25));
-            bool _17786;
+            int _1260 = in.m_467 + 4;
+            int2 _9079 = int2(_77.get_width(), _77.get_height());
+            int _9080 = _9079.x;
+            uint4 _9094 = uint4((_77.read(uint2(int2(spvSMod(_1260, _9080), _1260 / _9080)), 0) * 255.0) + float4(0.5));
+            int _9045 = in.m_467 + 5;
+            int2 _9126 = int2(_77.get_width(), _77.get_height());
+            int _9127 = _9126.x;
+            uint4 _9141 = uint4((_77.read(uint2(int2(spvSMod(_9045, _9127), _9045 / _9127)), 0) * 255.0) + float4(0.5));
+            int _9028 = in.m_467 + 6;
+            int2 _9183 = int2(_77.get_width(), _77.get_height());
+            int _9184 = _9183.x;
+            uint4 _9198 = uint4((_77.read(uint2(int2(spvSMod(_9028, _9184), _9028 / _9184)), 0) * 255.0) + float4(0.5));
+            int _9149 = in.m_467 + 7;
+            int2 _9230 = int2(_77.get_width(), _77.get_height());
+            int _9231 = _9230.x;
+            uint4 _9245 = uint4((_77.read(uint2(int2(spvSMod(_9149, _9231), _9149 / _9231)), 0) * 255.0) + float4(0.5));
+            int _9035 = in.m_467 + 8;
+            int2 _9287 = int2(_77.get_width(), _77.get_height());
+            int _9288 = _9287.x;
+            uint4 _9302 = uint4((_77.read(uint2(int2(spvSMod(_9035, _9288), _9035 / _9288)), 0) * 255.0) + float4(0.5));
+            int _9253 = in.m_467 + 9;
+            int2 _9334 = int2(_77.get_width(), _77.get_height());
+            int _9335 = _9334.x;
+            uint4 _9349 = uint4((_77.read(uint2(int2(spvSMod(_9253, _9335), _9253 / _9335)), 0) * 255.0) + float4(0.5));
+            float2 _9037 = ((float2(as_type<float>(((_9094.x | (_9094.y << 8u)) | (_9094.z << 16u)) | (_9094.w << 24u)), as_type<float>(((_9141.x | (_9141.y << 8u)) | (_9141.z << 16u)) | (_9141.w << 24u))) * in.m_296.x) + (float2(as_type<float>(((_9198.x | (_9198.y << 8u)) | (_9198.z << 16u)) | (_9198.w << 24u)), as_type<float>(((_9245.x | (_9245.y << 8u)) | (_9245.z << 16u)) | (_9245.w << 24u))) * in.m_296.y)) + float2(as_type<float>(((_9302.x | (_9302.y << 8u)) | (_9302.z << 16u)) | (_9302.w << 24u)), as_type<float>(((_9349.x | (_9349.y << 8u)) | (_9349.z << 16u)) | (_9349.w << 24u)));
+            int2 _9405 = int2(_77.get_width(), _77.get_height());
+            int _9406 = _9405.x;
+            uint4 _9420 = uint4((_77.read(uint2(int2(spvSMod(_1020, _9406), _1020 / _9406)), 0) * 255.0) + float4(0.5));
+            int _9371 = in.m_467 + 11;
+            int2 _9452 = int2(_77.get_width(), _77.get_height());
+            int _9453 = _9452.x;
+            uint4 _9467 = uint4((_77.read(uint2(int2(spvSMod(_9371, _9453), _9371 / _9453)), 0) * 255.0) + float4(0.5));
+            int _9357 = in.m_467 + 12;
+            int2 _9509 = int2(_77.get_width(), _77.get_height());
+            int _9510 = _9509.x;
+            uint4 _9524 = uint4((_77.read(uint2(int2(spvSMod(_9357, _9510), _9357 / _9510)), 0) * 255.0) + float4(0.5));
+            int _9475 = in.m_467 + 13;
+            int2 _9556 = int2(_77.get_width(), _77.get_height());
+            int _9557 = _9556.x;
+            uint4 _9571 = uint4((_77.read(uint2(int2(spvSMod(_9475, _9557), _9475 / _9557)), 0) * 255.0) + float4(0.5));
+            float4 _9363 = float4(as_type<float>(((_9420.x | (_9420.y << 8u)) | (_9420.z << 16u)) | (_9420.w << 24u)), as_type<float>(((_9467.x | (_9467.y << 8u)) | (_9467.z << 16u)) | (_9467.w << 24u)), as_type<float>(((_9524.x | (_9524.y << 8u)) | (_9524.z << 16u)) | (_9524.w << 24u)), as_type<float>(((_9571.x | (_9571.y << 8u)) | (_9571.z << 16u)) | (_9571.w << 24u)));
+            float2 _1271 = fwidth(_9037);
+            float2 _1272 = fast::max(_1271, float2(9.9999997473787516355514526367188e-05));
+            float2 _1277 = _9037 - _9363.xy;
+            float2 _1282 = fast::min(_1277, _9363.zw - _9037);
+            float _1298 = fast::clamp((_1282.x / _1272.x) + 0.5, 0.0, 1.0) * fast::clamp((_1282.y / _1272.y) + 0.5, 0.0, 1.0);
+            if (_1298 <= 0.0)
+            {
+                discard_fragment();
+            }
+            float _18251;
+            do
+            {
+                int _9583 = in.m_467 + 1;
+                int2 _9644 = int2(_77.get_width(), _77.get_height());
+                int _9645 = _9644.x;
+                uint4 _9659 = uint4((_77.read(uint2(int2(spvSMod(_9583, _9645), _9583 / _9645)), 0) * 255.0) + float4(0.5));
+                if (int(((_9659.x | (_9659.y << 8u)) | (_9659.z << 16u)) | (_9659.w << 24u)) == 0)
+                {
+                    _18251 = 1.0;
+                    break;
+                }
+                float _18184;
+                _18184 = 0.0;
+                bool _18211;
+                float _18504;
+                bool _18214;
+                for (int _18183 = 0; _18183 < 4; _18214 = _18211, _18184 = _18504, _18183++)
+                {
+                    float2 _9606 = in.m_296 + ((float2(float(_18183 & 1), float(_18183 >> 1)) * 0.5) - float2(0.25));
+                    do
+                    {
+                        int2 _9835 = int2(_77.get_width(), _77.get_height());
+                        int _9836 = _9835.x;
+                        uint4 _9850 = uint4((_77.read(uint2(int2(spvSMod(_9583, _9836), _9583 / _9836)), 0) * 255.0) + float4(0.5));
+                        int _9688 = int(((_9850.x | (_9850.y << 8u)) | (_9850.z << 16u)) | (_9850.w << 24u));
+                        bool _18201;
+                        bool _18212;
+                        int _18185 = _9688;
+                        for (;;)
+                        {
+                            if (_18185 != 0)
+                            {
+                                int _9695 = _18185 + 2;
+                                int2 _9913 = int2(_77.get_width(), _77.get_height());
+                                int _9914 = _9913.x;
+                                uint4 _9928 = uint4((_77.read(uint2(int2(spvSMod(_9695, _9914), _9695 / _9914)), 0) * 255.0) + float4(0.5));
+                                int _9879 = _18185 + 3;
+                                int2 _9960 = int2(_77.get_width(), _77.get_height());
+                                int _9961 = _9960.x;
+                                uint4 _9975 = uint4((_77.read(uint2(int2(spvSMod(_9879, _9961), _9879 / _9961)), 0) * 255.0) + float4(0.5));
+                                int _9862 = _18185 + 4;
+                                int2 _10017 = int2(_77.get_width(), _77.get_height());
+                                int _10018 = _10017.x;
+                                uint4 _10032 = uint4((_77.read(uint2(int2(spvSMod(_9862, _10018), _9862 / _10018)), 0) * 255.0) + float4(0.5));
+                                int _9983 = _18185 + 5;
+                                int2 _10064 = int2(_77.get_width(), _77.get_height());
+                                int _10065 = _10064.x;
+                                uint4 _10079 = uint4((_77.read(uint2(int2(spvSMod(_9983, _10065), _9983 / _10065)), 0) * 255.0) + float4(0.5));
+                                int _9869 = _18185 + 6;
+                                int2 _10121 = int2(_77.get_width(), _77.get_height());
+                                int _10122 = _10121.x;
+                                uint4 _10136 = uint4((_77.read(uint2(int2(spvSMod(_9869, _10122), _9869 / _10122)), 0) * 255.0) + float4(0.5));
+                                int _10087 = _18185 + 7;
+                                int2 _10168 = int2(_77.get_width(), _77.get_height());
+                                int _10169 = _10168.x;
+                                uint4 _10183 = uint4((_77.read(uint2(int2(spvSMod(_10087, _10169), _10087 / _10169)), 0) * 255.0) + float4(0.5));
+                                float2 _9871 = ((float2(as_type<float>(((_9928.x | (_9928.y << 8u)) | (_9928.z << 16u)) | (_9928.w << 24u)), as_type<float>(((_9975.x | (_9975.y << 8u)) | (_9975.z << 16u)) | (_9975.w << 24u))) * _9606.x) + (float2(as_type<float>(((_10032.x | (_10032.y << 8u)) | (_10032.z << 16u)) | (_10032.w << 24u)), as_type<float>(((_10079.x | (_10079.y << 8u)) | (_10079.z << 16u)) | (_10079.w << 24u))) * _9606.y)) + float2(as_type<float>(((_10136.x | (_10136.y << 8u)) | (_10136.z << 16u)) | (_10136.w << 24u)), as_type<float>(((_10183.x | (_10183.y << 8u)) | (_10183.z << 16u)) | (_10183.w << 24u)));
+                                int _9699 = _18185 + 1;
+                                int2 _10209 = int2(_77.get_width(), _77.get_height());
+                                int _10210 = _10209.x;
+                                uint4 _10224 = uint4((_77.read(uint2(int2(spvSMod(_9699, _10210), _9699 / _10210)), 0) * 255.0) + float4(0.5));
+                                if (int(((_10224.x | (_10224.y << 8u)) | (_10224.z << 16u)) | (_10224.w << 24u)) == 1)
+                                {
+                                    int _9705 = _18185 + 9;
+                                    int2 _10250 = int2(_77.get_width(), _77.get_height());
+                                    int _10251 = _10250.x;
+                                    uint4 _10265 = uint4((_77.read(uint2(int2(spvSMod(_9705, _10251), _9705 / _10251)), 0) * 255.0) + float4(0.5));
+                                    int _9707 = int(((_10265.x | (_10265.y << 8u)) | (_10265.z << 16u)) | (_10265.w << 24u));
+                                    int _9709 = _18185 + 10;
+                                    int _18192;
+                                    _18192 = 0;
+                                    int _18507;
+                                    for (int _18190 = _9709; _18190 < (_9709 + (_9707 * 4)); _18192 = _18507, _18190 += 4)
+                                    {
+                                        int2 _10321 = int2(_77.get_width(), _77.get_height());
+                                        int _10322 = _10321.x;
+                                        uint4 _10336 = uint4((_77.read(uint2(int2(spvSMod(_18190, _10322), _18190 / _10322)), 0) * 255.0) + float4(0.5));
+                                        float _10295 = as_type<float>(((_10336.x | (_10336.y << 8u)) | (_10336.z << 16u)) | (_10336.w << 24u));
+                                        int _10287 = _18190 + 1;
+                                        int2 _10368 = int2(_77.get_width(), _77.get_height());
+                                        int _10369 = _10368.x;
+                                        uint4 _10383 = uint4((_77.read(uint2(int2(spvSMod(_10287, _10369), _10287 / _10369)), 0) * 255.0) + float4(0.5));
+                                        float _10342 = as_type<float>(((_10383.x | (_10383.y << 8u)) | (_10383.z << 16u)) | (_10383.w << 24u));
+                                        int _10273 = _18190 + 2;
+                                        int2 _10425 = int2(_77.get_width(), _77.get_height());
+                                        int _10426 = _10425.x;
+                                        uint4 _10440 = uint4((_77.read(uint2(int2(spvSMod(_10273, _10426), _10273 / _10426)), 0) * 255.0) + float4(0.5));
+                                        int _10391 = _18190 + 3;
+                                        int2 _10472 = int2(_77.get_width(), _77.get_height());
+                                        int _10473 = _10472.x;
+                                        uint4 _10487 = uint4((_77.read(uint2(int2(spvSMod(_10391, _10473), _10391 / _10473)), 0) * 255.0) + float4(0.5));
+                                        float _10446 = as_type<float>(((_10487.x | (_10487.y << 8u)) | (_10487.z << 16u)) | (_10487.w << 24u));
+                                        bool _9732 = (_10342 <= _9871.y) != (_10446 <= _9871.y);
+                                        bool _9758;
+                                        if (_9732)
+                                        {
+                                            _9758 = (_10295 + (((_9871.y - _10342) * (as_type<float>(((_10440.x | (_10440.y << 8u)) | (_10440.z << 16u)) | (_10440.w << 24u)) - _10295)) / (_10446 - _10342))) > _9871.x;
+                                        }
+                                        else
+                                        {
+                                            _9758 = _9732;
+                                        }
+                                        if (_9758)
+                                        {
+                                            _18507 = _18192 + ((_10446 > _10342) ? 1 : (-1));
+                                        }
+                                        else
+                                        {
+                                            _18507 = _18192;
+                                        }
+                                    }
+                                    int _9774 = _18185 + 8;
+                                    int2 _10513 = int2(_77.get_width(), _77.get_height());
+                                    int _10514 = _10513.x;
+                                    uint4 _10528 = uint4((_77.read(uint2(int2(spvSMod(_9774, _10514), _9774 / _10514)), 0) * 255.0) + float4(0.5));
+                                    bool _18193;
+                                    if ((((_10528.x | (_10528.y << 8u)) | (_10528.z << 16u)) | (_10528.w << 24u)) == 0u)
+                                    {
+                                        _18193 = _18192 == 0;
+                                    }
+                                    else
+                                    {
+                                        _18193 = (_18192 & 1) == 0;
+                                    }
+                                    if (_18193)
+                                    {
+                                        _18212 = false;
+                                        _18201 = true;
+                                        break;
+                                    }
+                                }
+                                else
+                                {
+                                    int _9790 = _18185 + 8;
+                                    int2 _10584 = int2(_77.get_width(), _77.get_height());
+                                    int _10585 = _10584.x;
+                                    uint4 _10599 = uint4((_77.read(uint2(int2(spvSMod(_9790, _10585), _9790 / _10585)), 0) * 255.0) + float4(0.5));
+                                    int _10550 = _18185 + 9;
+                                    int2 _10631 = int2(_77.get_width(), _77.get_height());
+                                    int _10632 = _10631.x;
+                                    uint4 _10646 = uint4((_77.read(uint2(int2(spvSMod(_10550, _10632), _10550 / _10632)), 0) * 255.0) + float4(0.5));
+                                    int _10536 = _18185 + 10;
+                                    int2 _10688 = int2(_77.get_width(), _77.get_height());
+                                    int _10689 = _10688.x;
+                                    uint4 _10703 = uint4((_77.read(uint2(int2(spvSMod(_10536, _10689), _10536 / _10689)), 0) * 255.0) + float4(0.5));
+                                    int _10654 = _18185 + 11;
+                                    int2 _10735 = int2(_77.get_width(), _77.get_height());
+                                    int _10736 = _10735.x;
+                                    uint4 _10750 = uint4((_77.read(uint2(int2(spvSMod(_10654, _10736), _10654 / _10736)), 0) * 255.0) + float4(0.5));
+                                    float4 _10542 = float4(as_type<float>(((_10599.x | (_10599.y << 8u)) | (_10599.z << 16u)) | (_10599.w << 24u)), as_type<float>(((_10646.x | (_10646.y << 8u)) | (_10646.z << 16u)) | (_10646.w << 24u)), as_type<float>(((_10703.x | (_10703.y << 8u)) | (_10703.z << 16u)) | (_10703.w << 24u)), as_type<float>(((_10750.x | (_10750.y << 8u)) | (_10750.z << 16u)) | (_10750.w << 24u)));
+                                    int _9793 = _18185 + 12;
+                                    int2 _10806 = int2(_77.get_width(), _77.get_height());
+                                    int _10807 = _10806.x;
+                                    uint4 _10821 = uint4((_77.read(uint2(int2(spvSMod(_9793, _10807), _9793 / _10807)), 0) * 255.0) + float4(0.5));
+                                    int _10772 = _18185 + 13;
+                                    int2 _10853 = int2(_77.get_width(), _77.get_height());
+                                    int _10854 = _10853.x;
+                                    uint4 _10868 = uint4((_77.read(uint2(int2(spvSMod(_10772, _10854), _10772 / _10854)), 0) * 255.0) + float4(0.5));
+                                    int _10758 = _18185 + 14;
+                                    int2 _10910 = int2(_77.get_width(), _77.get_height());
+                                    int _10911 = _10910.x;
+                                    uint4 _10925 = uint4((_77.read(uint2(int2(spvSMod(_10758, _10911), _10758 / _10911)), 0) * 255.0) + float4(0.5));
+                                    int _10876 = _18185 + 15;
+                                    int2 _10957 = int2(_77.get_width(), _77.get_height());
+                                    int _10958 = _10957.x;
+                                    uint4 _10972 = uint4((_77.read(uint2(int2(spvSMod(_10876, _10958), _10876 / _10958)), 0) * 255.0) + float4(0.5));
+                                    bool _18189;
+                                    do
+                                    {
+                                        bool _10989 = any(_9871 < _10542.xy);
+                                        bool _10998;
+                                        if (!_10989)
+                                        {
+                                            _10998 = any(_9871 >= _10542.zw);
+                                        }
+                                        else
+                                        {
+                                            _10998 = _10989;
+                                        }
+                                        if (_10998)
+                                        {
+                                            _18189 = false;
+                                            break;
+                                        }
+                                        float2 _11006 = (_10542.zw - _10542.xy) * 0.5;
+                                        float2 _11012 = _9871 - (_10542.xy + _11006);
+                                        float _18188;
+                                        if (_11012.y < 0.0)
+                                        {
+                                            _18188 = (_11012.x < 0.0) ? as_type<float>(((_10821.x | (_10821.y << 8u)) | (_10821.z << 16u)) | (_10821.w << 24u)) : as_type<float>(((_10868.x | (_10868.y << 8u)) | (_10868.z << 16u)) | (_10868.w << 24u));
+                                        }
+                                        else
+                                        {
+                                            _18188 = (_11012.x < 0.0) ? as_type<float>(((_10972.x | (_10972.y << 8u)) | (_10972.z << 16u)) | (_10972.w << 24u)) : as_type<float>(((_10925.x | (_10925.y << 8u)) | (_10925.z << 16u)) | (_10925.w << 24u));
+                                        }
+                                        float2 _11050 = fast::max((abs(_11012) - _11006) + float2(_18188), float2(0.0));
+                                        _18189 = dot(_11050, _11050) <= (_18188 * _18188);
+                                        break;
+                                    } while(false);
+                                    if (!_18189)
+                                    {
+                                        _18212 = false;
+                                        _18201 = true;
+                                        break;
+                                    }
+                                }
+                                int2 _11085 = int2(_77.get_width(), _77.get_height());
+                                int _11086 = _11085.x;
+                                uint4 _11100 = uint4((_77.read(uint2(int2(spvSMod(_18185, _11086), _18185 / _11086)), 0) * 255.0) + float4(0.5));
+                                _18185 = int(((_11100.x | (_11100.y << 8u)) | (_11100.z << 16u)) | (_11100.w << 24u));
+                                continue;
+                            }
+                            else
+                            {
+                                _18212 = _18214;
+                                _18201 = false;
+                                break;
+                            }
+                        }
+                        if (_18201)
+                        {
+                            _18211 = _18212;
+                            break;
+                        }
+                        _18211 = true;
+                        break;
+                    } while(false);
+                    if (_18211)
+                    {
+                        _18504 = _18184 + 0.25;
+                    }
+                    else
+                    {
+                        _18504 = _18184;
+                    }
+                }
+                _18251 = _18184;
+                break;
+            } while(false);
+            float _1308 = fast::min(_1298, _18251);
+            if (_1308 <= 0.0)
+            {
+                discard_fragment();
+            }
+            int _1316 = in.m_467 + 2;
+            int2 _11126 = int2(_77.get_width(), _77.get_height());
+            int _11127 = _11126.x;
+            uint4 _11141 = uint4((_77.read(uint2(int2(spvSMod(_1316, _11127), _1316 / _11127)), 0) * 255.0) + float4(0.5));
+            int _1319 = int(((_11141.x | (_11141.y << 8u)) | (_11141.z << 16u)) | (_11141.w << 24u));
+            float4 _18263;
+            do
+            {
+                int2 _11343 = int2(_77.get_width(), _77.get_height());
+                int _11344 = _11343.x;
+                uint4 _11358 = uint4((_77.read(uint2(int2(spvSMod(_1319, _11344), _1319 / _11344)), 0) * 255.0) + float4(0.5));
+                int _11173 = int(((_11358.x | (_11358.y << 8u)) | (_11358.z << 16u)) | (_11358.w << 24u));
+                if (_11173 == 0)
+                {
+                    int _11178 = _1319 + 1;
+                    int2 _11372 = int2(_77.get_width(), _77.get_height());
+                    int _11373 = _11372.x;
+                    _18263 = float4(uint4((_77.read(uint2(int2(spvSMod(_11178, _11373), _11178 / _11373)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                int _11183 = _1319 + 1;
+                int2 _11429 = int2(_77.get_width(), _77.get_height());
+                int _11430 = _11429.x;
+                uint4 _11444 = uint4((_77.read(uint2(int2(spvSMod(_11183, _11430), _11183 / _11430)), 0) * 255.0) + float4(0.5));
+                int _11395 = _1319 + 2;
+                int2 _11476 = int2(_77.get_width(), _77.get_height());
+                int _11477 = _11476.x;
+                uint4 _11491 = uint4((_77.read(uint2(int2(spvSMod(_11395, _11477), _11395 / _11477)), 0) * 255.0) + float4(0.5));
+                float2 _11185 = in.m_296 - float2(as_type<float>(((_11444.x | (_11444.y << 8u)) | (_11444.z << 16u)) | (_11444.w << 24u)), as_type<float>(((_11491.x | (_11491.y << 8u)) | (_11491.z << 16u)) | (_11491.w << 24u)));
+                int _11187 = _1319 + 3;
+                int2 _11533 = int2(_77.get_width(), _77.get_height());
+                int _11534 = _11533.x;
+                uint4 _11548 = uint4((_77.read(uint2(int2(spvSMod(_11187, _11534), _11187 / _11534)), 0) * 255.0) + float4(0.5));
+                float _11507 = as_type<float>(((_11548.x | (_11548.y << 8u)) | (_11548.z << 16u)) | (_11548.w << 24u));
+                int _11499 = _1319 + 4;
+                int2 _11580 = int2(_77.get_width(), _77.get_height());
+                int _11581 = _11580.x;
+                uint4 _11595 = uint4((_77.read(uint2(int2(spvSMod(_11499, _11581), _11499 / _11581)), 0) * 255.0) + float4(0.5));
+                float _18252;
+                if (_11173 == 1)
+                {
+                    _18252 = dot(_11185, float2(_11507, as_type<float>(((_11595.x | (_11595.y << 8u)) | (_11595.z << 16u)) | (_11595.w << 24u))));
+                }
+                else
+                {
+                    float _18253;
+                    if (_11173 == 2)
+                    {
+                        _18253 = length(_11185) * _11507;
+                    }
+                    else
+                    {
+                        _18253 = fract(((precise::atan2(_11185.y, _11185.x) * 0.15915493667125701904296875) + 0.5) - _11507);
+                    }
+                    _18252 = _18253;
+                }
+                int _11219 = _1319 + 5;
+                int2 _11621 = int2(_77.get_width(), _77.get_height());
+                int _11622 = _11621.x;
+                uint4 _11636 = uint4((_77.read(uint2(int2(spvSMod(_11219, _11622), _11219 / _11622)), 0) * 255.0) + float4(0.5));
+                int _11221 = int(((_11636.x | (_11636.y << 8u)) | (_11636.z << 16u)) | (_11636.w << 24u));
+                float _18254;
+                if (_11221 == 1)
+                {
+                    _18254 = fract(_18252);
+                }
+                else
+                {
+                    _18254 = _18252;
+                }
+                float _18255;
+                if (_11221 == 2)
+                {
+                    _18255 = 1.0 - abs(mod(_18254, 2.0) - 1.0);
+                }
+                else
+                {
+                    _18255 = _18254;
+                }
+                int _11238 = _1319 + 6;
+                int2 _11662 = int2(_77.get_width(), _77.get_height());
+                int _11663 = _11662.x;
+                uint4 _11677 = uint4((_77.read(uint2(int2(spvSMod(_11238, _11663), _11238 / _11663)), 0) * 255.0) + float4(0.5));
+                int _11240 = int(((_11677.x | (_11677.y << 8u)) | (_11677.z << 16u)) | (_11677.w << 24u));
+                int _11242 = _1319 + 7;
+                if (_11240 == 0)
+                {
+                    _18263 = float4(0.0);
+                    break;
+                }
+                if ((_11240 == 1) || (_18255 <= 0.0))
+                {
+                    int _11254 = _1319 + 8;
+                    int2 _11691 = int2(_77.get_width(), _77.get_height());
+                    int _11692 = _11691.x;
+                    _18263 = float4(uint4((_77.read(uint2(int2(spvSMod(_11254, _11692), _11254 / _11692)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                if (_18255 >= 1.0)
+                {
+                    int _11264 = (_11242 + (2 * _11240)) - 1;
+                    int2 _11720 = int2(_77.get_width(), _77.get_height());
+                    int _11721 = _11720.x;
+                    _18263 = float4(uint4((_77.read(uint2(int2(spvSMod(_11264, _11721), _11264 / _11721)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                int _18258;
+                _18258 = _11242;
+                int _18256 = 1;
+                for (;;)
+                {
+                    bool _11272 = _18256 < (_11240 - 1);
+                    bool _11280;
+                    if (_11272)
+                    {
+                        int _11276 = _18258 + 2;
+                        int2 _11767 = int2(_77.get_width(), _77.get_height());
+                        int _11768 = _11767.x;
+                        uint4 _11782 = uint4((_77.read(uint2(int2(spvSMod(_11276, _11768), _11276 / _11768)), 0) * 255.0) + float4(0.5));
+                        _11280 = _18255 > as_type<float>(((_11782.x | (_11782.y << 8u)) | (_11782.z << 16u)) | (_11782.w << 24u));
+                    }
+                    else
+                    {
+                        _11280 = _11272;
+                    }
+                    if (_11280)
+                    {
+                        _18258 += 2;
+                        _18256++;
+                        continue;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                int2 _11814 = int2(_77.get_width(), _77.get_height());
+                int _11815 = _11814.x;
+                uint4 _11829 = uint4((_77.read(uint2(int2(spvSMod(_18258, _11815), _18258 / _11815)), 0) * 255.0) + float4(0.5));
+                float _11788 = as_type<float>(((_11829.x | (_11829.y << 8u)) | (_11829.z << 16u)) | (_11829.w << 24u));
+                int _11291 = _18258 + 2;
+                int2 _11861 = int2(_77.get_width(), _77.get_height());
+                int _11862 = _11861.x;
+                uint4 _11876 = uint4((_77.read(uint2(int2(spvSMod(_11291, _11862), _11291 / _11862)), 0) * 255.0) + float4(0.5));
+                float _11835 = as_type<float>(((_11876.x | (_11876.y << 8u)) | (_11876.z << 16u)) | (_11876.w << 24u));
+                int _11294 = _18258 + 1;
+                int2 _11890 = int2(_77.get_width(), _77.get_height());
+                int _11891 = _11890.x;
+                int _11297 = _18258 + 3;
+                int2 _11919 = int2(_77.get_width(), _77.get_height());
+                int _11920 = _11919.x;
+                float _18261;
+                if (_11835 > _11788)
+                {
+                    _18261 = fast::clamp((_18255 - _11788) / (_11835 - _11788), 0.0, 1.0);
+                }
+                else
+                {
+                    _18261 = 0.0;
+                }
+                _18263 = mix(float4(uint4((_77.read(uint2(int2(spvSMod(_11294, _11891), _11294 / _11891)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_77.read(uint2(int2(spvSMod(_11297, _11920), _11297 / _11920)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_18261));
+                break;
+            } while(false);
+            int _1324 = in.m_467 + 14;
+            int2 _11990 = int2(_77.get_width(), _77.get_height());
+            int _11991 = _11990.x;
+            uint4 _12005 = uint4((_77.read(uint2(int2(spvSMod(_1324, _11991), _1324 / _11991)), 0) * 255.0) + float4(0.5));
+            int _11956 = in.m_467 + 15;
+            int2 _12037 = int2(_77.get_width(), _77.get_height());
+            int _12038 = _12037.x;
+            uint4 _12052 = uint4((_77.read(uint2(int2(spvSMod(_11956, _12038), _11956 / _12038)), 0) * 255.0) + float4(0.5));
+            int _11942 = in.m_467 + 16;
+            int2 _12094 = int2(_77.get_width(), _77.get_height());
+            int _12095 = _12094.x;
+            uint4 _12109 = uint4((_77.read(uint2(int2(spvSMod(_11942, _12095), _11942 / _12095)), 0) * 255.0) + float4(0.5));
+            int _12060 = in.m_467 + 17;
+            int2 _12141 = int2(_77.get_width(), _77.get_height());
+            int _12142 = _12141.x;
+            uint4 _12156 = uint4((_77.read(uint2(int2(spvSMod(_12060, _12142), _12060 / _12142)), 0) * 255.0) + float4(0.5));
+            float4 _11948 = float4(as_type<float>(((_12005.x | (_12005.y << 8u)) | (_12005.z << 16u)) | (_12005.w << 24u)), as_type<float>(((_12052.x | (_12052.y << 8u)) | (_12052.z << 16u)) | (_12052.w << 24u)), as_type<float>(((_12109.x | (_12109.y << 8u)) | (_12109.z << 16u)) | (_12109.w << 24u)), as_type<float>(((_12156.x | (_12156.y << 8u)) | (_12156.z << 16u)) | (_12156.w << 24u)));
+            float4 _1347 = _1339.sample(_1339Smplr, mix(_11948.xy, _11948.zw, _1277 / (_9363.zw - _9363.xy)));
+            float4 _18272;
+            if (_1249)
+            {
+                _18272 = _18263 * _1347;
+            }
+            else
+            {
+                if (!_1251)
+                {
+                    int _1369 = in.m_467 + 3;
+                    int2 _12188 = int2(_77.get_width(), _77.get_height());
+                    int _12189 = _12188.x;
+                    uint4 _12203 = uint4((_77.read(uint2(int2(spvSMod(_1369, _12189), _1369 / _12189)), 0) * 255.0) + float4(0.5));
+                    float _1373 = as_type<float>(((_12203.x | (_12203.y << 8u)) | (_12203.z << 16u)) | (_12203.w << 24u)) * _1308;
+                    out.m_1014 = float4((_18263.xyz * _1347.xyz) * _1373, (_18263.w * _1347.w) * _1373);
+                    break;
+                }
+                float4 _17681 = _18263;
+                _17681.w = _18263.w * _1347.w;
+                _18272 = _17681;
+            }
+            int _1398 = in.m_467 + 3;
+            int2 _12235 = int2(_77.get_width(), _77.get_height());
+            int _12236 = _12235.x;
+            uint4 _12250 = uint4((_77.read(uint2(int2(spvSMod(_1398, _12236), _1398 / _12236)), 0) * 255.0) + float4(0.5));
+            out.m_1014 = float4(_18272.xyz, (_18272.w * as_type<float>(((_12250.x | (_12250.y << 8u)) | (_12250.z << 16u)) | (_12250.w << 24u))) * _1308);
+            break;
+        }
+        float _18044;
+        _18044 = 0.0;
+        bool _18095;
+        float _18474;
+        bool _18098;
+        for (int _18043 = 0; _18043 < 4; _18098 = _18095, _18044 = _18474, _18043++)
+        {
+            float2 _1431 = in.m_296 + ((float2(float(_18043 & 1), float(_18043 >> 1)) * 0.5) - float2(0.25));
+            bool _18124;
             do
             {
                 do
                 {
-                    int _12139 = in.m_463 + 1;
-                    int2 _12288 = int2(_73.get_width(), _73.get_height());
-                    int _12289 = _12288.x;
-                    uint4 _12303 = uint4((_73.read(uint2(int2(spvSMod(_12139, _12289), _12139 / _12289)), 0) * 255.0) + float4(0.5));
-                    int _12141 = int(((_12303.x | (_12303.y << 8u)) | (_12303.z << 16u)) | (_12303.w << 24u));
-                    bool _17747;
-                    bool _17758;
-                    int _17731 = _12141;
+                    int _12465 = in.m_467 + 1;
+                    int2 _12614 = int2(_77.get_width(), _77.get_height());
+                    int _12615 = _12614.x;
+                    uint4 _12629 = uint4((_77.read(uint2(int2(spvSMod(_12465, _12615), _12465 / _12615)), 0) * 255.0) + float4(0.5));
+                    int _12467 = int(((_12629.x | (_12629.y << 8u)) | (_12629.z << 16u)) | (_12629.w << 24u));
+                    bool _18085;
+                    bool _18096;
+                    int _18069 = _12467;
                     for (;;)
                     {
-                        if (_17731 != 0)
+                        if (_18069 != 0)
                         {
-                            int _12148 = _17731 + 2;
-                            int2 _12366 = int2(_73.get_width(), _73.get_height());
-                            int _12367 = _12366.x;
-                            uint4 _12381 = uint4((_73.read(uint2(int2(spvSMod(_12148, _12367), _12148 / _12367)), 0) * 255.0) + float4(0.5));
-                            int _12332 = _17731 + 3;
-                            int2 _12413 = int2(_73.get_width(), _73.get_height());
-                            int _12414 = _12413.x;
-                            uint4 _12428 = uint4((_73.read(uint2(int2(spvSMod(_12332, _12414), _12332 / _12414)), 0) * 255.0) + float4(0.5));
-                            int _12315 = _17731 + 4;
-                            int2 _12470 = int2(_73.get_width(), _73.get_height());
-                            int _12471 = _12470.x;
-                            uint4 _12485 = uint4((_73.read(uint2(int2(spvSMod(_12315, _12471), _12315 / _12471)), 0) * 255.0) + float4(0.5));
-                            int _12436 = _17731 + 5;
-                            int2 _12517 = int2(_73.get_width(), _73.get_height());
-                            int _12518 = _12517.x;
-                            uint4 _12532 = uint4((_73.read(uint2(int2(spvSMod(_12436, _12518), _12436 / _12518)), 0) * 255.0) + float4(0.5));
-                            int _12322 = _17731 + 6;
-                            int2 _12574 = int2(_73.get_width(), _73.get_height());
-                            int _12575 = _12574.x;
-                            uint4 _12589 = uint4((_73.read(uint2(int2(spvSMod(_12322, _12575), _12322 / _12575)), 0) * 255.0) + float4(0.5));
-                            int _12540 = _17731 + 7;
-                            int2 _12621 = int2(_73.get_width(), _73.get_height());
-                            int _12622 = _12621.x;
-                            uint4 _12636 = uint4((_73.read(uint2(int2(spvSMod(_12540, _12622), _12540 / _12622)), 0) * 255.0) + float4(0.5));
-                            float2 _12324 = ((float2(as_type<float>(((_12381.x | (_12381.y << 8u)) | (_12381.z << 16u)) | (_12381.w << 24u)), as_type<float>(((_12428.x | (_12428.y << 8u)) | (_12428.z << 16u)) | (_12428.w << 24u))) * _1374.x) + (float2(as_type<float>(((_12485.x | (_12485.y << 8u)) | (_12485.z << 16u)) | (_12485.w << 24u)), as_type<float>(((_12532.x | (_12532.y << 8u)) | (_12532.z << 16u)) | (_12532.w << 24u))) * _1374.y)) + float2(as_type<float>(((_12589.x | (_12589.y << 8u)) | (_12589.z << 16u)) | (_12589.w << 24u)), as_type<float>(((_12636.x | (_12636.y << 8u)) | (_12636.z << 16u)) | (_12636.w << 24u)));
-                            int _12152 = _17731 + 1;
-                            int2 _12662 = int2(_73.get_width(), _73.get_height());
-                            int _12663 = _12662.x;
-                            uint4 _12677 = uint4((_73.read(uint2(int2(spvSMod(_12152, _12663), _12152 / _12663)), 0) * 255.0) + float4(0.5));
-                            if (int(((_12677.x | (_12677.y << 8u)) | (_12677.z << 16u)) | (_12677.w << 24u)) == 1)
+                            int _12474 = _18069 + 2;
+                            int2 _12692 = int2(_77.get_width(), _77.get_height());
+                            int _12693 = _12692.x;
+                            uint4 _12707 = uint4((_77.read(uint2(int2(spvSMod(_12474, _12693), _12474 / _12693)), 0) * 255.0) + float4(0.5));
+                            int _12658 = _18069 + 3;
+                            int2 _12739 = int2(_77.get_width(), _77.get_height());
+                            int _12740 = _12739.x;
+                            uint4 _12754 = uint4((_77.read(uint2(int2(spvSMod(_12658, _12740), _12658 / _12740)), 0) * 255.0) + float4(0.5));
+                            int _12641 = _18069 + 4;
+                            int2 _12796 = int2(_77.get_width(), _77.get_height());
+                            int _12797 = _12796.x;
+                            uint4 _12811 = uint4((_77.read(uint2(int2(spvSMod(_12641, _12797), _12641 / _12797)), 0) * 255.0) + float4(0.5));
+                            int _12762 = _18069 + 5;
+                            int2 _12843 = int2(_77.get_width(), _77.get_height());
+                            int _12844 = _12843.x;
+                            uint4 _12858 = uint4((_77.read(uint2(int2(spvSMod(_12762, _12844), _12762 / _12844)), 0) * 255.0) + float4(0.5));
+                            int _12648 = _18069 + 6;
+                            int2 _12900 = int2(_77.get_width(), _77.get_height());
+                            int _12901 = _12900.x;
+                            uint4 _12915 = uint4((_77.read(uint2(int2(spvSMod(_12648, _12901), _12648 / _12901)), 0) * 255.0) + float4(0.5));
+                            int _12866 = _18069 + 7;
+                            int2 _12947 = int2(_77.get_width(), _77.get_height());
+                            int _12948 = _12947.x;
+                            uint4 _12962 = uint4((_77.read(uint2(int2(spvSMod(_12866, _12948), _12866 / _12948)), 0) * 255.0) + float4(0.5));
+                            float2 _12650 = ((float2(as_type<float>(((_12707.x | (_12707.y << 8u)) | (_12707.z << 16u)) | (_12707.w << 24u)), as_type<float>(((_12754.x | (_12754.y << 8u)) | (_12754.z << 16u)) | (_12754.w << 24u))) * _1431.x) + (float2(as_type<float>(((_12811.x | (_12811.y << 8u)) | (_12811.z << 16u)) | (_12811.w << 24u)), as_type<float>(((_12858.x | (_12858.y << 8u)) | (_12858.z << 16u)) | (_12858.w << 24u))) * _1431.y)) + float2(as_type<float>(((_12915.x | (_12915.y << 8u)) | (_12915.z << 16u)) | (_12915.w << 24u)), as_type<float>(((_12962.x | (_12962.y << 8u)) | (_12962.z << 16u)) | (_12962.w << 24u)));
+                            int _12478 = _18069 + 1;
+                            int2 _12988 = int2(_77.get_width(), _77.get_height());
+                            int _12989 = _12988.x;
+                            uint4 _13003 = uint4((_77.read(uint2(int2(spvSMod(_12478, _12989), _12478 / _12989)), 0) * 255.0) + float4(0.5));
+                            if (int(((_13003.x | (_13003.y << 8u)) | (_13003.z << 16u)) | (_13003.w << 24u)) == 1)
                             {
-                                int _12158 = _17731 + 9;
-                                int2 _12703 = int2(_73.get_width(), _73.get_height());
-                                int _12704 = _12703.x;
-                                uint4 _12718 = uint4((_73.read(uint2(int2(spvSMod(_12158, _12704), _12158 / _12704)), 0) * 255.0) + float4(0.5));
-                                int _12160 = int(((_12718.x | (_12718.y << 8u)) | (_12718.z << 16u)) | (_12718.w << 24u));
-                                int _12162 = _17731 + 10;
-                                int _17738;
-                                _17738 = 0;
-                                int _18045;
-                                for (int _17736 = _12162; _17736 < (_12162 + (_12160 * 4)); _17738 = _18045, _17736 += 4)
+                                int _12484 = _18069 + 9;
+                                int2 _13029 = int2(_77.get_width(), _77.get_height());
+                                int _13030 = _13029.x;
+                                uint4 _13044 = uint4((_77.read(uint2(int2(spvSMod(_12484, _13030), _12484 / _13030)), 0) * 255.0) + float4(0.5));
+                                int _12486 = int(((_13044.x | (_13044.y << 8u)) | (_13044.z << 16u)) | (_13044.w << 24u));
+                                int _12488 = _18069 + 10;
+                                int _18076;
+                                _18076 = 0;
+                                int _18477;
+                                for (int _18074 = _12488; _18074 < (_12488 + (_12486 * 4)); _18076 = _18477, _18074 += 4)
                                 {
-                                    int2 _12774 = int2(_73.get_width(), _73.get_height());
-                                    int _12775 = _12774.x;
-                                    uint4 _12789 = uint4((_73.read(uint2(int2(spvSMod(_17736, _12775), _17736 / _12775)), 0) * 255.0) + float4(0.5));
-                                    float _12748 = as_type<float>(((_12789.x | (_12789.y << 8u)) | (_12789.z << 16u)) | (_12789.w << 24u));
-                                    int _12740 = _17736 + 1;
-                                    int2 _12821 = int2(_73.get_width(), _73.get_height());
-                                    int _12822 = _12821.x;
-                                    uint4 _12836 = uint4((_73.read(uint2(int2(spvSMod(_12740, _12822), _12740 / _12822)), 0) * 255.0) + float4(0.5));
-                                    float _12795 = as_type<float>(((_12836.x | (_12836.y << 8u)) | (_12836.z << 16u)) | (_12836.w << 24u));
-                                    int _12726 = _17736 + 2;
-                                    int2 _12878 = int2(_73.get_width(), _73.get_height());
-                                    int _12879 = _12878.x;
-                                    uint4 _12893 = uint4((_73.read(uint2(int2(spvSMod(_12726, _12879), _12726 / _12879)), 0) * 255.0) + float4(0.5));
-                                    int _12844 = _17736 + 3;
-                                    int2 _12925 = int2(_73.get_width(), _73.get_height());
-                                    int _12926 = _12925.x;
-                                    uint4 _12940 = uint4((_73.read(uint2(int2(spvSMod(_12844, _12926), _12844 / _12926)), 0) * 255.0) + float4(0.5));
-                                    float _12899 = as_type<float>(((_12940.x | (_12940.y << 8u)) | (_12940.z << 16u)) | (_12940.w << 24u));
-                                    bool _12185 = (_12795 <= _12324.y) != (_12899 <= _12324.y);
-                                    bool _12211;
-                                    if (_12185)
+                                    int2 _13100 = int2(_77.get_width(), _77.get_height());
+                                    int _13101 = _13100.x;
+                                    uint4 _13115 = uint4((_77.read(uint2(int2(spvSMod(_18074, _13101), _18074 / _13101)), 0) * 255.0) + float4(0.5));
+                                    float _13074 = as_type<float>(((_13115.x | (_13115.y << 8u)) | (_13115.z << 16u)) | (_13115.w << 24u));
+                                    int _13066 = _18074 + 1;
+                                    int2 _13147 = int2(_77.get_width(), _77.get_height());
+                                    int _13148 = _13147.x;
+                                    uint4 _13162 = uint4((_77.read(uint2(int2(spvSMod(_13066, _13148), _13066 / _13148)), 0) * 255.0) + float4(0.5));
+                                    float _13121 = as_type<float>(((_13162.x | (_13162.y << 8u)) | (_13162.z << 16u)) | (_13162.w << 24u));
+                                    int _13052 = _18074 + 2;
+                                    int2 _13204 = int2(_77.get_width(), _77.get_height());
+                                    int _13205 = _13204.x;
+                                    uint4 _13219 = uint4((_77.read(uint2(int2(spvSMod(_13052, _13205), _13052 / _13205)), 0) * 255.0) + float4(0.5));
+                                    int _13170 = _18074 + 3;
+                                    int2 _13251 = int2(_77.get_width(), _77.get_height());
+                                    int _13252 = _13251.x;
+                                    uint4 _13266 = uint4((_77.read(uint2(int2(spvSMod(_13170, _13252), _13170 / _13252)), 0) * 255.0) + float4(0.5));
+                                    float _13225 = as_type<float>(((_13266.x | (_13266.y << 8u)) | (_13266.z << 16u)) | (_13266.w << 24u));
+                                    bool _12511 = (_13121 <= _12650.y) != (_13225 <= _12650.y);
+                                    bool _12537;
+                                    if (_12511)
                                     {
-                                        _12211 = (_12748 + (((_12324.y - _12795) * (as_type<float>(((_12893.x | (_12893.y << 8u)) | (_12893.z << 16u)) | (_12893.w << 24u)) - _12748)) / (_12899 - _12795))) > _12324.x;
+                                        _12537 = (_13074 + (((_12650.y - _13121) * (as_type<float>(((_13219.x | (_13219.y << 8u)) | (_13219.z << 16u)) | (_13219.w << 24u)) - _13074)) / (_13225 - _13121))) > _12650.x;
                                     }
                                     else
                                     {
-                                        _12211 = _12185;
+                                        _12537 = _12511;
                                     }
-                                    if (_12211)
+                                    if (_12537)
                                     {
-                                        _18045 = _17738 + ((_12899 > _12795) ? 1 : (-1));
+                                        _18477 = _18076 + ((_13225 > _13121) ? 1 : (-1));
                                     }
                                     else
                                     {
-                                        _18045 = _17738;
+                                        _18477 = _18076;
                                     }
                                 }
-                                int _12227 = _17731 + 8;
-                                int2 _12966 = int2(_73.get_width(), _73.get_height());
-                                int _12967 = _12966.x;
-                                uint4 _12981 = uint4((_73.read(uint2(int2(spvSMod(_12227, _12967), _12227 / _12967)), 0) * 255.0) + float4(0.5));
-                                bool _17739;
-                                if ((((_12981.x | (_12981.y << 8u)) | (_12981.z << 16u)) | (_12981.w << 24u)) == 0u)
+                                int _12553 = _18069 + 8;
+                                int2 _13292 = int2(_77.get_width(), _77.get_height());
+                                int _13293 = _13292.x;
+                                uint4 _13307 = uint4((_77.read(uint2(int2(spvSMod(_12553, _13293), _12553 / _13293)), 0) * 255.0) + float4(0.5));
+                                bool _18077;
+                                if ((((_13307.x | (_13307.y << 8u)) | (_13307.z << 16u)) | (_13307.w << 24u)) == 0u)
                                 {
-                                    _17739 = _17738 == 0;
+                                    _18077 = _18076 == 0;
                                 }
                                 else
                                 {
-                                    _17739 = (_17738 & 1) == 0;
+                                    _18077 = (_18076 & 1) == 0;
                                 }
-                                if (_17739)
+                                if (_18077)
                                 {
-                                    _17758 = false;
-                                    _17747 = true;
+                                    _18096 = false;
+                                    _18085 = true;
                                     break;
                                 }
                             }
                             else
                             {
-                                int _12243 = _17731 + 8;
-                                int2 _13037 = int2(_73.get_width(), _73.get_height());
-                                int _13038 = _13037.x;
-                                uint4 _13052 = uint4((_73.read(uint2(int2(spvSMod(_12243, _13038), _12243 / _13038)), 0) * 255.0) + float4(0.5));
-                                int _13003 = _17731 + 9;
-                                int2 _13084 = int2(_73.get_width(), _73.get_height());
-                                int _13085 = _13084.x;
-                                uint4 _13099 = uint4((_73.read(uint2(int2(spvSMod(_13003, _13085), _13003 / _13085)), 0) * 255.0) + float4(0.5));
-                                int _12989 = _17731 + 10;
-                                int2 _13141 = int2(_73.get_width(), _73.get_height());
-                                int _13142 = _13141.x;
-                                uint4 _13156 = uint4((_73.read(uint2(int2(spvSMod(_12989, _13142), _12989 / _13142)), 0) * 255.0) + float4(0.5));
-                                int _13107 = _17731 + 11;
-                                int2 _13188 = int2(_73.get_width(), _73.get_height());
-                                int _13189 = _13188.x;
-                                uint4 _13203 = uint4((_73.read(uint2(int2(spvSMod(_13107, _13189), _13107 / _13189)), 0) * 255.0) + float4(0.5));
-                                float4 _12995 = float4(as_type<float>(((_13052.x | (_13052.y << 8u)) | (_13052.z << 16u)) | (_13052.w << 24u)), as_type<float>(((_13099.x | (_13099.y << 8u)) | (_13099.z << 16u)) | (_13099.w << 24u)), as_type<float>(((_13156.x | (_13156.y << 8u)) | (_13156.z << 16u)) | (_13156.w << 24u)), as_type<float>(((_13203.x | (_13203.y << 8u)) | (_13203.z << 16u)) | (_13203.w << 24u)));
-                                int _12246 = _17731 + 12;
-                                int2 _13259 = int2(_73.get_width(), _73.get_height());
-                                int _13260 = _13259.x;
-                                uint4 _13274 = uint4((_73.read(uint2(int2(spvSMod(_12246, _13260), _12246 / _13260)), 0) * 255.0) + float4(0.5));
-                                int _13225 = _17731 + 13;
-                                int2 _13306 = int2(_73.get_width(), _73.get_height());
-                                int _13307 = _13306.x;
-                                uint4 _13321 = uint4((_73.read(uint2(int2(spvSMod(_13225, _13307), _13225 / _13307)), 0) * 255.0) + float4(0.5));
-                                int _13211 = _17731 + 14;
-                                int2 _13363 = int2(_73.get_width(), _73.get_height());
+                                int _12569 = _18069 + 8;
+                                int2 _13363 = int2(_77.get_width(), _77.get_height());
                                 int _13364 = _13363.x;
-                                uint4 _13378 = uint4((_73.read(uint2(int2(spvSMod(_13211, _13364), _13211 / _13364)), 0) * 255.0) + float4(0.5));
-                                int _13329 = _17731 + 15;
-                                int2 _13410 = int2(_73.get_width(), _73.get_height());
+                                uint4 _13378 = uint4((_77.read(uint2(int2(spvSMod(_12569, _13364), _12569 / _13364)), 0) * 255.0) + float4(0.5));
+                                int _13329 = _18069 + 9;
+                                int2 _13410 = int2(_77.get_width(), _77.get_height());
                                 int _13411 = _13410.x;
-                                uint4 _13425 = uint4((_73.read(uint2(int2(spvSMod(_13329, _13411), _13329 / _13411)), 0) * 255.0) + float4(0.5));
-                                bool _17735;
+                                uint4 _13425 = uint4((_77.read(uint2(int2(spvSMod(_13329, _13411), _13329 / _13411)), 0) * 255.0) + float4(0.5));
+                                int _13315 = _18069 + 10;
+                                int2 _13467 = int2(_77.get_width(), _77.get_height());
+                                int _13468 = _13467.x;
+                                uint4 _13482 = uint4((_77.read(uint2(int2(spvSMod(_13315, _13468), _13315 / _13468)), 0) * 255.0) + float4(0.5));
+                                int _13433 = _18069 + 11;
+                                int2 _13514 = int2(_77.get_width(), _77.get_height());
+                                int _13515 = _13514.x;
+                                uint4 _13529 = uint4((_77.read(uint2(int2(spvSMod(_13433, _13515), _13433 / _13515)), 0) * 255.0) + float4(0.5));
+                                float4 _13321 = float4(as_type<float>(((_13378.x | (_13378.y << 8u)) | (_13378.z << 16u)) | (_13378.w << 24u)), as_type<float>(((_13425.x | (_13425.y << 8u)) | (_13425.z << 16u)) | (_13425.w << 24u)), as_type<float>(((_13482.x | (_13482.y << 8u)) | (_13482.z << 16u)) | (_13482.w << 24u)), as_type<float>(((_13529.x | (_13529.y << 8u)) | (_13529.z << 16u)) | (_13529.w << 24u)));
+                                int _12572 = _18069 + 12;
+                                int2 _13585 = int2(_77.get_width(), _77.get_height());
+                                int _13586 = _13585.x;
+                                uint4 _13600 = uint4((_77.read(uint2(int2(spvSMod(_12572, _13586), _12572 / _13586)), 0) * 255.0) + float4(0.5));
+                                int _13551 = _18069 + 13;
+                                int2 _13632 = int2(_77.get_width(), _77.get_height());
+                                int _13633 = _13632.x;
+                                uint4 _13647 = uint4((_77.read(uint2(int2(spvSMod(_13551, _13633), _13551 / _13633)), 0) * 255.0) + float4(0.5));
+                                int _13537 = _18069 + 14;
+                                int2 _13689 = int2(_77.get_width(), _77.get_height());
+                                int _13690 = _13689.x;
+                                uint4 _13704 = uint4((_77.read(uint2(int2(spvSMod(_13537, _13690), _13537 / _13690)), 0) * 255.0) + float4(0.5));
+                                int _13655 = _18069 + 15;
+                                int2 _13736 = int2(_77.get_width(), _77.get_height());
+                                int _13737 = _13736.x;
+                                uint4 _13751 = uint4((_77.read(uint2(int2(spvSMod(_13655, _13737), _13655 / _13737)), 0) * 255.0) + float4(0.5));
+                                bool _18073;
                                 do
                                 {
-                                    bool _13442 = any(_12324 < _12995.xy);
-                                    bool _13451;
-                                    if (!_13442)
+                                    bool _13768 = any(_12650 < _13321.xy);
+                                    bool _13777;
+                                    if (!_13768)
                                     {
-                                        _13451 = any(_12324 >= _12995.zw);
+                                        _13777 = any(_12650 >= _13321.zw);
                                     }
                                     else
                                     {
-                                        _13451 = _13442;
+                                        _13777 = _13768;
                                     }
-                                    if (_13451)
+                                    if (_13777)
                                     {
-                                        _17735 = false;
+                                        _18073 = false;
                                         break;
                                     }
-                                    float2 _13459 = (_12995.zw - _12995.xy) * 0.5;
-                                    float2 _13465 = _12324 - (_12995.xy + _13459);
-                                    float _17734;
-                                    if (_13465.y < 0.0)
+                                    float2 _13785 = (_13321.zw - _13321.xy) * 0.5;
+                                    float2 _13791 = _12650 - (_13321.xy + _13785);
+                                    float _18072;
+                                    if (_13791.y < 0.0)
                                     {
-                                        _17734 = (_13465.x < 0.0) ? as_type<float>(((_13274.x | (_13274.y << 8u)) | (_13274.z << 16u)) | (_13274.w << 24u)) : as_type<float>(((_13321.x | (_13321.y << 8u)) | (_13321.z << 16u)) | (_13321.w << 24u));
+                                        _18072 = (_13791.x < 0.0) ? as_type<float>(((_13600.x | (_13600.y << 8u)) | (_13600.z << 16u)) | (_13600.w << 24u)) : as_type<float>(((_13647.x | (_13647.y << 8u)) | (_13647.z << 16u)) | (_13647.w << 24u));
                                     }
                                     else
                                     {
-                                        _17734 = (_13465.x < 0.0) ? as_type<float>(((_13425.x | (_13425.y << 8u)) | (_13425.z << 16u)) | (_13425.w << 24u)) : as_type<float>(((_13378.x | (_13378.y << 8u)) | (_13378.z << 16u)) | (_13378.w << 24u));
+                                        _18072 = (_13791.x < 0.0) ? as_type<float>(((_13751.x | (_13751.y << 8u)) | (_13751.z << 16u)) | (_13751.w << 24u)) : as_type<float>(((_13704.x | (_13704.y << 8u)) | (_13704.z << 16u)) | (_13704.w << 24u));
                                     }
-                                    float2 _13503 = fast::max((abs(_13465) - _13459) + float2(_17734), float2(0.0));
-                                    _17735 = dot(_13503, _13503) <= (_17734 * _17734);
+                                    float2 _13829 = fast::max((abs(_13791) - _13785) + float2(_18072), float2(0.0));
+                                    _18073 = dot(_13829, _13829) <= (_18072 * _18072);
                                     break;
                                 } while(false);
-                                if (!_17735)
+                                if (!_18073)
                                 {
-                                    _17758 = false;
-                                    _17747 = true;
+                                    _18096 = false;
+                                    _18085 = true;
                                     break;
                                 }
                             }
-                            int2 _13538 = int2(_73.get_width(), _73.get_height());
-                            int _13539 = _13538.x;
-                            uint4 _13553 = uint4((_73.read(uint2(int2(spvSMod(_17731, _13539), _17731 / _13539)), 0) * 255.0) + float4(0.5));
-                            _17731 = int(((_13553.x | (_13553.y << 8u)) | (_13553.z << 16u)) | (_13553.w << 24u));
+                            int2 _13864 = int2(_77.get_width(), _77.get_height());
+                            int _13865 = _13864.x;
+                            uint4 _13879 = uint4((_77.read(uint2(int2(spvSMod(_18069, _13865), _18069 / _13865)), 0) * 255.0) + float4(0.5));
+                            _18069 = int(((_13879.x | (_13879.y << 8u)) | (_13879.z << 16u)) | (_13879.w << 24u));
                             continue;
                         }
                         else
                         {
-                            _17758 = _17760;
-                            _17747 = false;
+                            _18096 = _18098;
+                            _18085 = false;
                             break;
                         }
                     }
-                    if (_17747)
+                    if (_18085)
                     {
-                        _17757 = _17758;
+                        _18095 = _18096;
                         break;
                     }
-                    _17757 = true;
+                    _18095 = true;
                     break;
                 } while(false);
-                if (!_17757)
+                if (!_18095)
                 {
-                    _17786 = false;
+                    _18124 = false;
                     break;
                 }
-                int _11960 = in.m_463 + 4;
-                int2 _13616 = int2(_73.get_width(), _73.get_height());
-                int _13617 = _13616.x;
-                uint4 _13631 = uint4((_73.read(uint2(int2(spvSMod(_11960, _13617), _11960 / _13617)), 0) * 255.0) + float4(0.5));
-                int _13582 = in.m_463 + 5;
-                int2 _13663 = int2(_73.get_width(), _73.get_height());
-                int _13664 = _13663.x;
-                uint4 _13678 = uint4((_73.read(uint2(int2(spvSMod(_13582, _13664), _13582 / _13664)), 0) * 255.0) + float4(0.5));
-                int _13565 = in.m_463 + 6;
-                int2 _13720 = int2(_73.get_width(), _73.get_height());
-                int _13721 = _13720.x;
-                uint4 _13735 = uint4((_73.read(uint2(int2(spvSMod(_13565, _13721), _13565 / _13721)), 0) * 255.0) + float4(0.5));
-                int _13686 = in.m_463 + 7;
-                int2 _13767 = int2(_73.get_width(), _73.get_height());
-                int _13768 = _13767.x;
-                uint4 _13782 = uint4((_73.read(uint2(int2(spvSMod(_13686, _13768), _13686 / _13768)), 0) * 255.0) + float4(0.5));
-                int _13572 = in.m_463 + 8;
-                int2 _13824 = int2(_73.get_width(), _73.get_height());
-                int _13825 = _13824.x;
-                uint4 _13839 = uint4((_73.read(uint2(int2(spvSMod(_13572, _13825), _13572 / _13825)), 0) * 255.0) + float4(0.5));
-                int _13790 = in.m_463 + 9;
-                int2 _13871 = int2(_73.get_width(), _73.get_height());
-                int _13872 = _13871.x;
-                uint4 _13886 = uint4((_73.read(uint2(int2(spvSMod(_13790, _13872), _13790 / _13872)), 0) * 255.0) + float4(0.5));
-                float2 _13574 = ((float2(as_type<float>(((_13631.x | (_13631.y << 8u)) | (_13631.z << 16u)) | (_13631.w << 24u)), as_type<float>(((_13678.x | (_13678.y << 8u)) | (_13678.z << 16u)) | (_13678.w << 24u))) * _1374.x) + (float2(as_type<float>(((_13735.x | (_13735.y << 8u)) | (_13735.z << 16u)) | (_13735.w << 24u)), as_type<float>(((_13782.x | (_13782.y << 8u)) | (_13782.z << 16u)) | (_13782.w << 24u))) * _1374.y)) + float2(as_type<float>(((_13839.x | (_13839.y << 8u)) | (_13839.z << 16u)) | (_13839.w << 24u)), as_type<float>(((_13886.x | (_13886.y << 8u)) | (_13886.z << 16u)) | (_13886.w << 24u)));
-                int2 _13942 = int2(_73.get_width(), _73.get_height());
+                int _12286 = in.m_467 + 4;
+                int2 _13942 = int2(_77.get_width(), _77.get_height());
                 int _13943 = _13942.x;
-                uint4 _13957 = uint4((_73.read(uint2(int2(spvSMod(_972, _13943), _972 / _13943)), 0) * 255.0) + float4(0.5));
-                int _13908 = in.m_463 + 11;
-                int2 _13989 = int2(_73.get_width(), _73.get_height());
+                uint4 _13957 = uint4((_77.read(uint2(int2(spvSMod(_12286, _13943), _12286 / _13943)), 0) * 255.0) + float4(0.5));
+                int _13908 = in.m_467 + 5;
+                int2 _13989 = int2(_77.get_width(), _77.get_height());
                 int _13990 = _13989.x;
-                uint4 _14004 = uint4((_73.read(uint2(int2(spvSMod(_13908, _13990), _13908 / _13990)), 0) * 255.0) + float4(0.5));
-                int _13894 = in.m_463 + 12;
-                int2 _14046 = int2(_73.get_width(), _73.get_height());
+                uint4 _14004 = uint4((_77.read(uint2(int2(spvSMod(_13908, _13990), _13908 / _13990)), 0) * 255.0) + float4(0.5));
+                int _13891 = in.m_467 + 6;
+                int2 _14046 = int2(_77.get_width(), _77.get_height());
                 int _14047 = _14046.x;
-                uint4 _14061 = uint4((_73.read(uint2(int2(spvSMod(_13894, _14047), _13894 / _14047)), 0) * 255.0) + float4(0.5));
-                int _14012 = in.m_463 + 13;
-                int2 _14093 = int2(_73.get_width(), _73.get_height());
+                uint4 _14061 = uint4((_77.read(uint2(int2(spvSMod(_13891, _14047), _13891 / _14047)), 0) * 255.0) + float4(0.5));
+                int _14012 = in.m_467 + 7;
+                int2 _14093 = int2(_77.get_width(), _77.get_height());
                 int _14094 = _14093.x;
-                uint4 _14108 = uint4((_73.read(uint2(int2(spvSMod(_14012, _14094), _14012 / _14094)), 0) * 255.0) + float4(0.5));
-                float4 _13900 = float4(as_type<float>(((_13957.x | (_13957.y << 8u)) | (_13957.z << 16u)) | (_13957.w << 24u)), as_type<float>(((_14004.x | (_14004.y << 8u)) | (_14004.z << 16u)) | (_14004.w << 24u)), as_type<float>(((_14061.x | (_14061.y << 8u)) | (_14061.z << 16u)) | (_14061.w << 24u)), as_type<float>(((_14108.x | (_14108.y << 8u)) | (_14108.z << 16u)) | (_14108.w << 24u)));
-                if (_877 == 3)
+                uint4 _14108 = uint4((_77.read(uint2(int2(spvSMod(_14012, _14094), _14012 / _14094)), 0) * 255.0) + float4(0.5));
+                int _13898 = in.m_467 + 8;
+                int2 _14150 = int2(_77.get_width(), _77.get_height());
+                int _14151 = _14150.x;
+                uint4 _14165 = uint4((_77.read(uint2(int2(spvSMod(_13898, _14151), _13898 / _14151)), 0) * 255.0) + float4(0.5));
+                int _14116 = in.m_467 + 9;
+                int2 _14197 = int2(_77.get_width(), _77.get_height());
+                int _14198 = _14197.x;
+                uint4 _14212 = uint4((_77.read(uint2(int2(spvSMod(_14116, _14198), _14116 / _14198)), 0) * 255.0) + float4(0.5));
+                float2 _13900 = ((float2(as_type<float>(((_13957.x | (_13957.y << 8u)) | (_13957.z << 16u)) | (_13957.w << 24u)), as_type<float>(((_14004.x | (_14004.y << 8u)) | (_14004.z << 16u)) | (_14004.w << 24u))) * _1431.x) + (float2(as_type<float>(((_14061.x | (_14061.y << 8u)) | (_14061.z << 16u)) | (_14061.w << 24u)), as_type<float>(((_14108.x | (_14108.y << 8u)) | (_14108.z << 16u)) | (_14108.w << 24u))) * _1431.y)) + float2(as_type<float>(((_14165.x | (_14165.y << 8u)) | (_14165.z << 16u)) | (_14165.w << 24u)), as_type<float>(((_14212.x | (_14212.y << 8u)) | (_14212.z << 16u)) | (_14212.w << 24u)));
+                int2 _14268 = int2(_77.get_width(), _77.get_height());
+                int _14269 = _14268.x;
+                uint4 _14283 = uint4((_77.read(uint2(int2(spvSMod(_1020, _14269), _1020 / _14269)), 0) * 255.0) + float4(0.5));
+                int _14234 = in.m_467 + 11;
+                int2 _14315 = int2(_77.get_width(), _77.get_height());
+                int _14316 = _14315.x;
+                uint4 _14330 = uint4((_77.read(uint2(int2(spvSMod(_14234, _14316), _14234 / _14316)), 0) * 255.0) + float4(0.5));
+                int _14220 = in.m_467 + 12;
+                int2 _14372 = int2(_77.get_width(), _77.get_height());
+                int _14373 = _14372.x;
+                uint4 _14387 = uint4((_77.read(uint2(int2(spvSMod(_14220, _14373), _14220 / _14373)), 0) * 255.0) + float4(0.5));
+                int _14338 = in.m_467 + 13;
+                int2 _14419 = int2(_77.get_width(), _77.get_height());
+                int _14420 = _14419.x;
+                uint4 _14434 = uint4((_77.read(uint2(int2(spvSMod(_14338, _14420), _14338 / _14420)), 0) * 255.0) + float4(0.5));
+                float4 _14226 = float4(as_type<float>(((_14283.x | (_14283.y << 8u)) | (_14283.z << 16u)) | (_14283.w << 24u)), as_type<float>(((_14330.x | (_14330.y << 8u)) | (_14330.z << 16u)) | (_14330.w << 24u)), as_type<float>(((_14387.x | (_14387.y << 8u)) | (_14387.z << 16u)) | (_14387.w << 24u)), as_type<float>(((_14434.x | (_14434.y << 8u)) | (_14434.z << 16u)) | (_14434.w << 24u)));
+                if (_925 == 3)
                 {
-                    int _11969 = in.m_463 + 16;
-                    int _11971 = in.m_463 + 14;
-                    int2 _14134 = int2(_73.get_width(), _73.get_height());
-                    int _14135 = _14134.x;
-                    uint4 _14149 = uint4((_73.read(uint2(int2(spvSMod(_11971, _14135), _11971 / _14135)), 0) * 255.0) + float4(0.5));
-                    int _11975 = _11969 + (int(((_14149.x | (_14149.y << 8u)) | (_14149.z << 16u)) | (_14149.w << 24u)) * 4);
-                    int _17781;
-                    _17781 = 0;
-                    int _18067;
-                    for (int _17780 = _11969; _17780 < _11975; _17781 = _18067, _17780 += 4)
+                    int _12295 = in.m_467 + 16;
+                    int _12297 = in.m_467 + 14;
+                    int2 _14460 = int2(_77.get_width(), _77.get_height());
+                    int _14461 = _14460.x;
+                    uint4 _14475 = uint4((_77.read(uint2(int2(spvSMod(_12297, _14461), _12297 / _14461)), 0) * 255.0) + float4(0.5));
+                    int _12301 = _12295 + (int(((_14475.x | (_14475.y << 8u)) | (_14475.z << 16u)) | (_14475.w << 24u)) * 4);
+                    int _18119;
+                    _18119 = 0;
+                    int _18499;
+                    for (int _18118 = _12295; _18118 < _12301; _18119 = _18499, _18118 += 4)
                     {
-                        int2 _14205 = int2(_73.get_width(), _73.get_height());
-                        int _14206 = _14205.x;
-                        uint4 _14220 = uint4((_73.read(uint2(int2(spvSMod(_17780, _14206), _17780 / _14206)), 0) * 255.0) + float4(0.5));
-                        float _14179 = as_type<float>(((_14220.x | (_14220.y << 8u)) | (_14220.z << 16u)) | (_14220.w << 24u));
-                        int _14171 = _17780 + 1;
-                        int2 _14252 = int2(_73.get_width(), _73.get_height());
-                        int _14253 = _14252.x;
-                        uint4 _14267 = uint4((_73.read(uint2(int2(spvSMod(_14171, _14253), _14171 / _14253)), 0) * 255.0) + float4(0.5));
-                        float _14226 = as_type<float>(((_14267.x | (_14267.y << 8u)) | (_14267.z << 16u)) | (_14267.w << 24u));
-                        int _14157 = _17780 + 2;
-                        int2 _14309 = int2(_73.get_width(), _73.get_height());
-                        int _14310 = _14309.x;
-                        uint4 _14324 = uint4((_73.read(uint2(int2(spvSMod(_14157, _14310), _14157 / _14310)), 0) * 255.0) + float4(0.5));
-                        int _14275 = _17780 + 3;
-                        int2 _14356 = int2(_73.get_width(), _73.get_height());
-                        int _14357 = _14356.x;
-                        uint4 _14371 = uint4((_73.read(uint2(int2(spvSMod(_14275, _14357), _14275 / _14357)), 0) * 255.0) + float4(0.5));
-                        float _14330 = as_type<float>(((_14371.x | (_14371.y << 8u)) | (_14371.z << 16u)) | (_14371.w << 24u));
-                        bool _11996 = (_14226 <= _13574.y) != (_14330 <= _13574.y);
-                        bool _12022;
-                        if (_11996)
+                        int2 _14531 = int2(_77.get_width(), _77.get_height());
+                        int _14532 = _14531.x;
+                        uint4 _14546 = uint4((_77.read(uint2(int2(spvSMod(_18118, _14532), _18118 / _14532)), 0) * 255.0) + float4(0.5));
+                        float _14505 = as_type<float>(((_14546.x | (_14546.y << 8u)) | (_14546.z << 16u)) | (_14546.w << 24u));
+                        int _14497 = _18118 + 1;
+                        int2 _14578 = int2(_77.get_width(), _77.get_height());
+                        int _14579 = _14578.x;
+                        uint4 _14593 = uint4((_77.read(uint2(int2(spvSMod(_14497, _14579), _14497 / _14579)), 0) * 255.0) + float4(0.5));
+                        float _14552 = as_type<float>(((_14593.x | (_14593.y << 8u)) | (_14593.z << 16u)) | (_14593.w << 24u));
+                        int _14483 = _18118 + 2;
+                        int2 _14635 = int2(_77.get_width(), _77.get_height());
+                        int _14636 = _14635.x;
+                        uint4 _14650 = uint4((_77.read(uint2(int2(spvSMod(_14483, _14636), _14483 / _14636)), 0) * 255.0) + float4(0.5));
+                        int _14601 = _18118 + 3;
+                        int2 _14682 = int2(_77.get_width(), _77.get_height());
+                        int _14683 = _14682.x;
+                        uint4 _14697 = uint4((_77.read(uint2(int2(spvSMod(_14601, _14683), _14601 / _14683)), 0) * 255.0) + float4(0.5));
+                        float _14656 = as_type<float>(((_14697.x | (_14697.y << 8u)) | (_14697.z << 16u)) | (_14697.w << 24u));
+                        bool _12322 = (_14552 <= _13900.y) != (_14656 <= _13900.y);
+                        bool _12348;
+                        if (_12322)
                         {
-                            _12022 = (_14179 + (((_13574.y - _14226) * (as_type<float>(((_14324.x | (_14324.y << 8u)) | (_14324.z << 16u)) | (_14324.w << 24u)) - _14179)) / (_14330 - _14226))) > _13574.x;
+                            _12348 = (_14505 + (((_13900.y - _14552) * (as_type<float>(((_14650.x | (_14650.y << 8u)) | (_14650.z << 16u)) | (_14650.w << 24u)) - _14505)) / (_14656 - _14552))) > _13900.x;
                         }
                         else
                         {
-                            _12022 = _11996;
+                            _12348 = _12322;
                         }
-                        if (_12022)
+                        if (_12348)
                         {
-                            _18067 = _17781 + ((_14330 > _14226) ? 1 : (-1));
+                            _18499 = _18119 + ((_14656 > _14552) ? 1 : (-1));
                         }
                         else
                         {
-                            _18067 = _17781;
+                            _18499 = _18119;
                         }
                     }
-                    int _12038 = in.m_463 + 15;
-                    int2 _14397 = int2(_73.get_width(), _73.get_height());
-                    int _14398 = _14397.x;
-                    uint4 _14412 = uint4((_73.read(uint2(int2(spvSMod(_12038, _14398), _12038 / _14398)), 0) * 255.0) + float4(0.5));
-                    bool _17782;
-                    if ((((_14412.x | (_14412.y << 8u)) | (_14412.z << 16u)) | (_14412.w << 24u)) == 0u)
+                    int _12364 = in.m_467 + 15;
+                    int2 _14723 = int2(_77.get_width(), _77.get_height());
+                    int _14724 = _14723.x;
+                    uint4 _14738 = uint4((_77.read(uint2(int2(spvSMod(_12364, _14724), _12364 / _14724)), 0) * 255.0) + float4(0.5));
+                    bool _18120;
+                    if ((((_14738.x | (_14738.y << 8u)) | (_14738.z << 16u)) | (_14738.w << 24u)) == 0u)
                     {
-                        _17782 = _17781 != 0;
+                        _18120 = _18119 != 0;
                     }
                     else
                     {
-                        _17782 = (_17781 & 1) != 0;
+                        _18120 = (_18119 & 1) != 0;
                     }
-                    _17786 = _17782;
+                    _18124 = _18120;
                     break;
                 }
-                if (_1199 || _879)
+                if (_1255 || _927)
                 {
-                    bool _12067 = all(_13574 >= _13900.xy);
-                    bool _12075;
-                    if (_12067)
+                    bool _12393 = all(_13900 >= _14226.xy);
+                    bool _12401;
+                    if (_12393)
                     {
-                        _12075 = all(_13574 < _13900.zw);
+                        _12401 = all(_13900 < _14226.zw);
                     }
                     else
                     {
-                        _12075 = _12067;
+                        _12401 = _12393;
                     }
-                    _17786 = _12075;
+                    _18124 = _12401;
                     break;
                 }
-                int _12078 = in.m_463 + 14;
-                int2 _14468 = int2(_73.get_width(), _73.get_height());
-                int _14469 = _14468.x;
-                uint4 _14483 = uint4((_73.read(uint2(int2(spvSMod(_12078, _14469), _12078 / _14469)), 0) * 255.0) + float4(0.5));
-                float _14442 = as_type<float>(((_14483.x | (_14483.y << 8u)) | (_14483.z << 16u)) | (_14483.w << 24u));
-                int _14434 = in.m_463 + 15;
-                int2 _14515 = int2(_73.get_width(), _73.get_height());
-                int _14516 = _14515.x;
-                uint4 _14530 = uint4((_73.read(uint2(int2(spvSMod(_14434, _14516), _14434 / _14516)), 0) * 255.0) + float4(0.5));
-                float _14489 = as_type<float>(((_14530.x | (_14530.y << 8u)) | (_14530.z << 16u)) | (_14530.w << 24u));
-                int _14420 = in.m_463 + 16;
-                int2 _14572 = int2(_73.get_width(), _73.get_height());
-                int _14573 = _14572.x;
-                uint4 _14587 = uint4((_73.read(uint2(int2(spvSMod(_14420, _14573), _14420 / _14573)), 0) * 255.0) + float4(0.5));
-                float _14546 = as_type<float>(((_14587.x | (_14587.y << 8u)) | (_14587.z << 16u)) | (_14587.w << 24u));
-                int _14538 = in.m_463 + 17;
-                int2 _14619 = int2(_73.get_width(), _73.get_height());
-                int _14620 = _14619.x;
-                uint4 _14634 = uint4((_73.read(uint2(int2(spvSMod(_14538, _14620), _14538 / _14620)), 0) * 255.0) + float4(0.5));
-                float _14593 = as_type<float>(((_14634.x | (_14634.y << 8u)) | (_14634.z << 16u)) | (_14634.w << 24u));
-                bool _17775;
+                int _12404 = in.m_467 + 14;
+                int2 _14794 = int2(_77.get_width(), _77.get_height());
+                int _14795 = _14794.x;
+                uint4 _14809 = uint4((_77.read(uint2(int2(spvSMod(_12404, _14795), _12404 / _14795)), 0) * 255.0) + float4(0.5));
+                float _14768 = as_type<float>(((_14809.x | (_14809.y << 8u)) | (_14809.z << 16u)) | (_14809.w << 24u));
+                int _14760 = in.m_467 + 15;
+                int2 _14841 = int2(_77.get_width(), _77.get_height());
+                int _14842 = _14841.x;
+                uint4 _14856 = uint4((_77.read(uint2(int2(spvSMod(_14760, _14842), _14760 / _14842)), 0) * 255.0) + float4(0.5));
+                float _14815 = as_type<float>(((_14856.x | (_14856.y << 8u)) | (_14856.z << 16u)) | (_14856.w << 24u));
+                int _14746 = in.m_467 + 16;
+                int2 _14898 = int2(_77.get_width(), _77.get_height());
+                int _14899 = _14898.x;
+                uint4 _14913 = uint4((_77.read(uint2(int2(spvSMod(_14746, _14899), _14746 / _14899)), 0) * 255.0) + float4(0.5));
+                float _14872 = as_type<float>(((_14913.x | (_14913.y << 8u)) | (_14913.z << 16u)) | (_14913.w << 24u));
+                int _14864 = in.m_467 + 17;
+                int2 _14945 = int2(_77.get_width(), _77.get_height());
+                int _14946 = _14945.x;
+                uint4 _14960 = uint4((_77.read(uint2(int2(spvSMod(_14864, _14946), _14864 / _14946)), 0) * 255.0) + float4(0.5));
+                float _14919 = as_type<float>(((_14960.x | (_14960.y << 8u)) | (_14960.z << 16u)) | (_14960.w << 24u));
+                bool _18113;
                 do
                 {
-                    bool _14651 = any(_13574 < _13900.xy);
-                    bool _14660;
-                    if (!_14651)
+                    bool _14977 = any(_13900 < _14226.xy);
+                    bool _14986;
+                    if (!_14977)
                     {
-                        _14660 = any(_13574 >= _13900.zw);
+                        _14986 = any(_13900 >= _14226.zw);
                     }
                     else
                     {
-                        _14660 = _14651;
+                        _14986 = _14977;
                     }
-                    if (_14660)
+                    if (_14986)
                     {
-                        _17775 = false;
+                        _18113 = false;
                         break;
                     }
-                    float2 _14668 = (_13900.zw - _13900.xy) * 0.5;
-                    float2 _14674 = _13574 - (_13900.xy + _14668);
-                    float _17774;
-                    if (_14674.y < 0.0)
+                    float2 _14994 = (_14226.zw - _14226.xy) * 0.5;
+                    float2 _15000 = _13900 - (_14226.xy + _14994);
+                    float _18112;
+                    if (_15000.y < 0.0)
                     {
-                        _17774 = (_14674.x < 0.0) ? _14442 : _14489;
+                        _18112 = (_15000.x < 0.0) ? _14768 : _14815;
                     }
                     else
                     {
-                        _17774 = (_14674.x < 0.0) ? _14593 : _14546;
+                        _18112 = (_15000.x < 0.0) ? _14919 : _14872;
                     }
-                    float2 _14712 = fast::max((abs(_14674) - _14668) + float2(_17774), float2(0.0));
-                    _17775 = dot(_14712, _14712) <= (_17774 * _17774);
+                    float2 _15038 = fast::max((abs(_15000) - _14994) + float2(_18112), float2(0.0));
+                    _18113 = dot(_15038, _15038) <= (_18112 * _18112);
                     break;
                 } while(false);
-                if (!_17775)
+                if (!_18113)
                 {
-                    _17786 = false;
+                    _18124 = false;
                     break;
                 }
-                if (_877 != 2)
+                if (_925 != 2)
                 {
-                    _17786 = true;
+                    _18124 = true;
                     break;
                 }
-                int _12092 = in.m_463 + 18;
-                int2 _14753 = int2(_73.get_width(), _73.get_height());
-                int _14754 = _14753.x;
-                uint4 _14768 = uint4((_73.read(uint2(int2(spvSMod(_12092, _14754), _12092 / _14754)), 0) * 255.0) + float4(0.5));
-                float _14727 = as_type<float>(((_14768.x | (_14768.y << 8u)) | (_14768.z << 16u)) | (_14768.w << 24u));
-                float _12097 = -_14727;
-                float4 _12101 = _13900 + float4(_14727, _14727, _12097, _12097);
-                float4 _12107 = fast::max(float4(_14442, _14489, _14546, _14593) - float4(_14727), float4(0.0));
-                bool _17779;
+                int _12418 = in.m_467 + 18;
+                int2 _15079 = int2(_77.get_width(), _77.get_height());
+                int _15080 = _15079.x;
+                uint4 _15094 = uint4((_77.read(uint2(int2(spvSMod(_12418, _15080), _12418 / _15080)), 0) * 255.0) + float4(0.5));
+                float _15053 = as_type<float>(((_15094.x | (_15094.y << 8u)) | (_15094.z << 16u)) | (_15094.w << 24u));
+                float _12423 = -_15053;
+                float4 _12427 = _14226 + float4(_15053, _15053, _12423, _12423);
+                float4 _12433 = fast::max(float4(_14768, _14815, _14872, _14919) - float4(_15053), float4(0.0));
+                bool _18117;
                 do
                 {
-                    float2 _14783 = _12101.xy;
-                    bool _14785 = any(_13574 < _14783);
-                    bool _14794;
-                    if (!_14785)
+                    float2 _15109 = _12427.xy;
+                    bool _15111 = any(_13900 < _15109);
+                    bool _15120;
+                    if (!_15111)
                     {
-                        _14794 = any(_13574 >= _12101.zw);
+                        _15120 = any(_13900 >= _12427.zw);
                     }
                     else
                     {
-                        _14794 = _14785;
+                        _15120 = _15111;
                     }
-                    if (_14794)
+                    if (_15120)
                     {
-                        _17779 = false;
+                        _18117 = false;
                         break;
                     }
-                    float2 _14802 = (_12101.zw - _14783) * 0.5;
-                    float2 _14808 = _13574 - (_14783 + _14802);
-                    float _17778;
-                    if (_14808.y < 0.0)
+                    float2 _15128 = (_12427.zw - _15109) * 0.5;
+                    float2 _15134 = _13900 - (_15109 + _15128);
+                    float _18116;
+                    if (_15134.y < 0.0)
                     {
-                        float _17777;
-                        if (_14808.x < 0.0)
+                        float _18115;
+                        if (_15134.x < 0.0)
                         {
-                            _17777 = _12107.x;
+                            _18115 = _12433.x;
                         }
                         else
                         {
-                            _17777 = _12107.y;
+                            _18115 = _12433.y;
                         }
-                        _17778 = _17777;
+                        _18116 = _18115;
                     }
                     else
                     {
-                        float _17776;
-                        if (_14808.x < 0.0)
+                        float _18114;
+                        if (_15134.x < 0.0)
                         {
-                            _17776 = _12107.w;
+                            _18114 = _12433.w;
                         }
                         else
                         {
-                            _17776 = _12107.z;
+                            _18114 = _12433.z;
                         }
-                        _17778 = _17776;
+                        _18116 = _18114;
                     }
-                    float2 _14846 = fast::max((abs(_14808) - _14802) + float2(_17778), float2(0.0));
-                    _17779 = dot(_14846, _14846) <= (_17778 * _17778);
+                    float2 _15172 = fast::max((abs(_15134) - _15128) + float2(_18116), float2(0.0));
+                    _18117 = dot(_15172, _15172) <= (_18116 * _18116);
                     break;
                 } while(false);
-                _17786 = !_17779;
+                _18124 = !_18117;
                 break;
             } while(false);
-            if (_17786)
+            if (_18124)
             {
-                _18042 = _17706 + 0.25;
+                _18474 = _18044 + 0.25;
             }
             else
             {
-                _18042 = _17706;
+                _18474 = _18044;
             }
         }
-        if (_17706 == 0.0)
+        if (_18044 == 0.0)
         {
             discard_fragment();
         }
-        int _1394 = in.m_463 + 2;
-        int2 _14881 = int2(_73.get_width(), _73.get_height());
-        int _14882 = _14881.x;
-        uint4 _14896 = uint4((_73.read(uint2(int2(spvSMod(_1394, _14882), _1394 / _14882)), 0) * 255.0) + float4(0.5));
-        int _1397 = int(((_14896.x | (_14896.y << 8u)) | (_14896.z << 16u)) | (_14896.w << 24u));
-        float4 _17718;
+        int _1451 = in.m_467 + 2;
+        int2 _15207 = int2(_77.get_width(), _77.get_height());
+        int _15208 = _15207.x;
+        uint4 _15222 = uint4((_77.read(uint2(int2(spvSMod(_1451, _15208), _1451 / _15208)), 0) * 255.0) + float4(0.5));
+        int _1454 = int(((_15222.x | (_15222.y << 8u)) | (_15222.z << 16u)) | (_15222.w << 24u));
+        float4 _18056;
         do
         {
-            int2 _15098 = int2(_73.get_width(), _73.get_height());
-            int _15099 = _15098.x;
-            uint4 _15113 = uint4((_73.read(uint2(int2(spvSMod(_1397, _15099), _1397 / _15099)), 0) * 255.0) + float4(0.5));
-            int _14928 = int(((_15113.x | (_15113.y << 8u)) | (_15113.z << 16u)) | (_15113.w << 24u));
-            if (_14928 == 0)
+            int2 _15424 = int2(_77.get_width(), _77.get_height());
+            int _15425 = _15424.x;
+            uint4 _15439 = uint4((_77.read(uint2(int2(spvSMod(_1454, _15425), _1454 / _15425)), 0) * 255.0) + float4(0.5));
+            int _15254 = int(((_15439.x | (_15439.y << 8u)) | (_15439.z << 16u)) | (_15439.w << 24u));
+            if (_15254 == 0)
             {
-                int _14933 = _1397 + 1;
-                int2 _15127 = int2(_73.get_width(), _73.get_height());
-                int _15128 = _15127.x;
-                _17718 = float4(uint4((_73.read(uint2(int2(spvSMod(_14933, _15128), _14933 / _15128)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                int _15259 = _1454 + 1;
+                int2 _15453 = int2(_77.get_width(), _77.get_height());
+                int _15454 = _15453.x;
+                _18056 = float4(uint4((_77.read(uint2(int2(spvSMod(_15259, _15454), _15259 / _15454)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
                 break;
             }
-            int _14938 = _1397 + 1;
-            int2 _15184 = int2(_73.get_width(), _73.get_height());
-            int _15185 = _15184.x;
-            uint4 _15199 = uint4((_73.read(uint2(int2(spvSMod(_14938, _15185), _14938 / _15185)), 0) * 255.0) + float4(0.5));
-            int _15150 = _1397 + 2;
-            int2 _15231 = int2(_73.get_width(), _73.get_height());
-            int _15232 = _15231.x;
-            uint4 _15246 = uint4((_73.read(uint2(int2(spvSMod(_15150, _15232), _15150 / _15232)), 0) * 255.0) + float4(0.5));
-            float2 _14940 = in.m_292 - float2(as_type<float>(((_15199.x | (_15199.y << 8u)) | (_15199.z << 16u)) | (_15199.w << 24u)), as_type<float>(((_15246.x | (_15246.y << 8u)) | (_15246.z << 16u)) | (_15246.w << 24u)));
-            int _14942 = _1397 + 3;
-            int2 _15288 = int2(_73.get_width(), _73.get_height());
-            int _15289 = _15288.x;
-            uint4 _15303 = uint4((_73.read(uint2(int2(spvSMod(_14942, _15289), _14942 / _15289)), 0) * 255.0) + float4(0.5));
-            float _15262 = as_type<float>(((_15303.x | (_15303.y << 8u)) | (_15303.z << 16u)) | (_15303.w << 24u));
-            int _15254 = _1397 + 4;
-            int2 _15335 = int2(_73.get_width(), _73.get_height());
-            int _15336 = _15335.x;
-            uint4 _15350 = uint4((_73.read(uint2(int2(spvSMod(_15254, _15336), _15254 / _15336)), 0) * 255.0) + float4(0.5));
-            float _17707;
-            if (_14928 == 1)
+            int _15264 = _1454 + 1;
+            int2 _15510 = int2(_77.get_width(), _77.get_height());
+            int _15511 = _15510.x;
+            uint4 _15525 = uint4((_77.read(uint2(int2(spvSMod(_15264, _15511), _15264 / _15511)), 0) * 255.0) + float4(0.5));
+            int _15476 = _1454 + 2;
+            int2 _15557 = int2(_77.get_width(), _77.get_height());
+            int _15558 = _15557.x;
+            uint4 _15572 = uint4((_77.read(uint2(int2(spvSMod(_15476, _15558), _15476 / _15558)), 0) * 255.0) + float4(0.5));
+            float2 _15266 = in.m_296 - float2(as_type<float>(((_15525.x | (_15525.y << 8u)) | (_15525.z << 16u)) | (_15525.w << 24u)), as_type<float>(((_15572.x | (_15572.y << 8u)) | (_15572.z << 16u)) | (_15572.w << 24u)));
+            int _15268 = _1454 + 3;
+            int2 _15614 = int2(_77.get_width(), _77.get_height());
+            int _15615 = _15614.x;
+            uint4 _15629 = uint4((_77.read(uint2(int2(spvSMod(_15268, _15615), _15268 / _15615)), 0) * 255.0) + float4(0.5));
+            float _15588 = as_type<float>(((_15629.x | (_15629.y << 8u)) | (_15629.z << 16u)) | (_15629.w << 24u));
+            int _15580 = _1454 + 4;
+            int2 _15661 = int2(_77.get_width(), _77.get_height());
+            int _15662 = _15661.x;
+            uint4 _15676 = uint4((_77.read(uint2(int2(spvSMod(_15580, _15662), _15580 / _15662)), 0) * 255.0) + float4(0.5));
+            float _18045;
+            if (_15254 == 1)
             {
-                _17707 = dot(_14940, float2(_15262, as_type<float>(((_15350.x | (_15350.y << 8u)) | (_15350.z << 16u)) | (_15350.w << 24u))));
+                _18045 = dot(_15266, float2(_15588, as_type<float>(((_15676.x | (_15676.y << 8u)) | (_15676.z << 16u)) | (_15676.w << 24u))));
             }
             else
             {
-                float _17708;
-                if (_14928 == 2)
+                float _18046;
+                if (_15254 == 2)
                 {
-                    _17708 = length(_14940) * _15262;
+                    _18046 = length(_15266) * _15588;
                 }
                 else
                 {
-                    _17708 = fract(((precise::atan2(_14940.y, _14940.x) * 0.15915493667125701904296875) + 0.5) - _15262);
+                    _18046 = fract(((precise::atan2(_15266.y, _15266.x) * 0.15915493667125701904296875) + 0.5) - _15588);
                 }
-                _17707 = _17708;
+                _18045 = _18046;
             }
-            int _14974 = _1397 + 5;
-            int2 _15376 = int2(_73.get_width(), _73.get_height());
-            int _15377 = _15376.x;
-            uint4 _15391 = uint4((_73.read(uint2(int2(spvSMod(_14974, _15377), _14974 / _15377)), 0) * 255.0) + float4(0.5));
-            int _14976 = int(((_15391.x | (_15391.y << 8u)) | (_15391.z << 16u)) | (_15391.w << 24u));
-            float _17709;
-            if (_14976 == 1)
+            int _15300 = _1454 + 5;
+            int2 _15702 = int2(_77.get_width(), _77.get_height());
+            int _15703 = _15702.x;
+            uint4 _15717 = uint4((_77.read(uint2(int2(spvSMod(_15300, _15703), _15300 / _15703)), 0) * 255.0) + float4(0.5));
+            int _15302 = int(((_15717.x | (_15717.y << 8u)) | (_15717.z << 16u)) | (_15717.w << 24u));
+            float _18047;
+            if (_15302 == 1)
             {
-                _17709 = fract(_17707);
+                _18047 = fract(_18045);
             }
             else
             {
-                _17709 = _17707;
+                _18047 = _18045;
             }
-            float _17710;
-            if (_14976 == 2)
+            float _18048;
+            if (_15302 == 2)
             {
-                _17710 = 1.0 - abs(mod(_17709, 2.0) - 1.0);
+                _18048 = 1.0 - abs(mod(_18047, 2.0) - 1.0);
             }
             else
             {
-                _17710 = _17709;
+                _18048 = _18047;
             }
-            int _14993 = _1397 + 6;
-            int2 _15417 = int2(_73.get_width(), _73.get_height());
-            int _15418 = _15417.x;
-            uint4 _15432 = uint4((_73.read(uint2(int2(spvSMod(_14993, _15418), _14993 / _15418)), 0) * 255.0) + float4(0.5));
-            int _14995 = int(((_15432.x | (_15432.y << 8u)) | (_15432.z << 16u)) | (_15432.w << 24u));
-            int _14997 = _1397 + 7;
-            if (_14995 == 0)
+            int _15319 = _1454 + 6;
+            int2 _15743 = int2(_77.get_width(), _77.get_height());
+            int _15744 = _15743.x;
+            uint4 _15758 = uint4((_77.read(uint2(int2(spvSMod(_15319, _15744), _15319 / _15744)), 0) * 255.0) + float4(0.5));
+            int _15321 = int(((_15758.x | (_15758.y << 8u)) | (_15758.z << 16u)) | (_15758.w << 24u));
+            int _15323 = _1454 + 7;
+            if (_15321 == 0)
             {
-                _17718 = float4(0.0);
+                _18056 = float4(0.0);
                 break;
             }
-            if ((_14995 == 1) || (_17710 <= 0.0))
+            if ((_15321 == 1) || (_18048 <= 0.0))
             {
-                int _15009 = _1397 + 8;
-                int2 _15446 = int2(_73.get_width(), _73.get_height());
-                int _15447 = _15446.x;
-                _17718 = float4(uint4((_73.read(uint2(int2(spvSMod(_15009, _15447), _15009 / _15447)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                int _15335 = _1454 + 8;
+                int2 _15772 = int2(_77.get_width(), _77.get_height());
+                int _15773 = _15772.x;
+                _18056 = float4(uint4((_77.read(uint2(int2(spvSMod(_15335, _15773), _15335 / _15773)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
                 break;
             }
-            if (_17710 >= 1.0)
+            if (_18048 >= 1.0)
             {
-                int _15019 = (_14997 + (2 * _14995)) - 1;
-                int2 _15475 = int2(_73.get_width(), _73.get_height());
-                int _15476 = _15475.x;
-                _17718 = float4(uint4((_73.read(uint2(int2(spvSMod(_15019, _15476), _15019 / _15476)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
+                int _15345 = (_15323 + (2 * _15321)) - 1;
+                int2 _15801 = int2(_77.get_width(), _77.get_height());
+                int _15802 = _15801.x;
+                _18056 = float4(uint4((_77.read(uint2(int2(spvSMod(_15345, _15802), _15345 / _15802)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125);
                 break;
             }
-            int _17713;
-            _17713 = _14997;
-            int _17711 = 1;
+            int _18051;
+            _18051 = _15323;
+            int _18049 = 1;
             for (;;)
             {
-                bool _15027 = _17711 < (_14995 - 1);
-                bool _15035;
-                if (_15027)
+                bool _15353 = _18049 < (_15321 - 1);
+                bool _15361;
+                if (_15353)
                 {
-                    int _15031 = _17713 + 2;
-                    int2 _15522 = int2(_73.get_width(), _73.get_height());
-                    int _15523 = _15522.x;
-                    uint4 _15537 = uint4((_73.read(uint2(int2(spvSMod(_15031, _15523), _15031 / _15523)), 0) * 255.0) + float4(0.5));
-                    _15035 = _17710 > as_type<float>(((_15537.x | (_15537.y << 8u)) | (_15537.z << 16u)) | (_15537.w << 24u));
+                    int _15357 = _18051 + 2;
+                    int2 _15848 = int2(_77.get_width(), _77.get_height());
+                    int _15849 = _15848.x;
+                    uint4 _15863 = uint4((_77.read(uint2(int2(spvSMod(_15357, _15849), _15357 / _15849)), 0) * 255.0) + float4(0.5));
+                    _15361 = _18048 > as_type<float>(((_15863.x | (_15863.y << 8u)) | (_15863.z << 16u)) | (_15863.w << 24u));
                 }
                 else
                 {
-                    _15035 = _15027;
+                    _15361 = _15353;
                 }
-                if (_15035)
+                if (_15361)
                 {
-                    _17713 += 2;
-                    _17711++;
+                    _18051 += 2;
+                    _18049++;
                     continue;
                 }
                 else
@@ -2230,127 +2309,127 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> _73 [[textur
                     break;
                 }
             }
-            int2 _15569 = int2(_73.get_width(), _73.get_height());
-            int _15570 = _15569.x;
-            uint4 _15584 = uint4((_73.read(uint2(int2(spvSMod(_17713, _15570), _17713 / _15570)), 0) * 255.0) + float4(0.5));
-            float _15543 = as_type<float>(((_15584.x | (_15584.y << 8u)) | (_15584.z << 16u)) | (_15584.w << 24u));
-            int _15046 = _17713 + 2;
-            int2 _15616 = int2(_73.get_width(), _73.get_height());
-            int _15617 = _15616.x;
-            uint4 _15631 = uint4((_73.read(uint2(int2(spvSMod(_15046, _15617), _15046 / _15617)), 0) * 255.0) + float4(0.5));
-            float _15590 = as_type<float>(((_15631.x | (_15631.y << 8u)) | (_15631.z << 16u)) | (_15631.w << 24u));
-            int _15049 = _17713 + 1;
-            int2 _15645 = int2(_73.get_width(), _73.get_height());
-            int _15646 = _15645.x;
-            int _15052 = _17713 + 3;
-            int2 _15674 = int2(_73.get_width(), _73.get_height());
-            int _15675 = _15674.x;
-            float _17716;
-            if (_15590 > _15543)
+            int2 _15895 = int2(_77.get_width(), _77.get_height());
+            int _15896 = _15895.x;
+            uint4 _15910 = uint4((_77.read(uint2(int2(spvSMod(_18051, _15896), _18051 / _15896)), 0) * 255.0) + float4(0.5));
+            float _15869 = as_type<float>(((_15910.x | (_15910.y << 8u)) | (_15910.z << 16u)) | (_15910.w << 24u));
+            int _15372 = _18051 + 2;
+            int2 _15942 = int2(_77.get_width(), _77.get_height());
+            int _15943 = _15942.x;
+            uint4 _15957 = uint4((_77.read(uint2(int2(spvSMod(_15372, _15943), _15372 / _15943)), 0) * 255.0) + float4(0.5));
+            float _15916 = as_type<float>(((_15957.x | (_15957.y << 8u)) | (_15957.z << 16u)) | (_15957.w << 24u));
+            int _15375 = _18051 + 1;
+            int2 _15971 = int2(_77.get_width(), _77.get_height());
+            int _15972 = _15971.x;
+            int _15378 = _18051 + 3;
+            int2 _16000 = int2(_77.get_width(), _77.get_height());
+            int _16001 = _16000.x;
+            float _18054;
+            if (_15916 > _15869)
             {
-                _17716 = fast::clamp((_17710 - _15543) / (_15590 - _15543), 0.0, 1.0);
+                _18054 = fast::clamp((_18048 - _15869) / (_15916 - _15869), 0.0, 1.0);
             }
             else
             {
-                _17716 = 0.0;
+                _18054 = 0.0;
             }
-            _17718 = mix(float4(uint4((_73.read(uint2(int2(spvSMod(_15049, _15646), _15049 / _15646)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_73.read(uint2(int2(spvSMod(_15052, _15675), _15052 / _15675)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_17716));
+            _18056 = mix(float4(uint4((_77.read(uint2(int2(spvSMod(_15375, _15972), _15375 / _15972)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(uint4((_77.read(uint2(int2(spvSMod(_15378, _16001), _15378 / _16001)), 0) * 255.0) + float4(0.5))) * float4(0.0039215688593685626983642578125), float4(_18054));
             break;
         } while(false);
-        float4 _17727;
-        if (_1199)
+        float4 _18065;
+        if (_1255)
         {
-            int2 _15745 = int2(_73.get_width(), _73.get_height());
-            int _15746 = _15745.x;
-            uint4 _15760 = uint4((_73.read(uint2(int2(spvSMod(_972, _15746), _972 / _15746)), 0) * 255.0) + float4(0.5));
-            int _15711 = in.m_463 + 11;
-            int2 _15792 = int2(_73.get_width(), _73.get_height());
-            int _15793 = _15792.x;
-            uint4 _15807 = uint4((_73.read(uint2(int2(spvSMod(_15711, _15793), _15711 / _15793)), 0) * 255.0) + float4(0.5));
-            int _15697 = in.m_463 + 12;
-            int2 _15849 = int2(_73.get_width(), _73.get_height());
-            int _15850 = _15849.x;
-            uint4 _15864 = uint4((_73.read(uint2(int2(spvSMod(_15697, _15850), _15697 / _15850)), 0) * 255.0) + float4(0.5));
-            int _15815 = in.m_463 + 13;
-            int2 _15896 = int2(_73.get_width(), _73.get_height());
-            int _15897 = _15896.x;
-            uint4 _15911 = uint4((_73.read(uint2(int2(spvSMod(_15815, _15897), _15815 / _15897)), 0) * 255.0) + float4(0.5));
-            float4 _15703 = float4(as_type<float>(((_15760.x | (_15760.y << 8u)) | (_15760.z << 16u)) | (_15760.w << 24u)), as_type<float>(((_15807.x | (_15807.y << 8u)) | (_15807.z << 16u)) | (_15807.w << 24u)), as_type<float>(((_15864.x | (_15864.y << 8u)) | (_15864.z << 16u)) | (_15864.w << 24u)), as_type<float>(((_15911.x | (_15911.y << 8u)) | (_15911.z << 16u)) | (_15911.w << 24u)));
-            int _1416 = in.m_463 + 14;
-            int2 _15967 = int2(_73.get_width(), _73.get_height());
-            int _15968 = _15967.x;
-            uint4 _15982 = uint4((_73.read(uint2(int2(spvSMod(_1416, _15968), _1416 / _15968)), 0) * 255.0) + float4(0.5));
-            int _15933 = in.m_463 + 15;
-            int2 _16014 = int2(_73.get_width(), _73.get_height());
-            int _16015 = _16014.x;
-            uint4 _16029 = uint4((_73.read(uint2(int2(spvSMod(_15933, _16015), _15933 / _16015)), 0) * 255.0) + float4(0.5));
-            int _15919 = in.m_463 + 16;
-            int2 _16071 = int2(_73.get_width(), _73.get_height());
+            int2 _16071 = int2(_77.get_width(), _77.get_height());
             int _16072 = _16071.x;
-            uint4 _16086 = uint4((_73.read(uint2(int2(spvSMod(_15919, _16072), _15919 / _16072)), 0) * 255.0) + float4(0.5));
-            int _16037 = in.m_463 + 17;
-            int2 _16118 = int2(_73.get_width(), _73.get_height());
+            uint4 _16086 = uint4((_77.read(uint2(int2(spvSMod(_1020, _16072), _1020 / _16072)), 0) * 255.0) + float4(0.5));
+            int _16037 = in.m_467 + 11;
+            int2 _16118 = int2(_77.get_width(), _77.get_height());
             int _16119 = _16118.x;
-            uint4 _16133 = uint4((_73.read(uint2(int2(spvSMod(_16037, _16119), _16037 / _16119)), 0) * 255.0) + float4(0.5));
-            float4 _15925 = float4(as_type<float>(((_15982.x | (_15982.y << 8u)) | (_15982.z << 16u)) | (_15982.w << 24u)), as_type<float>(((_16029.x | (_16029.y << 8u)) | (_16029.z << 16u)) | (_16029.w << 24u)), as_type<float>(((_16086.x | (_16086.y << 8u)) | (_16086.z << 16u)) | (_16086.w << 24u)), as_type<float>(((_16133.x | (_16133.y << 8u)) | (_16133.z << 16u)) | (_16133.w << 24u)));
-            int _1421 = in.m_463 + 4;
-            int2 _16196 = int2(_73.get_width(), _73.get_height());
-            int _16197 = _16196.x;
-            uint4 _16211 = uint4((_73.read(uint2(int2(spvSMod(_1421, _16197), _1421 / _16197)), 0) * 255.0) + float4(0.5));
-            int _16162 = in.m_463 + 5;
-            int2 _16243 = int2(_73.get_width(), _73.get_height());
-            int _16244 = _16243.x;
-            uint4 _16258 = uint4((_73.read(uint2(int2(spvSMod(_16162, _16244), _16162 / _16244)), 0) * 255.0) + float4(0.5));
-            int _16145 = in.m_463 + 6;
-            int2 _16300 = int2(_73.get_width(), _73.get_height());
-            int _16301 = _16300.x;
-            uint4 _16315 = uint4((_73.read(uint2(int2(spvSMod(_16145, _16301), _16145 / _16301)), 0) * 255.0) + float4(0.5));
-            int _16266 = in.m_463 + 7;
-            int2 _16347 = int2(_73.get_width(), _73.get_height());
-            int _16348 = _16347.x;
-            uint4 _16362 = uint4((_73.read(uint2(int2(spvSMod(_16266, _16348), _16266 / _16348)), 0) * 255.0) + float4(0.5));
-            int _16152 = in.m_463 + 8;
-            int2 _16404 = int2(_73.get_width(), _73.get_height());
-            int _16405 = _16404.x;
-            uint4 _16419 = uint4((_73.read(uint2(int2(spvSMod(_16152, _16405), _16152 / _16405)), 0) * 255.0) + float4(0.5));
-            int _16370 = in.m_463 + 9;
-            int2 _16451 = int2(_73.get_width(), _73.get_height());
-            int _16452 = _16451.x;
-            uint4 _16466 = uint4((_73.read(uint2(int2(spvSMod(_16370, _16452), _16370 / _16452)), 0) * 255.0) + float4(0.5));
-            float2 _1428 = (((float2(as_type<float>(((_16211.x | (_16211.y << 8u)) | (_16211.z << 16u)) | (_16211.w << 24u)), as_type<float>(((_16258.x | (_16258.y << 8u)) | (_16258.z << 16u)) | (_16258.w << 24u))) * in.m_292.x) + (float2(as_type<float>(((_16315.x | (_16315.y << 8u)) | (_16315.z << 16u)) | (_16315.w << 24u)), as_type<float>(((_16362.x | (_16362.y << 8u)) | (_16362.z << 16u)) | (_16362.w << 24u))) * in.m_292.y)) + float2(as_type<float>(((_16419.x | (_16419.y << 8u)) | (_16419.z << 16u)) | (_16419.w << 24u)), as_type<float>(((_16466.x | (_16466.y << 8u)) | (_16466.z << 16u)) | (_16466.w << 24u)))) - _15703.xy;
-            float4 _1443 = _1281.sample(_1281Smplr, mix(_15925.xy, _15925.zw, _1428 / (_15703.zw - _15703.xy)));
-            float4 _17728;
-            if (_1193)
+            uint4 _16133 = uint4((_77.read(uint2(int2(spvSMod(_16037, _16119), _16037 / _16119)), 0) * 255.0) + float4(0.5));
+            int _16023 = in.m_467 + 12;
+            int2 _16175 = int2(_77.get_width(), _77.get_height());
+            int _16176 = _16175.x;
+            uint4 _16190 = uint4((_77.read(uint2(int2(spvSMod(_16023, _16176), _16023 / _16176)), 0) * 255.0) + float4(0.5));
+            int _16141 = in.m_467 + 13;
+            int2 _16222 = int2(_77.get_width(), _77.get_height());
+            int _16223 = _16222.x;
+            uint4 _16237 = uint4((_77.read(uint2(int2(spvSMod(_16141, _16223), _16141 / _16223)), 0) * 255.0) + float4(0.5));
+            float4 _16029 = float4(as_type<float>(((_16086.x | (_16086.y << 8u)) | (_16086.z << 16u)) | (_16086.w << 24u)), as_type<float>(((_16133.x | (_16133.y << 8u)) | (_16133.z << 16u)) | (_16133.w << 24u)), as_type<float>(((_16190.x | (_16190.y << 8u)) | (_16190.z << 16u)) | (_16190.w << 24u)), as_type<float>(((_16237.x | (_16237.y << 8u)) | (_16237.z << 16u)) | (_16237.w << 24u)));
+            int _1473 = in.m_467 + 14;
+            int2 _16293 = int2(_77.get_width(), _77.get_height());
+            int _16294 = _16293.x;
+            uint4 _16308 = uint4((_77.read(uint2(int2(spvSMod(_1473, _16294), _1473 / _16294)), 0) * 255.0) + float4(0.5));
+            int _16259 = in.m_467 + 15;
+            int2 _16340 = int2(_77.get_width(), _77.get_height());
+            int _16341 = _16340.x;
+            uint4 _16355 = uint4((_77.read(uint2(int2(spvSMod(_16259, _16341), _16259 / _16341)), 0) * 255.0) + float4(0.5));
+            int _16245 = in.m_467 + 16;
+            int2 _16397 = int2(_77.get_width(), _77.get_height());
+            int _16398 = _16397.x;
+            uint4 _16412 = uint4((_77.read(uint2(int2(spvSMod(_16245, _16398), _16245 / _16398)), 0) * 255.0) + float4(0.5));
+            int _16363 = in.m_467 + 17;
+            int2 _16444 = int2(_77.get_width(), _77.get_height());
+            int _16445 = _16444.x;
+            uint4 _16459 = uint4((_77.read(uint2(int2(spvSMod(_16363, _16445), _16363 / _16445)), 0) * 255.0) + float4(0.5));
+            float4 _16251 = float4(as_type<float>(((_16308.x | (_16308.y << 8u)) | (_16308.z << 16u)) | (_16308.w << 24u)), as_type<float>(((_16355.x | (_16355.y << 8u)) | (_16355.z << 16u)) | (_16355.w << 24u)), as_type<float>(((_16412.x | (_16412.y << 8u)) | (_16412.z << 16u)) | (_16412.w << 24u)), as_type<float>(((_16459.x | (_16459.y << 8u)) | (_16459.z << 16u)) | (_16459.w << 24u)));
+            int _1478 = in.m_467 + 4;
+            int2 _16522 = int2(_77.get_width(), _77.get_height());
+            int _16523 = _16522.x;
+            uint4 _16537 = uint4((_77.read(uint2(int2(spvSMod(_1478, _16523), _1478 / _16523)), 0) * 255.0) + float4(0.5));
+            int _16488 = in.m_467 + 5;
+            int2 _16569 = int2(_77.get_width(), _77.get_height());
+            int _16570 = _16569.x;
+            uint4 _16584 = uint4((_77.read(uint2(int2(spvSMod(_16488, _16570), _16488 / _16570)), 0) * 255.0) + float4(0.5));
+            int _16471 = in.m_467 + 6;
+            int2 _16626 = int2(_77.get_width(), _77.get_height());
+            int _16627 = _16626.x;
+            uint4 _16641 = uint4((_77.read(uint2(int2(spvSMod(_16471, _16627), _16471 / _16627)), 0) * 255.0) + float4(0.5));
+            int _16592 = in.m_467 + 7;
+            int2 _16673 = int2(_77.get_width(), _77.get_height());
+            int _16674 = _16673.x;
+            uint4 _16688 = uint4((_77.read(uint2(int2(spvSMod(_16592, _16674), _16592 / _16674)), 0) * 255.0) + float4(0.5));
+            int _16478 = in.m_467 + 8;
+            int2 _16730 = int2(_77.get_width(), _77.get_height());
+            int _16731 = _16730.x;
+            uint4 _16745 = uint4((_77.read(uint2(int2(spvSMod(_16478, _16731), _16478 / _16731)), 0) * 255.0) + float4(0.5));
+            int _16696 = in.m_467 + 9;
+            int2 _16777 = int2(_77.get_width(), _77.get_height());
+            int _16778 = _16777.x;
+            uint4 _16792 = uint4((_77.read(uint2(int2(spvSMod(_16696, _16778), _16696 / _16778)), 0) * 255.0) + float4(0.5));
+            float2 _1485 = (((float2(as_type<float>(((_16537.x | (_16537.y << 8u)) | (_16537.z << 16u)) | (_16537.w << 24u)), as_type<float>(((_16584.x | (_16584.y << 8u)) | (_16584.z << 16u)) | (_16584.w << 24u))) * in.m_296.x) + (float2(as_type<float>(((_16641.x | (_16641.y << 8u)) | (_16641.z << 16u)) | (_16641.w << 24u)), as_type<float>(((_16688.x | (_16688.y << 8u)) | (_16688.z << 16u)) | (_16688.w << 24u))) * in.m_296.y)) + float2(as_type<float>(((_16745.x | (_16745.y << 8u)) | (_16745.z << 16u)) | (_16745.w << 24u)), as_type<float>(((_16792.x | (_16792.y << 8u)) | (_16792.z << 16u)) | (_16792.w << 24u)))) - _16029.xy;
+            float4 _1500 = _1339.sample(_1339Smplr, mix(_16251.xy, _16251.zw, _1485 / (_16029.zw - _16029.xy)));
+            float4 _18066;
+            if (_1249)
             {
-                _17728 = _17718 * _1443;
+                _18066 = _18056 * _1500;
             }
             else
             {
-                if (!_1195)
+                if (!_1251)
                 {
-                    int _1465 = in.m_463 + 3;
-                    int2 _16498 = int2(_73.get_width(), _73.get_height());
-                    int _16499 = _16498.x;
-                    uint4 _16513 = uint4((_73.read(uint2(int2(spvSMod(_1465, _16499), _1465 / _16499)), 0) * 255.0) + float4(0.5));
-                    float _1469 = as_type<float>(((_16513.x | (_16513.y << 8u)) | (_16513.z << 16u)) | (_16513.w << 24u)) * _17706;
-                    out.m_966 = float4((_17718.xyz * _1443.xyz) * _1469, (_17718.w * _1443.w) * _1469);
+                    int _1522 = in.m_467 + 3;
+                    int2 _16824 = int2(_77.get_width(), _77.get_height());
+                    int _16825 = _16824.x;
+                    uint4 _16839 = uint4((_77.read(uint2(int2(spvSMod(_1522, _16825), _1522 / _16825)), 0) * 255.0) + float4(0.5));
+                    float _1526 = as_type<float>(((_16839.x | (_16839.y << 8u)) | (_16839.z << 16u)) | (_16839.w << 24u)) * _18044;
+                    out.m_1014 = float4((_18056.xyz * _1500.xyz) * _1526, (_18056.w * _1500.w) * _1526);
                     break;
                 }
-                float4 _17693 = _17718;
-                _17693.w = _17718.w * _1443.w;
-                _17728 = _17693;
+                float4 _18031 = _18056;
+                _18031.w = _18056.w * _1500.w;
+                _18066 = _18031;
             }
-            _17727 = _17728;
+            _18065 = _18066;
         }
         else
         {
-            _17727 = _17718;
+            _18065 = _18056;
         }
-        int _1494 = in.m_463 + 3;
-        int2 _16545 = int2(_73.get_width(), _73.get_height());
-        int _16546 = _16545.x;
-        uint4 _16560 = uint4((_73.read(uint2(int2(spvSMod(_1494, _16546), _1494 / _16546)), 0) * 255.0) + float4(0.5));
-        out.m_966 = float4(_17727.xyz, (_17727.w * as_type<float>(((_16560.x | (_16560.y << 8u)) | (_16560.z << 16u)) | (_16560.w << 24u))) * _17706);
+        int _1551 = in.m_467 + 3;
+        int2 _16871 = int2(_77.get_width(), _77.get_height());
+        int _16872 = _16871.x;
+        uint4 _16886 = uint4((_77.read(uint2(int2(spvSMod(_1551, _16872), _1551 / _16872)), 0) * 255.0) + float4(0.5));
+        out.m_1014 = float4(_18065.xyz, (_18065.w * as_type<float>(((_16886.x | (_16886.y << 8u)) | (_16886.z << 16u)) | (_16886.w << 24u))) * _18044);
         break;
     } while(false);
     return out;

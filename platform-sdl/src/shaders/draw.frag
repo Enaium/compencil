@@ -78,6 +78,16 @@ bool insideClip(vec2 samplePoint) {
     return true;
 }
 
+float clipCoverage(vec2 samplePoint) {
+    if (int(word(record+1)) == 0) return 1.0;
+    float covered = 0.0;
+    for (int i=0; i<4; ++i) {
+        vec2 d = vec2(i&1,i>>1)*0.5 - 0.25;
+        if (insideClip(samplePoint + d)) covered += 0.25;
+    }
+    return covered;
+}
+
 float roundedDistance(vec2 p, vec4 rect, vec4 radii) {
     vec2 halfSize = (rect.zw - rect.xy) * 0.5;
     vec2 d = p - (rect.xy + halfSize);
@@ -131,25 +141,22 @@ void main() {
     // Computing the ring once avoids four supersampled clip/brush walks.
     if (kind == 2) {
         vec2 p = localPoint(record+4,pixel);
-        if (insideClip(pixel)) {
-            vec4 rect = rectAt(shape);
-            vec4 radii = rectAt(shape+4);
-            float width = scalar(shape+8);
-            if (width > 0.0) {
-                float outer = roundedDistance(p, rect, radii);
-                float inner = roundedDistance(p, rect + vec4(width,width,-width,-width),
-                    max(radii - width, 0.0));
-                float aa = max(fwidth(outer), 0.0001);
-                float coverage = clamp(0.5 - outer/aa, 0.0, 1.0) *
-                    (1.0 - clamp(0.5 - inner/aa, 0.0, 1.0));
-                if (coverage > 0.0) {
-                    vec4 color = brushAt(int(word(record+2)));
-                    result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
-                    return;
-                }
-            }
-        }
-        discard;
+        vec4 rect = rectAt(shape);
+        vec4 radii = rectAt(shape+4);
+        float width = max(scalar(shape+8), 0.0);
+        float outer = roundedDistance(p, rect, radii);
+        float inner = roundedDistance(p, rect + vec4(width,width,-width,-width),
+            max(radii - width, 0.0));
+        float aa = max(fwidth(outer), 0.0001);
+        float coverage = clamp(0.5 - outer/aa, 0.0, 1.0) *
+            (1.0 - clamp(0.5 - inner/aa, 0.0, 1.0));
+        if (width <= 0.0) coverage = 0.0;
+        if (coverage <= 0.0) discard;
+        coverage = min(coverage, clipCoverage(pixel));
+        if (coverage <= 0.0) discard;
+        vec4 color = brushAt(int(word(record+2)));
+        result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
+        return;
     }
     // Analytic coverage for axis-aligned/transformed rectangles and rounded
     // rectangles avoids four supersampled insideClip/brush evaluations per
@@ -167,7 +174,9 @@ void main() {
             float sd = roundedDistance(p, rect, rectAt(shape + 4));
             coverage = clamp(0.5 - sd / max(fwidth(sd), 0.0001), 0.0, 1.0);
         }
-        if (coverage <= 0.0 || !insideClip(pixel)) discard;
+        if (coverage <= 0.0) discard;
+        coverage = min(coverage, clipCoverage(pixel));
+        if (coverage <= 0.0) discard;
         vec4 color = brushAt(int(word(record+2)));
         result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
         return;
@@ -179,7 +188,9 @@ void main() {
         vec2 ext = min(p - rect.xy, rect.zw - p);
         float coverage = clamp(ext.x / aa.x + 0.5, 0.0, 1.0) *
             clamp(ext.y / aa.y + 0.5, 0.0, 1.0);
-        if (coverage <= 0.0 || !insideClip(pixel)) discard;
+        if (coverage <= 0.0) discard;
+        coverage = min(coverage, clipCoverage(pixel));
+        if (coverage <= 0.0) discard;
         vec4 color = brushAt(int(word(record+2)));
         vec4 uv = rectAt(shape + 4);
         vec2 t = (p - rect.xy) / (rect.zw - rect.xy);
