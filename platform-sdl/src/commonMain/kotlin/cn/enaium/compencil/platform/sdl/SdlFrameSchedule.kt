@@ -46,8 +46,15 @@ internal class SdlFrameSchedule(refreshRate: Float, startNanos: Long) {
     }
 }
 
-internal fun SDLWindow.currentRefreshRate(): Float {
-    val id = displayId
+/**
+ * sdl-kmp's native display enumeration frees SDL-owned pointer arrays with
+ * Kotlin's allocator, which corrupts the heap on Windows. Native targets query
+ * the display mode directly from the SDL cinterop instead.
+ */
+internal expect fun SDLWindow.currentRefreshRate(): Float
+
+internal fun refreshRateFromDisplays(window: SDLWindow): Float {
+    val id = window.displayId
     try {
         for (index in 0 until SDL.numDisplays) {
             SDL.getDisplay(index).use { display ->

@@ -30,6 +30,7 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.CapturedLayerHolder
 import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.capturedLayer
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.size
@@ -128,7 +129,8 @@ private fun CapturedVisibilityContent(
     } else Modifier
     Box(
         modifier
-            .onPlaced { frame ->
+            .onPlaced { coordinates ->
+                val frame = coordinates.boundsInRoot()
                 if (frame.width > 0) lastWidth.value = frame.width.toInt()
                 if (frame.height > 0) lastHeight.value = frame.height.toInt()
             }

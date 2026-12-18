@@ -99,7 +99,7 @@ class UiLayoutTest {
                         Modifier.widthIn(min = 30.dp, max = 40.dp)
                             .heightIn(max = 20.dp)
                             .size(80.dp)
-                            .onPlaced { placed = it },
+                            .onPlaced { placed = it.boundsInRoot() },
                     ) {}
                 }
             }
@@ -212,7 +212,7 @@ class UiLayoutTest {
                     ),
                     onDismissRequest = {},
                 ) {
-                    Box(Modifier.size(30.dp).onPlaced { placed = it }) {}
+                    Box(Modifier.size(30.dp).onPlaced { placed = it.boundsInRoot() }) {}
                 }
             }
             ui.render(100, 60)

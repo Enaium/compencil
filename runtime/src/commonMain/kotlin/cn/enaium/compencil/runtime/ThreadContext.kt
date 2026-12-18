@@ -35,6 +35,8 @@ internal class RuntimeThreadContext {
 
     var readObserver: ((Any) -> Unit)? = null
 
+    var writeObserver: ((Any) -> Unit)? = null
+
     var composer: Composer? = null
 
     var locals: CompositionLocalContext = CompositionLocalContext.Empty

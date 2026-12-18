@@ -49,6 +49,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
@@ -173,7 +174,8 @@ private fun RouteMenu() {
         OutlinedButton(
             onClick = { expanded.value = true },
             modifier = Modifier.onPlaced {
-                if (anchor.value != it) anchor.value = it
+                val bounds = it.boundsInRoot()
+                if (anchor.value != bounds) anchor.value = bounds
             }.semantics { label = "Open route menu" },
         ) {
             Text("Filter routes")

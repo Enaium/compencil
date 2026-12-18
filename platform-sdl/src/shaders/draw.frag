@@ -151,6 +151,49 @@ void main() {
         }
         discard;
     }
+    // Analytic coverage for axis-aligned/transformed rectangles and rounded
+    // rectangles avoids four supersampled insideClip/brush evaluations per
+    // pixel. This matters for gradients, rotated text masks and large cards.
+    if (kind == 0 || kind == 1) {
+        vec2 p = localPoint(record+4, pixel);
+        vec4 rect = rectAt(shape);
+        float coverage;
+        if (kind == 0) {
+            vec2 aa = max(fwidth(p), vec2(0.0001));
+            vec2 ext = min(p - rect.xy, rect.zw - p);
+            coverage = clamp(ext.x / aa.x + 0.5, 0.0, 1.0) *
+                clamp(ext.y / aa.y + 0.5, 0.0, 1.0);
+        } else {
+            float sd = roundedDistance(p, rect, rectAt(shape + 4));
+            coverage = clamp(0.5 - sd / max(fwidth(sd), 0.0001), 0.0, 1.0);
+        }
+        if (coverage <= 0.0 || !insideClip(pixel)) discard;
+        vec4 color = brushAt(int(word(record+2)));
+        result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
+        return;
+    }
+    if (kind == 4 || kind == 5 || kind == 6) {
+        vec2 p = localPoint(record+4, pixel);
+        vec4 rect = rectAt(shape);
+        vec2 aa = max(fwidth(p), vec2(0.0001));
+        vec2 ext = min(p - rect.xy, rect.zw - p);
+        float coverage = clamp(ext.x / aa.x + 0.5, 0.0, 1.0) *
+            clamp(ext.y / aa.y + 0.5, 0.0, 1.0);
+        if (coverage <= 0.0 || !insideClip(pixel)) discard;
+        vec4 color = brushAt(int(word(record+2)));
+        vec4 uv = rectAt(shape + 4);
+        vec2 t = (p - rect.xy) / (rect.zw - rect.xy);
+        vec4 texel = texture(image, mix(uv.xy, uv.zw, t));
+        if (kind == 4) color *= texel;
+        else if (kind == 5) color.a *= texel.a;
+        else {
+            float amount = scalar(record+3) * coverage;
+            result = vec4(color.rgb * texel.rgb * amount, color.a * texel.a * amount);
+            return;
+        }
+        result = vec4(color.rgb, color.a * scalar(record+3) * coverage);
+        return;
+    }
     // Sample in physical pixels so transformed edges retain their coverage.
     float coverage = 0.0;
     for (int i=0; i<4; ++i) {

@@ -27,6 +27,7 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.graphics.ImageBitmap
+import kotlin.concurrent.Volatile
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -194,19 +195,85 @@ class TextLayout(
     val width: Int,
     val height: Int,
     val lines: List<TextLine>,
-    val mask: ImageBitmap,
+    mask: ImageBitmap,
     val lineHeight: Int,
     val decoration: TextDecoration,
     val maxLineWidth: Int,
     /** Optional RGBA glyphs, such as color emoji, drawn without text tint. */
-    val colorMask: ImageBitmap? = null,
+    colorMask: ImageBitmap? = null,
 ) {
+
+    @Volatile
+    private var resolvedMask: ImageBitmap? = mask
+
+    @Volatile
+    private var resolvedColorMask: ImageBitmap? = colorMask
+
+    private var maskLoader: (() -> ImageBitmap)? = null
+
+    private var colorMaskLoader: (() -> ImageBitmap)? = null
+
+    /** Alpha coverage mask. Platform engines may rasterize it lazily on first draw. */
+    val mask: ImageBitmap
+        get() {
+            resolvedMask?.let { return it }
+            val loader = maskLoader ?: return resolvedMask ?: error("Missing text mask")
+            val loaded = loader()
+            resolvedMask = loaded
+            maskLoader = null
+            return loaded
+        }
+
+    /** Optional RGBA glyphs, such as color emoji, drawn without text tint. */
+    val colorMask: ImageBitmap?
+        get() {
+            resolvedColorMask?.let { return it }
+            val loader = colorMaskLoader ?: return null
+            val loaded = loader()
+            resolvedColorMask = loaded
+            colorMaskLoader = null
+            return loaded
+        }
 
     val size: IntSize get() = IntSize(width, height)
 
     val baseline: Int get() = lines.firstOrNull()?.baseline ?: lineHeight
 
     val isEmpty: Boolean get() = lines.isEmpty() || lines.all { it.text.isEmpty() }
+
+    companion object {
+        private val PlaceholderMask = ImageBitmap(1, 1, IntArray(1))
+
+        /**
+         * Creates a layout whose coverage mask is rasterized on first access.
+         * Renderers can warm masks off the UI thread before drawing.
+         */
+        fun lazy(
+            width: Int,
+            height: Int,
+            lines: List<TextLine>,
+            lineHeight: Int,
+            decoration: TextDecoration,
+            maxLineWidth: Int,
+            mask: () -> ImageBitmap,
+            colorMask: (() -> ImageBitmap)? = null,
+        ): TextLayout {
+            val layout = TextLayout(
+                width = width,
+                height = height,
+                lines = lines,
+                mask = PlaceholderMask,
+                lineHeight = lineHeight,
+                decoration = decoration,
+                maxLineWidth = maxLineWidth,
+            )
+            layout.resolvedMask = null
+            layout.maskLoader = mask
+            layout.resolvedColorMask = null
+            layout.colorMaskLoader = colorMask
+            return layout
+        }
+    }
 }
 
 /** Everything a [TextEngine] needs to lay out text. */
@@ -242,7 +309,16 @@ class TextMeasurer(
 ) {
 
     fun measureAdvance(text: String, style: TextStyle = TextStyle()): Float =
-        if (text.isEmpty()) 0f else engine.measureAdvance(TextMeasureRequest(text, style, Int.MAX_VALUE, Int.MAX_VALUE, density, layoutDirection))
+        if (text.isEmpty()) 0f else engine.measureAdvance(
+            TextMeasureRequest(
+                text,
+                style.layoutNormalized(),
+                Int.MAX_VALUE,
+                Int.MAX_VALUE,
+                density,
+                layoutDirection,
+            ),
+        )
 
     fun measure(
         text: String,
@@ -252,7 +328,7 @@ class TextMeasurer(
     ): TextLayout = engine.layout(
         TextMeasureRequest(
             text = text,
-            style = style,
+            style = style.layoutNormalized(),
             maxWidth = maxWidth,
             maxHeight = maxHeight,
             density = density,
@@ -260,6 +336,10 @@ class TextMeasurer(
         ),
     )
 }
+
+/** Text color is applied when tinting the coverage mask, never in glyph shaping. */
+internal fun TextStyle.layoutNormalized(): TextStyle =
+    if (color == null) this else copy(color = null)
 
 private data class GlyphKey(
     val character: Char,
@@ -283,6 +363,16 @@ private class GlyphMask(
 object BitmapTextEngine : TextEngine {
 
     private val glyphCache = LinkedHashMap<GlyphKey, GlyphMask>()
+
+    override fun measureAdvance(request: TextMeasureRequest): Float {
+        if (request.text.isEmpty()) return 0f
+        val fontPx = max(1, with(request.density) { request.style.fontSize.toPx().roundToInt() })
+        val letterSpacingPx = with(request.density) { request.style.letterSpacing.toPx() }
+        val glyphWidth = max(1, (fontPx * 0.7f).roundToInt())
+        val advance = glyphWidth + letterSpacingPx
+        val line = request.text.substringBefore('\n').substringBefore('\r')
+        return lineWidth(line, advance, letterSpacingPx).toFloat()
+    }
 
     override fun layout(request: TextMeasureRequest): TextLayout {
         val style = request.style

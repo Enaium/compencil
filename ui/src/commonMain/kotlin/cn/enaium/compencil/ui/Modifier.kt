@@ -65,25 +65,51 @@ interface ModifierElement : Modifier {
 
     override fun then(other: Modifier): Modifier = when (other) {
         Modifier -> this
-        is ChainModifier -> ChainModifier(listOf(this) + other.elements)
-        is ModifierElement -> ChainModifier(listOf(this, other))
-        else -> ChainModifier(listOf(this) + other.elements())
+        else -> ChainModifier(this, other)
     }
 }
 
+/**
+ * An immutable append-only modifier tree. Earlier revisions materialized and
+ * copied a list on every `then` call, making a chain of length N allocate O(N²)
+ * elements during composition. The flat list is now materialized lazily once
+ * when a node adopts the chain.
+ */
 class ChainModifier internal constructor(
-    val elements: List<ModifierElement>,
+    internal val left: Modifier,
+    internal val right: Modifier,
 ) : Modifier {
+
+    private var cachedElements: List<ModifierElement>? = null
+
+    val elements: List<ModifierElement>
+        get() {
+            cachedElements?.let { return it }
+            val result = ArrayList<ModifierElement>(4)
+            collectModifierElements(this, result)
+            cachedElements = result
+            return result
+        }
 
     override fun then(other: Modifier): Modifier = when (other) {
         Modifier -> this
-        is ChainModifier -> ChainModifier(elements + other.elements)
-        is ModifierElement -> ChainModifier(elements + other)
-        else -> ChainModifier(elements + other.elements())
+        else -> ChainModifier(this, other)
     }
 }
 
-fun Modifier.then(element: ModifierElement): Modifier = then(ChainModifier(listOf(element)))
+private fun collectModifierElements(modifier: Modifier, out: MutableList<ModifierElement>) {
+    when (modifier) {
+        Modifier -> Unit
+        is ChainModifier -> {
+            collectModifierElements(modifier.left, out)
+            collectModifierElements(modifier.right, out)
+        }
+        is ModifierElement -> out.add(modifier)
+        else -> out.addAll(modifier.elements())
+    }
+}
+
+fun Modifier.then(element: ModifierElement): Modifier = then(element as Modifier)
 
 fun Modifier.elements(): List<ModifierElement> = when (this) {
     Modifier -> emptyList()
@@ -122,6 +148,11 @@ class PaddingElement(
     val insets: Insets,
     val startEndAware: Boolean = false,
 ) : LayoutModifier {
+
+    override fun equals(other: Any?): Boolean =
+        other is PaddingElement && insets == other.insets && startEndAware == other.startEndAware
+
+    override fun hashCode(): Int = 31 * insets.hashCode() + startEndAware.hashCode()
 
     private fun horizontalPadding(scope: MeasureScope): Int {
         val rtl = startEndAware && scope.layoutDirection.isRtl
@@ -169,6 +200,11 @@ class PaddingElement(
 
 class SizeElement(val width: Dp?, val height: Dp?) : LayoutModifier {
 
+    override fun equals(other: Any?): Boolean =
+        other is SizeElement && width == other.width && height == other.height
+
+    override fun hashCode(): Int = 31 * (width?.hashCode() ?: 0) + (height?.hashCode() ?: 0)
+
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val targetWidth = width?.toPxInt(scope)?.coerceIn(constraints.minWidth, constraints.maxWidth)
         val targetHeight = height?.toPxInt(scope)?.coerceIn(constraints.minHeight, constraints.maxHeight)
@@ -209,6 +245,16 @@ class FillElement(
     val vertical: Boolean,
 ) : LayoutModifier {
 
+    override fun equals(other: Any?): Boolean =
+        other is FillElement && fraction == other.fraction && horizontal == other.horizontal && vertical == other.vertical
+
+    override fun hashCode(): Int {
+        var result = fraction.hashCode()
+        result = 31 * result + horizontal.hashCode()
+        result = 31 * result + vertical.hashCode()
+        return result
+    }
+
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val minWidth = if (horizontal && constraints.hasBoundedWidth) {
             (constraints.maxWidth * fraction).roundToIntCompat().coerceIn(constraints.minWidth, constraints.maxWidth)
@@ -230,6 +276,10 @@ class FillElement(
 
 class OffsetElement(val x: Dp, val y: Dp) : LayoutModifier {
 
+    override fun equals(other: Any?): Boolean = other is OffsetElement && x == other.x && y == other.y
+
+    override fun hashCode(): Int = 31 * x.hashCode() + y.hashCode()
+
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(constraints)
         val dx = x.toPxInt(scope)
@@ -246,6 +296,18 @@ class SizeConstraintElement(
     val minHeight: Dp,
     val maxHeight: Dp,
 ) : LayoutModifier {
+
+    override fun equals(other: Any?): Boolean =
+        other is SizeConstraintElement && minWidth == other.minWidth && maxWidth == other.maxWidth &&
+            minHeight == other.minHeight && maxHeight == other.maxHeight
+
+    override fun hashCode(): Int {
+        var result = minWidth.hashCode()
+        result = 31 * result + maxWidth.hashCode()
+        result = 31 * result + minHeight.hashCode()
+        result = 31 * result + maxHeight.hashCode()
+        return result
+    }
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val parentMinWidth = constraints.minWidth
@@ -316,6 +378,11 @@ class IntrinsicSizeElement(
     val height: IntrinsicSize? = null,
 ) : LayoutModifier {
 
+    override fun equals(other: Any?): Boolean =
+        other is IntrinsicSizeElement && width == other.width && height == other.height
+
+    override fun hashCode(): Int = 31 * (width?.hashCode() ?: 0) + (height?.hashCode() ?: 0)
+
     private fun resolveWidth(
         scope: MeasureScope,
         measurable: Measurable,
@@ -385,6 +452,11 @@ class DefaultMinSizeElement(
     val minHeight: Dp = Dp.Unspecified,
 ) : LayoutModifier {
 
+    override fun equals(other: Any?): Boolean =
+        other is DefaultMinSizeElement && minWidth == other.minWidth && minHeight == other.minHeight
+
+    override fun hashCode(): Int = 31 * minWidth.hashCode() + minHeight.hashCode()
+
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val minimumWidth = if (minWidth.isSpecified) {
             minWidth.toPxInt(scope).coerceIn(constraints.minWidth, constraints.maxWidth)
@@ -419,6 +491,11 @@ class RequiredSizeElement(
     val height: Dp? = null,
 ) : LayoutModifier {
 
+    override fun equals(other: Any?): Boolean =
+        other is RequiredSizeElement && width == other.width && height == other.height
+
+    override fun hashCode(): Int = 31 * (width?.hashCode() ?: 0) + (height?.hashCode() ?: 0)
+
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val requiredWidth = width?.toPxInt(scope)
         val requiredHeight = height?.toPxInt(scope)
@@ -452,6 +529,12 @@ class AspectRatioElement(
     val ratio: Float,
     val matchHeightConstraintsFirst: Boolean = false,
 ) : LayoutModifier {
+
+    override fun equals(other: Any?): Boolean =
+        other is AspectRatioElement && ratio == other.ratio &&
+            matchHeightConstraintsFirst == other.matchHeightConstraintsFirst
+
+    override fun hashCode(): Int = 31 * ratio.hashCode() + matchHeightConstraintsFirst.hashCode()
 
     init {
         require(ratio > 0f && ratio.isFinite()) { "Aspect ratio must be positive and finite: $ratio" }
@@ -527,23 +610,75 @@ class AspectRatioElement(
         else (width / ratio).roundToIntCompat().coerceAtLeast(0)
 }
 
-class OnPlacedElement(val callback: (Rect) -> Unit) : ModifierElement
+internal fun ModifierElement.affectsDrawing(): Boolean = when (this) {
+    is LayoutModifier -> false
+    is BackgroundElement,
+    is ShadowElement,
+    is DrawBehindElement,
+    is DrawWithContentElement,
+    is DrawWithCacheElement,
+    is ClickableElement,
+    is CombinedClickableElement,
+    is SelectableElement,
+    is ToggleableElement,
+    is ClipToBoundsElement,
+    is ClipElement,
+    is AlphaElement,
+    is BackdropBlurElement,
+    is ScaleElement,
+    is RotateElement,
+    is CapturedLayerElement,
+    is BlurElement,
+    is SpecBlurElement,
+    is ProgressiveBlurElement,
+    is GraphicsLayerElement,
+    is BorderElement -> true
+    else -> false
+}
+
+class OnPlacedElement(val callback: (LayoutCoordinates) -> Unit) : ModifierElement
+
+class ZIndexElement(val zIndex: Float) : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is ZIndexElement && zIndex == other.zIndex
+    override fun hashCode(): Int = zIndex.hashCode()
+}
 
 class BackgroundElement(
     val brush: Brush,
     val shape: Shape,
-) : ModifierElement
+) : ModifierElement {
+    override fun equals(other: Any?): Boolean =
+        other is BackgroundElement && brush == other.brush && shape == other.shape
+    override fun hashCode(): Int = 31 * brush.hashCode() + shape.hashCode()
+}
 
 class BorderElement(
     val width: Dp,
     val color: Color,
     val shape: Shape,
     val brush: Brush? = null,
-) : ModifierElement
+) : ModifierElement {
+    override fun equals(other: Any?): Boolean =
+        other is BorderElement && width == other.width && color == other.color &&
+            shape == other.shape && brush == other.brush
+    override fun hashCode(): Int {
+        var result = width.hashCode()
+        result = 31 * result + color.hashCode()
+        result = 31 * result + shape.hashCode()
+        result = 31 * result + (brush?.hashCode() ?: 0)
+        return result
+    }
+}
 
-class ClipElement(val shape: Shape) : ModifierElement
+class ClipElement(val shape: Shape) : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is ClipElement && shape == other.shape
+    override fun hashCode(): Int = shape.hashCode()
+}
 
-class AlphaElement(val alpha: Float) : ModifierElement
+class AlphaElement(val alpha: Float) : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is AlphaElement && alpha == other.alpha
+    override fun hashCode(): Int = alpha.hashCode()
+}
 
 /** Draws [onDraw] behind the node's content at this position in the modifier chain. */
 class DrawBehindElement(val onDraw: DrawScope.() -> Unit) : ModifierElement
@@ -601,10 +736,17 @@ class GraphicsLayerElement(
 ) : ModifierElement
 
 /** Scales drawing around a node's center without changing its layout bounds. */
-class ScaleElement(val scaleX: Float, val scaleY: Float) : ModifierElement
+class ScaleElement(val scaleX: Float, val scaleY: Float) : ModifierElement {
+    override fun equals(other: Any?): Boolean =
+        other is ScaleElement && scaleX == other.scaleX && scaleY == other.scaleY
+    override fun hashCode(): Int = 31 * scaleX.hashCode() + scaleY.hashCode()
+}
 
 /** Rotates drawing around a node's center without changing its layout bounds. */
-class RotateElement(val degrees: Float) : ModifierElement
+class RotateElement(val degrees: Float) : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is RotateElement && degrees == other.degrees
+    override fun hashCode(): Int = degrees.hashCode()
+}
 
 /** Blurs whatever has already been painted behind this node. */
 class BackdropBlurElement(val radius: Dp) : ModifierElement
@@ -649,7 +791,19 @@ class ShadowElement(
     val color: Color,
     val ambientColor: Color = color,
     val spotColor: Color = color,
-) : ModifierElement
+) : ModifierElement {
+    override fun equals(other: Any?): Boolean =
+        other is ShadowElement && elevation == other.elevation && shape == other.shape &&
+            color == other.color && ambientColor == other.ambientColor && spotColor == other.spotColor
+    override fun hashCode(): Int {
+        var result = elevation.hashCode()
+        result = 31 * result + shape.hashCode()
+        result = 31 * result + color.hashCode()
+        result = 31 * result + ambientColor.hashCode()
+        result = 31 * result + spotColor.hashCode()
+        return result
+    }
+}
 
 class ClickableElement(
     val onClick: () -> Unit,
@@ -717,10 +871,17 @@ class ClipToBoundsElement : ModifierElement
 class SemanticsElement(val properties: SemanticsProperties) : ModifierElement
 
 /** Parent data consumed by Row/Column. */
-class WeightElement(val weight: Float, val fill: Boolean) : ModifierElement
+class WeightElement(val weight: Float, val fill: Boolean) : ModifierElement {
+    override fun equals(other: Any?): Boolean =
+        other is WeightElement && weight == other.weight && fill == other.fill
+    override fun hashCode(): Int = 31 * weight.hashCode() + fill.hashCode()
+}
 
 /** Parent data consumed by Box, Row, and Column. */
-class AlignElement(val alignment: Alignment) : ModifierElement
+class AlignElement(val alignment: Alignment) : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is AlignElement && alignment == other.alignment
+    override fun hashCode(): Int = alignment.hashCode()
+}
 
 val Modifier.background: BackgroundElement?
     get() = elements().filterIsInstance<BackgroundElement>().firstOrNull()
@@ -798,8 +959,19 @@ fun Modifier.widthIn(min: Dp = Dp.Unspecified, max: Dp = Dp.Unspecified): Modifi
 fun Modifier.heightIn(min: Dp = Dp.Unspecified, max: Dp = Dp.Unspecified): Modifier =
     then(SizeConstraintElement(Dp.Unspecified, Dp.Unspecified, min, max))
 
-/** Reports this node's placed root-relative bounds after layout. */
-fun Modifier.onPlaced(callback: (Rect) -> Unit): Modifier = then(OnPlacedElement(callback))
+/** Reports this node's placed coordinates after layout. */
+fun Modifier.onPlaced(callback: (LayoutCoordinates) -> Unit): Modifier = then(OnPlacedElement(callback))
+
+/** Reports this node's coordinates whenever it is placed by layout. */
+fun Modifier.onGloballyPositioned(callback: (LayoutCoordinates) -> Unit): Modifier =
+    then(OnPlacedElement(callback))
+
+/**
+ * Controls the draw and hit-test order among siblings. Children with a larger
+ * value are drawn on top; equal values keep composition order. Multiple
+ * modifiers on the same node sum, matching Compose.
+ */
+fun Modifier.zIndex(zIndex: Float): Modifier = then(ZIndexElement(zIndex))
 
 internal object TextFieldContainerElement : ModifierElement
 
@@ -950,9 +1122,23 @@ fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier =
 fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
 
 val Modifier.weightValue: WeightElement?
-    get() = elements().filterIsInstance<WeightElement>().firstOrNull()
+    get() {
+        val list = elements()
+        for (index in list.indices) {
+            val element = list[index]
+            if (element is WeightElement) return element
+        }
+        return null
+    }
 
 val Modifier.alignmentValue: Alignment?
-    get() = elements().filterIsInstance<AlignElement>().firstOrNull()?.alignment
+    get() {
+        val list = elements()
+        for (index in list.indices) {
+            val element = list[index]
+            if (element is AlignElement) return element.alignment
+        }
+        return null
+    }
 
 fun Modifier.clipToBounds(): Modifier = then(ClipToBoundsElement())

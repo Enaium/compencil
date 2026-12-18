@@ -37,6 +37,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.alpha
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.onPlaced
@@ -118,7 +119,7 @@ fun MenuButton(
     val anchor = remember { mutableStateOf(Rect.Empty) }
     Box(
         modifier
-            .onPlaced { anchor.value = it }
+            .onPlaced { anchor.value = it.boundsInRoot() }
             .clickable(enabled) { onOpenChange(!open) }
             .focusable(enabled),
     ) {

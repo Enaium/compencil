@@ -475,7 +475,8 @@ class SdlApplication(
                 inputBridge.sync()
                 renderError?.let { throw it }
                 if (ui.hasFrameWork) {
-                    ui.sendFrame(clock.elapsedNow().inWholeNanoseconds)
+                    val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                    ui.sendFrame(frameClockNanos)
                     val displayList = ui.render(output.x, output.y)
                     accessibility?.sync(ui.semanticsTree(), output.x, output.y)
 

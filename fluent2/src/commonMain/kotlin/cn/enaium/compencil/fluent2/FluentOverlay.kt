@@ -59,6 +59,7 @@ import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.graphicsLayer
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.offset
@@ -150,7 +151,7 @@ fun Tooltip(
     }
 
     val trigger = modifier
-        .onPlaced { anchor.value = it }
+        .onPlaced { anchor.value = it.boundsInRoot() }
         .hoverable(interactionSource = source)
         .focusable(interactionSource = source)
 

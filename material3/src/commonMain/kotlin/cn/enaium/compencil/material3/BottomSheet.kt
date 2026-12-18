@@ -172,7 +172,7 @@ fun ModalBottomSheet(
             modifier
                 .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
                 .fillMaxWidth()
-                .onPlaced { sheetHeight.value = it.height }
+                .onPlaced { sheetHeight.value = it.size.height.toFloat() }
                 .alpha(progress)
                 .shadow(1.dp, shape)
                 .clip(shape)
@@ -291,7 +291,7 @@ fun BottomSheetScaffold(
                     .alpha(progress)
                     .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
                     .fillMaxWidth()
-                    .onPlaced { sheetHeight.value = it.height }
+                    .onPlaced { sheetHeight.value = it.size.height.toFloat() }
                     .shadow(1.dp, shape)
                     .clip(shape)
                     .background(BottomSheetDefaults.containerColor),

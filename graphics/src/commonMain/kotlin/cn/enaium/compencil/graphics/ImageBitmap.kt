@@ -56,9 +56,9 @@ class ImageBitmap(
     companion object {
 
         fun filled(width: Int, height: Int, argb: Int): ImageBitmap =
-            ImageBitmap(width, height, IntArray(width * height) { argb })
+            ImageBitmap(width, height, IntArray(width * height).also { it.fill(argb) })
 
         fun transparent(width: Int, height: Int): ImageBitmap =
-            filled(width, height, 0)
+            ImageBitmap(width, height, IntArray(width * height))
     }
 }

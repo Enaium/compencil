@@ -256,7 +256,8 @@ fun ModalNavigationDrawer(
             ) {
                 Box(
                     Modifier.onPlaced {
-                        if (drawerWidth.value != it.width.toFloat()) drawerWidth.value = it.width.toFloat()
+                        val width = it.size.width.toFloat()
+                        if (drawerWidth.value != width) drawerWidth.value = width
                     },
                 ) {
                     drawerContent()

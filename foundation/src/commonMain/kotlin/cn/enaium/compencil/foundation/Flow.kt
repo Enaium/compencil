@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
@@ -45,6 +46,7 @@ import cn.enaium.compencil.ui.currentUiScope
  * unconstrained single-line main axis and wrap the cross axis at the queried
  * dimension.
  */
+@NonRestartableComposable
 @Composable
 fun FlowRow(
     modifier: Modifier = Modifier,
@@ -61,6 +63,7 @@ fun FlowRow(
 }
 
 /** Lays out children top-to-bottom, wrapping into a new column. */
+@NonRestartableComposable
 @Composable
 fun FlowColumn(
     modifier: Modifier = Modifier,

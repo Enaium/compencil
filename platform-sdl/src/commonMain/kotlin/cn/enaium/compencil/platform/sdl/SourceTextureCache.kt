@@ -25,12 +25,17 @@ package cn.enaium.compencil.platform.sdl
 import cn.enaium.compencil.graphics.ImageBitmap
 
 /** Retains source textures while their bitmap appears in successive frames. */
-internal class SourceTextureCache<T : Any> : AutoCloseable {
+internal class SourceTextureCache<T : Any>(
+    private val onRelease: ((DeviceResources) -> Unit)? = null,
+) : AutoCloseable {
     private class Entry<T>(val texture: T, val pixels: IntArray, val resources: DeviceResources, var frame: Long)
 
     private val entries = HashMap<ImageBitmap, Entry<T>>()
     private var frame = 0L
-
+    private fun release(resources: DeviceResources) {
+        val callback = onRelease
+        if (callback != null) callback(resources) else resources.close()
+    }
     fun beginFrame() { frame++ }
 
     fun get(image: ImageBitmap, upload: (ImageBitmap, DeviceResources) -> T): T {
@@ -45,7 +50,7 @@ internal class SourceTextureCache<T : Any> : AutoCloseable {
             val texture = upload(image, resources)
             val snapshot = old?.pixels?.also { image.pixels.copyInto(it) } ?: image.pixels.copyOf()
             entries[image] = Entry(texture, snapshot, resources, frame)
-            old?.resources?.close()
+            old?.let { release(it.resources) }
             return texture
         } catch (failure: Throwable) {
             resources.close()
@@ -59,7 +64,7 @@ internal class SourceTextureCache<T : Any> : AutoCloseable {
             val entry = iterator.next()
             if (entry.frame != frame) {
                 iterator.remove()
-                entry.resources.close()
+                release(entry.resources)
             }
         }
     }

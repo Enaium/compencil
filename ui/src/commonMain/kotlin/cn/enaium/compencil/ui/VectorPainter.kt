@@ -142,15 +142,23 @@ class VectorPainter(val image: ImageVector) : Painter() {
         }
     }
 
-    private fun drawPath(
-        vectorPath: VectorPath,
-        matrix: Matrix,
-        alpha: Float,
-        scope: DrawScope,
-        colorFilter: ColorFilter?,
-    ) {
-        if (alpha <= 0f) return
-        var path = VectorGeometryCache.path(vectorPath) {
+    private class CachedTransformed(val source: VectorPath, val matrix: Matrix, val path: Path)
+    private class CachedOutline(
+        val source: VectorPath,
+        val stroke: Stroke,
+        val matrix: Matrix,
+        val path: Path,
+    )
+
+    private val transformedPaths = ArrayList<CachedTransformed>(4)
+    private val strokeOutlines = ArrayList<CachedOutline>(4)
+
+    private fun transformedPath(vectorPath: VectorPath, matrix: Matrix): Path {
+        for (index in transformedPaths.indices) {
+            val cached = transformedPaths[index]
+            if (cached.source === vectorPath && cached.matrix == matrix) return cached.path
+        }
+        val base = VectorGeometryCache.path(vectorPath) {
             val result = Path().apply {
                 fillType = vectorPath.pathFillType
                 addPathNodes(vectorPath.pathData)
@@ -161,9 +169,47 @@ class VectorPainter(val image: ImageVector) : Painter() {
                 result
             }
         }
+        val transformed = base.transformed(matrix)
+        if (transformedPaths.size >= 16) transformedPaths.removeAt(0)
+        transformedPaths.add(CachedTransformed(vectorPath, matrix, transformed))
+        return transformed
+    }
+
+    private fun transformedOutline(vectorPath: VectorPath, stroke: Stroke, matrix: Matrix): Path {
+        for (index in strokeOutlines.indices) {
+            val cached = strokeOutlines[index]
+            if (cached.source === vectorPath && cached.stroke == stroke && cached.matrix == matrix) {
+                return cached.path
+            }
+        }
+        val base = VectorGeometryCache.path(vectorPath) {
+            val result = Path().apply {
+                fillType = vectorPath.pathFillType
+                addPathNodes(vectorPath.pathData)
+            }
+            if (vectorPath.trimPathStart != 0f || vectorPath.trimPathEnd != 1f || vectorPath.trimPathOffset != 0f) {
+                result.trimPath(vectorPath.trimPathStart, vectorPath.trimPathEnd, vectorPath.trimPathOffset)
+            } else {
+                result
+            }
+        }
+        val outline = base.strokeOutline(stroke).transformed(matrix)
+        if (strokeOutlines.size >= 16) strokeOutlines.removeAt(0)
+        strokeOutlines.add(CachedOutline(vectorPath, stroke, matrix, outline))
+        return outline
+    }
+
+    private fun drawPath(
+        vectorPath: VectorPath,
+        matrix: Matrix,
+        alpha: Float,
+        scope: DrawScope,
+        colorFilter: ColorFilter?,
+    ) {
+        if (alpha <= 0f) return
         vectorPath.fill?.let { brush ->
             scope.drawPath(
-                path.transformed(matrix),
+                transformedPath(vectorPath, matrix),
                 brush.colorFiltered(colorFilter).transformed(matrix),
                 alpha * vectorPath.fillAlpha,
                 vectorPath.pathFillType,
@@ -177,9 +223,8 @@ class VectorPainter(val image: ImageVector) : Painter() {
                 cap = vectorPath.strokeLineCap,
                 join = vectorPath.strokeLineJoin,
             )
-            val outline = path.strokeOutline(stroke)
             scope.drawPath(
-                outline.transformed(matrix),
+                transformedOutline(vectorPath, stroke, matrix),
                 strokeBrush.colorFiltered(colorFilter).transformed(matrix),
                 alpha * vectorPath.strokeAlpha,
                 PathFillType.NonZero,

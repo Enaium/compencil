@@ -93,6 +93,7 @@ import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.onPlaced
@@ -257,14 +258,14 @@ internal fun FluentOverlaysAndMediaExample() {
         }
     }
     AdvancedGroup("Popover and teaching popover") {
-        Button({ open.value = !open.value }, modifier = Modifier.onPlaced { anchor.value = it }) { Text("Open popover") }
+        Button({ open.value = !open.value }, modifier = Modifier.onPlaced { anchor.value = it.boundsInRoot() }) { Text("Open popover") }
         if (open.value) {
             Popover(onDismissRequest = { open.value = false }, anchor = anchor.value) {
                 Text("A lightweight Fluent popover surface.")
             }
         }
         Spacer(Modifier.padding(top = 8.dp))
-        Button({ teaching.value = !teaching.value }, modifier = Modifier.onPlaced { anchor.value = it }) { Text("Teach me") }
+        Button({ teaching.value = !teaching.value }, modifier = Modifier.onPlaced { anchor.value = it.boundsInRoot() }) { Text("Teach me") }
         if (teaching.value) {
             TeachingPopover("Welcome to Compencil", "Build Fluent interfaces with a small Kotlin API.", { teaching.value = false }, anchor = anchor.value)
         }

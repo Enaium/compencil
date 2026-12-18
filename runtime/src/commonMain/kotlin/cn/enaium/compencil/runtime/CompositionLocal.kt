@@ -96,6 +96,7 @@ val currentCompositionLocalContext: CompositionLocalContext
 /**
  * Provides values to [content] and everything composed inside it.
  */
+@NonRestartableComposable
 @Composable
 fun CompositionLocalProvider(
     vararg values: ProvidedValue<*>,
@@ -116,6 +117,7 @@ fun CompositionLocalProvider(
  * Retained overlay layers use this to restore the locals visible at the call
  * site of a popup.
  */
+@NonRestartableComposable
 @Composable
 fun CompositionLocalProvider(
     context: CompositionLocalContext,

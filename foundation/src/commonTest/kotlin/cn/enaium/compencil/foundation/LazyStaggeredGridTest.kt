@@ -30,6 +30,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.onPlaced
@@ -152,7 +153,7 @@ class LazyStaggeredGridTest {
                     horizontalArrangement = cn.enaium.compencil.ui.HorizontalArrangement.spacedBy(20.dp),
                 ) {
                     items(4) { index ->
-                        Box(Modifier.fillMaxWidth().height(20.dp).onPlaced { placed[index] = it }) {}
+                        Box(Modifier.fillMaxWidth().height(20.dp).onPlaced { placed[index] = it.boundsInRoot() }) {}
                     }
                 }
             }

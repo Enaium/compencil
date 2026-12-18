@@ -45,6 +45,7 @@ import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
@@ -96,7 +97,7 @@ fun TooltipBox(
     }
 
     val trigger = modifier
-        .onPlaced { anchor.value = it }
+        .onPlaced { anchor.value = it.boundsInRoot() }
         .hoverable(interactionSource = source)
         .focusable(interactionSource = source)
 

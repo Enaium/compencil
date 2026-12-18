@@ -89,6 +89,22 @@ internal class InputDispatcher(
 
     private val pointerRuntimes = LinkedHashMap<UiNode, MutableList<PointerInputRuntime>>()
 
+    private val pointerInputNodes = LinkedHashSet<UiNode>()
+
+    private val focusChangedNodes = LinkedHashSet<UiNode>()
+
+    internal fun syncNodeFeatures(node: UiNode) {
+        if (node.pointerInputElements != null) pointerInputNodes.add(node) else pointerInputNodes.remove(node)
+        if (node.focusChangedElements != null) focusChangedNodes.add(node) else focusChangedNodes.remove(node)
+    }
+
+    internal fun forgetNode(node: UiNode) {
+        pointerInputNodes.remove(node)
+        focusChangedNodes.remove(node)
+        pointerRuntimes.remove(node)?.forEach { it.cancel() }
+        focusObservers.remove(node)
+    }
+
     private fun cancelPointerInput(nodes: List<UiNode>, pointerId: Int) {
         if (nodes.isEmpty()) return
         for (node in nodes) {
@@ -159,8 +175,10 @@ internal class InputDispatcher(
         if (pendingClickNode?.let { !inScope(it) } == true) cancelPendingClick()
         if (lastTapNode?.let { !inScope(it) } == true) resetTapState()
         hoveredNodes.removeAll { node ->
-            if (inScope(node)) false else {
-                node.modifier.elements().filterIsInstance<HoverableElement>().forEach { it.interactionSource.setHovered(false) }
+            if (inScope(node)) {
+                false
+            } else {
+                node.hoverableElements?.forEach { it.interactionSource.setHovered(false) }
                 true
             }
         }
@@ -817,7 +835,7 @@ internal class InputDispatcher(
         val existing = pointerRuntimes[node]
         val exact = existing?.firstOrNull { it.element === element }
         if (exact != null) return exact
-        reconcileNodeRuntimes(node)
+        node.pointerInputElements?.let { reconcileNodeRuntimes(node, it) }
         val reconciled = pointerRuntimes[node]?.firstOrNull { it.element === element }
             ?: pointerRuntimes[node]?.firstOrNull { it.element.sameKeys(element) }
         if (reconciled != null) {
@@ -833,39 +851,54 @@ internal class InputDispatcher(
     }
 
     private fun reconcilePointerRuntimes() {
-        val visited = HashSet<UiNode>()
-        fun visit(node: UiNode) {
-            if (node.placedFrame != composition.layoutFrame) return
-            visited.add(node)
-            reconcileNodeRuntimes(node)
-            for (child in node.children) visit(child)
-            if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) visit(composition.overlayRoot)
-        }
-        visit(composition.root)
-        val iterator = pointerRuntimes.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.key !in visited) {
-                iterator.remove()
+        val stale = pointerRuntimes.entries.iterator()
+        while (stale.hasNext()) {
+            val entry = stale.next()
+            val node = entry.key
+            if (node.pointerInputElements == null || !inScope(node)) {
+                stale.remove()
                 entry.value.forEach { it.cancel() }
             }
         }
+        for (node in pointerInputNodes) {
+            val elements = node.pointerInputElements ?: continue
+            if (!inScope(node)) {
+                pointerRuntimes.remove(node)?.forEach { it.cancel() }
+                continue
+            }
+            reconcileNodeRuntimes(node, elements)
+        }
     }
 
-    private fun reconcileNodeRuntimes(node: UiNode) {
-        val elements = node.modifierElements.filterIsInstance<SuspendPointerInputElement>()
+    private fun reconcileNodeRuntimes(node: UiNode, elements: List<SuspendPointerInputElement>) {
         val existing = pointerRuntimes[node]
-        if (elements.isEmpty()) {
-            if (existing != null) {
-                pointerRuntimes.remove(node)
-                existing.forEach { it.cancel() }
+        if (elements.size == 1 && existing?.size == 1) {
+            val element = elements[0]
+            val runtime = existing[0]
+            if (runtime.element.sameKeys(element)) {
+                if (runtime.element !== element) runtime.element.transferStateTo(element)
+                val bounds = node.boundsAt(element)
+                runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
+                return
             }
+            runtime.cancel()
+            val replacement = PointerInputRuntime(node, element)
+            val bounds = node.boundsAt(element)
+            replacement.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
+            replacement.start(composition.pointerScope)
+            existing[0] = replacement
             return
         }
-        val available = existing?.toMutableList() ?: ArrayList()
+        val available = existing ?: ArrayList()
         val next = ArrayList<PointerInputRuntime>(elements.size)
         for (element in elements) {
-            val index = available.indexOfFirst { it.element.sameKeys(element) }
+            var index = -1
+            for (i in available.indices) {
+                if (available[i].element.sameKeys(element)) {
+                    index = i
+                    break
+                }
+            }
             if (index >= 0) {
                 val runtime = available.removeAt(index)
                 if (runtime.element !== element) runtime.element.transferStateTo(element)
@@ -888,8 +921,7 @@ internal class InputDispatcher(
         val path = hitPath(position)
         val nowHovered = LinkedHashSet<UiNode>()
         for (node in path) {
-            val hoverable = node.modifier.elements().filterIsInstance<HoverableElement>()
-                .firstOrNull { it.enabled }
+            val hoverable = node.hoverableElements?.firstOrNull { it.enabled }
             if (hoverable != null) nowHovered.add(node)
         }
         for (node in hoveredNodes) {
@@ -922,8 +954,24 @@ internal class InputDispatcher(
                         return true
                     }
                 }
-                for (index in node.children.indices.reversed()) {
-                    if (visit(node.children[index], childClip)) {
+                val children = node.children
+                var hasZIndex = false
+                for (child in children) {
+                    if (child.zIndex != 0f) {
+                        hasZIndex = true
+                        break
+                    }
+                }
+                val ordered = if (hasZIndex) {
+                    children.withIndex()
+                        .sortedWith(compareBy<IndexedValue<UiNode>> { it.value.zIndex }
+                            .thenBy { it.index })
+                        .map { it.value }
+                } else {
+                    children
+                }
+                for (index in ordered.indices.reversed()) {
+                    if (visit(ordered[index], childClip)) {
                         if (node.isInteractive() && node.componentBounds(clip).contains(position)) path.add(node)
                         return true
                     }
@@ -940,25 +988,19 @@ internal class InputDispatcher(
     }
 
     private fun notifyFocusObservers() {
-        val visited = HashSet<UiNode>()
-        fun visit(node: UiNode) {
-            if (node.placedFrame != composition.layoutFrame) return
-            visited.add(node)
-            val elements = node.modifierElements.filterIsInstance<OnFocusChangedElement>()
-            if (elements.isNotEmpty()) {
-                val state = FocusState(node)
-                if (focusObservers[node] != state) {
-                    focusObservers[node] = state
-                    for (element in elements) element.onFocusChanged(state)
-                }
-            }
-            for (child in node.children) visit(child)
-            if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) visit(composition.overlayRoot)
+        val stale = focusObservers.entries.iterator()
+        while (stale.hasNext()) {
+            val node = stale.next().key
+            if (node.focusChangedElements == null || !inScope(node)) stale.remove()
         }
-        visit(composition.root)
-        val iterator = focusObservers.keys.iterator()
-        while (iterator.hasNext()) {
-            if (iterator.next() !in visited) iterator.remove()
+        for (node in focusChangedNodes) {
+            val elements = node.focusChangedElements ?: continue
+            if (!inScope(node)) continue
+            val state = FocusState(node)
+            if (focusObservers[node] != state) {
+                focusObservers[node] = state
+                for (index in elements.indices) elements[index].onFocusChanged(state)
+            }
         }
     }
 }

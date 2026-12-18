@@ -73,6 +73,7 @@ import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
@@ -757,7 +758,8 @@ private fun FluentMenusExample() {
     FluentSampleGroup("Filter documents") {
         Row(horizontalArrangement = HorizontalArrangement.spacedBy(8.dp), verticalAlignment = Alignment.Center) {
             Button(onClick = { open.value = true }, modifier = Modifier.onPlaced {
-                if (anchor.value != it) anchor.value = it
+                val bounds = it.boundsInRoot()
+                if (anchor.value != bounds) anchor.value = bounds
             }) { Text("View") }
             FluentDetail("Showing: ${selected.value}")
         }

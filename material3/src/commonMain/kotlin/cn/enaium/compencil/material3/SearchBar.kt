@@ -57,6 +57,7 @@ import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.FocusRequester
@@ -243,7 +244,10 @@ fun DockedSearchBar(
     val source = remember { MutableInteractionSource() }
     val anchor = remember { mutableStateOf(Rect.Empty) }
     Box(modifier) {
-        val bar = Modifier.onPlaced { if (anchor.value != it) anchor.value = it }
+        val bar = Modifier.onPlaced {
+            val bounds = it.boundsInRoot()
+            if (anchor.value != bounds) anchor.value = bounds
+        }
         SearchField(
             input = input,
             enabled = enabled,

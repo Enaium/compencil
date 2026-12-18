@@ -65,6 +65,14 @@ val embedDeviceShaders by tasks.registering {
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }
+            for ((suffix, label) in listOf("vert" to "gradientVertex", "frag" to "gradientFragment")) {
+                val source = shaderDirectory.file("gradient.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("gradient.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("gradient.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
             for ((suffix, label) in listOf("vert" to "roundVertex", "frag" to "roundFragment")) {
                 val source = shaderDirectory.file("round.$suffix").asFile.readText()
                 val binary = shaderDirectory.file("round.$suffix.spv").asFile.readBytes()
@@ -86,6 +94,14 @@ val embedDeviceShaders by tasks.registering {
                 val binary = shaderDirectory.file("image.$suffix.spv").asFile.readBytes()
                 appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
                 val metal = shaderDirectory.file("image.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
+            for ((suffix, label) in listOf("frag" to "maskFragment")) {
+                val source = shaderDirectory.file("mask.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("mask.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("mask.$suffix.metal").asFile.readText()
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }

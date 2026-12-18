@@ -200,11 +200,43 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
     converter: TwoWayConverter<T, V>,
     animationSpec: AnimationSpec,
 ): State<T> {
-    val animation = remember { Animatable(targetValue, converter) }
-    LaunchedEffect(targetValue, animationSpec) {
-        animation.animateTo(targetValue, animationSpec)
+    // Static targets are the common case. Keep only the displayed value state
+    // here and allocate the animation engine and effect only when the target
+    // actually differs from what is displayed.
+    val state = remember { mutableStateOf(targetValue) }
+    if (state.value != targetValue) {
+        LaunchedEffect(targetValue, animationSpec) {
+            val start = state.value
+            if (start != targetValue) {
+                val animation = createVectorAnimation(
+                    animationSpec,
+                    converter.convertToVector(start),
+                    converter.convertToVector(targetValue),
+                    null,
+                    DefaultVisibilityThreshold,
+                )
+                val output = converter.convertToVector(start).copyToMutable()
+                @Suppress("UNCHECKED_CAST")
+                val typedOutput = output as V
+                if (animation.durationNanos > 0L) {
+                    val startTime = withFrameNanos { it }
+                    while (true) {
+                        val elapsed = (withFrameNanos { it } - startTime).coerceAtLeast(0L)
+                        if (animation.isFinished(elapsed)) break
+                        animation.valueAt(elapsed, output)
+                        state.value = converter.convertFromVector(typedOutput)
+                    }
+                }
+                state.value = if (animation.finalValueIsEnd) {
+                    targetValue
+                } else {
+                    animation.finalValue(output)
+                    converter.convertFromVector(typedOutput)
+                }
+            }
+        }
     }
-    return animation.asState()
+    return state
 }
 
 @Composable
@@ -239,31 +271,33 @@ fun <T : Any> animateValueAsState(
     interpolate: (T, T, Float) -> T,
 ): State<T> {
     val state = remember { mutableStateOf(targetValue) }
-    LaunchedEffect(targetValue, animationSpec) {
-        val start = state.value
-        if (start != targetValue) {
-            val animation = createVectorAnimation(
-                animationSpec,
-                AnimationVector1D(0f),
-                AnimationVector1D(1f),
-                null,
-                DefaultVisibilityThreshold,
-            )
-            val out = AnimationVector1D()
-            if (animation.durationNanos > 0L) {
-                val startTime = withFrameNanos { it }
-                while (true) {
-                    val elapsed = withFrameNanos { it } - startTime
-                    if (animation.isFinished(elapsed)) break
-                    animation.valueAt(elapsed.coerceAtLeast(0L), out)
-                    state.value = interpolate(start, targetValue, out.value)
+    if (state.value != targetValue) {
+        LaunchedEffect(targetValue, animationSpec) {
+            val start = state.value
+            if (start != targetValue) {
+                val animation = createVectorAnimation(
+                    animationSpec,
+                    AnimationVector1D(0f),
+                    AnimationVector1D(1f),
+                    null,
+                    DefaultVisibilityThreshold,
+                )
+                val out = AnimationVector1D()
+                if (animation.durationNanos > 0L) {
+                    val startTime = withFrameNanos { it }
+                    while (true) {
+                        val elapsed = withFrameNanos { it } - startTime
+                        if (animation.isFinished(elapsed)) break
+                        animation.valueAt(elapsed.coerceAtLeast(0L), out)
+                        state.value = interpolate(start, targetValue, out.value)
+                    }
                 }
-            }
-            state.value = if (animation.finalValueIsEnd) {
-                targetValue
-            } else {
-                animation.finalValue(out)
-                interpolate(start, targetValue, out.value)
+                state.value = if (animation.finalValueIsEnd) {
+                    targetValue
+                } else {
+                    animation.finalValue(out)
+                    interpolate(start, targetValue, out.value)
+                }
             }
         }
     }

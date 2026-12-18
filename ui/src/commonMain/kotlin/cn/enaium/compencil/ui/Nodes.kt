@@ -96,12 +96,14 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
     private var layoutKey: LayoutKey? = null
 
     internal fun update(text: String, style: TextStyle, color: Color, engine: TextEngine) {
-        if (this.text != text || this.style != style || this.engine !== engine) {
+        val layoutStyle = if (style.color == null) style else style.copy(color = null)
+        if (this.text != text || this.style != layoutStyle || this.engine !== engine) {
             this.text = text
-            this.style = style
+            this.style = layoutStyle
             this.engine = engine
             layout = null
             layoutKey = null
+            invalidateMeasure()
         }
         this.color = color
     }
@@ -209,6 +211,7 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         contentDescription: String?,
         clipToBounds: Boolean,
     ) {
+        val painterChanged = this.painter !== painter
         this.painter = painter
         this.contentScale = contentScale
         this.alignment = alignment
@@ -217,6 +220,7 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         this.colorFilter = colorFilter
         this.contentDescription = contentDescription
         this.clipToBounds = clipToBounds
+        if (painterChanged) invalidateMeasure()
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
@@ -432,6 +436,13 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         controlledComposition: TextRange? = null,
         applyComposition: Boolean = false,
     ) {
+        val previousValue = this.value
+        val previousTextStyle = this.textStyle
+        val previousSingleLine = this.singleLine
+        val previousPlaceholder = this.placeholder
+        val previousEngine = this.engine
+        val previousMinLines = this.minLines
+        val previousMaxLines = this.maxLines
         if (this.value != value) {
             val keptSelection = if (applyComposition) originalSelection else null
             val keptText = if (applyComposition) originalText else null
@@ -469,6 +480,16 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         this.maxLines = lineLimit
         this.clipboard = clipboard
         this.onTextFieldValueChange = onTextFieldValueChange
+        if (previousValue != this.value ||
+            previousTextStyle != this.textStyle ||
+            previousSingleLine != this.singleLine ||
+            previousPlaceholder != this.placeholder ||
+            previousEngine !== this.engine ||
+            previousMinLines != this.minLines ||
+            previousMaxLines != this.maxLines
+        ) {
+            invalidateMeasure()
+        }
         if (selection != null && selection != inputState.selection) {
             inputState = inputState.copy(selection = selection.inText(inputState.text))
         }
@@ -485,8 +506,10 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
 
     internal fun applyFocus(focused: Boolean) {
         if (!focused) cancelComposition()
+        val changed = isFocused != focused
         isFocused = focused
         interactionSource.setFocused(focused)
+        if (changed) invalidateMeasure()
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
@@ -755,6 +778,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                 notifyTextFieldValue()
             }
         }
+        invalidateMeasure()
         return true
     }
 
@@ -767,6 +791,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         originalSelection = null
         originalText = null
         notifyTextFieldValue()
+        invalidateMeasure()
     }
 
     private data class LayoutKey(

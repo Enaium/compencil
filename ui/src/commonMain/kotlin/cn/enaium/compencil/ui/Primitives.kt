@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
@@ -54,6 +55,7 @@ val LocalTextStyle = compositionLocalOf { TextStyle() }
 
 data class BorderStroke(val width: Dp, val color: Color)
 
+@NonRestartableComposable
 @Composable
 fun Box(
     modifier: Modifier = Modifier,
@@ -62,10 +64,10 @@ fun Box(
 ) {
     val node = currentUiScope.obtainLayout("Box", boxPolicy(contentAlignment))
     node.modifier = modifier
-    node.measurePolicy = boxPolicy(contentAlignment)
     node.composeChildren(content)
 }
 
+@NonRestartableComposable
 @Composable
 fun Row(
     modifier: Modifier = Modifier,
@@ -75,10 +77,10 @@ fun Row(
 ) {
     val node = currentUiScope.obtainLayout("Row", rowPolicy(horizontalArrangement, verticalAlignment))
     node.modifier = modifier
-    node.measurePolicy = rowPolicy(horizontalArrangement, verticalAlignment)
     node.composeChildren(content)
 }
 
+@NonRestartableComposable
 @Composable
 fun Column(
     modifier: Modifier = Modifier,
@@ -88,17 +90,17 @@ fun Column(
 ) {
     val node = currentUiScope.obtainLayout("Column", columnPolicy(verticalArrangement, horizontalAlignment))
     node.modifier = modifier
-    node.measurePolicy = columnPolicy(verticalArrangement, horizontalAlignment)
     node.composeChildren(content)
 }
 
+@NonRestartableComposable
 @Composable
 fun Spacer(modifier: Modifier) {
-    val node = currentUiScope.obtainLayout("Spacer", spacerPolicy())
+    val node = currentUiScope.obtainLayout("Spacer", SpacerPolicy)
     node.modifier = modifier
-    node.measurePolicy = spacerPolicy()
 }
 
+@NonRestartableComposable
 @Composable
 fun Text(
     text: String,
@@ -120,6 +122,7 @@ fun Text(
     (registrar as? SelectionRegistry)?.register(node)
 }
 
+@NonRestartableComposable
 @Composable
 fun BasicText(
     text: String,
@@ -129,6 +132,7 @@ fun BasicText(
     Text(text, modifier, style = style)
 }
 
+@NonRestartableComposable
 @Composable
 fun Canvas(
     modifier: Modifier = Modifier,
@@ -139,6 +143,7 @@ fun Canvas(
     node.modifier = modifier
 }
 
+@NonRestartableComposable
 @Composable
 fun Image(
     painter: Painter,
@@ -173,6 +178,7 @@ fun Image(
     }
 }
 
+@NonRestartableComposable
 @Composable
 fun Image(
     image: ImageBitmap,
@@ -452,14 +458,17 @@ private fun BasicTextFieldCore(
     node.modifier = modifier.then(FocusableElement(enabled, source))
 }
 
-private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
+private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
     val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-    val placeables = measurables.map { it.measure(childConstraints) }
+    val count = measurables.size
+    val placeables = ArrayList<Placeable>(count)
     var width = constraints.minWidth
     var height = constraints.minHeight
-    placeables.forEach {
-        width = max(width, it.width)
-        height = max(height, it.height)
+    for (index in 0 until count) {
+        val placeable = measurables[index].measure(childConstraints)
+        placeables.add(placeable)
+        if (placeable.width > width) width = placeable.width
+        if (placeable.height > height) height = placeable.height
     }
     width = constraints.constrainWidth(width)
     height = constraints.constrainHeight(height)
@@ -478,54 +487,118 @@ private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy = MeasurePolic
     }
 }
 
-private fun rowPolicy(
+private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart)
+
+private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy =
+    if (contentAlignment == Alignment.TopStart) DefaultBoxPolicy else createBoxPolicy(contentAlignment)
+
+private fun createRowPolicy(
     arrangement: HorizontalArrangement,
     verticalAlignment: Alignment,
 ): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
-    val weights = measurables.map { (it as? ChildMeasurable)?.node?.modifier?.weightValue }
-    val totalWeight = weights.filterNotNull().sumOf { it.weight.toDouble() }.toFloat()
-    val weightedIndexes = weights.indices.filter { weights[it] != null }
-    val unweightedIndexes = weights.indices.filter { weights[it] == null }
-
+    val count = measurables.size
     val maxWidth = constraints.maxWidth
-    val unweightedPlaceables = HashMap<Int, Placeable>()
-    val gaps = with(scope.density) { arrangement.spacing.roundToPx() } * (measurables.size - 1).coerceAtLeast(0)
-    var usedWidth = gaps
-    unweightedIndexes.forEach { index ->
-        val available = if (constraints.hasBoundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
-        val placeable = measurables[index].measure(
-            Constraints(0, available, 0, constraints.maxHeight),
-        )
-        unweightedPlaceables[index] = placeable
-        usedWidth += placeable.width
+    if (count == 0) {
+        return@MeasurePolicy scope.layout(
+            constraints.constrainWidth(0),
+            constraints.constrainHeight(constraints.minHeight),
+        ) { _, _ -> }
     }
-
-    val remaining = if (maxWidth == Int.MAX_VALUE) 0 else (maxWidth - usedWidth).coerceAtLeast(0)
-    val weightedPlaceables = HashMap<Int, Placeable>()
-    weightedIndexes.forEach { index ->
-        val weight = weights[index]!!.weight
-        val width = if (totalWeight <= 0f) 0 else (remaining * weight / totalWeight).toInt()
-        weightedPlaceables[index] = measurables[index].measure(
-            Constraints(width, width, 0, constraints.maxHeight),
-        )
+    if (count == 1) {
+        val measurable = measurables[0]
+        val node = (measurable as? ChildMeasurable)?.node
+        val weight = node?.modifier?.weightValue
+        val width: Int
+        val placeable: Placeable
+        if (weight != null) {
+            val weightedWidth = if (constraints.hasBoundedWidth) maxWidth else 0
+            placeable = measurable.measure(Constraints(weightedWidth, weightedWidth, 0, constraints.maxHeight))
+            width = constraints.constrainWidth(weightedWidth)
+        } else {
+            placeable = measurable.measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
+            width = constraints.constrainWidth(placeable.width)
+        }
+        val height = constraints.constrainHeight(placeable.height)
+        val alignment = node?.modifier?.alignmentValue ?: verticalAlignment
+        val arrangementX = arrangement.arrange(
+            width,
+            intArrayOf(placeable.width),
+            scope.layoutDirection,
+            scope.density,
+        )[0]
+        return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+            val offsetY = alignment.align(
+                IntSize(placeable.width, placeable.height),
+                IntSize(width, height),
+                scope.layoutDirection,
+            ).y
+            placeable.place(originX + arrangementX, originY + offsetY)
+        }
     }
-
-    val placeables = measurables.indices.map { index ->
-        unweightedPlaceables[index] ?: weightedPlaceables[index]!!
+    val spacing = with(scope.density) { arrangement.spacing.roundToPx() }
+    val gaps = spacing * (count - 1).coerceAtLeast(0)
+    var weightedCount = 0
+    var totalWeight = 0f
+    for (index in 0 until count) {
+        val weight = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue
+        if (weight != null) {
+            weightedCount++
+            totalWeight += weight.weight
+        }
     }
-    val measuredWidth = constraints.constrainWidth(gaps + placeables.sumOf { it.width })
-    val measuredHeight = constraints.constrainHeight(placeables.maxOfOrNull { it.height } ?: constraints.minHeight)
-    val width = measuredWidth
-    val sizes = IntArray(placeables.size) { placeables[it].width }
+    val placeables: List<Placeable>
+    if (weightedCount == 0) {
+        val measured = ArrayList<Placeable>(count)
+        var usedWidth = gaps
+        for (index in 0 until count) {
+            val available = if (constraints.hasBoundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
+            val placeable = measurables[index].measure(Constraints(0, available, 0, constraints.maxHeight))
+            measured.add(placeable)
+            usedWidth += placeable.width
+        }
+        placeables = measured
+    } else {
+        val weights = FloatArray(count)
+        for (index in 0 until count) {
+            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue?.weight ?: -1f
+        }
+        val measured = arrayOfNulls<Placeable>(count)
+        var usedWidth = gaps
+        for (index in 0 until count) {
+            if (weights[index] >= 0f) continue
+            val available = if (constraints.hasBoundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
+            val placeable = measurables[index].measure(Constraints(0, available, 0, constraints.maxHeight))
+            measured[index] = placeable
+            usedWidth += placeable.width
+        }
+        val remaining = if (maxWidth == Int.MAX_VALUE) 0 else (maxWidth - usedWidth).coerceAtLeast(0)
+        for (index in 0 until count) {
+            val weight = weights[index]
+            if (weight < 0f) continue
+            val width = if (totalWeight <= 0f) 0 else (remaining * weight / totalWeight).toInt()
+            measured[index] = measurables[index].measure(Constraints(width, width, 0, constraints.maxHeight))
+        }
+        @Suppress("UNCHECKED_CAST")
+        placeables = (measured as Array<Placeable>).asList()
+    }
+    var contentWidth = gaps
+    var maxHeight = constraints.minHeight
+    for (placeable in placeables) {
+        contentWidth += placeable.width
+        if (placeable.height > maxHeight) maxHeight = placeable.height
+    }
+    val width = constraints.constrainWidth(contentWidth)
+    val height = constraints.constrainHeight(maxHeight)
+    val sizes = IntArray(count) { placeables[it].width }
     val positions = arrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
-    scope.layout(width, measuredHeight) { originX, originY ->
-        for (index in placeables.indices) {
+    scope.layout(width, height) { originX, originY ->
+        for (index in 0 until count) {
             val placeable = placeables[index]
             val alignment = (measurables[index] as? ChildMeasurable)?.node?.modifier?.alignmentValue
                 ?: verticalAlignment
             val offsetY = alignment.align(
                 IntSize(placeable.width, placeable.height),
-                IntSize(width, measuredHeight),
+                IntSize(width, height),
                 scope.layoutDirection,
             ).y
             placeable.place(originX + positions[index], originY + offsetY)
@@ -533,54 +606,125 @@ private fun rowPolicy(
     }
 }
 
-private fun columnPolicy(
+private val DefaultRowPolicy = createRowPolicy(HorizontalArrangement.Start, CenterVertically)
+
+private fun rowPolicy(
+    arrangement: HorizontalArrangement,
+    verticalAlignment: Alignment,
+): MeasurePolicy =
+    if (arrangement === HorizontalArrangement.Start && verticalAlignment == CenterVertically) {
+        DefaultRowPolicy
+    } else {
+        createRowPolicy(arrangement, verticalAlignment)
+    }
+
+private fun createColumnPolicy(
     arrangement: VerticalArrangement,
     horizontalAlignment: Alignment,
 ): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
-    val weights = measurables.map { (it as? ChildMeasurable)?.node?.modifier?.weightValue }
-    val totalWeight = weights.filterNotNull().sumOf { it.weight.toDouble() }.toFloat()
-    val weightedIndexes = weights.indices.filter { weights[it] != null }
-    val unweightedIndexes = weights.indices.filter { weights[it] == null }
-
+    val count = measurables.size
     val maxHeight = constraints.maxHeight
-    val unweightedPlaceables = HashMap<Int, Placeable>()
-    val gaps = with(scope.density) { arrangement.spacing.roundToPx() } * (measurables.size - 1).coerceAtLeast(0)
-    var usedHeight = gaps
-    unweightedIndexes.forEach { index ->
-        val available = if (constraints.hasBoundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
-        val placeable = measurables[index].measure(
-            Constraints(0, constraints.maxWidth, 0, available),
-        )
-        unweightedPlaceables[index] = placeable
-        usedHeight += placeable.height
+    if (count == 0) {
+        return@MeasurePolicy scope.layout(
+            constraints.constrainWidth(constraints.minWidth),
+            constraints.constrainHeight(0),
+        ) { _, _ -> }
     }
-
-    val remaining = if (maxHeight == Int.MAX_VALUE) 0 else (maxHeight - usedHeight).coerceAtLeast(0)
-    val weightedPlaceables = HashMap<Int, Placeable>()
-    weightedIndexes.forEach { index ->
-        val weight = weights[index]!!.weight
-        val height = if (totalWeight <= 0f) 0 else (remaining * weight / totalWeight).toInt()
-        weightedPlaceables[index] = measurables[index].measure(
-            Constraints(0, constraints.maxWidth, height, height),
-        )
+    if (count == 1) {
+        val measurable = measurables[0]
+        val node = (measurable as? ChildMeasurable)?.node
+        val weight = node?.modifier?.weightValue
+        val height: Int
+        val placeable: Placeable
+        if (weight != null) {
+            val weightedHeight = if (constraints.hasBoundedHeight) maxHeight else 0
+            placeable = measurable.measure(Constraints(0, constraints.maxWidth, weightedHeight, weightedHeight))
+            height = constraints.constrainHeight(weightedHeight)
+        } else {
+            placeable = measurable.measure(Constraints(0, constraints.maxWidth, 0, maxHeight))
+            height = constraints.constrainHeight(placeable.height)
+        }
+        val width = constraints.constrainWidth(placeable.width)
+        val alignment = node?.modifier?.alignmentValue ?: horizontalAlignment
+        val arrangementY = arrangement.arrange(
+            height,
+            intArrayOf(placeable.height),
+            scope.layoutDirection,
+            scope.density,
+        )[0]
+        return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+            val offsetX = alignment.align(
+                IntSize(placeable.width, placeable.height),
+                IntSize(width, height),
+                scope.layoutDirection,
+            ).x
+            placeable.place(originX + offsetX, originY + arrangementY)
+        }
     }
-
-    val placeables = measurables.indices.map { index ->
-        unweightedPlaceables[index] ?: weightedPlaceables[index]!!
+    val spacing = with(scope.density) { arrangement.spacing.roundToPx() }
+    val gaps = spacing * (count - 1).coerceAtLeast(0)
+    var weightedCount = 0
+    var totalWeight = 0f
+    for (index in 0 until count) {
+        val weight = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue
+        if (weight != null) {
+            weightedCount++
+            totalWeight += weight.weight
+        }
     }
-    val measuredWidth = constraints.constrainWidth(placeables.maxOfOrNull { it.width } ?: constraints.minWidth)
-    val measuredHeight = constraints.constrainHeight(gaps + placeables.sumOf { it.height })
-    val height = measuredHeight
-    val sizes = IntArray(placeables.size) { placeables[it].height }
+    val placeables: List<Placeable>
+    if (weightedCount == 0) {
+        val measured = ArrayList<Placeable>(count)
+        var usedHeight = gaps
+        for (index in 0 until count) {
+            val available = if (constraints.hasBoundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
+            val placeable = measurables[index].measure(Constraints(0, constraints.maxWidth, 0, available))
+            measured.add(placeable)
+            usedHeight += placeable.height
+        }
+        placeables = measured
+    } else {
+        val weights = FloatArray(count)
+        for (index in 0 until count) {
+            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue?.weight ?: -1f
+        }
+        val measured = arrayOfNulls<Placeable>(count)
+        var usedHeight = gaps
+        for (index in 0 until count) {
+            if (weights[index] >= 0f) continue
+            val available = if (constraints.hasBoundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
+            val placeable = measurables[index].measure(Constraints(0, constraints.maxWidth, 0, available))
+            measured[index] = placeable
+            usedHeight += placeable.height
+        }
+        val remaining = if (maxHeight == Int.MAX_VALUE) 0 else (maxHeight - usedHeight).coerceAtLeast(0)
+        for (index in 0 until count) {
+            val weight = weights[index]
+            if (weight < 0f) continue
+            val height = if (totalWeight <= 0f) 0 else (remaining * weight / totalWeight).toInt()
+            measured[index] = measurables[index].measure(Constraints(0, constraints.maxWidth, height, height))
+        }
+        @Suppress("UNCHECKED_CAST")
+        placeables = (measured as Array<Placeable>).asList()
+    }
+    var maxWidth = constraints.minWidth
+    var contentHeight = gaps
+    for (placeable in placeables) {
+        if (placeable.width > maxWidth) maxWidth = placeable.width
+        contentHeight += placeable.height
+    }
+    val width = constraints.constrainWidth(maxWidth)
+    val height = constraints.constrainHeight(contentHeight)
+    val sizes = IntArray(count) { placeables[it].height }
     val positions = arrangement.arrange(height, sizes, scope.layoutDirection, scope.density)
-    scope.layout(measuredWidth, height) { originX, originY ->
-        for (index in placeables.indices) {
+    scope.layout(width, height) { originX, originY ->
+        for (index in 0 until count) {
             val placeable = placeables[index]
             val alignment = (measurables[index] as? ChildMeasurable)?.node?.modifier?.alignmentValue
                 ?: horizontalAlignment
             val offsetX = alignment.align(
                 IntSize(placeable.width, placeable.height),
-                IntSize(measuredWidth, height),
+                IntSize(width, height),
                 scope.layoutDirection,
             ).x
             placeable.place(originX + offsetX, originY + positions[index])
@@ -588,7 +732,19 @@ private fun columnPolicy(
     }
 }
 
-private fun spacerPolicy(): MeasurePolicy = MeasurePolicy { scope, _, constraints ->
+private val DefaultColumnPolicy = createColumnPolicy(VerticalArrangement.Top, Alignment.CenterStart)
+
+private fun columnPolicy(
+    arrangement: VerticalArrangement,
+    horizontalAlignment: Alignment,
+): MeasurePolicy =
+    if (arrangement === VerticalArrangement.Top && horizontalAlignment == Alignment.CenterStart) {
+        DefaultColumnPolicy
+    } else {
+        createColumnPolicy(arrangement, horizontalAlignment)
+    }
+
+private val SpacerPolicy: MeasurePolicy = MeasurePolicy { scope, _, constraints ->
     scope.layout(
         constraints.constrainWidth(constraints.minWidth),
         constraints.constrainHeight(constraints.minHeight),

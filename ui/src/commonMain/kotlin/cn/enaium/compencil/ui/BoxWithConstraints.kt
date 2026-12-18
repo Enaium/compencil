@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
@@ -55,6 +56,7 @@ private class BoxWithConstraintsScopeImpl(
  * A box that measures its content with the incoming constraints and exposes
  * those constraints to [content] through [BoxWithConstraintsScope].
  */
+@NonRestartableComposable
 @Composable
 fun BoxWithConstraints(
     modifier: Modifier = Modifier,

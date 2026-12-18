@@ -44,6 +44,7 @@ import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
@@ -90,7 +91,10 @@ private class ExposedDropdownMenuBoxScopeImpl : ExposedDropdownMenuBoxScope {
 
     @Composable
     override fun Modifier.menuAnchor(enabled: Boolean): Modifier =
-        if (enabled) onPlaced { if (anchor.value != it) anchor.value = it } else this
+        if (enabled) onPlaced {
+            val bounds = it.boundsInRoot()
+            if (anchor.value != bounds) anchor.value = bounds
+        } else this
 
     @Composable
     override fun ExposedDropdownMenu(

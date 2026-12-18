@@ -293,7 +293,7 @@ private fun StaggeredGrid(
 ) {
     val holder = rememberSaveableStateHolder()
     val rtl = LocalLayoutDirection.current.isRtl
-    val items = LazyIntervals().apply(content)
+    val items = remember(content) { LazyIntervals().apply(content) }
     val animationScope = rememberCoroutineScope()
     val itemScope = remember { LazyItemScope(animationScope) }
     val policy = StaggeredPolicy(
@@ -301,7 +301,6 @@ private fun StaggeredGrid(
         cacheWindow, itemScope,
     )
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyHorizontalStaggeredGrid" else "LazyVerticalStaggeredGrid", policy)
-    currentUiScope.composition.enableNodeRecycling()
     val input = if (userScrollEnabled) {
         modifier.then(object : ScrollElement {
             override val isHorizontal = horizontal
@@ -317,11 +316,12 @@ private fun StaggeredGrid(
         for (index in policy.windowIndices(items)) {
             val interval = items.at(index)
             val local = index - interval.start
-            val itemKey = interval.key?.invoke(local)
-            key(listOf(itemKey != null, itemKey ?: index), interval.contentType?.invoke(local)) {
+            val itemKeyValue = interval.key?.invoke(local)
+            val itemKey = listOf(itemKeyValue != null, itemKeyValue ?: index)
+            key(itemKey, interval.contentType?.invoke(local)) {
                 Column {
-                    holder.SaveableStateProvider(listOf(itemKey != null, itemKey ?: index)) {
-                        interval.content(itemScope, local)
+                    holder.SaveableStateProvider(itemKey) {
+                        LazyItemContent(interval, itemScope, local)
                     }
                 }
             }

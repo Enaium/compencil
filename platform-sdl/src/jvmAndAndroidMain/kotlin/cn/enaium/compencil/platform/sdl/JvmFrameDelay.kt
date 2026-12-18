@@ -24,6 +24,8 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.sdl.SDLWindow
 
+internal actual fun SDLWindow.currentRefreshRate(): Float = refreshRateFromDisplays(this)
+
 internal actual fun frameDelayFor(window: SDLWindow): SdlFrameDelay =
     SdlFrameDelay { nanos ->
         if (!SdlJni.delayPrecise(nanos)) delayWholeMillis(nanos)

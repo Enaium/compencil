@@ -92,6 +92,7 @@ internal class OpenGlRenderer private constructor(
     private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
     private val sourceTextures = resources.own(SourceTextureCache<Texture>())
+    private val pathMasks = PathMaskCache()
     private val layerTargets = ArrayList<LayerTarget>()
     private var backdropTextureA: Texture? = null
     private var backdropTextureB: Texture? = null
@@ -275,7 +276,7 @@ internal class OpenGlRenderer private constructor(
         if (frameWidth <= 0 || frameHeight <= 0) return
         val table = ParameterTable()
         val frame = DeviceFrame(displayList, frameWidth, frameHeight, table,
-            enableGpuLayers = true, flipLayerV = true)
+            enableGpuLayers = true, flipLayerV = true, pathMasks = pathMasks)
         val renderedLayers = HashMap<DeviceLayer, Texture>()
         for (draw in frame.draws) {
             val layer = draw.layer ?: continue
@@ -485,7 +486,7 @@ internal class OpenGlRenderer private constructor(
         frame.forEachOrderedBatch(
             fast = { first, count, _ -> drawGeneric(first, count, null, false) },
             rounded = ::drawRounded,
-            fastImage = { first, count, image, linear, _ -> drawImage(first, count, image, linear) },
+            fastImage = { first, count, image, linear, _, _ -> drawImage(first, count, image, linear) },
             generic = ::drawGeneric,
             backdrop = { command ->
                 bound = 0

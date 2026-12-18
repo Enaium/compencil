@@ -22,7 +22,7 @@
 
 package cn.enaium.compencil.runtime
 
-internal fun interface RememberObserver {
+fun interface RememberObserver {
     fun onForgotten()
 }
 
@@ -203,6 +203,7 @@ private class SaveableEntry<T : Any, S : Any>(
 }
 
 /** Retains the saveable values of a keyed subtree while its UI nodes and effects are disposed. */
+@Stable
 class SaveableStateHolder internal constructor(restored: Map<Any, SavedState> = emptyMap()) {
     private val inactive = restored.toMutableMap()
     private val active = HashMap<Any, Session>()

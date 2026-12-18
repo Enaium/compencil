@@ -29,5 +29,10 @@ package cn.enaium.compencil.runtime
  * equal. This keeps restart groups skippable without disabling lambda bodies.
  */
 @Composable
-fun <T> rememberComposableLambda(vararg keys: Any?, calculation: () -> T): T =
-    currentComposer.remember(*keys, calculation = calculation)
+fun <T> rememberComposableLambda(vararg keys: Any?, calculation: () -> T): T = when (keys.size) {
+    0 -> currentComposer.remember(calculation)
+    1 -> currentComposer.remember(keys[0], calculation)
+    2 -> currentComposer.remember(keys[0], keys[1], calculation)
+    3 -> currentComposer.remember(keys[0], keys[1], keys[2], calculation)
+    else -> currentComposer.remember(*keys, calculation = calculation)
+}

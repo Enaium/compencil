@@ -63,6 +63,7 @@ private val runtime = FqName("cn.enaium.compencil.runtime")
 private val composable = runtime.child(Name.identifier("Composable"))
 private val stableAnnotation = runtime.child(Name.identifier("Stable"))
 private val immutableAnnotation = runtime.child(Name.identifier("Immutable"))
+private val stableMarkerAnnotation = runtime.child(Name.identifier("StableMarker"))
 private val readOnlyComposable = runtime.child(Name.identifier("ReadOnlyComposable"))
 private val nonRestartableComposable = runtime.child(Name.identifier("NonRestartableComposable"))
 private val scalarTypes = setOf("Boolean", "Byte", "Short", "Char", "Int", "Long", "Float", "Double", "String", "UInt", "ULong", "UShort", "UByte")
@@ -83,6 +84,11 @@ private val stableFrameworkTypes = setOf(
     FqName("cn.enaium.compencil.graphics.text.FontFamily"),
     FqName("cn.enaium.compencil.graphics.text.Font"),
     FqName("cn.enaium.compencil.graphics.text.AnnotatedString"),
+    FqName("cn.enaium.compencil.graphics.ImageVector"),
+    FqName("cn.enaium.compencil.graphics.ImageBitmap"),
+    FqName("cn.enaium.compencil.ui.Painter"),
+    FqName("cn.enaium.compencil.runtime.State"),
+    FqName("cn.enaium.compencil.runtime.MutableState"),
 )
 private val stableCollectionTypes = setOf(
     FqName("kotlin.collections.List"),
@@ -186,6 +192,25 @@ private class GroupCalls(
 
     private fun IrType.isStable(): Boolean = isStableType(this, emptyMap(), HashSet(), 0)
 
+    private fun IrDeclaration.hasStabilityAnnotation(): Boolean {
+        if (hasAnnotation(stableAnnotation) || hasAnnotation(immutableAnnotation)) return true
+        for (annotation in annotations) {
+            val marker = annotation.symbol.owner
+            if (marker.hasAnnotation(stableMarkerAnnotation)) return true
+        }
+        return false
+    }
+
+    private fun IrType.hasStabilityAnnotation(): Boolean {
+        if (hasAnnotation(stableAnnotation) || hasAnnotation(immutableAnnotation)) return true
+        val annotations = (this as? IrSimpleType)?.annotations ?: return false
+        for (annotation in annotations) {
+            val marker = annotation.symbol.owner
+            if (marker.hasAnnotation(stableMarkerAnnotation)) return true
+        }
+        return false
+    }
+
     private fun isStableType(
         type: IrType,
         substitutions: Map<IrTypeParameterSymbol, IrType>,
@@ -193,7 +218,7 @@ private class GroupCalls(
         depth: Int,
     ): Boolean {
         if (depth > 12) return false
-        if (type.hasAnnotation(stableAnnotation) || type.hasAnnotation(immutableAnnotation)) return true
+        if (type.hasStabilityAnnotation()) return true
         val simple = type as? IrSimpleType ?: return false
         val classifier = simple.classifier
         if (classifier is IrTypeParameterSymbol) {
@@ -204,7 +229,10 @@ private class GroupCalls(
         val fqName = classSymbol.owner.fqNameWhenAvailable
         if (fqName in stableBuiltins || fqName in stableFrameworkTypes) return true
         if (type.isFunctionOrKFunction()) {
-            return type.hasAnnotation(composable)
+            // Callback lambdas are compared by reference in restart inputs and are
+            // memoized by capture keys at composable call sites, so they are safe
+            // skip inputs just like composable lambdas.
+            return true
         }
         if (fqName in stableCollectionTypes) {
             return simple.arguments.all { argument ->
@@ -214,7 +242,7 @@ private class GroupCalls(
         }
         if (simple.arguments.any { it is IrStarProjection }) return false
         val declaration = classSymbol.owner
-        if (declaration.hasAnnotation(stableAnnotation) || declaration.hasAnnotation(immutableAnnotation)) return true
+        if (declaration.hasStabilityAnnotation()) return true
         if (declaration.kind == ClassKind.INTERFACE || declaration.kind == ClassKind.ANNOTATION_CLASS) return false
         val isEnum = declaration.isEnumClass
         if (declaration.kind != ClassKind.CLASS && declaration.kind != ClassKind.OBJECT && !isEnum) return false
@@ -399,10 +427,17 @@ private class GroupCalls(
         if (!allowed) return
         val callee = expression.symbol.owner
         if (callee.isInline) return
-        if (callee.fqNameWhenAvailable == rememberLambda.owner.fqNameWhenAvailable) return
+        val calleeName = callee.fqNameWhenAvailable
+        if (calleeName == rememberLambda.owner.fqNameWhenAvailable) return
+        val runtimeCall = calleeName?.asString()?.startsWith("cn.enaium.compencil.runtime.") == true
+        val composableCallee = callee.isComposable()
         for (parameter in callee.parameters) {
             if (parameter.kind != IrParameterKind.Regular && parameter.kind != IrParameterKind.ExtensionReceiver) continue
-            if (!parameter.type.hasAnnotation(composable)) continue
+            val composableParameter = parameter.type.hasAnnotation(composable)
+            if (!composableParameter) {
+                if (!parameter.type.isFunctionOrKFunction()) continue
+                if (!composableCallee || runtimeCall) continue
+            }
             val index = parameter.indexInParameters
             val argument = expression.arguments.getOrNull(index) ?: continue
             val lambda = unwrapLambda(argument) ?: continue

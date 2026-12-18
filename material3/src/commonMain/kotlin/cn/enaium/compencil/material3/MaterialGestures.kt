@@ -128,7 +128,7 @@ fun SwipeToDismissBox(
     }
     val displayedOffset = if (animationTarget != null) settle.value.value else state.offset
     val widthDp = with(density) { displayedOffset.toDp() }
-    Box(modifier.clipToBounds().onPlaced { state.containerWidth = it.width }) {
+    Box(modifier.clipToBounds().onPlaced { state.containerWidth = it.size.width.toFloat() }) {
         Box(Modifier.fillMaxSize()) { backgroundContent() }
         Box(
             Modifier.offset(x = widthDp).pointerInput { change ->

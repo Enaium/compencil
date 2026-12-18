@@ -427,9 +427,13 @@ public final class cn/enaium/compencil/foundation/shape/PolygonShapeTransformSco
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;I)F
 	public static synthetic fun translate$default (Lcn/enaium/compencil/foundation/shape/PolygonShapeTransformScope;FFILjava/lang/Object;)V
 }
 

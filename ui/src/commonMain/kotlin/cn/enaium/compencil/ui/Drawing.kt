@@ -44,6 +44,7 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.Path
+import cn.enaium.compencil.graphics.PathNode
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.PointMode
 import cn.enaium.compencil.graphics.Shape
@@ -57,6 +58,54 @@ import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.transformed
 import kotlin.math.PI
 import kotlin.math.cos
+
+/** Reuses expensive stroke outlines for repeated or structurally identical paths. */
+private object StrokeOutlineCache {
+    private const val MAX_ENTRIES = 128
+    private data class Key(
+        val fillType: PathFillType,
+        val nodes: List<PathNode>,
+        val stroke: Stroke,
+    )
+
+    private data class IdentityKey(val path: Path, val stroke: Stroke)
+
+    private val entries = LinkedHashMap<Key, Path>()
+    private val identityEntries = LinkedHashMap<IdentityKey, Path>()
+
+    fun outline(path: Path, stroke: Stroke): Path {
+        val identity = IdentityKey(path, stroke)
+        identityEntries.remove(identity)?.let { cached ->
+            identityEntries[identity] = cached
+            return cached
+        }
+        val key = Key(path.fillType, path.toAbsoluteNodes(), stroke)
+        entries.remove(key)?.let { cached ->
+            entries[key] = cached
+            identityEntries[identity] = cached
+            trim()
+            return cached
+        }
+        val outline = path.strokeOutline(stroke)
+        entries[key] = outline
+        identityEntries[identity] = outline
+        trim()
+        return outline
+    }
+
+    private fun trim() {
+        while (entries.size > MAX_ENTRIES) {
+            val iterator = entries.keys.iterator()
+            iterator.next()
+            iterator.remove()
+        }
+        while (identityEntries.size > MAX_ENTRIES) {
+            val iterator = identityEntries.keys.iterator()
+            iterator.next()
+            iterator.remove()
+        }
+    }
+}
 
 /**
  * A drawing surface scoped to a node. Coordinates passed to drawing functions
@@ -99,6 +148,18 @@ open class DrawScope internal constructor(
 
     fun drawRect(rect: Rect, color: Color, cornerRadius: GfxCornerRadius, alpha: Float = 1f) {
         builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha)
+    }
+
+    /** Draws a rounded rectangular ring inside [rect] without flattening it into a path. */
+    fun drawBorder(
+        rect: Rect,
+        cornerRadius: GfxCornerRadius,
+        color: Color,
+        width: Float,
+        alpha: Float = 1f,
+    ) {
+        if (width <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        builder.drawBorder(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), cornerRadius, color, width, alpha)
     }
 
     fun drawRect(rect: Rect, brush: Brush, cornerRadius: GfxCornerRadius, alpha: Float = 1f) {
@@ -235,12 +296,7 @@ open class DrawScope internal constructor(
     }
 
     fun drawPath(path: Path, color: Color, alpha: Float = 1f, fillType: PathFillType = path.fillType) {
-        builder.drawPath(
-            path.transformed(Matrix.translation(origin.x, origin.y)),
-            Brush.Solid(color),
-            alpha,
-            fillType,
-        )
+        drawTranslatedPath(path, Brush.Solid(color), alpha, fillType)
     }
 
     fun drawPath(
@@ -249,7 +305,25 @@ open class DrawScope internal constructor(
         alpha: Float = 1f,
         fillType: PathFillType = path.fillType,
     ) {
-        builder.drawPath(path.transformed(Matrix.translation(origin.x, origin.y)), translate(brush), alpha, fillType)
+        drawTranslatedPath(path, brush, alpha, fillType)
+    }
+
+    /**
+     * Keeps the path in node-local coordinates and carries the node origin on
+     * the transform stack. This preserves path identity across frames, which
+     * lets renderers reuse rasterized vector masks while the node moves.
+     */
+    private fun drawTranslatedPath(path: Path, brush: Brush, alpha: Float, fillType: PathFillType) {
+        if (origin.x != 0f || origin.y != 0f) {
+            builder.pushTransform(Matrix.translation(origin.x, origin.y))
+            try {
+                builder.drawPath(path, brush, alpha, fillType)
+            } finally {
+                builder.popTransform()
+            }
+        } else {
+            builder.drawPath(path, brush, alpha, fillType)
+        }
     }
 
     /** Draws the stroked outline of [path] filled with [color]. */
@@ -261,7 +335,7 @@ open class DrawScope internal constructor(
         fillType: PathFillType = PathFillType.NonZero,
     ) {
         if (stroke.width <= 0f || path.isEmpty) return
-        drawPath(path.strokeOutline(stroke), color, alpha, fillType)
+        drawPath(StrokeOutlineCache.outline(path, stroke), color, alpha, fillType)
     }
 
     /** Draws the stroked outline of [path] filled with [brush]. */
@@ -273,7 +347,7 @@ open class DrawScope internal constructor(
         fillType: PathFillType = PathFillType.NonZero,
     ) {
         if (stroke.width <= 0f || path.isEmpty) return
-        drawPath(path.strokeOutline(stroke), brush, alpha, fillType)
+        drawPath(StrokeOutlineCache.outline(path, stroke), brush, alpha, fillType)
     }
 
     /** Runs [block] clipped to [rect] in this scope's local coordinates. */
@@ -464,6 +538,12 @@ open class DrawScope internal constructor(
         builder.drawText(origin, layout, color, alpha)
     }
 
+    /** Draws a text layout tinted by [color] at a local offset without rasterizing a tint bitmap. */
+    fun drawText(layout: TextLayout, topLeft: Offset, color: Color, alpha: Float = 1f) {
+        if (alpha <= 0f || layout.isEmpty) return
+        builder.drawText(translate(topLeft), layout, color, alpha)
+    }
+
     fun drawImage(
         image: ImageBitmap,
         destination: Rect = Rect(0f, 0f, size.width, size.height),
@@ -629,7 +709,12 @@ class CacheDrawScope internal constructor(
 }
 
 internal fun drawNode(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
-    if (node.placedFrame == node.composition.layoutFrame) drawModifiers(node, builder, 0, node.bounds, clip)
+    if (node.placedFrame != node.composition.layoutFrame) return
+    if (node is LayoutNode && !node.hasDrawModifiers) {
+        drawChildren(node, builder, clip)
+        return
+    }
+    drawModifiers(node, builder, 0, node.bounds, clip)
 }
 
 private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int, outer: Rect, clip: Rect) {
@@ -691,6 +776,13 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 return
             }
             is ClipToBoundsElement, is ClipElement -> {
+                if (element is ClipToBoundsElement &&
+                    clip.left >= bounds.left && clip.top >= bounds.top &&
+                    clip.right <= bounds.right && clip.bottom <= bounds.bottom
+                ) {
+                    drawModifiers(node, builder, index + 1, bounds, clip)
+                    return
+                }
                 val outline = (element as? ClipElement)?.let { outlineOf(node, it.shape, bounds) }
                 val area = outline?.bounds?.translate(bounds.left, bounds.top) ?: bounds
                 val intersection = area.intersect(clip)
@@ -709,7 +801,13 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     if (layerBounds.isEmpty) return
                     val inner = DisplayListBuilder()
                     drawModifiers(node, inner, index + 1, bounds, layerBounds)
-                    builder.drawLayer(layerBounds, inner.build(), null, element.alpha)
+                    val innerList = inner.build()
+                    if (innerList.commands.size == 1) {
+                        // A single draw needs no offscreen group-alpha texture.
+                        builder.append(innerList, element.alpha)
+                    } else {
+                        builder.drawLayer(layerBounds, innerList, null, element.alpha)
+                    }
                     return
                 }
             }
@@ -836,9 +934,9 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     else -> current
                 }
                 val shadowPx = with(node.density) { scope.shadowElevation.toPx() }
-                if (scope.compositingStrategy == CompositingStrategy.ModulateAlpha &&
-                    filter == null && shadowPx <= 0f && !scope.clip
-                ) {
+                val needsGroupAlphaLayer = layerAlpha < 1f &&
+                    scope.compositingStrategy != CompositingStrategy.ModulateAlpha
+                if (filter == null && shadowPx <= 0f && !scope.clip && !needsGroupAlphaLayer) {
                     if (layerAlpha < 1f) builder.pushAlpha(layerAlpha)
                     if (!transform.isIdentity) builder.pushTransform(transform)
                     try {
@@ -865,10 +963,19 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 if (outline != null) pushOutlineClip(inner, outline, bounds)
                 drawModifiers(node, inner, index + 1, bounds, if (scope.clip) baseBounds else clip)
                 if (outline != null) inner.popClip()
-                val content = if (transform.isIdentity) inner.build() else inner.build().transformed(transform)
+                val innerList = inner.build()
                 val contentBounds = capturedBounds(bounds, transform)
                 val layerBounds = if (scope.clip) contentBounds.intersect(clip) else clip
                 if (layerBounds.isEmpty) return
+                if (filter == null && innerList.commands.size == 1) {
+                    // A single draw is mathematically identical with direct alpha and
+                    // avoids allocating and compositing an offscreen GPU layer.
+                    if (!transform.isIdentity) builder.pushTransform(transform)
+                    builder.append(innerList, layerAlpha)
+                    if (!transform.isIdentity) builder.popTransform()
+                    return
+                }
+                val content = if (transform.isIdentity) innerList else innerList.transformed(transform)
                 builder.drawLayer(layerBounds, content, filter, layerAlpha)
                 return
             }
@@ -905,7 +1012,28 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
     if (node !is LayoutNode && !bounds.isEmpty) {
         node.drawContent(DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft))
     }
-    for (child in node.children) drawNode(child, builder, clip)
+    drawChildren(node, builder, clip)
+}
+
+private fun drawChildren(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
+    val children = node.children
+    if (children.size <= 1) {
+        for (child in children) drawNode(child, builder, clip)
+        return
+    }
+    var hasZIndex = false
+    for (child in children) {
+        if (child.zIndex != 0f) {
+            hasZIndex = true
+            break
+        }
+    }
+    if (!hasZIndex) {
+        for (child in children) drawNode(child, builder, clip)
+        return
+    }
+    val ordered = children.sortedBy { it.zIndex }
+    for (child in ordered) drawNode(child, builder, clip)
 }
 
 private class BlurScopeImpl(

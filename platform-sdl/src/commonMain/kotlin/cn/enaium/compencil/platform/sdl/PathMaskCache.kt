@@ -1,0 +1,189 @@
+/*
+ * Copyright (c) 2026 Enaium
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package cn.enaium.compencil.platform.sdl
+
+import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.DisplayListBuilder
+import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.Path
+import cn.enaium.compencil.graphics.PathFillType
+import cn.enaium.compencil.graphics.PathNode
+import cn.enaium.compencil.graphics.transformed
+import cn.enaium.compencil.renderer.SoftwareRenderer
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.sqrt
+
+internal class PathMask(val image: ImageBitmap, val rect: Rect)
+
+/**
+ * Solid vector paths are small, but evaluating their flattened edges per pixel in
+ * the general shader is expensive on mobile GPUs. Rasterize the path once into an
+ * alpha mask and draw it through the image path instead.
+ *
+ * Two identities are cached: the path instance (icons reuse a cached path) and the
+ * absolute node list (compatibility layers often rebuild an equivalent path every
+ * frame). A geometry must be seen twice before rasterization so unique per-frame
+ * paths keep using the shader instead of churning masks.
+ */
+internal class PathMaskCache(
+    private val maxEntries: Int = 96,
+    private val maxDimension: Int = 256,
+) {
+    /**
+     * Fast identity key: the same immutable path instance at the same scale
+     * always rasterizes to the same mask. Translation and rotation are applied
+     * by the device shader, so they do not invalidate the cached mask and the
+     * expensive bounds/flatten pass is skipped entirely on a hit.
+     */
+    private data class IdentityKey(val path: Path, val fillType: PathFillType, val scale: Float)
+
+    private data class GeometryKey(
+        val fillType: PathFillType,
+        val width: Int,
+        val height: Int,
+        val nodes: List<PathNode>,
+    )
+
+    private val identityEntries = LinkedHashMap<IdentityKey, PathMask?>()
+    private val geometryEntries = LinkedHashMap<GeometryKey, PathMask?>()
+
+    fun get(path: Path, fillType: PathFillType, transform: Matrix): PathMask? {
+        if (path.isEmpty) return null
+        val determinant = abs(transform.a * transform.d - transform.b * transform.c)
+        if (determinant <= 0.00001f) return null
+        val initialScale = sqrt(determinant).coerceIn(0.5f, 4f)
+        val identity = IdentityKey(path, fillType, initialScale)
+        if (identityEntries.containsKey(identity)) {
+            val cached = identityEntries.remove(identity)
+            identityEntries[identity] = cached
+            return cached
+        }
+
+        val bounds = path.bounds()
+        if (bounds.isEmpty) return null
+        var scale = initialScale
+        var rect = bounds.inflate(0.5f / scale)
+        var width = ceil(rect.width * scale).toInt().coerceAtLeast(1)
+        var height = ceil(rect.height * scale).toInt().coerceAtLeast(1)
+        val longest = max(width, height)
+        if (longest > maxDimension) {
+            scale *= maxDimension.toFloat() / longest
+            rect = bounds.inflate(0.5f / scale)
+            width = ceil(rect.width * scale).toInt().coerceAtLeast(1)
+            height = ceil(rect.height * scale).toInt().coerceAtLeast(1)
+        }
+        // Snap the sampled rectangle to the exact pixel grid of the mask.
+        rect = Rect(rect.left, rect.top, rect.left + width / scale, rect.top + height / scale)
+
+        val nodes = path.toAbsoluteNodes()
+        val geometry = GeometryKey(fillType, width, height, nodes)
+        if (geometryEntries.containsKey(geometry)) {
+            val cached = geometryEntries.remove(geometry)
+            if (cached != null) {
+                geometryEntries[geometry] = cached
+                identityEntries[identity] = cached
+                trim(identityEntries)
+                trim(geometryEntries)
+                return cached
+            }
+            val mask = rasterize(path, fillType, rect, width, height, scale)
+            if (mask != null) {
+                geometryEntries[geometry] = mask
+                identityEntries[identity] = mask
+                trim(identityEntries)
+                trim(geometryEntries)
+                return mask
+            }
+            geometryEntries.remove(geometry)
+            return null
+        }
+
+        // Complex paths are far more expensive in the per-pixel shader than a
+        // one-off CPU mask rasterization, so do not wait for a second sighting.
+        if (isComplex(nodes, width, height)) {
+            val mask = rasterize(path, fillType, rect, width, height, scale)
+            if (mask != null) {
+                identityEntries[identity] = mask
+                geometryEntries[geometry] = mask
+                trim(identityEntries)
+                trim(geometryEntries)
+                return mask
+            }
+        }
+
+        identityEntries[identity] = null
+        geometryEntries[geometry] = null
+        trim(identityEntries)
+        trim(geometryEntries)
+        return null
+    }
+
+    private fun isComplex(nodes: List<PathNode>, width: Int, height: Int): Boolean {
+        var edges = 0
+        for (node in nodes) {
+            edges += when (node) {
+                is PathNode.MoveTo, PathNode.Close -> 0
+                is PathNode.CubicTo, is PathNode.ReflectiveCurveTo,
+                is PathNode.ArcTo, is PathNode.RelativeArcTo,
+                is PathNode.RelativeCubicTo, is PathNode.RelativeReflectiveCurveTo -> 8
+                is PathNode.QuadTo, is PathNode.ReflectiveQuadTo,
+                is PathNode.RelativeQuadTo, is PathNode.RelativeReflectiveQuadTo -> 4
+                else -> 1
+            }
+        }
+        return edges >= 6 && width.toLong() * height.toLong() * edges >= 6000L
+    }
+
+    private fun rasterize(
+        path: Path,
+        fillType: PathFillType,
+        rect: Rect,
+        width: Int,
+        height: Int,
+        scale: Float,
+    ): PathMask? {
+        val matrix = Matrix.translation(-rect.left * scale, -rect.top * scale) *
+            Matrix.scale(scale, scale)
+        val maskPath = path.transformed(matrix)
+        val builder = DisplayListBuilder()
+        builder.drawPath(maskPath, Brush.Solid(Color.White), 1f, fillType)
+        val list = builder.build()
+        if (list.isEmpty) return null
+        val raster = SoftwareRenderer(width, height, Color.Transparent)
+        raster.render(list)
+        return PathMask(ImageBitmap(width, height, raster.pixels), rect)
+    }
+
+    private fun trim(entries: LinkedHashMap<*, PathMask?>) {
+        while (entries.size > maxEntries) {
+            val iterator = entries.keys.iterator()
+            iterator.next()
+            iterator.remove()
+        }
+    }
+}

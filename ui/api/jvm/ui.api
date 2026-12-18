@@ -1,13 +1,17 @@
 public final class cn/enaium/compencil/ui/AlignElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (Lcn/enaium/compencil/geometry/Alignment;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlignment ()Lcn/enaium/compencil/geometry/Alignment;
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/AlphaElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (F)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlpha ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -21,8 +25,10 @@ public final class cn/enaium/compencil/ui/ArrangementKt {
 public final class cn/enaium/compencil/ui/AspectRatioElement : cn/enaium/compencil/ui/LayoutModifier {
 	public fun <init> (FZ)V
 	public synthetic fun <init> (FZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMatchHeightConstraintsFirst ()Z
 	public final fun getRatio ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -46,9 +52,13 @@ public final class cn/enaium/compencil/ui/AwaitPointerEventScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/AwaitPointerEventScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/AwaitPointerEventScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/AwaitPointerEventScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/AwaitPointerEventScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/AwaitPointerEventScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/AwaitPointerEventScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/AwaitPointerEventScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/AwaitPointerEventScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/AwaitPointerEventScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/AwaitPointerEventScope;I)F
 }
 
 public abstract interface class cn/enaium/compencil/ui/BackDispatcher {
@@ -130,8 +140,10 @@ public final class cn/enaium/compencil/ui/BackdropBlurElement : cn/enaium/compen
 
 public final class cn/enaium/compencil/ui/BackgroundElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (Lcn/enaium/compencil/graphics/Brush;Lcn/enaium/compencil/graphics/Shape;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBrush ()Lcn/enaium/compencil/graphics/Brush;
 	public final fun getShape ()Lcn/enaium/compencil/graphics/Shape;
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -210,9 +222,13 @@ public final class cn/enaium/compencil/ui/BlurScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/BlurScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/BlurScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/BlurScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/BlurScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/BlurScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/BlurScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/BlurScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/BlurScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/BlurScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/BlurScope;I)F
 }
 
 public final class cn/enaium/compencil/ui/BlurredEdgeTreatment {
@@ -238,10 +254,12 @@ public final class cn/enaium/compencil/ui/BlurredEdgeTreatment$Companion {
 public final class cn/enaium/compencil/ui/BorderElement : cn/enaium/compencil/ui/ModifierElement {
 	public synthetic fun <init> (FJLcn/enaium/compencil/graphics/Shape;Lcn/enaium/compencil/graphics/Brush;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FJLcn/enaium/compencil/graphics/Shape;Lcn/enaium/compencil/graphics/Brush;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBrush ()Lcn/enaium/compencil/graphics/Brush;
 	public final fun getColor-2rdLzZ0 ()J
 	public final fun getShape ()Lcn/enaium/compencil/graphics/Shape;
 	public final fun getWidth-bmd1Vgg ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -291,9 +309,13 @@ public final class cn/enaium/compencil/ui/CacheDrawScope : cn/enaium/compencil/g
 	public fun toDp-mwSWeNw (F)F
 	public fun toDp-mwSWeNw (I)F
 	public fun toDp-ovhYmMY (F)F
+	public fun toDpSize (Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public fun toPx-mr8zSZs (F)F
 	public fun toPx-vXZxBdE (F)F
+	public fun toRect (Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public fun toSize (Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public fun toSp-gSbCxRI (F)F
+	public fun toSp-gSbCxRI (I)F
 }
 
 public final class cn/enaium/compencil/ui/CanvasNode : cn/enaium/compencil/ui/UiNode {
@@ -347,7 +369,9 @@ public final class cn/enaium/compencil/ui/ClickableElement : cn/enaium/compencil
 
 public final class cn/enaium/compencil/ui/ClipElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (Lcn/enaium/compencil/graphics/Shape;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getShape ()Lcn/enaium/compencil/graphics/Shape;
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -508,8 +532,10 @@ public final class cn/enaium/compencil/ui/DefaultMinSizeElement : cn/enaium/comp
 	public fun <init> ()V
 	public synthetic fun <init> (FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMinHeight-bmd1Vgg ()F
 	public final fun getMinWidth-bmd1Vgg ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -550,6 +576,8 @@ public class cn/enaium/compencil/ui/DrawScope {
 	public static synthetic fun drawArc$default (Lcn/enaium/compencil/ui/DrawScope;FFZLcn/enaium/compencil/graphics/Brush;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Size;FILjava/lang/Object;)V
 	public final fun drawArc-mGGqonc (FFZJLcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Size;F)V
 	public static synthetic fun drawArc-mGGqonc$default (Lcn/enaium/compencil/ui/DrawScope;FFZJLcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Size;FILjava/lang/Object;)V
+	public final fun drawBorder-4nYNobc (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;JFF)V
+	public static synthetic fun drawBorder-4nYNobc$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;JFFILjava/lang/Object;)V
 	public final fun drawCircle (Lcn/enaium/compencil/geometry/Offset;FLcn/enaium/compencil/graphics/Brush;F)V
 	public static synthetic fun drawCircle$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Offset;FLcn/enaium/compencil/graphics/Brush;FILjava/lang/Object;)V
 	public final fun drawCircle-ltkogJg (Lcn/enaium/compencil/geometry/Offset;FJF)V
@@ -618,6 +646,8 @@ public class cn/enaium/compencil/ui/DrawScope {
 	public static synthetic fun drawRoundRect-ltkogJg$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/CornerRadius;JFILjava/lang/Object;)V
 	public final fun drawText-OvnGbuY (Lcn/enaium/compencil/graphics/text/TextLayout;JF)V
 	public static synthetic fun drawText-OvnGbuY$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/graphics/text/TextLayout;JFILjava/lang/Object;)V
+	public final fun drawText-ltkogJg (Lcn/enaium/compencil/graphics/text/TextLayout;Lcn/enaium/compencil/geometry/Offset;JF)V
+	public static synthetic fun drawText-ltkogJg$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/graphics/text/TextLayout;Lcn/enaium/compencil/geometry/Offset;JFILjava/lang/Object;)V
 	public final fun getDensity ()Lcn/enaium/compencil/geometry/Density;
 	public final fun getFontScale ()F
 	public final fun getLayoutDirection ()Lcn/enaium/compencil/geometry/LayoutDirection;
@@ -647,9 +677,11 @@ public final class cn/enaium/compencil/ui/DrawWithContentElement : cn/enaium/com
 
 public final class cn/enaium/compencil/ui/FillElement : cn/enaium/compencil/ui/LayoutModifier {
 	public fun <init> (FZZ)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFraction ()F
 	public final fun getHorizontal ()Z
 	public final fun getVertical ()Z
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -766,9 +798,13 @@ public final class cn/enaium/compencil/ui/FlexBoxConfigScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/FlexBoxConfigScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/FlexBoxConfigScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/FlexBoxConfigScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/FlexBoxConfigScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/FlexBoxConfigScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/FlexBoxConfigScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/FlexBoxConfigScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/FlexBoxConfigScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/FlexBoxConfigScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/FlexBoxConfigScope;I)F
 }
 
 public final class cn/enaium/compencil/ui/FlexBoxKt {
@@ -823,9 +859,13 @@ public final class cn/enaium/compencil/ui/FlexConfigScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/FlexConfigScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/FlexConfigScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/FlexConfigScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/FlexConfigScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/FlexConfigScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/FlexConfigScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/FlexConfigScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/FlexConfigScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/FlexConfigScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/FlexConfigScope;I)F
 }
 
 public final class cn/enaium/compencil/ui/FlexDirection : java/lang/Enum {
@@ -1037,9 +1077,13 @@ public final class cn/enaium/compencil/ui/GraphicsLayerScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/GraphicsLayerScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/GraphicsLayerScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/GraphicsLayerScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/GraphicsLayerScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/GraphicsLayerScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/GraphicsLayerScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/GraphicsLayerScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/GraphicsLayerScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/GraphicsLayerScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/GraphicsLayerScope;I)F
 }
 
 public abstract interface class cn/enaium/compencil/ui/GridConfigurationScope : cn/enaium/compencil/geometry/Density {
@@ -1075,9 +1119,13 @@ public final class cn/enaium/compencil/ui/GridConfigurationScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/GridConfigurationScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/GridConfigurationScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/GridConfigurationScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/GridConfigurationScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/GridConfigurationScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/GridConfigurationScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/GridConfigurationScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/GridConfigurationScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/GridConfigurationScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/GridConfigurationScope;I)F
 }
 
 public final class cn/enaium/compencil/ui/GridFlow : java/lang/Enum {
@@ -1227,8 +1275,10 @@ public final class cn/enaium/compencil/ui/IntrinsicSizeElement : cn/enaium/compe
 	public fun <init> ()V
 	public fun <init> (Lcn/enaium/compencil/ui/IntrinsicSize;Lcn/enaium/compencil/ui/IntrinsicSize;)V
 	public synthetic fun <init> (Lcn/enaium/compencil/ui/IntrinsicSize;Lcn/enaium/compencil/ui/IntrinsicSize;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeight ()Lcn/enaium/compencil/ui/IntrinsicSize;
 	public final fun getWidth ()Lcn/enaium/compencil/ui/IntrinsicSize;
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -1357,6 +1407,44 @@ public final class cn/enaium/compencil/ui/KeyboardType : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/KeyboardType;
 	public static fun values ()[Lcn/enaium/compencil/ui/KeyboardType;
+}
+
+public abstract interface class cn/enaium/compencil/ui/LayoutCoordinates {
+	public fun getParentCoordinates ()Lcn/enaium/compencil/ui/LayoutCoordinates;
+	public abstract fun getParentLayoutCoordinates ()Lcn/enaium/compencil/ui/LayoutCoordinates;
+	public abstract fun getSize ()Lcn/enaium/compencil/geometry/IntSize;
+	public abstract fun isAttached ()Z
+	public fun localBoundingBoxOf (Lcn/enaium/compencil/ui/LayoutCoordinates;Z)Lcn/enaium/compencil/geometry/Rect;
+	public static synthetic fun localBoundingBoxOf$default (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/ui/LayoutCoordinates;ZILjava/lang/Object;)Lcn/enaium/compencil/geometry/Rect;
+	public fun localPositionOf (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public abstract fun localToRoot (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public fun localToScreen (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public fun localToWindow (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public fun screenToLocal (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public fun windowToLocal (Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+}
+
+public final class cn/enaium/compencil/ui/LayoutCoordinates$DefaultImpls {
+	public static fun getParentCoordinates (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/ui/LayoutCoordinates;
+	public static fun localBoundingBoxOf (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/ui/LayoutCoordinates;Z)Lcn/enaium/compencil/geometry/Rect;
+	public static synthetic fun localBoundingBoxOf$default (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/ui/LayoutCoordinates;ZILjava/lang/Object;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun localPositionOf (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public static fun localToScreen (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public static fun localToWindow (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public static fun screenToLocal (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+	public static fun windowToLocal (Lcn/enaium/compencil/ui/LayoutCoordinates;Lcn/enaium/compencil/geometry/Offset;)Lcn/enaium/compencil/geometry/Offset;
+}
+
+public final class cn/enaium/compencil/ui/LayoutCoordinatesKt {
+	public static final fun boundsInParent (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/geometry/Rect;
+	public static final fun boundsInRoot (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/geometry/Rect;
+	public static final fun boundsInWindow (Lcn/enaium/compencil/ui/LayoutCoordinates;Z)Lcn/enaium/compencil/geometry/Rect;
+	public static synthetic fun boundsInWindow$default (Lcn/enaium/compencil/ui/LayoutCoordinates;ZILjava/lang/Object;)Lcn/enaium/compencil/geometry/Rect;
+	public static final fun findRootCoordinates (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/ui/LayoutCoordinates;
+	public static final fun positionInParent (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/geometry/Offset;
+	public static final fun positionInRoot (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/geometry/Offset;
+	public static final fun positionInWindow (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/geometry/Offset;
+	public static final fun positionOnScreen (Lcn/enaium/compencil/ui/LayoutCoordinates;)Lcn/enaium/compencil/geometry/Offset;
 }
 
 public abstract interface class cn/enaium/compencil/ui/LayoutModifier : cn/enaium/compencil/ui/ModifierElement {
@@ -1550,6 +1638,7 @@ public final class cn/enaium/compencil/ui/ModifierKt {
 	public static final fun layoutModifiers (Lcn/enaium/compencil/ui/Modifier;)Ljava/util/List;
 	public static final fun offset-ap5b2b4 (Lcn/enaium/compencil/ui/Modifier;FF)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun offset-ap5b2b4$default (Lcn/enaium/compencil/ui/Modifier;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun onGloballyPositioned (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun onKeyEvent (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun onPlaced (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun padding-EwyyFwE (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
@@ -1583,6 +1672,7 @@ public final class cn/enaium/compencil/ui/ModifierKt {
 	public static final fun width-EwyyFwE (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun widthIn-ap5b2b4 (Lcn/enaium/compencil/ui/Modifier;FF)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun widthIn-ap5b2b4$default (Lcn/enaium/compencil/ui/Modifier;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun zIndex (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/MutableInteractionSource {
@@ -1601,8 +1691,10 @@ public final class cn/enaium/compencil/ui/NodesKt {
 
 public final class cn/enaium/compencil/ui/OffsetElement : cn/enaium/compencil/ui/LayoutModifier {
 	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getX-bmd1Vgg ()F
 	public final fun getY-bmd1Vgg ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -1644,8 +1736,10 @@ public abstract interface class cn/enaium/compencil/ui/OutputTransformation {
 public final class cn/enaium/compencil/ui/PaddingElement : cn/enaium/compencil/ui/LayoutModifier {
 	public fun <init> (Lcn/enaium/compencil/geometry/Insets;Z)V
 	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Insets;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getInsets ()Lcn/enaium/compencil/geometry/Insets;
 	public final fun getStartEndAware ()Z
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -1815,9 +1909,13 @@ public final class cn/enaium/compencil/ui/PointerInputScope$DefaultImpls {
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/PointerInputScope;F)F
 	public static fun toDp-mwSWeNw (Lcn/enaium/compencil/ui/PointerInputScope;I)F
 	public static fun toDp-ovhYmMY (Lcn/enaium/compencil/ui/PointerInputScope;F)F
+	public static fun toDpSize (Lcn/enaium/compencil/ui/PointerInputScope;Lcn/enaium/compencil/geometry/Size;)Lcn/enaium/compencil/geometry/DpSize;
 	public static fun toPx-mr8zSZs (Lcn/enaium/compencil/ui/PointerInputScope;F)F
 	public static fun toPx-vXZxBdE (Lcn/enaium/compencil/ui/PointerInputScope;F)F
+	public static fun toRect (Lcn/enaium/compencil/ui/PointerInputScope;Lcn/enaium/compencil/geometry/DpRect;)Lcn/enaium/compencil/geometry/Rect;
+	public static fun toSize (Lcn/enaium/compencil/ui/PointerInputScope;Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/geometry/Size;
 	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/PointerInputScope;F)F
+	public static fun toSp-gSbCxRI (Lcn/enaium/compencil/ui/PointerInputScope;I)F
 }
 
 public final class cn/enaium/compencil/ui/PointerType : java/lang/Enum {
@@ -1961,8 +2059,10 @@ public final class cn/enaium/compencil/ui/RequiredSizeElement : cn/enaium/compen
 	public fun <init> ()V
 	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Dp;Lcn/enaium/compencil/geometry/Dp;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Dp;Lcn/enaium/compencil/geometry/Dp;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeight-39zwk50 ()Lcn/enaium/compencil/geometry/Dp;
 	public final fun getWidth-39zwk50 ()Lcn/enaium/compencil/geometry/Dp;
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -1981,15 +2081,19 @@ public final class cn/enaium/compencil/ui/RichTextKt {
 
 public final class cn/enaium/compencil/ui/RotateElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (F)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDegrees ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/ScaleElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (FF)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getScaleX ()F
 	public final fun getScaleY ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -2342,21 +2446,25 @@ public final class cn/enaium/compencil/ui/SemanticsRole : java/lang/Enum {
 public final class cn/enaium/compencil/ui/ShadowElement : cn/enaium/compencil/ui/ModifierElement {
 	public synthetic fun <init> (FLcn/enaium/compencil/graphics/Shape;JJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FLcn/enaium/compencil/graphics/Shape;JJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAmbientColor-2rdLzZ0 ()J
 	public final fun getColor-2rdLzZ0 ()J
 	public final fun getElevation-bmd1Vgg ()F
 	public final fun getShape ()Lcn/enaium/compencil/graphics/Shape;
 	public final fun getSpotColor-2rdLzZ0 ()J
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/SizeConstraintElement : cn/enaium/compencil/ui/LayoutModifier {
 	public synthetic fun <init> (FFFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMaxHeight-bmd1Vgg ()F
 	public final fun getMaxWidth-bmd1Vgg ()F
 	public final fun getMinHeight-bmd1Vgg ()F
 	public final fun getMinWidth-bmd1Vgg ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -2368,8 +2476,10 @@ public final class cn/enaium/compencil/ui/SizeConstraintElement : cn/enaium/comp
 
 public final class cn/enaium/compencil/ui/SizeElement : cn/enaium/compencil/ui/LayoutModifier {
 	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Dp;Lcn/enaium/compencil/geometry/Dp;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeight-39zwk50 ()Lcn/enaium/compencil/geometry/Dp;
 	public final fun getWidth-39zwk50 ()Lcn/enaium/compencil/geometry/Dp;
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun maxIntrinsicHeight (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
 	public fun maxIntrinsicWidth (Lcn/enaium/compencil/ui/MeasureScope;Lcn/enaium/compencil/ui/Measurable;I)I
@@ -2818,8 +2928,10 @@ public final class cn/enaium/compencil/ui/VisualTransformation$Companion {
 
 public final class cn/enaium/compencil/ui/WeightElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (FZ)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFill ()Z
 	public final fun getWeight ()F
+	public fun hashCode ()I
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -2951,5 +3063,14 @@ public final class cn/enaium/compencil/ui/WindowInsetsType : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/WindowInsetsType;
 	public static fun values ()[Lcn/enaium/compencil/ui/WindowInsetsType;
+}
+
+public final class cn/enaium/compencil/ui/ZIndexElement : cn/enaium/compencil/ui/ModifierElement {
+	public fun <init> (F)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getZIndex ()F
+	public fun hashCode ()I
+	public fun isInteractive ()Z
+	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 

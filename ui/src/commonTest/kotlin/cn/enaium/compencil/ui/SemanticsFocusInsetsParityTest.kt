@@ -230,7 +230,7 @@ class SemanticsFocusInsetsParityTest {
                 localInfo = LocalWindowInfo.current
                 imeVisible = LocalWindowInfo.current.isImeVisible
                 Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                    Box(Modifier.fillMaxSize().onPlaced { placed = it }) {}
+                    Box(Modifier.fillMaxSize().onPlaced { placed = it.boundsInRoot() }) {}
                 }
             }
             ui.render(100, 100)
@@ -255,7 +255,7 @@ class SemanticsFocusInsetsParityTest {
                     Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.systemBars)
                         .systemBarsPadding(),
                 ) {
-                    Box(Modifier.fillMaxSize().systemBarsPadding().onPlaced { placed = it }) {}
+                    Box(Modifier.fillMaxSize().systemBarsPadding().onPlaced { placed = it.boundsInRoot() }) {}
                 }
             }
             ui.render(100, 100)
@@ -323,7 +323,7 @@ class SemanticsFocusInsetsParityTest {
             var placed = Rect.Empty
             ui.setContent {
                 Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().imePadding()) {
-                    Box(Modifier.fillMaxSize().onPlaced { placed = it }) {}
+                    Box(Modifier.fillMaxSize().onPlaced { placed = it.boundsInRoot() }) {}
                 }
             }
             ui.render(100, 100)
@@ -338,7 +338,7 @@ class SemanticsFocusInsetsParityTest {
             var placed = Rect.Empty
             ui.setContent {
                 Row(Modifier.height(IntrinsicSize.Min)) {
-                    Box(Modifier.width(10.dp).systemBarsPadding().onPlaced { placed = it }) {}
+                    Box(Modifier.width(10.dp).systemBarsPadding().onPlaced { placed = it.boundsInRoot() }) {}
                 }
             }
             ui.render(100, 100)

@@ -54,16 +54,68 @@ data class LazyListLayoutInfo(
 )
 
 /** Measured extents of the last window. Unknown lines use its average stride. */
-private class LineSizes(val start: Int, sizes: IntArray, val spacing: Int) {
+private class LineSizes(
+    val start: Int,
+    sizes: IntArray,
+    val spacing: Int,
+    viewport: Int,
+    conservativeInitialWindow: Boolean = false,
+    before: IntArray = IntArray(0),
+) {
     private val prefix = LongArray(sizes.size + 1)
+    private val beforePrefix = LongArray(before.size + 1)
     init {
         for (i in sizes.indices) prefix[i + 1] = prefix[i] + (sizes[i].toLong() + spacing).coerceAtLeast(0)
+        for (i in before.indices) {
+            beforePrefix[i + 1] = beforePrefix[i] + (before[i].toLong() + spacing).coerceAtLeast(0)
+        }
     }
+    // With only one measured line (commonly a short page header) extrapolating
+    // that height composes far more items than fit, and every extra item is
+    // immediately discarded once measured. Start with a half-viewport stride and
+    // let the next measured pass refine it.
     val average = (prefix.last() / sizes.size.coerceAtLeast(1)).coerceAtLeast(1)
-    fun position(line: Int): Long {
-        val measured = (line - start).coerceIn(0, prefix.lastIndex)
-        return (line - measured) * average + prefix[measured]
+    private val beforeCount = beforePrefix.lastIndex
+    private val earliestLine = start - beforeCount
+    private val startPosition = earliestLine.toLong() * average + beforePrefix[beforeCount]
+    private val largest = sizes.maxOrNull()?.toLong() ?: 0L
+    private val unmeasuredStride = if (sizes.size <= 1) {
+        // A single measured line is usually a page header or section label. Its
+        // height says nothing about the items below it, so keep the initial
+        // estimate conservative and let the next layout pass measure real items
+        // instead of composing an entire page off-screen.
+        maxOf(
+            average,
+            largest * 3L / 2L,
+            if (conservativeInitialWindow) (viewport / 2).toLong() else (viewport / 32).toLong(),
+            1L,
+        )
+    } else {
+        maxOf(
+            average,
+            largest * 3L / 2L,
+            (viewport / 32).toLong(),
+            1L,
+        )
     }
+    fun stride(line: Int): Long = position(line + 1) - position(line)
+
+    fun position(line: Int): Long {
+        val relative = line - start
+        val measuredLines = prefix.lastIndex
+        if (relative < 0) {
+            if (line < earliestLine) return line.toLong() * average
+            val delta = line - earliestLine
+            return earliestLine.toLong() * average +
+                (beforePrefix[beforeCount] - beforePrefix[beforeCount - delta])
+        }
+        if (relative >= measuredLines) {
+            val lastBase = startPosition + prefix[measuredLines]
+            return lastBase + (relative - measuredLines) * unmeasuredStride
+        }
+        return startPosition + prefix[relative]
+    }
+
 }
 
 class LazyListState(
@@ -83,11 +135,19 @@ class LazyListState(
 
     internal var version by mutableStateOf(0)
     internal var count = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                measuredSizes.clear()
+            }
+        }
+    private val measuredSizes = LinkedHashMap<Int, Int>()
     internal val isScrolling: Boolean get() = drag.isActive
     internal var viewport = 0
     internal var spacing = 0
     internal var estimate = 48
     internal var backward = false
+    internal var hasScrolled = false
     internal val drag = ScrollDrag(::consume)
     private var sizes: LineSizes? = null
     private var awaitingAnchorMeasurement = true
@@ -123,6 +183,19 @@ class LazyListState(
     internal fun forgetSizes() {
         sizes = null
         awaitingAnchorMeasurement = true
+        measuredSizes.clear()
+    }
+
+    private fun rememberSize(index: Int, size: Int) {
+        measuredSizes.remove(index)
+        measuredSizes[index] = size
+        if (measuredSizes.size > 2048) {
+            val iterator = measuredSizes.entries.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            }
+        }
     }
 
     internal fun windowOrigin(index: Int): Long {
@@ -132,13 +205,13 @@ class LazyListState(
     }
 
     internal fun prepareAnchor() {
-        if (!awaitingAnchorMeasurement) {
-            normalize()
-        } else if (count == 0) {
+        if (count == 0) {
             placeAt(0, 0)
         } else if (firstVisibleItemIndex >= count) {
             placeAt(count - 1, 0)
             pinEnd = true
+        } else if (!awaitingAnchorMeasurement && pinEnd) {
+            normalize()
         }
     }
     internal fun finishEndAdjustment() { pinEnd = false }
@@ -148,10 +221,77 @@ class LazyListState(
         firstVisibleItemScrollOffset = offset.coerceAtLeast(0)
     }
 
-    internal fun updateSizes(start: Int, sizes: IntArray) {
-        this.sizes = if (sizes.isEmpty()) null else LineSizes(start, sizes, spacing)
+    internal fun hasReusableSizes(count: Int, spacing: Int): Boolean =
+        sizes?.let { it.spacing == spacing && this.count == count } == true
+
+    internal fun updateSizes(start: Int, sizes: IntArray, conservativeInitialWindow: Boolean = false) {
+        val awaiting = awaitingAnchorMeasurement
+        val previous = this.sizes
+        val cachedFirst = measuredSizes.containsKey(firstVisibleItemIndex)
+        if (sizes.isNotEmpty()) {
+            for (index in sizes.indices) rememberSize(start + index, sizes[index])
+        }
+        this.sizes = if (sizes.isEmpty()) {
+            null
+        } else {
+            val before = ArrayList<Int>(64)
+            var index = start - 1
+            while (index >= 0 && before.size < 64) {
+                val size = measuredSizes[index] ?: break
+                before.add(size)
+                index--
+            }
+            LineSizes(start, sizes, spacing, viewport, conservativeInitialWindow, before.toIntArray())
+        }
         awaitingAnchorMeasurement = false
-        normalize()
+        if (count == 0) {
+            placeAt(0, 0)
+            return
+        }
+        if (firstVisibleItemIndex >= count) {
+            placeAt(count - 1, 0)
+            pinEnd = true
+        }
+        if (awaiting || pinEnd) {
+            normalize()
+            return
+        }
+        // A normal measure pass must keep the item anchor stable. Recomputing
+        // an absolute target from the new window average would multiply the
+        // index by the changed average and make fast flings snap backwards.
+        if (!cachedFirst && previous != null) {
+            val index = firstVisibleItemIndex
+            if (index in start until start + sizes.size) {
+                val estimated = previous.stride(index)
+                val actual = sizes[index - start].toLong() + spacing
+                val corrected = firstVisibleItemScrollOffset + actual - estimated
+                if (corrected in 0 until (sizes[index - start].toLong() + spacing)) {
+                    placeAt(index, corrected.toInt())
+                }
+            }
+        }
+        preserveAnchor(start, sizes)
+    }
+
+    private fun preserveAnchor(start: Int, sizes: IntArray) {
+        if (sizes.isEmpty()) return
+        val index = firstVisibleItemIndex
+        if (index < start || index >= start + sizes.size) return
+        var relative = index - start
+        var offset = firstVisibleItemScrollOffset
+        var advance = false
+        while (relative < sizes.size) {
+            val stride = (sizes[relative] + spacing).coerceAtLeast(0)
+            if (offset < stride) break
+            offset -= stride
+            relative++
+            advance = true
+        }
+        if (relative < sizes.size) {
+            if (advance) placeAt(start + relative, offset)
+        } else {
+            normalize()
+        }
     }
 
     private fun normalize() {
@@ -166,6 +306,7 @@ class LazyListState(
         stopFling()
         fraction = 0f
         pinEnd = false
+        hasScrolled = true
         backward = index < firstVisibleItemIndex
         awaitingAnchorMeasurement = true
         placeAt(if (count > 0) index.coerceAtMost(count - 1) else index, scrollOffset)
@@ -180,6 +321,7 @@ class LazyListState(
 
     private fun consume(delta: Float): Float {
         if (!delta.isFinite() || count == 0) return 0f
+        hasScrolled = true
         if (awaitingAnchorMeasurement) {
             normalize()
             awaitingAnchorMeasurement = false
@@ -189,7 +331,9 @@ class LazyListState(
         val target = old + amount.toLong().coerceIn(-old, maximum() - old)
         pinEnd = delta > 0 && target == maximum()
         backward = delta < 0f
+        println("DBG consume delta=$delta old=$old target=$target max=${maximum()} sizeStart=${sizes?.start} first=$firstVisibleItemIndex:$firstVisibleItemScrollOffset")
         moveTo(target)
+        println("DBG moved first=$firstVisibleItemIndex:$firstVisibleItemScrollOffset")
         if ((delta > 0 && target == maximum()) || (delta < 0 && target == 0L)) {
             val consumed = (target - old).toFloat() - fraction
             fraction = 0f
@@ -247,6 +391,7 @@ interface LazyListScope {
 }
 
 /** Receiver available inside a lazy item's content. */
+@Immutable
 class LazyItemScope internal constructor(
     private val animationScope: CoroutineScope? = null,
 ) {
@@ -302,8 +447,8 @@ class LazyItemScope internal constructor(
         DisposableEffect(animation) {
             onDispose { animation.cancel() }
         }
-        val tracked = then(OnPlacedElement { bounds ->
-            val normalized = normalizeScroll(bounds)
+        val tracked = then(OnPlacedElement { coordinates ->
+            val normalized = normalizeScroll(coordinates.boundsInRoot())
             val previous = animation.lastBounds
             if (previous != null && previous != normalized) {
                 launchAnimation(animation)
@@ -397,6 +542,7 @@ internal class FillParentMaxElement(
     }
 }
 
+@Immutable
 internal class LazyInterval(
     val start: Int,
     val end: Int,
@@ -474,8 +620,16 @@ fun LazyColumn(
     userScrollEnabled: Boolean = true,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyListScope.() -> Unit,
-) = LazyLayout(modifier, state, contentPadding, false, horizontalAlignment, verticalArrangement,
-    HorizontalArrangement.Start, userScrollEnabled, LazyIntervals().apply(content), cacheWindow = cacheWindow)
+) {
+    // The interval list is the identity of lazy item content. Rebuilding it on
+    // every recomposition would invalidate every visible subcomposed slot even
+    // when the memoized content lambda is unchanged.
+    val intervals = remember(content) { LazyIntervals().apply(content) }
+    LazyLayout(
+        modifier, state, contentPadding, false, horizontalAlignment, verticalArrangement,
+        HorizontalArrangement.Start, userScrollEnabled, intervals, cacheWindow = cacheWindow,
+    )
+}
 
 @Composable
 fun LazyRow(
@@ -487,11 +641,280 @@ fun LazyRow(
     userScrollEnabled: Boolean = true,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyListScope.() -> Unit,
-) = LazyLayout(modifier, state, contentPadding, true, verticalAlignment, VerticalArrangement.Top,
-    horizontalArrangement, userScrollEnabled, LazyIntervals().apply(content), cacheWindow = cacheWindow)
+) {
+    val intervals = remember(content) { LazyIntervals().apply(content) }
+    LazyLayout(
+        modifier, state, contentPadding, true, verticalAlignment, VerticalArrangement.Top,
+        horizontalArrangement, userScrollEnabled, intervals, cacheWindow = cacheWindow,
+    )
+}
 
 private data class Window(val start: Int, val end: Int)
 private data class Cell(val index: Int, val line: Int, val lane: Int, val span: Int, val key: Any?)
+
+private class LazyAnchorHolder {
+    var index = -1
+    var hasKey = false
+    var key: Any? = null
+    var visibleCount = 0
+}
+
+/**
+ * Lazy list layout for plain columns and rows. Items are composed and
+ * measured on demand during the measure pass, so a page change composes only
+ * the visible window instead of expanding it across several recomposition
+ * passes.
+ */
+@Composable
+private fun LazySubcomposeList(
+    modifier: Modifier,
+    state: LazyListState,
+    padding: Insets,
+    horizontal: Boolean,
+    alignment: Alignment,
+    verticalArrangement: VerticalArrangement,
+    horizontalArrangement: HorizontalArrangement,
+    enabled: Boolean,
+    items: LazyIntervals,
+    cacheWindow: LazyLayoutCacheWindow,
+) {
+    val holder = rememberSaveableStateHolder()
+    val rtl = LocalLayoutDirection.current.isRtl
+    val animationScope = rememberCoroutineScope()
+    val itemScope = remember { LazyItemScope(animationScope) }
+    val anchorHolder = remember { LazyAnchorHolder() }
+    val input = if (enabled) modifier.then(object : ScrollElement {
+        override val isHorizontal = horizontal
+        override val horizontalReverse = horizontal && rtl
+        override fun scrollBy(delta: Float) = state.scrollBy(delta)
+        override fun scrollByConsuming(delta: Float) = state.scrollByConsuming(delta)
+    }).scrollDrag(state.drag, horizontal) else modifier
+    DisposableEffect(state, enabled) { onDispose { state.stopFling() } }
+    SubcomposeLayout(input.clipToBounds()) listMeasure@{ constraints ->
+        val insets = padding.toPx(density)
+        val left = insets.left.roundToIntCompat()
+        val right = insets.right.roundToIntCompat()
+        val top = insets.top.roundToIntCompat()
+        val bottom = insets.bottom.roundToIntCompat()
+        val viewportWidthPx = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - left - right).coerceAtLeast(0)
+        } else {
+            -1
+        }
+        val viewportHeightPx = if (constraints.hasBoundedHeight) {
+            (constraints.maxHeight - top - bottom).coerceAtLeast(0)
+        } else {
+            -1
+        }
+        itemScope.updateViewport(viewportWidthPx, viewportHeightPx)
+        val mainPadding = if (horizontal) left + right else top + bottom
+        val crossPadding = if (horizontal) top + bottom else left + right
+        val mainMax = if (horizontal) constraints.maxWidth else constraints.maxHeight
+        val crossMax = if (horizontal) constraints.maxHeight else constraints.maxWidth
+        val crossMin = if (horizontal) constraints.minHeight else constraints.minWidth
+        val crossBounded = crossMax != Constraints.Infinity
+        val crossContent = if (crossBounded) (crossMax - crossPadding).coerceAtLeast(0)
+        else (crossMin - crossPadding).coerceAtLeast(0)
+        val crossLimit = if (!crossBounded) Constraints.Infinity else crossContent
+        val crossMinimum = (crossMin - crossPadding).coerceAtLeast(0)
+        val mainGap = with(density) {
+            (if (horizontal) horizontalArrangement.spacing else verticalArrangement.spacing).toPx()
+        }.roundToIntCompat()
+        val count = items.count
+        state.spacing = mainGap
+        state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + mainGap).coerceAtLeast(1)
+        state.count = count
+        state.drag.reverseHorizontal = horizontal && rtl
+        val boundedViewport = if (mainMax == Constraints.Infinity) {
+            state.viewport.coerceAtLeast(0)
+        } else {
+            (mainMax - mainPadding).coerceAtLeast(0)
+        }
+        state.viewport = boundedViewport
+        state.prepareAnchor()
+
+        if (count == 0) {
+            state.updateSizes(0, IntArray(0))
+            state.viewportWidth = if (horizontal) boundedViewport else crossContent
+            state.viewportHeight = if (horizontal) crossContent else boundedViewport
+            state.layoutInfo = LazyListLayoutInfo(emptyList(), 0, 0, boundedViewport)
+            anchorHolder.index = -1
+            anchorHolder.hasKey = false
+            anchorHolder.key = null
+            anchorHolder.visibleCount = 0
+            val width = constraints.constrainWidth((if (horizontal) boundedViewport else crossContent) + left + right)
+            val height = constraints.constrainHeight((if (horizontal) crossContent else boundedViewport) + top + bottom)
+            return@listMeasure layout(width, height) { _, _ -> }
+        }
+
+        // Restore the keyed anchor when item data changes under the same index.
+        if (anchorHolder.hasKey && anchorHolder.index == state.firstVisibleItemIndex) {
+            val anchorIndex = anchorHolder.index
+            if (anchorIndex in 0 until count) {
+                val interval = items.at(anchorIndex)
+                val key = interval.key?.invoke(anchorIndex - interval.start)
+                if (key != anchorHolder.key) {
+                    val radius = maxOf(16, anchorHolder.visibleCount)
+                    val searchStart = (anchorIndex - radius).coerceAtLeast(0)
+                    val searchEnd = minOf(count.toLong(), anchorIndex.toLong() + radius + 1).toInt()
+                    var found = -1
+                    for (candidate in searchStart until searchEnd) {
+                        val candidateInterval = items.at(candidate)
+                        if (candidateInterval.key?.invoke(candidate - candidateInterval.start) == anchorHolder.key) {
+                            found = candidate
+                            break
+                        }
+                    }
+                    if (found >= 0) state.placeAt(found, state.firstVisibleItemScrollOffset)
+                }
+            }
+        }
+
+        val aheadPx = with(cacheWindow) {
+            with(density) {
+                if (isNonScrollCachingEnabled || state.isScrolling || state.hasScrolled) {
+                    calculateAheadWindow(boundedViewport.coerceAtLeast(1))
+                } else {
+                    0
+                }
+            }
+        }
+        val childConstraints = if (horizontal) {
+            Constraints(0, Constraints.Infinity, 0, crossLimit)
+        } else {
+            Constraints(0, crossLimit, 0, Constraints.Infinity)
+        }
+        var finalFirst = state.firstVisibleItemIndex.coerceIn(0, count - 1)
+        var finalFirstOffset = state.firstVisibleItemScrollOffset
+        var finalSizes = ArrayList<Int>(8)
+        var finalPlaceables = ArrayList<Placeable?>(8)
+        var finalVisibleItems = ArrayList<LazyListItemInfo>(8)
+        var finalItemCross = 0
+        var finalMain = boundedViewport
+        var finalCross = crossMinimum
+        var finalFirstKey: Any? = null
+        var finalFirstHasKey = false
+        var iterations = 0
+        while (true) {
+            val first = state.firstVisibleItemIndex.coerceIn(0, count - 1)
+            val firstOffset = state.firstVisibleItemScrollOffset
+            val sizesList = ArrayList<Int>(8)
+            val placeables = ArrayList<Placeable?>(8)
+            val visibleItems = ArrayList<LazyListItemInfo>(8)
+            var itemCross = 0
+            var topRelative = -firstOffset
+            var index = first
+            var firstKey: Any? = null
+            var firstHasKey = false
+            while (index < count) {
+                val interval = items.at(index)
+                val local = index - interval.start
+                val keyValue = interval.key?.invoke(local)
+                val contentType = interval.contentType?.invoke(local)
+                if (index == first) {
+                    firstKey = keyValue
+                    firstHasKey = keyValue != null
+                }
+                val itemKey = listOf(keyValue != null, keyValue ?: index)
+                val measurables = subcompose(itemKey) {
+                    key(itemKey, contentType) {
+                        Column {
+                            holder.SaveableStateProvider(itemKey) {
+                                LazyItemContent(interval, itemScope, local)
+                            }
+                        }
+                    }
+                }
+                val measurable = measurables.firstOrNull()
+                val placeable = measurable?.measure(childConstraints)
+                val itemMain = when {
+                    placeable == null -> 0
+                    horizontal -> placeable.width
+                    else -> placeable.height
+                }
+                val itemCrossSize = when {
+                    placeable == null -> 0
+                    horizontal -> placeable.height
+                    else -> placeable.width
+                }
+                if (itemCrossSize > itemCross) itemCross = itemCrossSize
+                sizesList.add(itemMain)
+                placeables.add(placeable)
+                if (topRelative < boundedViewport && topRelative + itemMain > 0) {
+                    visibleItems.add(
+                        LazyListItemInfo(
+                            index = index,
+                            offset = (if (horizontal) left else top) + topRelative,
+                            size = itemMain,
+                            key = keyValue,
+                        ),
+                    )
+                }
+                val nextTop = topRelative + itemMain + mainGap
+                if (index == count - 1 || nextTop >= boundedViewport + aheadPx) break
+                topRelative = nextTop
+                index++
+            }
+            val used = (sizesList.sumOf { it.toLong() } + (sizesList.size - 1).coerceAtLeast(0).toLong() * mainGap)
+                .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+            val main = if (mainMax == Constraints.Infinity) used else boundedViewport
+            val cross = maxOf(itemCross, crossMinimum)
+            state.viewport = main
+            state.viewportWidth = if (horizontal) main else cross
+            state.viewportHeight = if (horizontal) cross else main
+            state.updateSizes(first, sizesList.toIntArray())
+            finalFirst = first
+            finalFirstOffset = firstOffset
+            finalSizes = sizesList
+            finalPlaceables = placeables
+            finalVisibleItems = visibleItems
+            finalItemCross = itemCross
+            finalMain = main
+            finalCross = cross
+            finalFirstKey = firstKey
+            finalFirstHasKey = firstHasKey
+            val stable = state.firstVisibleItemIndex == first && state.firstVisibleItemScrollOffset == firstOffset
+            if (stable || iterations++ >= 2) break
+        }
+        val itemRtl = horizontal && layoutDirection.isRtl
+        state.viewport = finalMain
+        state.viewportWidth = if (horizontal) finalMain else finalCross
+        state.viewportHeight = if (horizontal) finalCross else finalMain
+        itemScope.updateScroll(
+            state.position(state.firstVisibleItemIndex) + state.firstVisibleItemScrollOffset,
+            horizontal,
+            itemRtl,
+        )
+        state.layoutInfo = LazyListLayoutInfo(finalVisibleItems, count, 0, finalMain)
+        anchorHolder.index = finalFirst
+        anchorHolder.hasKey = finalFirstHasKey
+        anchorHolder.key = finalFirstKey
+        anchorHolder.visibleCount = finalVisibleItems.size
+        val width = constraints.constrainWidth((if (horizontal) finalMain else finalCross) + left + right)
+        val height = constraints.constrainHeight((if (horizontal) finalCross else finalMain) + top + bottom)
+        return@listMeasure layout(width, height) { originX, originY ->
+            var topPos = -finalFirstOffset
+            for (i in finalPlaceables.indices) {
+                val placeable = finalPlaceables[i]
+                val itemMain = finalSizes[i]
+                if (placeable != null) {
+                    val aligned = alignment.align(
+                        IntSize(placeable.width, placeable.height),
+                        if (horizontal) IntSize(placeable.width, finalCross) else IntSize(finalCross, placeable.height),
+                        layoutDirection,
+                    )
+                    if (horizontal) {
+                        val mainPos = if (itemRtl) finalMain - topPos - placeable.width else topPos
+                        placeable.place(originX + left + mainPos, originY + top + aligned.y)
+                    } else {
+                        placeable.place(originX + left + aligned.x, originY + top + topPos)
+                    }
+                }
+                topPos += itemMain + mainGap
+            }
+        }
+    }
+}
 
 @Composable
 internal fun LazyLayout(
@@ -500,13 +923,19 @@ internal fun LazyLayout(
     items: LazyIntervals, cells: GridCells? = null, grid: LazyGridState? = null,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
 ) {
+    if (cells == null && grid == null) {
+        LazySubcomposeList(
+            modifier, state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement,
+            enabled, items, cacheWindow,
+        )
+        return
+    }
     val holder = rememberSaveableStateHolder()
     val rtl = LocalLayoutDirection.current.isRtl
     val animationScope = rememberCoroutineScope()
     val itemScope = remember { LazyItemScope(animationScope) }
     val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid, cacheWindow, itemScope)
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyRow" else "LazyColumn", policy)
-    currentUiScope.composition.enableNodeRecycling()
     val input = if (enabled) modifier.then(object : ScrollElement {
         override val isHorizontal = horizontal
         override val horizontalReverse = horizontal && rtl
@@ -523,12 +952,18 @@ internal fun LazyLayout(
             key(itemKey, interval.contentType?.invoke(local)) {
                 Column {
                     holder.SaveableStateProvider(itemKey) {
-                        interval.content(itemScope, local)
+                        LazyItemContent(interval, itemScope, local)
                     }
                 }
             }
         }
     }
+}
+
+@NonRestartableComposable
+@Composable
+internal fun LazyItemContent(interval: LazyInterval, itemScope: LazyItemScope, local: Int) {
+    interval.content(itemScope, local)
 }
 
 private class LazyPolicy(
@@ -550,7 +985,11 @@ private class LazyPolicy(
         val density = densityValue ?: return 0 to 0
         return with(cacheWindow) {
             with(density) {
-                val ahead = if (isNonScrollCachingEnabled || state.isScrolling) calculateAheadWindow(viewport) else 0
+                val ahead = if (isNonScrollCachingEnabled || state.isScrolling || state.hasScrolled) {
+                    calculateAheadWindow(viewport)
+                } else {
+                    0
+                }
                 ahead to calculateBehindWindow(viewport)
             }
         }
@@ -602,11 +1041,7 @@ private class LazyPolicy(
             }
             null -> 1
         }
-        if (firstPass || lanes != newLanes) {
-            if (firstPass) restoreAnchor()
-            state.forgetSizes()
-            firstPass = false
-        }
+        val previousLanes = lanes
         lanes = newLanes
         state.spacing = mainGap
         state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + mainGap).coerceAtLeast(1)
@@ -620,7 +1055,14 @@ private class LazyPolicy(
         val previousItem = grid?.firstVisibleItemIndex
         val regroup = lines.refresh()
         grid?.attach(lines, if (regroup) previousItem else null)
-        state.count = lines.estimatedCount
+        val newCount = lines.estimatedCount
+        if (firstPass || previousLanes != newLanes) {
+            if (firstPass) restoreAnchor()
+            val reusable = previousLanes == newLanes && state.hasReusableSizes(newCount, mainGap)
+            if (!reusable) state.forgetSizes()
+            firstPass = false
+        }
+        state.count = newCount
         state.prepareAnchor()
         // Packing custom spans tightens the upper bound on the number of lines.
         var desired = window()
@@ -708,7 +1150,7 @@ private class LazyPolicy(
         state.viewport = main
         state.viewportWidth = if (horizontal) main else cross
         state.viewportHeight = if (horizontal) cross else main
-        state.updateSizes(window.start, sizes)
+        state.updateSizes(window.start, sizes, cacheWindow === DefaultLazyCacheWindow)
         val rtl = horizontal && scope.layoutDirection.isRtl
         state.drag.reverseHorizontal = rtl
         val anchor = state.position(state.firstVisibleItemIndex) + state.firstVisibleItemScrollOffset

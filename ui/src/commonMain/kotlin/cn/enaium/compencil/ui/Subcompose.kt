@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.runtime.Composable
@@ -45,6 +46,7 @@ interface SubcomposeMeasureScope : MeasureScope {
 }
 
 /** Layout that composes slot content on demand while measuring its constraints. */
+@NonRestartableComposable
 @Composable
 fun SubcomposeLayout(
     modifier: Modifier = Modifier,
@@ -53,6 +55,7 @@ fun SubcomposeLayout(
     SubcomposeLayout(remember { SubcomposeLayoutState() }, modifier, measurePolicy)
 }
 
+@NonRestartableComposable
 @Composable
 fun SubcomposeLayout(
     state: SubcomposeLayoutState,
@@ -85,11 +88,13 @@ internal class SubcomposeNode internal constructor(
         if (layoutState !== state) {
             if (layoutState != null) clearSlots()
             layoutState = state
+            invalidateMeasure()
         }
         if (subcomposePolicy !== policy || this.locals !== locals) {
             subcomposePolicy = policy
             this.locals = locals
             policyVersion++
+            invalidateMeasure()
         }
     }
 
@@ -113,10 +118,22 @@ internal class SubcomposeNode internal constructor(
             slot.policyVersion = policyVersion
             slot.holder.composeChildrenWithLocals(content, locals)
         }
-        slot.measurables = slot.holder.children.map { child ->
-            SubcomposedChildMeasurable(child, slot.holder)
+        if (needsComposition || slot.childVersion != slot.holder.childVersion) {
+            slot.measurables = slot.holder.children.map { child ->
+                SubcomposedChildMeasurable(child, slot.holder)
+            }
+            slot.childVersion = slot.holder.childVersion
         }
         return slot.measurables
+    }
+
+    private fun slotContains(slot: Slot, node: UiNode?): Boolean {
+        var current: UiNode? = node
+        while (current != null) {
+            if (current === slot.holder) return true
+            current = current.parent
+        }
+        return false
     }
 
     private fun clearSlots() {
@@ -144,12 +161,21 @@ internal class SubcomposeNode internal constructor(
         activeScope = measureScope
         try {
             val result = policy.invoke(measureScope, constraints)
+            val focused = composition.focusedNode
             val iterator = slots.entries.iterator()
             while (iterator.hasNext()) {
                 val slot = iterator.next().value
                 if (slot.lastPass != pass) {
-                    iterator.remove()
-                    releaseSlot(slot)
+                    if (focused != null && slotContains(slot, focused)) {
+                        // Keep a focused (usually scrolled-off) item composed for
+                        // one frame so focus reveal can scroll it back into view.
+                        // The layout frame counter advances after measure returns.
+                        val previousFrame = composition.layoutFrame
+                        slot.holder.markSubtreePlaced(previousFrame + 1, previousFrame)
+                    } else {
+                        iterator.remove()
+                        releaseSlot(slot)
+                    }
                 }
             }
             return result
@@ -176,6 +202,7 @@ internal class SubcomposeNode internal constructor(
         var constraints: Constraints? = null
         var policyVersion: Long = -1L
         var lastPass: Long = -1L
+        var childVersion: Long = -1L
         var measurables: List<Measurable> = emptyList()
     }
 }

@@ -91,6 +91,10 @@ private class FractionLazyLayoutCacheWindow(
 /** The default cache window used when no explicit window is supplied. */
 fun LazyLayoutCacheWindow(): LazyLayoutCacheWindow = DefaultLazyCacheWindow
 
-/** The default ahead window retained by the lazy layouts in this module. */
+/**
+ * The default ahead window retained by the lazy layouts in this module.
+ * Prefetch is enabled once the list has been scrolled, so initial page
+ * composition stays limited to visible items.
+ */
 val DefaultLazyCacheWindow: LazyLayoutCacheWindow =
-    LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0f, isNonScrollCachingEnabled = true)
+    LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0f, isNonScrollCachingEnabled = false)

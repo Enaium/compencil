@@ -49,29 +49,112 @@ import kotlin.concurrent.Volatile
 annotation class Composable
 
 internal class RememberSlot(
+    val keyCount: Int,
+    val key1: Any?,
+    val key2: Any?,
+    val key3: Any?,
     val keys: List<Any?>?,
     var value: Any?,
 )
 
-internal class SlotTable(val address: List<Any?> = emptyList()) {
+internal class SlotTable internal constructor(
+    private val addressKind: String? = null,
+    private val addressKey: Any? = null,
+    private val addressPosition: Int = -1,
+) {
 
-    internal val slots = ArrayList<RememberSlot?>()
+    private var addressCache: List<Any?>? = if (addressKind == null) emptyList() else null
+
+    internal val address: List<Any?>
+        get() {
+            addressCache?.let { return it }
+            val built = if (addressPosition >= 0) {
+                listOf("call", addressKey, addressPosition)
+            } else {
+                listOf(addressKind ?: "site", addressKey)
+            }
+            addressCache = built
+            return built
+        }
+
+    internal var slots: ArrayList<RememberSlot?>? = null
 
     internal var index = 0
 
     private var keyed: MutableMap<Any, SlotTable>? = null
     private var usedKeys: MutableSet<Any>? = null
-    private var sites: MutableMap<String, CallSite>? = null
 
-    private class CallSite {
-        val occurrences = ArrayList<SlotTable>(1)
+    private class SiteEntry(val site: String) {
+        var first: SlotTable? = null
+        private var more: ArrayList<SlotTable>? = null
         var visited = 0
+        var count = 0
+
+        fun next(position: Int): SlotTable {
+            if (position == 0) {
+                val existing = first
+                if (existing != null) return existing
+                val created = SlotTable("call", site, 0)
+                first = created
+                count = 1
+                return created
+            }
+            val index = position - 1
+            val list = more ?: ArrayList<SlotTable>(2).also { more = it }
+            if (index == list.size) {
+                list.add(SlotTable("call", site, position))
+                count = position + 1
+            }
+            return list[index]
+        }
+
+        fun reset() {
+            visited = 0
+        }
+
+        fun disposeAll() {
+            first?.dispose()
+            first = null
+            more?.forEach { it.dispose() }
+            more = null
+            count = 0
+        }
+
+        fun finishPass(): Boolean {
+            if (visited == 0) {
+                disposeAll()
+                return false
+            }
+            if (count > visited) {
+                if (visited == 1) {
+                    more?.forEach { it.dispose() }
+                    more = null
+                    count = 1
+                } else {
+                    val list = more
+                    if (list != null) {
+                        while (list.size > visited - 1) {
+                            list.removeAt(list.lastIndex).dispose()
+                        }
+                        count = visited
+                    }
+                }
+            }
+            first?.finishPass()
+            more?.forEach { it.finishPass() }
+            return true
+        }
     }
+
+    private var siteEntries: ArrayList<SiteEntry>? = null
+    private var siteMap: HashMap<String, SiteEntry>? = null
 
     internal fun reset() {
         index = 0
         usedKeys?.clear()
-        sites?.values?.forEach { it.visited = 0 }
+        siteEntries?.let { entries ->
+            for (i in entries.indices) entries[i].reset()
+        }
     }
 
     // An explicit key is a list. Its source-site namespace is a string. Repeated
@@ -80,49 +163,98 @@ internal class SlotTable(val address: List<Any?> = emptyList()) {
         val keys = usedKeys ?: HashSet<Any>().also { usedKeys = it }
         val firstVisit = keys.add(key)
         val groups = keyed ?: LinkedHashMap<Any, SlotTable>().also { keyed = it }
-        val table = groups.getOrPut(key) { SlotTable(listOf(if (key is String) "site" else "key", key)) }
+        var table = groups[key]
+        if (table == null) {
+            table = SlotTable(if (key is String) "site" else "key", key)
+            groups[key] = table
+        }
         if (firstVisit) table.reset()
         return table
     }
 
     fun useSite(site: String): SlotTable {
-        val groups = sites ?: LinkedHashMap<String, CallSite>().also { sites = it }
-        val group = groups.getOrPut(site) { CallSite() }
-        val position = group.visited++
-        if (position == group.occurrences.size) {
-            group.occurrences.add(SlotTable(listOf("call", site, position)))
+        val entries = siteEntries ?: ArrayList<SiteEntry>(2).also { siteEntries = it }
+        val map = siteMap
+        val entry = if (map != null) {
+            var found = map[site]
+            if (found == null) {
+                found = SiteEntry(site)
+                map[site] = found
+                entries.add(found)
+            }
+            found
+        } else {
+            var found: SiteEntry? = null
+            for (i in entries.indices) {
+                val candidate = entries[i]
+                if (candidate.site === site || candidate.site == site) {
+                    found = candidate
+                    break
+                }
+            }
+            if (found == null) {
+                found = SiteEntry(site)
+                entries.add(found)
+                if (entries.size > 8) {
+                    val promoted = HashMap<String, SiteEntry>(entries.size * 2)
+                    for (e in entries) promoted[e.site] = e
+                    siteMap = promoted
+                }
+            }
+            found
         }
-        return group.occurrences[position]
+        val position = entry.visited++
+        return entry.next(position)
     }
 
     private fun forgetFrom(position: Int) {
-        if (position >= slots.size) return
+        val table = slots ?: return
+        if (position >= table.size) return
         // A saveable provider may own values in later slots of this same table.
-        for (i in position until slots.size) slots.set(i, null)?.forget()
-        slots.subList(position, slots.size).clear()
+        for (i in position until table.size) table.set(i, null)?.forget()
+        table.subList(position, table.size).clear()
     }
 
     fun dispose() {
         forgetFrom(0)
         keyed?.values?.forEach { it.dispose() }
-        keyed?.clear()
-        sites?.values?.forEach { group -> group.occurrences.forEach { it.dispose() } }
-        sites?.clear()
+        keyed = null
+        usedKeys = null
+        siteEntries?.let { entries ->
+            for (i in entries.indices) entries[i].disposeAll()
+        }
+        siteEntries = null
+        siteMap = null
+        slots = null
     }
 
     internal fun finishPass() {
         forgetFrom(index)
-        keyed?.entries?.removeAll { (key, table) ->
-            val stale = key !in usedKeys!!
-            if (stale) table.dispose() else table.finishPass()
-            stale
-        }
-        sites?.values?.removeAll { group ->
-            while (group.occurrences.size > group.visited) {
-                group.occurrences.removeAt(group.occurrences.lastIndex).dispose()
+        keyed?.let { groups ->
+            val live = usedKeys!!
+            val iterator = groups.entries.iterator()
+            while (iterator.hasNext()) {
+                val (key, table) = iterator.next()
+                if (key !in live) {
+                    iterator.remove()
+                    table.dispose()
+                } else {
+                    table.finishPass()
+                }
             }
-            group.occurrences.forEach { it.finishPass() }
-            group.visited == 0
+        }
+        siteEntries?.let { entries ->
+            var write = 0
+            for (read in entries.indices) {
+                val entry = entries[read]
+                if (entry.finishPass()) {
+                    if (write != read) entries[write] = entry
+                    write++
+                } else {
+                    siteMap?.remove(entry.site)
+                }
+            }
+            while (entries.size > write) entries.removeAt(entries.lastIndex)
         }
     }
 }
@@ -142,53 +274,103 @@ class Composer internal constructor(
 ) {
 
     private val tables = ArrayList<SlotTable>(4)
+    private var topTable: SlotTable
 
     init {
-        tables.add(scope.slots)
+        val root = scope.slots
+        tables.add(root)
+        topTable = root
     }
 
-    internal val currentTable: SlotTable get() = tables[tables.size - 1]
+    internal val currentTable: SlotTable get() = topTable
 
     /**
      * Returns the value stored at the current slot, or calculates and stores a
      * new one. Slots are positional and reused across recompositions.
      */
-    fun <T> remember(calculation: () -> T): T = rememberInternal(null, calculation)
+    fun <T> remember(calculation: () -> T): T = rememberFixed(0, null, null, null, calculation)
+
+    /** Fixed-key overloads avoid a vararg array and key list on the hot path. */
+    fun <T> remember(key1: Any?, calculation: () -> T): T =
+        rememberFixed(1, key1, null, null, calculation)
+
+    fun <T> remember(key1: Any?, key2: Any?, calculation: () -> T): T =
+        rememberFixed(2, key1, key2, null, calculation)
+
+    fun <T> remember(key1: Any?, key2: Any?, key3: Any?, calculation: () -> T): T =
+        rememberFixed(3, key1, key2, key3, calculation)
 
     /** Like [remember], but recalculates when any key changes. */
     fun <T> remember(vararg keys: Any?, calculation: () -> T): T =
         rememberInternal(keys.toList(), calculation)
 
-    private fun <T> rememberInternal(keys: List<Any?>?, calculation: () -> T): T {
-        val table = currentTable
+    private fun <T> rememberFixed(
+        keyCount: Int,
+        key1: Any?,
+        key2: Any?,
+        key3: Any?,
+        calculation: () -> T,
+    ): T {
+        val table = topTable
         val position = table.index
-        val existing = table.slots.getOrNull(position)
-        if (existing != null) {
-            val sameKeys = if (keys == null) existing.keys == null else existing.keys == keys
-            if (sameKeys) {
+        val slots = table.slots
+        val existing = if (slots != null && position < slots.size) slots[position] else null
+        if (existing != null && existing.keyCount == keyCount && existing.keys == null) {
+            val same = when (keyCount) {
+                0 -> true
+                1 -> existing.key1 == key1
+                2 -> existing.key1 == key1 && existing.key2 == key2
+                else -> existing.key1 == key1 && existing.key2 == key2 && existing.key3 == key3
+            }
+            if (same) {
                 table.index = position + 1
                 @Suppress("UNCHECKED_CAST")
                 return existing.value as T
             }
         }
         val value = calculation()
-        val slot = RememberSlot(keys, value)
-        if (position < table.slots.size) {
-            table.slots[position] = slot
-            existing?.forget()
-        } else {
-            table.slots.add(slot)
-        }
-        table.index = position + 1
+        val slot = RememberSlot(keyCount, key1, key2, key3, null, value)
+        storeSlot(position, slot, existing)
         return value
     }
 
+    private fun <T> rememberInternal(keys: List<Any?>?, calculation: () -> T): T {
+        val table = topTable
+        val position = table.index
+        val slots = table.slots
+        val existing = if (slots != null && position < slots.size) slots[position] else null
+        if (existing != null && existing.keyCount == -1 && existing.keys == keys) {
+            table.index = position + 1
+            @Suppress("UNCHECKED_CAST")
+            return existing.value as T
+        }
+        val value = calculation()
+        val slot = RememberSlot(-1, null, null, null, keys, value)
+        storeSlot(position, slot, existing)
+        return value
+    }
+
+    private fun storeSlot(position: Int, slot: RememberSlot, existing: RememberSlot?) {
+        val table = topTable
+        val slots = table.slots ?: ArrayList<RememberSlot?>(8).also { table.slots = it }
+        if (position < slots.size) {
+            slots[position] = slot
+            existing?.forget()
+        } else {
+            slots.add(slot)
+        }
+        table.index = position + 1
+    }
+
     internal fun pushKey(key: List<Any?>) {
-        tables.add(currentTable.useKey(key))
+        val next = topTable.useKey(key)
+        tables.add(next)
+        topTable = next
     }
 
     internal fun popKey() {
-        tables.removeAt(tables.size - 1)
+        tables.removeAt(tables.lastIndex)
+        topTable = tables[tables.lastIndex]
     }
 
     /** The id of the currently executing recomposition pass of this scope. */
@@ -197,23 +379,28 @@ class Composer internal constructor(
     /** Pushes an externally owned slot table, used by movable content. */
     internal fun pushMovableTable(table: SlotTable) {
         tables.add(table)
+        topTable = table
     }
 
     /** Pops a table pushed by [pushMovableTable]. */
     internal fun popMovableTable() {
-        tables.removeAt(tables.size - 1)
+        tables.removeAt(tables.lastIndex)
+        topTable = tables[tables.lastIndex]
     }
 
     /** Opens the next occurrence of a source call site in the current group. */
     fun startCallGroup(site: String) {
-        val child = currentTable.useSite(site)
+        val child = topTable.useSite(site)
         child.reset()
         tables.add(child)
+        topTable = child
     }
 
     /** Opens the shared source namespace containing this site's explicit keys. */
     fun startMovableCallGroup(site: String) {
-        tables.add(currentTable.useKey(site))
+        val next = topTable.useKey(site)
+        tables.add(next)
+        topTable = next
     }
 
     /** Balances [startCallGroup], including exceptional and non-local exits. */
@@ -248,8 +435,8 @@ class Composer internal constructor(
 
     internal fun saveablePosition(): List<Any?> = buildList {
         addAll(scope.parentPosition)
-        for (i in 1 until tables.size) add(tables[i].address)
-        add(currentTable.index)
+        for (i in 1 until tables.size) addAll(tables[i].address)
+        add(topTable.index)
     }
 
     internal fun finishPass() {
@@ -337,6 +524,7 @@ fun <T> remember(vararg keys: Any?, calculation: () -> T): T =
  * Groups remembers and effects under [keys]. Effects with the same keys are
  * reused; changing the keys replaces the group on the next composition.
  */
+@NonRestartableComposable
 @Composable
 fun key(vararg keys: Any?, content: @Composable () -> Unit) {
     val composer = currentComposer
@@ -376,6 +564,18 @@ class RecomposeScope internal constructor(
     internal var allowChildRestarts = false
     internal var parentPosition: List<Any?> = emptyList()
     internal var restartParent: RecomposeScope? = null
+    private var readBuffer: HashSet<Any>? = null
+    private var writtenBuffer: HashSet<Any>? = null
+    private var previousWriteObserver: ((Any) -> Unit)? = null
+    private val readObserver: (Any) -> Unit = { state ->
+        val buffer = readBuffer ?: HashSet<Any>(4).also { readBuffer = it }
+        buffer.add(state)
+    }
+    private val writeObserver: (Any) -> Unit = { state ->
+        val buffer = writtenBuffer ?: HashSet<Any>(4).also { writtenBuffer = it }
+        buffer.add(state)
+        previousWriteObserver?.invoke(state)
+    }
 
     internal fun isInRestartGroupOf(ancestor: RecomposeScope?): Boolean {
         var cursor: RecomposeScope? = this
@@ -443,30 +643,40 @@ class RecomposeScope internal constructor(
         val previousComposer = ActiveComposition.composer
         val previousLocals = ActiveComposition.locals
         val previousReadObserver = SnapshotObservation.readObserver
+        val previousWriteObserver = SnapshotObservation.writeObserver
         val composer = Composer(this)
-        val reads = LinkedHashSet<Any>()
-        val written = LinkedHashSet<Any>()
-        val writtenLock = reentrantLock()
-        val writeHandle = Snapshot.observe(writeObserver = { state ->
-            writtenLock.withLock { written.add(state) }
-        })
+        readBuffer?.clear()
+        writtenBuffer?.clear()
+        this.previousWriteObserver = previousWriteObserver
         passId++
         slots.reset()
         ActiveComposition.composer = composer
         ActiveComposition.locals = locals
-        SnapshotObservation.readObserver = { state -> reads.add(state) }
+        SnapshotObservation.readObserver = readObserver
+        SnapshotObservation.writeObserver = writeObserver
         try {
             firstComposition = true
             content()
             composer.finishPass()
-            readStates = reads.toSet()
-            val unstable = writtenLock.withLock { written.any { it in reads } }
+            val reads = readBuffer
+            val writes = writtenBuffer
+            val previousReads = readStates
+            val nextReads = when {
+                reads == null || reads.isEmpty() -> emptySet()
+                previousReads.size == reads.size && reads.containsAll(previousReads) -> previousReads
+                else -> HashSet(reads)
+            }
+            readStates = nextReads
+            if (previousReads !== nextReads) recomposer.updateScopeReads(this, previousReads, nextReads)
+            val unstable = writes != null && writes.isNotEmpty() && reads != null &&
+                writes.any { it in reads }
             onComposed?.invoke()
             firstComposition = false
             if (unstable) invalidate()
         } finally {
-            writeHandle.close()
+            this.previousWriteObserver = null
             SnapshotObservation.readObserver = previousReadObserver
+            SnapshotObservation.writeObserver = previousWriteObserver
             ActiveComposition.locals = previousLocals
             ActiveComposition.composer = previousComposer
         }
@@ -476,7 +686,10 @@ class RecomposeScope internal constructor(
     fun dispose() {
         if (disposed) return
         disposed = true
+        recomposer.removeScopeReads(this)
         recomposer.unregister(this)
+        readBuffer = null
+        writtenBuffer = null
         slots.dispose()
         onDisposed?.invoke()
         onDisposed = null
@@ -508,6 +721,9 @@ class Recomposer(
     private val lock = reentrantLock()
 
     private val activeScopes = LinkedHashSet<RecomposeScope>()
+
+    /** Reverse index from observed state objects to the scopes that read them. */
+    private val stateScopes = HashMap<Any, ArrayList<RecomposeScope>>()
 
     private val invalidScopes = LinkedHashSet<RecomposeScope>()
 
@@ -566,12 +782,62 @@ class Recomposer(
         }
     }
 
+    internal fun updateScopeReads(
+        scope: RecomposeScope,
+        previous: Set<Any>,
+        next: Set<Any>,
+    ) {
+        if (previous == next) return
+        lock.withLock {
+            removeReadEntriesLocked(scope, previous)
+            if (scope.disposed || closed) return
+            for (state in next) {
+                val readers = stateScopes[state]
+                if (readers == null) {
+                    val created = ArrayList<RecomposeScope>(2)
+                    created.add(scope)
+                    stateScopes[state] = created
+                } else if (!containsIdentity(readers, scope)) {
+                    readers.add(scope)
+                }
+            }
+        }
+    }
+
+    internal fun removeScopeReads(scope: RecomposeScope) {
+        lock.withLock {
+            removeReadEntriesLocked(scope, scope.readStates)
+        }
+    }
+
+    private fun removeReadEntriesLocked(scope: RecomposeScope, states: Set<Any>) {
+        for (state in states) {
+            val readers = stateScopes[state] ?: continue
+            var index = 0
+            while (index < readers.size) {
+                if (readers[index] === scope) {
+                    readers.removeAt(index)
+                } else {
+                    index++
+                }
+            }
+            if (readers.isEmpty()) stateScopes.remove(state)
+        }
+    }
+
+    private fun containsIdentity(list: ArrayList<RecomposeScope>, scope: RecomposeScope): Boolean {
+        for (index in 0 until list.size) {
+            if (list[index] === scope) return true
+        }
+        return false
+    }
+
     private fun invalidateScopesFor(state: Any) {
         if (closed) return
-        val scopes = lock.withLock { activeScopes.toList() }
-        for (scope in scopes) {
-            if (scope.containsRead(state)) {
-                scope.invalidate()
+        lock.withLock {
+            val scopes = stateScopes[state] ?: return
+            for (index in 0 until scopes.size) {
+                scopes[index].invalidate()
             }
         }
     }
@@ -650,6 +916,7 @@ class Recomposer(
         }
         writeObserver.close()
         scopes.forEach { it.dispose() }
+        stateScopes.clear()
         rootJob.cancel()
     }
 }

@@ -54,6 +54,7 @@ import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
@@ -123,7 +124,7 @@ fun TagPicker(
     Column(modifier) {
         if (label != null) Text(label, Modifier.padding(bottom = 2.dp), style = typography.body1, color = labelColor)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 32.dp).onPlaced { anchor.value = it }
+            Modifier.fillMaxWidth().heightIn(min = 32.dp).onPlaced { anchor.value = it.boundsInRoot() }
                 .background(containerColor, shape)
                 .border(1.dp, strokeColor, shape)
                 .clickable(enabled, source) { open.value = !open.value }

@@ -36,6 +36,7 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.alpha
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
@@ -141,7 +142,7 @@ fun SharedTransitionLayout(
     DisposableEffect(scope) { onDispose { scope.dispose() } }
     val origin = remember { mutableStateOf(Rect.Zero) }
     Box(modifier) {
-        Box(Modifier.onPlaced { origin.value = it }) {
+        Box(Modifier.onPlaced { origin.value = it.boundsInRoot() }) {
             CompositionLocalProvider(LocalSharedTransitionScope provides scope) {
                 scope.content()
                 SharedOverlayHost(scope, origin.value)
@@ -235,7 +236,7 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
         }
         val hide = content != null && sharedContentState.isMatchFound
         val visibility = if (hide) Modifier.alpha(0f) else Modifier
-        return visibility.then(Modifier.onPlaced { rect -> onPlaced(record, rect) })
+        return visibility.then(Modifier.onPlaced { coordinates -> onPlaced(record, coordinates.boundsInRoot()) })
     }
 
     private fun register(record: SharedElementRecord) {

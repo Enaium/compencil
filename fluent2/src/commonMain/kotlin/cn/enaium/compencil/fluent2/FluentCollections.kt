@@ -75,6 +75,7 @@ import cn.enaium.compencil.ui.drawArc
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
@@ -328,7 +329,7 @@ fun Dropdown(
             Modifier
                 .fillMaxWidth()
                 .height(height)
-                .onPlaced { anchor.value = it }
+                .onPlaced { anchor.value = it.boundsInRoot() }
                 .clip(shape)
                 .background(background, shape)
                 .border(1.dp, stroke, shape)
@@ -588,7 +589,7 @@ fun Combobox(
         Box(
             Modifier
                 .fillMaxWidth()
-                .onPlaced { anchor.value = it }
+                .onPlaced { anchor.value = it.boundsInRoot() }
                 .textFieldContainer()
                 .clip(shape)
                 .background(background, shape),

@@ -532,6 +532,12 @@ internal object SnapshotObservation {
             runtimeThreadContext().readObserver = value
         }
 
+    var writeObserver: ((Any) -> Unit)?
+        get() = runtimeThreadContext().writeObserver
+        set(value) {
+            runtimeThreadContext().writeObserver = value
+        }
+
     private val readObservers = ObserverSet()
 
     private val writeObservers = ObserverSet()
@@ -552,6 +558,7 @@ internal object SnapshotObservation {
     }
 
     fun notifyWrite(state: Any) {
+        writeObserver?.invoke(state)
         writeObservers.dispatch(state)
     }
 }

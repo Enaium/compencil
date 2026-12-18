@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Rect
@@ -58,6 +59,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlin.time.TimeSource
+
 
 private const val COMPOSITION_HOST_STATE_KEY = "cn.enaium.compencil.ui.hostState"
 private const val COMPOSITION_SAVEABLE_STATE_KEY = "cn.enaium.compencil.ui.saveableState"
@@ -215,6 +218,13 @@ class UiComposition(
 
     internal val rootNode: LayoutNode = LayoutNode("Root", this, RootMeasurePolicy(), isRoot = true)
 
+    internal val measureScope: MeasureScope = object : MeasureScope {
+        override val density: Density get() = this@UiComposition.density
+        override val layoutDirection: LayoutDirection get() = this@UiComposition.layoutDirection
+        override fun layout(width: Int, height: Int, placement: Placement): MeasureResult =
+            MeasureResult(width, height, placement)
+    }
+
     private val rootScope = recomposer.createScope().also { it.emissionTracker = UiScope.Emissions }
 
     private val displayListBuilder = DisplayListBuilder()
@@ -228,13 +238,51 @@ class UiComposition(
     private var content: (@Composable () -> Unit)? = null
 
     private var frameInvalidated = true
+    private var layoutDirty = true
+    private var laidOutWidth = -1
+    private var laidOutHeight = -1
     internal var snapshotGeneration = 0L
         private set
-    private val frameObserver = Snapshot.observe(writeObserver = {
+    internal var measureEpoch = 0L
+        private set
+    internal var activeMeasuringNode: UiNode? = null
+    private var onPlacedNodeCount = 0
+    private val layoutStateOwners = HashMap<Any, ArrayList<UiNode>>()
+
+    internal fun onPlacedPresenceChanged(present: Boolean) {
+        onPlacedNodeCount = (onPlacedNodeCount + if (present) 1 else -1).coerceAtLeast(0)
+    }
+    private var activeLayoutReads: MutableSet<Any>? = null
+    private var layoutObservedStates: Set<Any> = emptySet()
+    private val frameObserver = Snapshot.observe(writeObserver = { state ->
         frameInvalidated = true
         snapshotGeneration++
+        val owners = layoutStateOwners[state]
+        val owned = owners != null && owners.isNotEmpty()
+        if (owned) {
+            layoutDirty = true
+            val list = owners!!
+            for (index in list.indices) list[index].invalidateMeasure()
+        }
+        val active = activeLayoutReads
+        if (!owned && ((active != null && state in active) || state in layoutObservedStates)) {
+            layoutDirty = true
+            rootNode.invalidateMeasure()
+            overlayRoot.invalidateMeasure()
+        }
     })
     private var closed = false
+
+    internal fun registerLayoutDependency(state: Any, node: UiNode) {
+        val owners = layoutStateOwners[state] ?: ArrayList<UiNode>(2).also { layoutStateOwners[state] = it }
+        owners.add(node)
+    }
+
+    internal fun unregisterLayoutDependency(state: Any, node: UiNode) {
+        val owners = layoutStateOwners[state] ?: return
+        owners.remove(node)
+        if (owners.isEmpty()) layoutStateOwners.remove(state)
+    }
 
     init {
         overlayRoot.parent = rootNode
@@ -253,9 +301,13 @@ class UiComposition(
 
     private fun invalidateLayout() {
         frameInvalidated = true
+        layoutDirty = true
     }
 
-    private fun invalidateLayoutTree() = invalidateLayout()
+    private fun invalidateLayoutTree() {
+        measureEpoch++
+        invalidateLayout()
+    }
 
     /** Sets or replaces the root content. */
     fun setContent(content: @Composable () -> Unit) {
@@ -304,7 +356,11 @@ class UiComposition(
     }
 
     /** Delivers a frame time to waiting coroutines and recomposes dirty scopes. */
-    fun sendFrame(frameTimeNanos: Long): Boolean = recomposer.sendFrame(frameTimeNanos)
+    fun sendFrame(frameTimeNanos: Long): Boolean {
+        val recomposed = recomposer.sendFrame(frameTimeNanos)
+        if (recomposed) invalidateLayout()
+        return recomposed
+    }
 
     /** Measures the tree and builds a display list for the given surface size. */
     fun render(width: Int, height: Int): DisplayList {
@@ -314,25 +370,43 @@ class UiComposition(
             windowSizeState.value = size
             invalidateLayout()
         }
-        val pendingFrame = recomposer.hasPendingWork
-        if (recomposer.performRecompose() || pendingFrame) invalidateLayout()
+        if (recomposer.performRecompose()) invalidateLayout()
         val imeBottom = windowInsets.ime.bottom
         val revealEditor = focusedNode is BasicTextFieldNode &&
             (imeBottom > 0f || height < rootNode.height || width < rootNode.width)
         val constraints = Constraints.fixed(width, height)
-        var layoutPasses = 0
-        var more = true
-        while (more) {
-            placeRoot(constraints)
-            more = revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f))
-            if (layoutPasses++ >= 4) break
-            // Lazy layouts add their visible window while measuring. Recompose
-            // and measure again in the same frame so a static page is complete
-            // before it is presented, instead of relying on an extra host frame.
-            if (recomposer.performRecompose()) more = true
+        val layoutRan = layoutDirty || laidOutWidth != width || laidOutHeight != height
+        if (layoutRan) {
+            val measuredReads = HashSet<Any>()
+            activeLayoutReads = measuredReads
+            val layoutReadHandle = Snapshot.observe(readObserver = { state ->
+                measuredReads.add(state)
+                activeMeasuringNode?.recordLayoutDependency(state)
+            })
+            try {
+                var layoutPasses = 0
+                var more = true
+                while (more) {
+                    placeRoot(constraints)
+                    laidOutWidth = width
+                    laidOutHeight = height
+                    layoutDirty = false
+                    more = revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f))
+                    if (layoutPasses++ >= 4) break
+                    val didRecompose = recomposer.performRecompose()
+                    if (didRecompose) {
+                        invalidateLayout()
+                        more = true
+                    }
+                }
+                inputDispatcher.finishLayout()
+                if (onPlacedNodeCount > 0) dispatchOnPlaced(rootNode)
+            } finally {
+                layoutReadHandle.close()
+                activeLayoutReads = null
+                layoutObservedStates = measuredReads
+            }
         }
-        inputDispatcher.finishLayout()
-        dispatchOnPlaced(rootNode)
         displayListBuilder.clear()
         val viewport = rootNode.bounds
         rootNode.children.forEach { child -> drawNode(child, displayListBuilder, viewport) }
@@ -355,8 +429,10 @@ class UiComposition(
 
     private fun dispatchOnPlaced(node: UiNode) {
         if (node.placedFrame != layoutFrame) return
-        for (element in node.modifierElements) {
-            if (element is OnPlacedElement) element.callback(node.bounds)
+        if (node.hasOnPlaced) {
+            for (element in node.modifierElements) {
+                if (element is OnPlacedElement) element.callback(NodeLayoutCoordinates(node))
+            }
         }
         for (child in node.children) dispatchOnPlaced(child)
         if (node === rootNode && overlayRoot.children.isNotEmpty()) dispatchOnPlaced(overlayRoot)
@@ -367,7 +443,7 @@ class UiComposition(
 
     /** Dispatches a pointer event in root coordinates. */
     fun pointerEvent(event: PointerEvent) {
-        invalidateLayout()
+        frameInvalidated = true
         inputDispatcher.pointerEvent(event)
     }
 
@@ -516,3 +592,4 @@ private class OverlayRootMeasurePolicy : MeasurePolicy {
         }
     }
 }
+

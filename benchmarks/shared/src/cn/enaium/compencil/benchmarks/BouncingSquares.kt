@@ -176,6 +176,7 @@ fun main(args: Array<String>) {
     var headlessMode = false
     var count = DefaultCount
     var preference = SdlRendererPreference.Metal
+    var unfocusedRefreshRate = 30f
     for (argument in args.drop(2)) {
         when {
             argument == "headless" -> headlessMode = true
@@ -183,6 +184,10 @@ fun main(args: Array<String>) {
                 val value = argument.substringAfter('=')
                 preference = SdlRendererPreference.entries.firstOrNull { it.name.equals(value, true) }
                     ?: error("Invalid backend: $value")
+            }
+            argument.startsWith("--unfocused=") -> {
+                unfocusedRefreshRate = argument.substringAfter('=').toFloatOrNull()
+                    ?: error("Invalid unfocused refresh rate: $argument")
             }
             else -> count = argument.toIntOrNull() ?: error("Invalid count: $argument")
         }
@@ -196,7 +201,7 @@ fun main(args: Array<String>) {
     val intervals = LongArray(samples)
     val updates = LongArray(samples)
     val paints = LongArray(samples)
-    val host = SdlApplication(preference)
+    val host = SdlApplication(preference, unfocusedRefreshRate = unfocusedRefreshRate)
     var sample = -1
     var previous = 0L
     var completed = false

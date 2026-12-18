@@ -98,6 +98,7 @@ class SdlDisplayListRenderer(
             renderPathClips(displayList)
             return
         }
+        warmTextMasks(displayList.textLayouts())
         renderer.setDrawColor(clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha)
         renderer.clear()
         alpha = 1f

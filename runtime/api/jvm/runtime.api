@@ -16,6 +16,9 @@ public abstract interface annotation class cn/enaium/compencil/runtime/Composabl
 public final class cn/enaium/compencil/runtime/Composer {
 	public final fun endCallGroup ()V
 	public final fun getCanRestartCalls ()Z
+	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public final fun remember (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun restartCall (Ljava/lang/String;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
@@ -273,6 +276,10 @@ public final class cn/enaium/compencil/runtime/Recomposer : java/lang/AutoClosea
 
 public final class cn/enaium/compencil/runtime/RememberLambdaKt {
 	public static final fun rememberComposableLambda ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/runtime/RememberObserver {
+	public abstract fun onForgotten ()V
 }
 
 public final class cn/enaium/compencil/runtime/SaveableStateHolder {

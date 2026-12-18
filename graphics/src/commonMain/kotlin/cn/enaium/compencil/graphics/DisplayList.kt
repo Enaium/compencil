@@ -251,6 +251,8 @@ class DisplayListBuilder {
         return if (commands.isEmpty()) DisplayList.Empty else DisplayList(commands.toList())
     }
 
+    private fun Brush.isInvisible(): Boolean = this is Brush.Solid && color.isTransparent
+
     private fun addSolid(rect: Rect, color: Color) {
         val required = solidCount * 4 + 4
         if (solidBounds.size < required) solidBounds = solidBounds.copyOf(maxOf(required, solidBounds.size * 2))
@@ -281,7 +283,7 @@ class DisplayListBuilder {
     }
 
     fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f || brush.isInvisible()) return
         if (compact && alpha == 1f && brush is Brush.Solid) {
             addSolid(rect, brush.color)
         } else {
@@ -291,7 +293,7 @@ class DisplayListBuilder {
     }
 
     fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
-        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f || color.isTransparent) return
         if (compact && alpha == 1f) {
             addSolid(rect, color)
         } else {
@@ -306,7 +308,7 @@ class DisplayListBuilder {
         brush: Brush,
         alpha: Float = 1f,
     ) {
-        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f || brush.isInvisible()) return
         if (cornerRadius.isZero) {
             drawRect(rect, brush, alpha)
         } else {
@@ -351,7 +353,7 @@ class DisplayListBuilder {
         width: Float = 1f,
         alpha: Float = 1f,
     ) {
-        if (alpha <= 0f || width <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f || width <= 0f || rect.width <= 0f || rect.height <= 0f || color.isTransparent) return
         endCompact()
         commands.add(DrawCommand.DrawBorder(rect, cornerRadius, color, width, alpha.coerceIn(0f, 1f)))
     }
@@ -453,6 +455,16 @@ class DisplayListBuilder {
         endCompact()
         transformDepth--
         commands.add(DrawCommand.PopTransform)
+    }
+
+    /** Appends an existing display list, optionally fading its single-content output. */
+    fun append(list: DisplayList, alpha: Float = 1f) {
+        if (list.isEmpty || alpha <= 0f) return
+        endCompact()
+        val fade = alpha < 1f
+        if (fade) commands.add(DrawCommand.PushAlpha(alpha.coerceIn(0f, 1f)))
+        commands.addAll(list.commands)
+        if (fade) commands.add(DrawCommand.PopAlpha)
     }
 
     fun pushAlpha(alpha: Float) {

@@ -97,13 +97,13 @@ fun AnimatedVisibility(
     }
     if (animation.present) {
         Box(
-            modifier
-                .graphicsLayer {
-                    alpha = animation.alpha
-                    scaleX = animation.scale
-                    scaleY = animation.scale
-                }
-                .offset(y = animation.offsetY),
+            modifier.graphicsLayer {
+                alpha = animation.alpha
+                val currentScale = animation.scale
+                scaleX = currentScale
+                scaleY = currentScale
+                translationY = with(this) { animation.offsetY.toPx() }
+            },
         ) {
             content()
         }

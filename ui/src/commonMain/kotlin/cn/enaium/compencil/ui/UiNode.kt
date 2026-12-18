@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
@@ -47,28 +48,200 @@ open class UiNode internal constructor(
     internal val semanticsId = composition.allocateNodeId()
     internal var placedFrame = -1L
     internal var emissionVersion = 0L
+    internal var childVersion = 0L
+    internal var hasDrawModifiers = false
+        private set
+    internal var hasOnPlaced = false
+        private set
+    internal var pointerInputElements: List<SuspendPointerInputElement>? = null
+        private set
+    internal var focusChangedElements: List<OnFocusChangedElement>? = null
+        private set
+    internal var hoverableElements: List<HoverableElement>? = null
+        private set
 
-    internal val children = ArrayList<UiNode>(4)
+    internal val children = ArrayList<UiNode>()
+
+    private var measureValid = false
+    private var measuredConstraints: Constraints? = null
+    private var measuredPlaceable: Placeable? = null
+    private var measuredEpoch = -1L
+    private var measureInvalidationSerial = 0L
+    private var layoutDependencies: ArrayList<Any>? = null
 
     var modifier: Modifier = Modifier
         set(value) {
             if (field === value) return
             field = value
-            modifierElements = value.elements()
-            clipsContent = modifierElements.any { it is ClipElement || it is ClipToBoundsElement }
-            val next = modifierElements.filterIsInstance<FocusRequesterElement>().firstOrNull()?.requester
-            if (attachedFocusRequester !== next) {
+            val previousElements = modifierElements
+            val nextElements = when (value) {
+                Modifier -> emptyList()
+                is ChainModifier -> value.elements
+                is ModifierElement -> listOf(value)
+                else -> value.elements()
+            }
+            var layoutChanged = !sameLayoutModifiers(previousElements, nextElements)
+            modifierElements = nextElements
+            val hadPointer = pointerInputElements != null
+            val hadFocusListener = focusChangedElements != null
+            var clips = false
+            var combinedZIndex = 0f
+            var nextFocusRequester: FocusRequester? = null
+            var modal = false
+            var draws = false
+            var nextOnPlaced = false
+            var pointerList: ArrayList<SuspendPointerInputElement>? = null
+            var focusList: ArrayList<OnFocusChangedElement>? = null
+            var hoverList: ArrayList<HoverableElement>? = null
+            for (element in nextElements) {
+                when (element) {
+                    is ClipElement, is ClipToBoundsElement -> clips = true
+                    is ZIndexElement -> combinedZIndex += element.zIndex
+                    is FocusRequesterElement -> if (nextFocusRequester == null) nextFocusRequester = element.requester
+                    is ModalElement -> modal = true
+                    is OnPlacedElement -> nextOnPlaced = true
+                    is SuspendPointerInputElement -> {
+                        val list = pointerList ?: ArrayList<SuspendPointerInputElement>(2).also { pointerList = it }
+                        list.add(element)
+                    }
+                    is OnFocusChangedElement -> {
+                        val list = focusList ?: ArrayList<OnFocusChangedElement>(1).also { focusList = it }
+                        list.add(element)
+                    }
+                    is HoverableElement -> {
+                        val list = hoverList ?: ArrayList<HoverableElement>(1).also { hoverList = it }
+                        list.add(element)
+                    }
+                }
+                if (!draws && element.affectsDrawing()) draws = true
+            }
+            clipsContent = clips
+            zIndex = combinedZIndex
+            if (attachedFocusRequester !== nextFocusRequester) {
                 attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
-                next?.node = this
-                attachedFocusRequester = next
+                nextFocusRequester?.node = this
+                attachedFocusRequester = nextFocusRequester
+            }
+            isModal = modal
+            hasDrawModifiers = draws
+            pointerInputElements = pointerList
+            focusChangedElements = focusList
+            hoverableElements = hoverList
+            if ((pointerList != null) != hadPointer || (focusList != null) != hadFocusListener) {
+                composition.inputDispatcher.syncNodeFeatures(this)
+            }
+            if (nextOnPlaced != hasOnPlaced) {
+                hasOnPlaced = nextOnPlaced
+                composition.onPlacedPresenceChanged(nextOnPlaced)
+                layoutChanged = true
+            }
+            if (layoutChanged) invalidateMeasure()
+        }
+
+    private var isModal = false
+
+    /**
+     * Marks an unchanged cached subtree as placed for this layout pass without
+     * re-running placement closures. Only descendants that were placed in the
+     * previous pass remain visible; stale subcompose slots keep their old frame.
+     */
+    internal fun markSubtreePlaced(frame: Long, previousFrame: Long) {
+        placedFrame = frame
+        if (isModal) composition.inputDispatcher.placeModal(this)
+        if (layers.isNotEmpty()) {
+            for (index in layers.indices) {
+                layers[index]?.frame = frame
             }
         }
+        for (index in children.indices) {
+            val child = children[index]
+            if (child.placedFrame == previousFrame) child.markSubtreePlaced(frame, previousFrame)
+        }
+    }
+
+    /** Shifts a previously placed subtree uniformly without re-running placement closures. */
+    internal fun shiftSubtree(dx: Int, dy: Int, frame: Long, previousFrame: Long) {
+        absoluteX += dx
+        absoluteY += dy
+        contentX += dx
+        contentY += dy
+        placedFrame = frame
+        if (isModal) composition.inputDispatcher.placeModal(this)
+        if (layers.isNotEmpty()) {
+            for (index in layers.indices) {
+                val layer = layers[index] ?: continue
+                layer.frame = frame
+                val rect = layer.rect
+                layer.rect = Rect(
+                    rect.left + dx,
+                    rect.top + dy,
+                    rect.right + dx,
+                    rect.bottom + dy,
+                )
+            }
+        }
+        for (index in children.indices) {
+            val child = children[index]
+            if (child.placedFrame == previousFrame) child.shiftSubtree(dx, dy, frame, previousFrame)
+        }
+    }
+
+    /** Marks this node and its ancestors for remeasurement on the next layout pass. */
+    internal fun invalidateMeasure() {
+        var node: UiNode? = this
+        while (node != null) {
+            node.measureInvalidationSerial++
+            node.measureValid = false
+            node.measuredPlaceable = null
+            node = node.parent
+        }
+    }
+
+    private fun sameLayoutModifiers(
+        previous: List<ModifierElement>,
+        next: List<ModifierElement>,
+    ): Boolean {
+        if (previous === next) return true
+        var oldIndex = 0
+        var newIndex = 0
+        while (true) {
+            while (oldIndex < previous.size && !previous[oldIndex].affectsLayout()) oldIndex++
+            while (newIndex < next.size && !next[newIndex].affectsLayout()) newIndex++
+            val oldDone = oldIndex >= previous.size
+            val newDone = newIndex >= next.size
+            if (oldDone || newDone) return oldDone && newDone
+            val oldElement = previous[oldIndex]
+            val newElement = next[newIndex]
+            if (oldElement !== newElement && oldElement != newElement) return false
+            oldIndex++
+            newIndex++
+        }
+    }
+
+    private fun ModifierElement.affectsLayout(): Boolean =
+        this is LayoutModifier || this is WeightElement || this is AlignElement ||
+            this is ClipElement || this is ClipToBoundsElement
+
+    internal fun recordLayoutDependency(state: Any) {
+        val deps = layoutDependencies ?: ArrayList<Any>(2).also { layoutDependencies = it }
+        if (state in deps) return
+        deps.add(state)
+        composition.registerLayoutDependency(state, this)
+    }
+
+    internal fun clearLayoutDependencies() {
+        val deps = layoutDependencies ?: return
+        for (index in deps.indices) composition.unregisterLayoutDependency(deps[index], this)
+        deps.clear()
+    }
 
     private var attachedFocusRequester: FocusRequester? = null
 
     internal var modifierElements: List<ModifierElement> = emptyList()
         private set
     internal var clipsContent = false
+        private set
+    internal var zIndex: Float = 0f
         private set
 
     // The inner rectangle of a layout modifier can move or resize independently of its node.
@@ -118,6 +291,11 @@ open class UiNode internal constructor(
     internal var contentScope: RecomposeScope? = null
 
     internal var measurePolicy: MeasurePolicy? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            invalidateMeasure()
+        }
 
     open val density: Density get() = composition.density
 
@@ -128,13 +306,81 @@ open class UiNode internal constructor(
 
     val size: IntSize get() = IntSize(width, height)
 
+    internal val childMeasurable = ChildMeasurable(this)
+
+    private var innerMeasurables: Array<Measurable?> = emptyArray()
+
+    private fun chainMeasurable(start: Int): Measurable {
+        if (start >= innerMeasurables.size) {
+            innerMeasurables = innerMeasurables.copyOf(maxOf(start + 1, innerMeasurables.size * 2))
+        }
+        innerMeasurables[start]?.let { return it }
+        val created = object : Measurable {
+            override fun measure(constraints: Constraints): Placeable =
+                measureChain(start, composition.measureScope, constraints)
+
+            override fun minIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(start, composition.measureScope, min = true, height = height)
+
+            override fun maxIntrinsicWidth(height: Int): Int =
+                intrinsicWidth(start, composition.measureScope, min = false, height = height)
+
+            override fun minIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(start, composition.measureScope, min = true, width = width)
+
+            override fun maxIntrinsicHeight(width: Int): Int =
+                intrinsicHeight(start, composition.measureScope, min = false, width = width)
+        }
+        innerMeasurables[start] = created
+        return created
+    }
+
+    private var childMeasurablesView: List<Measurable>? = null
+
+    internal fun childMeasurables(): List<Measurable> {
+        childMeasurablesView?.let { return it }
+        val view = object : AbstractList<Measurable>() {
+            override val size: Int get() = children.size
+            override fun get(index: Int): Measurable = children[index].childMeasurable
+        }
+        childMeasurablesView = view
+        return view
+    }
+
     /** Measures this node and all its descendants. Framework API. */
     fun measureNode(constraints: Constraints): Placeable {
-        val scope = MeasureScopeImpl(density, layoutDirection)
-        val placeable = measureChain(0, scope, constraints)
-        width = placeable.width
-        height = placeable.height
-        return placeable
+        if (measureValid && measuredEpoch == composition.measureEpoch && measuredConstraints == constraints) {
+            val cached = measuredPlaceable
+            if (cached != null) {
+                width = cached.width
+                height = cached.height
+                return cached
+            }
+            measureValid = false
+        }
+        measureValid = false
+        measuredPlaceable = null
+        clearLayoutDependencies()
+        val serial = measureInvalidationSerial
+        val epoch = composition.measureEpoch
+        val previousNode = composition.activeMeasuringNode
+        composition.activeMeasuringNode = this
+        try {
+            val placeable = measureChain(0, composition.measureScope, constraints)
+            width = placeable.width
+            height = placeable.height
+            if (measureInvalidationSerial == serial && composition.measureEpoch == epoch) {
+                measuredConstraints = constraints
+                measuredPlaceable = placeable
+                measuredEpoch = epoch
+                measureValid = true
+            } else {
+                measuredConstraints = null
+            }
+            return placeable
+        } finally {
+            composition.activeMeasuringNode = previousNode
+        }
     }
 
     private fun measureChain(
@@ -149,40 +395,29 @@ open class UiNode internal constructor(
         }
         val layoutIndex = index
         val modifier = modifierElements[layoutIndex] as LayoutModifier
-        val inner = object : Measurable {
-            override fun measure(constraints: Constraints): Placeable =
-                measureChain(layoutIndex + 1, scope, constraints)
-
-            override fun minIntrinsicWidth(height: Int): Int =
-                intrinsicWidth(layoutIndex + 1, scope, min = true, height = height)
-
-            override fun maxIntrinsicWidth(height: Int): Int =
-                intrinsicWidth(layoutIndex + 1, scope, min = false, height = height)
-
-            override fun minIntrinsicHeight(width: Int): Int =
-                intrinsicHeight(layoutIndex + 1, scope, min = true, width = width)
-
-            override fun maxIntrinsicHeight(width: Int): Int =
-                intrinsicHeight(layoutIndex + 1, scope, min = false, width = width)
-        }
-        return LayerPlaceable(this, start - 1, modifier.measure(scope, inner, constraints), content = false)
+        return LayerPlaceable(
+            this,
+            start - 1,
+            modifier.measure(scope, chainMeasurable(layoutIndex + 1), constraints),
+            content = false,
+        )
     }
 
     /** Minimum intrinsic width of the whole node including its modifier chain. */
     fun minIntrinsicWidth(height: Int): Int =
-        intrinsicWidth(0, MeasureScopeImpl(density, layoutDirection), min = true, height = height)
+        intrinsicWidth(0, composition.measureScope, min = true, height = height)
 
     /** Maximum intrinsic width of the whole node including its modifier chain. */
     fun maxIntrinsicWidth(height: Int): Int =
-        intrinsicWidth(0, MeasureScopeImpl(density, layoutDirection), min = false, height = height)
+        intrinsicWidth(0, composition.measureScope, min = false, height = height)
 
     /** Minimum intrinsic height of the whole node including its modifier chain. */
     fun minIntrinsicHeight(width: Int): Int =
-        intrinsicHeight(0, MeasureScopeImpl(density, layoutDirection), min = true, width = width)
+        intrinsicHeight(0, composition.measureScope, min = true, width = width)
 
     /** Maximum intrinsic height of the whole node including its modifier chain. */
     fun maxIntrinsicHeight(width: Int): Int =
-        intrinsicHeight(0, MeasureScopeImpl(density, layoutDirection), min = false, width = width)
+        intrinsicHeight(0, composition.measureScope, min = false, width = width)
 
     private fun intrinsicWidth(start: Int, scope: MeasureScope, min: Boolean, height: Int): Int {
         var index = start
@@ -192,22 +427,7 @@ open class UiNode internal constructor(
         }
         val layoutIndex = index
         val modifier = modifierElements[layoutIndex] as LayoutModifier
-        val inner = object : Measurable {
-            override fun measure(constraints: Constraints): Placeable =
-                measureChain(layoutIndex + 1, scope, constraints)
-
-            override fun minIntrinsicWidth(height: Int): Int =
-                intrinsicWidth(layoutIndex + 1, scope, min = true, height = height)
-
-            override fun maxIntrinsicWidth(height: Int): Int =
-                intrinsicWidth(layoutIndex + 1, scope, min = false, height = height)
-
-            override fun minIntrinsicHeight(width: Int): Int =
-                intrinsicHeight(layoutIndex + 1, scope, min = true, width = width)
-
-            override fun maxIntrinsicHeight(width: Int): Int =
-                intrinsicHeight(layoutIndex + 1, scope, min = false, width = width)
-        }
+        val inner = chainMeasurable(layoutIndex + 1)
         return if (min) {
             modifier.minIntrinsicWidth(scope, inner, height)
         } else {
@@ -223,22 +443,7 @@ open class UiNode internal constructor(
         }
         val layoutIndex = index
         val modifier = modifierElements[layoutIndex] as LayoutModifier
-        val inner = object : Measurable {
-            override fun measure(constraints: Constraints): Placeable =
-                measureChain(layoutIndex + 1, scope, constraints)
-
-            override fun minIntrinsicWidth(height: Int): Int =
-                intrinsicWidth(layoutIndex + 1, scope, min = true, height = height)
-
-            override fun maxIntrinsicWidth(height: Int): Int =
-                intrinsicWidth(layoutIndex + 1, scope, min = false, height = height)
-
-            override fun minIntrinsicHeight(width: Int): Int =
-                intrinsicHeight(layoutIndex + 1, scope, min = true, width = width)
-
-            override fun maxIntrinsicHeight(width: Int): Int =
-                intrinsicHeight(layoutIndex + 1, scope, min = false, width = width)
-        }
+        val inner = chainMeasurable(layoutIndex + 1)
         return if (min) {
             modifier.minIntrinsicHeight(scope, inner, width)
         } else {
@@ -253,7 +458,7 @@ open class UiNode internal constructor(
             is ImageNode -> return intrinsicImageWidth(scope)
         }
         if (tag == "Canvas" || tag == "Spacer") return 0
-        val measurables = children.map { ChildMeasurable(it) }
+        val measurables = childMeasurables()
         val policy = measurePolicy
         if (policy != null) {
             val result = if (min) {
@@ -288,7 +493,7 @@ open class UiNode internal constructor(
             is ImageNode -> return intrinsicImageHeight(scope)
         }
         if (tag == "Canvas" || tag == "Spacer") return 0
-        val measurables = children.map { ChildMeasurable(it) }
+        val measurables = childMeasurables()
         val policy = measurePolicy
         if (policy != null) {
             val result = if (min) {
@@ -390,13 +595,27 @@ open class UiNode internal constructor(
         val node = this as TextNode
         val measurer = TextMeasurer(node.engine, scope.density, scope.layoutDirection)
         val maxHeight = if (height == Constraints.Infinity) Int.MAX_VALUE else height.coerceAtLeast(0)
-        if (!min) return measurer.measure(node.text, node.style, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(0)
+        val unboundedSingleLine = maxHeight == Int.MAX_VALUE && node.style.maxLines >= node.text.count { it == '\n' } + 1
+        if (!min) {
+            if (unboundedSingleLine) {
+                var widest = 0f
+                var start = 0
+                while (start <= node.text.length) {
+                    var end = start
+                    while (end < node.text.length && node.text[end] != '\n' && node.text[end] != '\r') end++
+                    widest = maxOf(widest, measurer.measureAdvance(node.text.substring(start, end), node.style))
+                    start = end + 1
+                }
+                return widest.roundToIntCompat().coerceAtLeast(0)
+            }
+            return measurer.measure(node.text, node.style, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(0)
+        }
         var widest = 0
         for (word in node.text.split(' ', '\n', '\r', '\t')) {
             if (word.isEmpty()) continue
-            widest = maxOf(widest, measurer.measure(word, node.style, Int.MAX_VALUE, maxHeight).width)
+            widest = maxOf(widest, measurer.measureAdvance(word, node.style).roundToIntCompat())
         }
-        return if (widest > 0) widest else measurer.measure(node.text, node.style, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(0)
+        return if (widest > 0) widest else measurer.measureAdvance(node.text, node.style).roundToIntCompat().coerceAtLeast(0)
     }
 
     private fun intrinsicTextHeight(scope: MeasureScope, width: Int): Int {
@@ -414,13 +633,26 @@ open class UiNode internal constructor(
         if (node.singleLine) {
             return measurer.measureAdvance(source, node.textStyle).roundToIntCompat().coerceAtLeast(1)
         }
-        if (!min) return measurer.measure(source, node.textStyle, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(1)
+        if (!min) {
+            if (maxHeight == Int.MAX_VALUE) {
+                var widest = 0f
+                var start = 0
+                while (start <= source.length) {
+                    var end = start
+                    while (end < source.length && source[end] != '\n' && source[end] != '\r') end++
+                    widest = maxOf(widest, measurer.measureAdvance(source.substring(start, end), node.textStyle))
+                    start = end + 1
+                }
+                return widest.roundToIntCompat().coerceAtLeast(1)
+            }
+            return measurer.measure(source, node.textStyle, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(1)
+        }
         var widest = 0
         for (word in source.split(' ', '\n', '\r', '\t')) {
             if (word.isEmpty()) continue
-            widest = maxOf(widest, measurer.measure(word, node.textStyle, Int.MAX_VALUE, maxHeight).width)
+            widest = maxOf(widest, measurer.measureAdvance(word, node.textStyle).roundToIntCompat())
         }
-        return if (widest > 0) widest else measurer.measure(source, node.textStyle, Int.MAX_VALUE, maxHeight).width.coerceAtLeast(1)
+        return if (widest > 0) widest else measurer.measureAdvance(source, node.textStyle).roundToIntCompat().coerceAtLeast(1)
     }
 
     private fun intrinsicTextFieldHeight(scope: MeasureScope, width: Int): Int {
@@ -443,8 +675,7 @@ open class UiNode internal constructor(
             constraints.constrainWidth(constraints.minWidth),
             constraints.constrainHeight(constraints.minHeight),
         )
-        val measurables = children.map { ChildMeasurable(it) }
-        return policy.measure(scope, measurables, constraints)
+        return policy.measure(scope, childMeasurables(), constraints)
     }
 
     /** Draws leaf content at this node's absolute origin. */
@@ -471,27 +702,40 @@ open class UiNode internal constructor(
         composeChildrenWithLocals(content, currentCompositionLocalContext)
     }
 
+    private var scopedContent: (@Composable () -> Unit)? = null
+    private var scopedLocals: CompositionLocalContext? = null
+    private val scopedWrapper: @Composable () -> Unit = {
+        val uiScope = UiScope(this)
+        val previous = ActiveUiScope.current
+        ActiveUiScope.current = uiScope
+        try {
+            scopedContent?.invoke()
+        } finally {
+            uiScope.finish()
+            ActiveUiScope.current = previous
+        }
+    }
+
     internal fun composeChildrenWithLocals(
         content: @Composable () -> Unit,
         locals: CompositionLocalContext,
     ) {
-        val scope = contentScope ?: composition.recomposer.createScope().also { scope ->
+        val existing = contentScope
+        // Compiler-memoized lambdas keep their identity while their captures
+        // are unchanged. Skip re-emitting the same children when neither the
+        // content lambda nor the composition locals changed; any state read
+        // by the child scope schedules it independently in the recomposer.
+        if (existing != null && scopedContent === content && scopedLocals === locals) {
+            return
+        }
+        val scope = existing ?: composition.recomposer.createScope().also { scope ->
             scope.emissionTracker = UiScope.Emissions
             scope.onDisposed = { contentScope = null }
             contentScope = scope
         }
-        val wrapped: @Composable () -> Unit = {
-            val uiScope = UiScope(this)
-            val previous = ActiveUiScope.current
-            ActiveUiScope.current = uiScope
-            try {
-                content()
-            } finally {
-                uiScope.finish()
-                ActiveUiScope.current = previous
-            }
-        }
-        scope.update(wrapped, locals)
+        scopedContent = content
+        scopedLocals = locals
+        scope.update(scopedWrapper, locals)
         scope.recomposeNow()
     }
 
@@ -500,13 +744,19 @@ open class UiNode internal constructor(
         if (isRoot) return
         attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
         attachedFocusRequester = null
+        if (hasOnPlaced) {
+            hasOnPlaced = false
+            composition.onPlacedPresenceChanged(false)
+        }
         composition.inputDispatcher.invalidateFocus(this)
+        composition.inputDispatcher.forgetNode(this)
+        clearLayoutDependencies()
         contentScope?.dispose()
         contentScope = null
         composition.releaseRecycledNodes(this)
-        val snapshot = children.toList()
-        children.clear()
-        snapshot.forEach { it.dispose() }
+        while (children.isNotEmpty()) {
+            children.removeAt(children.lastIndex).dispose()
+        }
         parent = null
     }
 
@@ -575,13 +825,31 @@ private class LayerPlaceable(
     private val content: Boolean,
 ) : Placeable {
 
+    private var placed = false
+
     override val width: Int get() = result.width
 
     override val height: Int get() = result.height
 
     override fun place(x: Int, y: Int) {
+        val frame = node.composition.layoutFrame
+        if (afterModifier < 0 && placed) {
+            val previousFrame = frame - 1
+            // Ancestor shifts update node.absoluteX/Y in place, so stale
+            // placeable-local coordinates must never drive the delta: doing
+            // so double-shifts subtrees when a cached child placeable is
+            // reused after a fast scroll.
+            val dx = x - node.absoluteX
+            val dy = y - node.absoluteY
+            if (dx == 0 && dy == 0) {
+                node.markSubtreePlaced(frame, previousFrame)
+            } else {
+                node.shiftSubtree(dx, dy, frame, previousFrame)
+            }
+            return
+        }
         if (afterModifier < 0) {
-            node.placedFrame = node.composition.layoutFrame
+            node.placedFrame = frame
             node.absoluteX = x
             node.absoluteY = y
             node.width = width
@@ -595,6 +863,7 @@ private class LayerPlaceable(
             node.contentY = y
         }
         result.placement.place(x, y)
+        if (afterModifier < 0) placed = true
     }
 }
 
@@ -679,8 +948,13 @@ class UiScope internal constructor(
                 it.key == requestedKey && it.tag == tag
             }
             if (found != null) {
+                val moved = node.children.indexOf(found) != index
                 node.children.remove(found)
                 node.children.add(index, found)
+                if (moved) {
+                    node.childVersion++
+                    node.invalidateMeasure()
+                }
                 @Suppress("UNCHECKED_CAST")
                 result = found as T
             }
@@ -701,6 +975,8 @@ class UiScope internal constructor(
                 if (later != null) {
                     val found = node.children.removeAt(later)
                     node.children.add(index, found)
+                    node.childVersion++
+                    node.invalidateMeasure()
                     @Suppress("UNCHECKED_CAST")
                     result = found as T
                 }
@@ -714,9 +990,14 @@ class UiScope internal constructor(
             if (result == null) {
                 result = factory()
                 result.key = requestedKey
+            } else {
+                result.key = requestedKey
             }
             result.parent = node
+            composition.inputDispatcher.syncNodeFeatures(result)
             node.children.add(index, result)
+            node.childVersion++
+            node.invalidateMeasure()
         } else {
             result.key = requestedKey
         }
@@ -741,9 +1022,15 @@ class UiScope internal constructor(
         obtain("BasicTextField") { BasicTextFieldNode(composition) }
 
     internal fun finish() {
+        var removedAny = false
         while (node.children.size > index) {
             val removed = node.children.removeAt(index)
             if (!composition.recycleNode(removed)) removed.dispose()
+            removedAny = true
+        }
+        if (removedAny) {
+            node.childVersion++
+            node.invalidateMeasure()
         }
         clearNextKey()
     }
@@ -774,6 +1061,7 @@ class UiNodePool internal constructor(private val capacity: Int) : AutoCloseable
     internal fun recycle(node: UiNode, composition: UiComposition): Boolean {
         if (closed || node.isRoot || node.key == null) return false
         val parent = node.parent ?: return false
+        node.clearLayoutDependencies()
         if (entries.size >= capacity) {
             val oldest = entries.entries.iterator()
             if (oldest.hasNext()) {
@@ -809,6 +1097,7 @@ class UiNodePool internal constructor(private val capacity: Int) : AutoCloseable
  * Groups descendants under a key. The key is also applied to the next emitted
  * node so list items can be reordered without losing state.
  */
+@NonRestartableComposable
 @Composable
 fun key(vararg keys: Any?, content: @Composable () -> Unit) {
     val scope = currentUiScope

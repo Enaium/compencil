@@ -128,6 +128,11 @@ internal class LookaheadNode(
     internal val lookaheadScope = LookaheadLayoutScopeImpl()
 
     var policy: MeasurePolicy? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            invalidateMeasure()
+        }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
         val lookaheadMeasureScope = LookaheadMeasureScopeImpl(scope.density, scope.layoutDirection, lookaheadScope)

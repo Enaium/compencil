@@ -415,6 +415,8 @@ public final class cn/enaium/compencil/graphics/DisplayList$Companion {
 
 public final class cn/enaium/compencil/graphics/DisplayListBuilder {
 	public fun <init> ()V
+	public final fun append (Lcn/enaium/compencil/graphics/DisplayList;F)V
+	public static synthetic fun append$default (Lcn/enaium/compencil/graphics/DisplayListBuilder;Lcn/enaium/compencil/graphics/DisplayList;FILjava/lang/Object;)V
 	public final fun build ()Lcn/enaium/compencil/graphics/DisplayList;
 	public final fun clear ()Lcn/enaium/compencil/graphics/DisplayListBuilder;
 	public final fun drawBackdropBlur (Lcn/enaium/compencil/geometry/Rect;FFLcn/enaium/compencil/graphics/TileMode;)V
@@ -2041,6 +2043,7 @@ public final class cn/enaium/compencil/graphics/text/TextKt {
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLayout {
+	public static final field Companion Lcn/enaium/compencil/graphics/text/TextLayout$Companion;
 	public fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;)V
 	public synthetic fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBaseline ()I
@@ -2054,6 +2057,11 @@ public final class cn/enaium/compencil/graphics/text/TextLayout {
 	public final fun getSize ()Lcn/enaium/compencil/geometry/IntSize;
 	public final fun getWidth ()I
 	public final fun isEmpty ()Z
+}
+
+public final class cn/enaium/compencil/graphics/text/TextLayout$Companion {
+	public final fun lazy (IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/graphics/text/TextLayout;
+	public static synthetic fun lazy$default (Lcn/enaium/compencil/graphics/text/TextLayout$Companion;IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/text/TextLayout;
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLine {
