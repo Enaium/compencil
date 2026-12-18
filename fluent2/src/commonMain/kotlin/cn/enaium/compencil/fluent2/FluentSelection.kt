@@ -98,14 +98,21 @@ fun Checkbox(
         if (enabled) colors.neutralForegroundInverted else colors.neutralForegroundDisabled,
         ControlMotion,
     ).value
+    val toggle = onCheckedChange
     SelectionLayout(
         modifier
             .let { base ->
                 if (enabled && focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
             }
-            .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
-            .hoverable(enabled, source)
-            .focusable(enabled, source)
+            .let { base ->
+                if (toggle != null) {
+                    base.clickable(enabled, source) { toggle(!checked) }
+                        .hoverable(enabled, source)
+                        .focusable(enabled, source)
+                } else {
+                    base
+                }
+            }
             .semantics {
                 role = SemanticsRole.Checkbox
                 this.checked = checked
@@ -172,6 +179,7 @@ fun RadioButton(
         ControlMotion,
     ).value
     val dotColor = if (enabled) stroke else colors.neutralForegroundDisabled
+    val action = onClick
     SelectionLayout(
         modifier
             .let { base ->
@@ -179,9 +187,15 @@ fun RadioButton(
                     base.border(2.dp, colors.strokeFocus.withAlpha(focus), RoundedCornerShape(2.dp))
                 } else base
             }
-            .clickable(enabled, source) { onClick?.invoke() }
-            .hoverable(enabled, source)
-            .focusable(enabled, source)
+            .let { base ->
+                if (action != null) {
+                    base.clickable(enabled, source) { action() }
+                        .hoverable(enabled, source)
+                        .focusable(enabled, source)
+                } else {
+                    base
+                }
+            }
             .semantics {
                 role = SemanticsRole.RadioButton
                 if (label != null) this.label = label
@@ -231,6 +245,7 @@ fun Switch(
     ).value
     val thumb = if (enabled) lerp(colors.neutralStrokeAccessible, colors.neutralForegroundInverted, position)
     else colors.neutralForegroundDisabled
+    val toggle = onCheckedChange
     SelectionLayout(
         modifier
             .let { base ->
@@ -238,9 +253,15 @@ fun Switch(
                     base.border(2.dp, colors.strokeFocus.withAlpha(focus), RoundedCornerShape(2.dp))
                 } else base
             }
-            .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
-            .hoverable(enabled, source)
-            .focusable(enabled, source)
+            .let { base ->
+                if (toggle != null) {
+                    base.clickable(enabled, source) { toggle(!checked) }
+                        .hoverable(enabled, source)
+                        .focusable(enabled, source)
+                } else {
+                    base
+                }
+            }
             .semantics {
                 role = SemanticsRole.Switch
                 if (label != null) this.label = label

@@ -23,11 +23,14 @@
 package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 
 internal class PressedState(
     val node: UiNode,
@@ -944,13 +947,17 @@ internal class InputDispatcher(
         val viewport = inputRoot.visibleBounds()
         if (!viewport.contains(position)) return emptyList()
         val path = ArrayList<UiNode>(4)
-        fun visit(node: UiNode, clip: Rect): Boolean {
+        fun visit(node: UiNode, clip: Rect, toLocal: Matrix): Boolean {
             if (node.placedFrame != composition.layoutFrame) return false
+            val local = toLocal.map(position)
             val childClip = node.contentClip(clip)
-            if (childClip.contains(position)) {
+            val inverseLayer = node.hitLayerTransform().inverted()
+            val contentPoint = if (inverseLayer == null) local else inverseLayer.map(local)
+            val contentToLocal = if (inverseLayer == null) toLocal else inverseLayer * toLocal
+            if (childClip.contains(local)) {
                 if (node === composition.root && composition.overlayRoot.children.isNotEmpty()) {
-                    if (visit(composition.overlayRoot, childClip)) {
-                        if (node.isInteractive() && node.componentBounds(clip).contains(position)) path.add(node)
+                    if (visit(composition.overlayRoot, childClip, toLocal)) {
+                        if (node.isInteractive() && node.componentBounds(clip).contains(contentPoint)) path.add(node)
                         return true
                     }
                 }
@@ -971,20 +978,72 @@ internal class InputDispatcher(
                     children
                 }
                 for (index in ordered.indices.reversed()) {
-                    if (visit(ordered[index], childClip)) {
-                        if (node.isInteractive() && node.componentBounds(clip).contains(position)) path.add(node)
+                    if (visit(ordered[index], childClip, contentToLocal)) {
+                        if (node.isInteractive() && node.componentBounds(clip).contains(contentPoint)) path.add(node)
                         return true
                     }
                 }
             }
-            if (node.isInteractive() && node.componentBounds(clip).contains(position)) {
+            if (node.isInteractive() && node.componentBounds(clip).contains(contentPoint)) {
                 path.add(node)
                 return true
             }
             return false
         }
-        visit(inputRoot, viewport)
+        visit(inputRoot, viewport, Matrix.Identity)
         return path
+    }
+
+    /**
+     * Layer transforms affect painting and pointer coordinates alike. Mirrors
+     * the transform order used by [drawModifiers] without touching layout
+     * bounds, so hit testing follows translated, scaled and rotated layers.
+     */
+    private fun UiNode.hitLayerTransform(): Matrix {
+        var transform = Matrix.Identity
+        for (element in modifierElements) {
+            val layer = when (element) {
+                is GraphicsLayerElement -> {
+                    val scope = element.resolveScope(density)
+                    val hasTransform = scope.scaleX != 1f || scope.scaleY != 1f ||
+                        scope.rotationX != 0f || scope.rotationY != 0f ||
+                        scope.rotationZ != 0f || scope.translationX != 0f || scope.translationY != 0f
+                    if (!hasTransform) {
+                        null
+                    } else {
+                        val pivot = Offset(
+                            bounds.left + bounds.width * scope.transformOrigin.pivotFractionX,
+                            bounds.top + bounds.height * scope.transformOrigin.pivotFractionY,
+                        )
+                        val rotationX = cos(scope.rotationX * PI.toFloat() / 180f)
+                        val rotationY = cos(scope.rotationY * PI.toFloat() / 180f)
+                        Matrix.translation(scope.translationX, scope.translationY) *
+                            Matrix.scaleAroundPivot(rotationY, rotationX, pivot) *
+                            Matrix.rotationAroundPivot(scope.rotationZ, pivot) *
+                            Matrix.scaleAroundPivot(scope.scaleX, scope.scaleY, pivot)
+                    }
+                }
+                is ScaleElement -> {
+                    if (element.scaleX == 1f && element.scaleY == 1f) {
+                        null
+                    } else {
+                        val center = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
+                        Matrix.scaleAroundPivot(element.scaleX, element.scaleY, center)
+                    }
+                }
+                is RotateElement -> {
+                    if (element.degrees == 0f) {
+                        null
+                    } else {
+                        val center = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
+                        Matrix.rotationAroundPivot(element.degrees, center)
+                    }
+                }
+                else -> null
+            }
+            if (layer != null && !layer.isIdentity) transform = transform * layer
+        }
+        return transform
     }
 
     private fun notifyFocusObservers() {

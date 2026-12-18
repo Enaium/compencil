@@ -26,6 +26,8 @@ import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
+import cn.enaium.compencil.foundation.rememberScrollState
+import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
@@ -119,7 +121,7 @@ private class ExposedDropdownMenuBoxScopeImpl : ExposedDropdownMenuBoxScope {
                 ) {
                     MenuFixedWidth(anchor.value.width) {
                         Layout(
-                            Modifier.padding(vertical = 8.dp),
+                            Modifier.padding(vertical = 8.dp).verticalScroll(rememberScrollState()),
                             ExposedMenuColumnPolicy,
                         ) {
                             content()

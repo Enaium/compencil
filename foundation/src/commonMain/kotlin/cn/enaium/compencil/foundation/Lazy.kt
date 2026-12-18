@@ -143,6 +143,9 @@ class LazyListState(
         }
     private val measuredSizes = LinkedHashMap<Int, Int>()
     internal val isScrolling: Boolean get() = drag.isActive
+
+    /** Whether a user drag or fling is currently moving this list. */
+    val isScrollInProgress: Boolean get() = isScrolling
     internal var viewport = 0
     internal var spacing = 0
     internal var estimate = 48
@@ -331,9 +334,7 @@ class LazyListState(
         val target = old + amount.toLong().coerceIn(-old, maximum() - old)
         pinEnd = delta > 0 && target == maximum()
         backward = delta < 0f
-        println("DBG consume delta=$delta old=$old target=$target max=${maximum()} sizeStart=${sizes?.start} first=$firstVisibleItemIndex:$firstVisibleItemScrollOffset")
         moveTo(target)
-        println("DBG moved first=$firstVisibleItemIndex:$firstVisibleItemScrollOffset")
         if ((delta > 0 && target == maximum()) || (delta < 0 && target == 0L)) {
             val consumed = (target - old).toFloat() - fraction
             fraction = 0f
@@ -621,10 +622,7 @@ fun LazyColumn(
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyListScope.() -> Unit,
 ) {
-    // The interval list is the identity of lazy item content. Rebuilding it on
-    // every recomposition would invalidate every visible subcomposed slot even
-    // when the memoized content lambda is unchanged.
-    val intervals = remember(content) { LazyIntervals().apply(content) }
+    val intervals = LazyIntervals().apply(content)
     LazyLayout(
         modifier, state, contentPadding, false, horizontalAlignment, verticalArrangement,
         HorizontalArrangement.Start, userScrollEnabled, intervals, cacheWindow = cacheWindow,
@@ -642,7 +640,7 @@ fun LazyRow(
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyListScope.() -> Unit,
 ) {
-    val intervals = remember(content) { LazyIntervals().apply(content) }
+    val intervals = LazyIntervals().apply(content)
     LazyLayout(
         modifier, state, contentPadding, true, verticalAlignment, VerticalArrangement.Top,
         horizontalArrangement, userScrollEnabled, intervals, cacheWindow = cacheWindow,
@@ -877,6 +875,31 @@ private fun LazySubcomposeList(
             if (stable || iterations++ >= 2) break
         }
         val itemRtl = horizontal && layoutDirection.isRtl
+        val used = (finalSizes.sumOf { it.toLong() } +
+            (finalSizes.size - 1).coerceAtLeast(0).toLong() * mainGap)
+            .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        val arranged = if (finalFirst == 0 && finalPlaceables.size == count &&
+            finalFirstOffset == 0 && used <= finalMain
+        ) {
+            val raw = if (horizontal) {
+                horizontalArrangement.arrange(finalMain, finalSizes.toIntArray(), layoutDirection, density)
+            } else {
+                verticalArrangement.arrange(finalMain, finalSizes.toIntArray(), layoutDirection, density)
+            }
+            if (itemRtl) IntArray(raw.size) { finalMain - raw[it] - finalSizes[it] } else raw
+        } else {
+            null
+        }
+        if (arranged != null) {
+            for (i in finalVisibleItems.indices) {
+                val info = finalVisibleItems[i]
+                if (info.index in arranged.indices) {
+                    finalVisibleItems[i] = info.copy(
+                        offset = (if (horizontal) left else top) + arranged[info.index],
+                    )
+                }
+            }
+        }
         state.viewport = finalMain
         state.viewportWidth = if (horizontal) finalMain else finalCross
         state.viewportHeight = if (horizontal) finalCross else finalMain
@@ -893,6 +916,22 @@ private fun LazySubcomposeList(
         val width = constraints.constrainWidth((if (horizontal) finalMain else finalCross) + left + right)
         val height = constraints.constrainHeight((if (horizontal) finalCross else finalMain) + top + bottom)
         return@listMeasure layout(width, height) { originX, originY ->
+            if (arranged != null) {
+                for (i in finalPlaceables.indices) {
+                    val placeable = finalPlaceables[i] ?: continue
+                    val aligned = alignment.align(
+                        IntSize(placeable.width, placeable.height),
+                        if (horizontal) IntSize(placeable.width, finalCross) else IntSize(finalCross, placeable.height),
+                        layoutDirection,
+                    )
+                    if (horizontal) {
+                        placeable.place(originX + left + arranged[i], originY + top + aligned.y)
+                    } else {
+                        placeable.place(originX + left + aligned.x, originY + top + arranged[i])
+                    }
+                }
+                return@layout
+            }
             var topPos = -finalFirstOffset
             for (i in finalPlaceables.indices) {
                 val placeable = finalPlaceables[i]

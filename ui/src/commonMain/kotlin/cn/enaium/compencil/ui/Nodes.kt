@@ -480,26 +480,32 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         this.maxLines = lineLimit
         this.clipboard = clipboard
         this.onTextFieldValueChange = onTextFieldValueChange
+        var visualChanged = false
+        if (selection != null && selection != inputState.selection) {
+            inputState = inputState.copy(selection = selection.inText(inputState.text))
+            visualChanged = true
+        }
+        if (applyComposition) {
+            val target = controlledComposition?.inText(inputState.text)
+            if (inputState.composing != target) {
+                inputState = inputState.copy(composing = target)
+                visualChanged = true
+            }
+            if (target == null) {
+                originalSelection = null
+                originalText = null
+            }
+        }
         if (previousValue != this.value ||
             previousTextStyle != this.textStyle ||
             previousSingleLine != this.singleLine ||
             previousPlaceholder != this.placeholder ||
             previousEngine !== this.engine ||
             previousMinLines != this.minLines ||
-            previousMaxLines != this.maxLines
+            previousMaxLines != this.maxLines ||
+            visualChanged
         ) {
             invalidateMeasure()
-        }
-        if (selection != null && selection != inputState.selection) {
-            inputState = inputState.copy(selection = selection.inText(inputState.text))
-        }
-        if (applyComposition) {
-            val target = controlledComposition?.inText(inputState.text)
-            if (inputState.composing != target) inputState = inputState.copy(composing = target)
-            if (target == null) {
-                originalSelection = null
-                originalText = null
-            }
         }
         if (!enabled && isFocused) composition.inputDispatcher.invalidateFocus(this)
     }

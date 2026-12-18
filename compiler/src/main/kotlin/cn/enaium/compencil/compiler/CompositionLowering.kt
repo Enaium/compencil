@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.*
@@ -227,6 +228,7 @@ private class GroupCalls(
         }
         val classSymbol = classifier as? IrClassSymbol ?: return false
         val fqName = classSymbol.owner.fqNameWhenAvailable
+        if (fqName == FqName("kotlin.Any")) return false
         if (fqName in stableBuiltins || fqName in stableFrameworkTypes) return true
         if (type.isFunctionOrKFunction()) {
             // Callback lambdas are compared by reference in restart inputs and are
@@ -246,6 +248,7 @@ private class GroupCalls(
         if (declaration.kind == ClassKind.INTERFACE || declaration.kind == ClassKind.ANNOTATION_CLASS) return false
         val isEnum = declaration.isEnumClass
         if (declaration.kind != ClassKind.CLASS && declaration.kind != ClassKind.OBJECT && !isEnum) return false
+        if (!isEnum && declaration.modality != Modality.FINAL) return false
         if (!visiting.add(classSymbol)) return false
         try {
             val classSubstitutions = HashMap<IrTypeParameterSymbol, IrType>(substitutions)

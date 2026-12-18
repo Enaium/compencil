@@ -98,10 +98,10 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
         typefaces.clear()
         scratch.close()
         emojiScratch.close()
-        while (true) {
-            val scratchBitmap = workerScratch.poll() ?: break
-            scratchBitmap.close()
-        }
+        // Worker-thread scratch buffers may still be used by warm-up tasks that
+        // already captured a layout. Let them be collected with their threads
+        // instead of recycling bitmaps underneath an in-flight rasterization.
+        workerScratch.clear()
     }
 
     private fun paintFor(request: TextMeasureRequest): TextPaint {
@@ -378,7 +378,7 @@ private class ScratchBitmap(private val config: Bitmap.Config) : AutoCloseable {
             val sourceRow = y * rowBytes
             val targetRow = y * width
             for (x in 0 until width) {
-                target[targetRow + x] = (alphaBytes[sourceRow + x].toInt() and 0xFF) shl 24
+                target[targetRow + x] = 0x00FFFFFF or ((alphaBytes[sourceRow + x].toInt() and 0xFF) shl 24)
             }
         }
     }

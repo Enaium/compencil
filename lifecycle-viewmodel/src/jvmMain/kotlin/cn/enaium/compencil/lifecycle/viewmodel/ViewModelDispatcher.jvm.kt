@@ -28,7 +28,11 @@ import kotlinx.coroutines.Dispatchers
 
 internal actual fun defaultViewModelScopeContext(): CoroutineContext =
     try {
-        Dispatchers.Main.immediate
+        // MissingMainCoroutineDispatcher returns itself from `immediate` and
+        // only fails when dispatched, so probe the dispatch decision.
+        val main = Dispatchers.Main.immediate
+        main.isDispatchNeeded(EmptyCoroutineContext)
+        main
     } catch (_: Throwable) {
         EmptyCoroutineContext
     }

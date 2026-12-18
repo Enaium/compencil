@@ -57,6 +57,7 @@ class ScrollState(initial: Int = 0) {
     val canScrollBackward: Boolean get() = value > 0
 
     internal val drag = ScrollDrag(::consume)
+    internal var horizontalReverse = false
     private var fraction = 0f
 
     fun stopFling() = drag.stop()
@@ -99,11 +100,10 @@ private data class ScrollModifier(
 ) : LayoutModifier, ScrollElement {
 
     override val isHorizontal: Boolean get() = horizontal
-    override var horizontalReverse: Boolean = false
-        private set
+    override val horizontalReverse: Boolean get() = horizontal && state.horizontalReverse
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
-        horizontalReverse = horizontal && scope.layoutDirection.isRtl
+        if (horizontal) state.horizontalReverse = scope.layoutDirection.isRtl
         val childConstraints = if (horizontal) {
             constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
         } else {

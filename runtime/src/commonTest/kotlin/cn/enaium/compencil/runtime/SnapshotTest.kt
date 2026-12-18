@@ -34,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SnapshotTest {
@@ -100,6 +101,29 @@ class SnapshotTest {
             assertEquals(1, state.value)
             assertIs<SnapshotApplyResult.Success>(outer.apply())
             assertEquals(3, state.value)
+        } finally {
+            outer.close()
+        }
+    }
+
+    @Test
+    fun nestedSnapshotReadsParentNullWrites() {
+        val state = mutableStateOf<String?>("initial")
+        val outer = Snapshot.takeMutableSnapshot()
+        try {
+            outer.enter {
+                state.value = null
+                val inner = Snapshot.takeMutableSnapshot()
+                try {
+                    inner.enter {
+                        assertNull(state.value)
+                    }
+                } finally {
+                    inner.close()
+                }
+            }
+            assertIs<SnapshotApplyResult.Success>(outer.apply())
+            assertNull(state.value)
         } finally {
             outer.close()
         }

@@ -113,20 +113,27 @@ fun Checkbox(
     val borderColor = lerp(unchecked, fill, position)
     val base = fill.withAlpha(fill.alphaFloat * position)
     val container = lerp(unchecked, mark, position).withAlpha(layer).compositeOver(base)
+    val toggle = onCheckedChange
     Box(
         modifier
             .size(20.dp)
             .clip(shape)
             .background(container, shape)
             .border(2.dp * (1f - position), borderColor, shape)
-            .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
-            .hoverable(enabled, source)
-            .focusable(enabled, source)
+            .let { base ->
+                if (toggle != null) {
+                    base.clickable(enabled, source) { toggle(!checked) }
+                        .hoverable(enabled, source)
+                        .focusable(enabled, source)
+                } else {
+                    base
+                }
+            }
             .semantics {
                 role = SemanticsRole.Checkbox
                 this.checked = checked
                 disabled = !enabled
-                onClick = { onCheckedChange?.invoke(!checked) }
+                if (toggle != null) this.onClick = { toggle(!checked) }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -187,20 +194,27 @@ fun RadioButton(
         ControlMotion,
     ).value
     val borderColor = lerp(unselected, dot, position)
+    val action = onClick
     Box(
         modifier
             .size(20.dp)
             .clip(CircleShape)
             .let { if (layer > 0f) it.background(dot.withAlpha(layer), CircleShape) else it }
             .border(2.dp, borderColor, CircleShape)
-            .clickable(enabled, source) { onClick?.invoke() }
-            .hoverable(enabled, source)
-            .focusable(enabled, source)
+            .let { base ->
+                if (action != null) {
+                    base.clickable(enabled, source) { action() }
+                        .hoverable(enabled, source)
+                        .focusable(enabled, source)
+                } else {
+                    base
+                }
+            }
             .semantics {
                 role = SemanticsRole.RadioButton
                 this.selected = selected
                 disabled = !enabled
-                this.onClick = onClick
+                this.onClick = action
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -293,20 +307,27 @@ fun Switch(
     } else {
         lerp(colors.disabledUncheckedBorderColor, colors.disabledCheckedBorderColor, position)
     }
+    val toggle = onCheckedChange
     Box(
         modifier
             .size(52.dp, 32.dp)
             .clip(trackShape)
             .background(track, trackShape)
             .let { base -> if (borderColor.isTransparent) base else base.border(1.dp, borderColor, trackShape) }
-            .clickable(enabled, source) { onCheckedChange?.invoke(!checked) }
-            .hoverable(enabled, source)
-            .focusable(enabled, source)
+            .let { base ->
+                if (toggle != null) {
+                    base.clickable(enabled, source) { toggle(!checked) }
+                        .hoverable(enabled, source)
+                        .focusable(enabled, source)
+                } else {
+                    base
+                }
+            }
             .semantics {
                 role = SemanticsRole.Switch
                 toggleableState = checked
                 disabled = !enabled
-                onClick = { onCheckedChange?.invoke(!checked) }
+                if (toggle != null) this.onClick = { toggle(!checked) }
             },
     ) {
         Box(

@@ -57,6 +57,88 @@ internal class RememberSlot(
     var value: Any?,
 )
 
+internal class PendingSite(
+    val site: String,
+    val position: Int,
+    val entry: SiteEntry,
+)
+
+/**
+ * Tracks repeated executions of one source call site. Positions are assigned
+ * when a group opens, even if its body never materializes a slot table, so a
+ * later occurrence cannot reuse an earlier occurrence's state.
+ */
+internal class SiteEntry(val site: String) {
+    var first: SlotTable? = null
+    private var more: ArrayList<SlotTable?>? = null
+    var visited = 0
+
+    fun nextPosition(): Int = visited++
+
+    fun tableAt(position: Int, create: Boolean): SlotTable? {
+        if (position == 0) {
+            var table = first
+            if (table == null && create) {
+                table = SlotTable("call", site, 0)
+                first = table
+            }
+            return table
+        }
+        val index = position - 1
+        var list = more
+        if (list == null) {
+            if (!create) return null
+            list = ArrayList<SlotTable?>(2)
+            more = list
+        }
+        if (index >= list.size) {
+            if (!create) return null
+            while (list.size <= index) list.add(null)
+        }
+        var table = list[index]
+        if (table == null && create) {
+            table = SlotTable("call", site, position)
+            list[index] = table
+        }
+        return table
+    }
+
+    fun reset() {
+        visited = 0
+    }
+
+    fun disposeAll() {
+        first?.dispose()
+        first = null
+        more?.forEach { it?.dispose() }
+        more = null
+    }
+
+    fun finishPass(): Boolean {
+        if (visited == 0) {
+            disposeAll()
+            return false
+        }
+        if (visited == 1) {
+            more?.forEach { it?.dispose() }
+            more = null
+        } else {
+            val list = more
+            if (list != null) {
+                val keep = visited - 1
+                for (i in list.size - 1 downTo keep) {
+                    list[i]?.dispose()
+                }
+                while (list.size > keep) list.removeAt(list.size - 1)
+                if (list.isEmpty()) more = null
+            }
+        }
+        first?.finishPass()
+        more?.forEach { it?.finishPass() }
+        return true
+    }
+}
+
 internal class SlotTable internal constructor(
     private val addressKind: String? = null,
     private val addressKey: Any? = null,
@@ -84,68 +166,6 @@ internal class SlotTable internal constructor(
     private var keyed: MutableMap<Any, SlotTable>? = null
     private var usedKeys: MutableSet<Any>? = null
 
-    private class SiteEntry(val site: String) {
-        var first: SlotTable? = null
-        private var more: ArrayList<SlotTable>? = null
-        var visited = 0
-        var count = 0
-
-        fun next(position: Int): SlotTable {
-            if (position == 0) {
-                val existing = first
-                if (existing != null) return existing
-                val created = SlotTable("call", site, 0)
-                first = created
-                count = 1
-                return created
-            }
-            val index = position - 1
-            val list = more ?: ArrayList<SlotTable>(2).also { more = it }
-            if (index == list.size) {
-                list.add(SlotTable("call", site, position))
-                count = position + 1
-            }
-            return list[index]
-        }
-
-        fun reset() {
-            visited = 0
-        }
-
-        fun disposeAll() {
-            first?.dispose()
-            first = null
-            more?.forEach { it.dispose() }
-            more = null
-            count = 0
-        }
-
-        fun finishPass(): Boolean {
-            if (visited == 0) {
-                disposeAll()
-                return false
-            }
-            if (count > visited) {
-                if (visited == 1) {
-                    more?.forEach { it.dispose() }
-                    more = null
-                    count = 1
-                } else {
-                    val list = more
-                    if (list != null) {
-                        while (list.size > visited - 1) {
-                            list.removeAt(list.lastIndex).dispose()
-                        }
-                        count = visited
-                    }
-                }
-            }
-            first?.finishPass()
-            more?.forEach { it.finishPass() }
-            return true
-        }
-    }
-
     private var siteEntries: ArrayList<SiteEntry>? = null
     private var siteMap: HashMap<String, SiteEntry>? = null
 
@@ -172,39 +192,40 @@ internal class SlotTable internal constructor(
         return table
     }
 
-    fun useSite(site: String): SlotTable {
+    private fun siteEntry(site: String): SiteEntry {
         val entries = siteEntries ?: ArrayList<SiteEntry>(2).also { siteEntries = it }
         val map = siteMap
-        val entry = if (map != null) {
-            var found = map[site]
-            if (found == null) {
-                found = SiteEntry(site)
-                map[site] = found
-                entries.add(found)
-            }
-            found
-        } else {
-            var found: SiteEntry? = null
-            for (i in entries.indices) {
-                val candidate = entries[i]
-                if (candidate.site === site || candidate.site == site) {
-                    found = candidate
-                    break
-                }
-            }
-            if (found == null) {
-                found = SiteEntry(site)
-                entries.add(found)
-                if (entries.size > 8) {
-                    val promoted = HashMap<String, SiteEntry>(entries.size * 2)
-                    for (e in entries) promoted[e.site] = e
-                    siteMap = promoted
-                }
-            }
-            found
+        if (map != null) {
+            map[site]?.let { return it }
+            val created = SiteEntry(site)
+            map[site] = created
+            entries.add(created)
+            return created
         }
-        val position = entry.visited++
-        return entry.next(position)
+        for (i in entries.indices) {
+            val candidate = entries[i]
+            if (candidate.site === site || candidate.site == site) return candidate
+        }
+        val created = SiteEntry(site)
+        entries.add(created)
+        if (entries.size > 8) {
+            val promoted = HashMap<String, SiteEntry>(entries.size * 2)
+            for (e in entries) promoted[e.site] = e
+            siteMap = promoted
+        }
+        return created
+    }
+
+    fun beginSite(site: String): PendingSite {
+        val entry = siteEntry(site)
+        return PendingSite(site, entry.nextPosition(), entry)
+    }
+
+    fun tableFor(pending: PendingSite): SlotTable =
+        checkNotNull(pending.entry.tableAt(pending.position, create = true))
+
+    fun skipSite(pending: PendingSite) {
+        pending.entry.tableAt(pending.position, create = false)?.reset()
     }
 
     private fun forgetFrom(position: Int) {
@@ -275,7 +296,7 @@ class Composer internal constructor(
 
     private val tables = ArrayList<SlotTable>(4)
     private var topTable: SlotTable
-    private val pendingSites = ArrayList<String>(4)
+    private val pendingSites = ArrayList<PendingSite>(2)
     private val groupMaterialized = ArrayList<Boolean>(8)
 
     init {
@@ -296,7 +317,7 @@ class Composer internal constructor(
         if (count == 0) return
         val firstFrame = groupMaterialized.size - count
         for (i in 0 until count) {
-            val next = topTable.useSite(pendingSites[i])
+            val next = topTable.tableFor(pendingSites[i])
             next.reset()
             tables.add(next)
             topTable = next
@@ -415,7 +436,10 @@ class Composer internal constructor(
 
     /** Opens the next occurrence of a source call site in the current group. */
     fun startCallGroup(site: String) {
-        pendingSites.add(site)
+        // A nested group makes its parent non-leaf, so materialize the parent
+        // before assigning the child's occurrence to the parent's table.
+        if (pendingSites.isNotEmpty()) ensureTable()
+        pendingSites.add(topTable.beginSite(site))
         groupMaterialized.add(false)
     }
 
@@ -439,7 +463,8 @@ class Composer internal constructor(
             tables.removeAt(tables.lastIndex)
             topTable = tables[tables.lastIndex]
         } else {
-            pendingSites.removeAt(pendingSites.lastIndex)
+            val pending = pendingSites.removeAt(pendingSites.lastIndex)
+            topTable.skipSite(pending)
         }
     }
 
@@ -924,37 +949,42 @@ class Recomposer(
         if (closed) return false
         var recomposed = false
         var iterations = 0
-        while (true) {
-            var ranScope = false
+        try {
             while (true) {
-                val scope = lock.withLock {
-                    val first = invalidScopes.firstOrNull()
-                    if (first == null) {
+                var ranScope = false
+                while (true) {
+                    val scope = lock.withLock {
+                        val first = invalidScopes.firstOrNull()
+                        if (first == null) {
+                            null
+                        } else {
+                            invalidScopes.remove(first)
+                            first.scheduled = false
+                            first
+                        }
+                    } ?: break
+                    ranScope = true
+                    if (!scope.disposed) {
+                        scope.execute()
+                        recomposed = true
+                    }
+                }
+                val actions = lock.withLock {
+                    if (afterComposition.isEmpty()) {
                         null
                     } else {
-                        invalidScopes.remove(first)
-                        first.scheduled = false
-                        first
+                        afterComposition.toList().also { afterComposition.clear() }
                     }
-                } ?: break
-                ranScope = true
-                if (!scope.disposed) {
-                    scope.execute()
-                    recomposed = true
                 }
-            }
-            val actions = lock.withLock {
-                if (afterComposition.isEmpty()) {
-                    null
-                } else {
-                    afterComposition.toList().also { afterComposition.clear() }
+                if (actions != null) {
+                    if (++iterations > 100) error("Recomposition did not converge after 100 iterations")
+                    actions.forEach { it() }
                 }
+                if (!ranScope && actions == null) break
             }
-            if (actions != null) {
-                if (++iterations > 100) error("Recomposition did not converge after 100 iterations")
-                actions.forEach { it() }
-            }
-            if (!ranScope && actions == null) break
+        } catch (failure: Throwable) {
+            lock.withLock { afterComposition.clear() }
+            throw failure
         }
         return recomposed
     }

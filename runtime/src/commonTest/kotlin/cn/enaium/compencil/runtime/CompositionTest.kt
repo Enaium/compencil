@@ -28,8 +28,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CompositionTest {
@@ -345,6 +347,93 @@ class CompositionTest {
             scope.recomposeNow()
             scope.recomposeNow()
             assertEquals(listOf(0, 1, 2, 0, 1, 2), values)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun unmaterializedLoopOccurrenceDisposesStateAndKeepsOrdinal() {
+        val recomposer = Recomposer()
+        try {
+            val trigger = mutableIntStateOf(0)
+            val flags = booleanArrayOf(true, true)
+            val tokens = ArrayList<Any?>()
+            val forgotten = ArrayList<Any>()
+            val scope = recomposer.createScope {
+                trigger.intValue
+                tokens.clear()
+                for (index in 0 until 2) {
+                    val composer = currentComposer
+                    composer.startCallGroup("item")
+                    try {
+                        if (flags[index]) {
+                            tokens.add(composer.remember {
+                                object : RememberObserver {
+                                    override fun onForgotten() {
+                                        forgotten.add(this)
+                                    }
+                                }
+                            })
+                        } else {
+                            tokens.add(null)
+                        }
+                    } finally {
+                        composer.endCallGroup()
+                    }
+                }
+            }
+            scope.recomposeNow()
+            val firstToken = tokens[0]!!
+            val secondToken = tokens[1]!!
+            assertTrue(firstToken !== secondToken)
+
+            flags[0] = false
+            trigger.intValue++
+            assertTrue(recomposer.performRecompose())
+            assertNull(tokens[0])
+            assertSame(secondToken, tokens[1])
+            assertEquals(listOf(firstToken), forgotten)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun sideEffectIsSkippedWhenScopeIsDisposedBeforeApply() {
+        val recomposer = Recomposer()
+        try {
+            var effects = 0
+            val scope = recomposer.createScope {
+                SideEffect { effects++ }
+            }
+            scope.recomposeNow()
+            scope.dispose()
+            recomposer.performRecompose()
+            assertEquals(0, effects)
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
+    fun sideEffectIsSkippedAfterFailedComposition() {
+        val recomposer = Recomposer()
+        try {
+            var fail = true
+            var effects = 0
+            val scope = recomposer.createScope {
+                SideEffect { effects++ }
+                if (fail) error("boom")
+            }
+            assertFailsWith<IllegalStateException> { scope.recomposeNow() }
+            assertEquals(0, effects)
+            fail = false
+            scope.recomposeNow()
+            recomposer.performRecompose()
+            assertEquals(1, effects)
             scope.dispose()
         } finally {
             recomposer.close()

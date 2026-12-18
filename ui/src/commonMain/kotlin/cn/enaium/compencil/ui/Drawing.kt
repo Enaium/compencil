@@ -68,27 +68,16 @@ private object StrokeOutlineCache {
         val stroke: Stroke,
     )
 
-    private data class IdentityKey(val path: Path, val stroke: Stroke)
-
     private val entries = LinkedHashMap<Key, Path>()
-    private val identityEntries = LinkedHashMap<IdentityKey, Path>()
 
     fun outline(path: Path, stroke: Stroke): Path {
-        val identity = IdentityKey(path, stroke)
-        identityEntries.remove(identity)?.let { cached ->
-            identityEntries[identity] = cached
-            return cached
-        }
         val key = Key(path.fillType, path.toAbsoluteNodes(), stroke)
         entries.remove(key)?.let { cached ->
             entries[key] = cached
-            identityEntries[identity] = cached
-            trim()
             return cached
         }
         val outline = path.strokeOutline(stroke)
         entries[key] = outline
-        identityEntries[identity] = outline
         trim()
         return outline
     }
@@ -96,11 +85,6 @@ private object StrokeOutlineCache {
     private fun trim() {
         while (entries.size > MAX_ENTRIES) {
             val iterator = entries.keys.iterator()
-            iterator.next()
-            iterator.remove()
-        }
-        while (identityEntries.size > MAX_ENTRIES) {
-            val iterator = identityEntries.keys.iterator()
             iterator.next()
             iterator.remove()
         }

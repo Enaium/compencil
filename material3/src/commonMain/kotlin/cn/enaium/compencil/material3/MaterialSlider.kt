@@ -34,8 +34,11 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberSaveable
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Canvas
+import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.drawArc
+import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.PointerEventType
@@ -320,7 +323,20 @@ fun Slider(
             }
         }
         if (thumb != null) {
-            thumb(state)
+            Layout(
+                modifier = Modifier.fillMaxSize(),
+                measurePolicy = MeasurePolicy { scope, children, constraints ->
+                    val placeable = children.single().measure(Constraints())
+                    val width = constraints.maxWidth
+                    val height = constraints.maxHeight
+                    val thumbX = sideInset + (width - sideInset * 2f).coerceAtLeast(0f) * displayFraction
+                    val x = (thumbX - placeable.width / 2f).roundToInt()
+                    val y = ((height - placeable.height) / 2f).roundToInt()
+                    scope.layout(width, height) { _, _ -> placeable.place(x, y) }
+                },
+            ) {
+                thumb(state)
+            }
         } else {
             val alpha = if (enabled) 1f else 0.38f
             Canvas(Modifier.fillMaxSize()) {

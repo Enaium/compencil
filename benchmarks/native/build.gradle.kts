@@ -32,6 +32,10 @@ kotlin {
             entryPoint = "cn.enaium.compencil.benchmarks.main"
             baseName = "compencil-bouncing-native"
         }
+        target.binaries.executable("components") {
+            entryPoint = "cn.enaium.compencil.benchmarks.components.main"
+            baseName = "compencil-components-native"
+        }
     }
 
     sourceSets {

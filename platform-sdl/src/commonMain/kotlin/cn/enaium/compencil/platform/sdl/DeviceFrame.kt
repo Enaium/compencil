@@ -651,7 +651,10 @@ internal class DeviceFrame(
             is DrawCommand.DrawLine -> {
                 val direction = c.to - c.from
                 val half = c.width * 0.5f
-                if (abs(direction.y) <= 0.001f) {
+                val length = sqrt(direction.x * direction.x + direction.y * direction.y)
+                if (length <= 0.001f) {
+                    encode(DrawCommand.DrawCircle(c.from, half, Brush.Solid(c.color), c.alpha))
+                } else if (abs(direction.y) <= 0.001f) {
                     val left = min(c.from.x, c.to.x)
                     val right = max(c.from.x, c.to.x)
                     shape(RECT, Rect(left, c.from.y - half, right, c.from.y + half), Brush.Solid(c.color), c.alpha) {}
@@ -660,10 +663,7 @@ internal class DeviceFrame(
                     val bottom = max(c.from.y, c.to.y)
                     shape(RECT, Rect(c.from.x - half, top, c.from.x + half, bottom), Brush.Solid(c.color), c.alpha) {}
                 } else {
-                    val length = sqrt(direction.x * direction.x + direction.y * direction.y)
-                    if (length == 0f) {
-                        encode(DrawCommand.DrawCircle(c.from, half, Brush.Solid(c.color), c.alpha))
-                    } else {
+                    run {
                         val normal = Offset(-direction.y, direction.x) * (half / length)
                         val startLeft = c.from + normal
                         val endLeft = c.to + normal
@@ -849,6 +849,7 @@ internal class DeviceFrame(
         val factor = opacity * alpha
         val solid = brush as? Brush.Solid
         val translationOnly = transform.isTranslationOnly
+        val fastClipAllowed = clip == 0 || fastClipOk
         if (solid != null) {
             val a = (solid.color.alpha * factor).roundToInt().coerceIn(0, 255)
             if (a == 0) return
@@ -857,10 +858,14 @@ internal class DeviceFrame(
             if (kind == RECT && transform.isIdentity && axisAlignedClip) {
                 val bounds = rect.intersect(visible)
                 if (bounds.isEmpty) return
-                draws.add(DeviceDraw(0, bounds, null, false, fast = FastRect(bounds, packed, a == 255)))
+                val aligned = bounds.left == bounds.left.toInt().toFloat() &&
+                    bounds.top == bounds.top.toInt().toFloat() &&
+                    bounds.right == bounds.right.toInt().toFloat() &&
+                    bounds.bottom == bounds.bottom.toInt().toFloat()
+                draws.add(DeviceDraw(0, bounds, null, false, fast = FastRect(bounds, packed, a == 255 && aligned)))
                 return
             }
-            if (!pathClipActive && (kind == ROUNDED_RECT || (kind == RECT && clip != 0)) && translationOnly) {
+            if (fastClipAllowed && !pathClipActive && (kind == ROUNDED_RECT || (kind == RECT && clip != 0)) && translationOnly) {
                 val device = deviceBounds(rect)
                 if (device.isEmpty) return
                 val shapeRect = rect.translate(transform.tx, transform.ty)
@@ -878,11 +883,12 @@ internal class DeviceFrame(
                 )))
                 return
             }
-            if (!pathClipActive && (kind == IMAGE || kind == TEXT_MASK) && image != null && translationOnly) {
+            if (fastClipAllowed && !pathClipActive && (kind == IMAGE || kind == TEXT_MASK) && image != null && translationOnly) {
                 val destination = rect.translate(transform.tx, transform.ty)
                 val clipped = destination.intersect(visible)
                 if (clipped.isEmpty) return
-                val needsClip = currentClipRadii != null && currentClipRadii != CornerRadius.Zero
+                val needsClip = currentClip != null && currentClipRadii != null &&
+                    currentClipRadii != CornerRadius.Zero
                 draws.add(DeviceDraw(0, clipped, null, false, imageFast = FastImage(
                     bounds = clipped,
                     rect = destination,
@@ -897,7 +903,7 @@ internal class DeviceFrame(
                 )))
                 return
             }
-            if (!pathClipActive && enableFastBorders && kind == BORDER && borderWidth > 0f && translationOnly) {
+            if (fastClipAllowed && !pathClipActive && enableFastBorders && kind == BORDER && borderWidth > 0f && translationOnly) {
                 val out = rect.translate(transform.tx, transform.ty)
                 val radius = maxOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
                     .coerceIn(0f, minOf(out.width, out.height) * 0.5f)
@@ -943,7 +949,7 @@ internal class DeviceFrame(
                 return
             }
         }
-        val gradientFast = if (enableFastGradients && !pathClipActive && translationOnly &&
+        val gradientFast = if (enableFastGradients && fastClipAllowed && !pathClipActive && translationOnly &&
             (kind == RECT || kind == ROUNDED_RECT) && brush is Brush.Linear && brush.colors.size == 2 &&
             brush.stops.isEmpty() && brush.tileMode == TileMode.Clamp) {
             val device = deviceBounds(rect)

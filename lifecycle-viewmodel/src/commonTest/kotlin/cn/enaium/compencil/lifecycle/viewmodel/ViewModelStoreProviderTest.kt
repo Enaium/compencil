@@ -23,6 +23,7 @@
 package cn.enaium.compencil.lifecycle.viewmodel
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
@@ -115,6 +116,18 @@ class ViewModelStoreProviderTest {
         token.close()
 
         assertFalse(viewModel.cleared)
+    }
+
+    @Test
+    fun childOwnerMergesDefaultArgsWithParentExtras() {
+        val parent = ViewModelStoreOwner(
+            viewModelStore = ViewModelStore(),
+            defaultArgs = mapOf("parent" to 1),
+        )
+        val provider = ViewModelStoreProvider(parentOwner = parent)
+        val owner = provider.getOrCreateOwner("content", defaultArgs = mapOf("child" to 2))
+        val extras = (owner as HasDefaultViewModelProviderFactory).defaultViewModelCreationExtras
+        assertEquals(mapOf("parent" to 1, "child" to 2), extras[DEFAULT_ARGS_KEY])
     }
 
     @Test

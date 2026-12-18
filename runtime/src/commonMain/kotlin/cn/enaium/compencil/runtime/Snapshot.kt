@@ -223,7 +223,7 @@ private open class SnapshotMutableStateImpl<T>(
         }
 
     override fun readValue(snapshot: Snapshot): Any? =
-        (snapshot as? MutableSnapshot)?.readState(this) ?: committed
+        if (snapshot is MutableSnapshot) snapshot.readState(this) else committed
 
     override fun writeValue(snapshot: Snapshot, newValue: Any?) {
         @Suppress("UNCHECKED_CAST")
@@ -410,7 +410,8 @@ class MutableSnapshot internal constructor(
     /** Reads [state] through this snapshot and its enclosing snapshots. */
     internal fun readState(state: SnapshotStateRecord): Any? {
         changes[state]?.let { return it.value }
-        return parent?.readState(state) ?: state.committedValue
+        val enclosing = parent ?: return state.committedValue
+        return enclosing.readState(state)
     }
 
     fun <T> enter(block: () -> T): T {

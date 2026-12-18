@@ -223,7 +223,7 @@ fun LinearWavyProgressIndicator(
             val y = centerY + wave * amp
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        drawPath(path, color)
+        drawPath(path, color, stroke)
         val stopRadius = with(density) { stopSize.toPx() } / 2f
         if (!indeterminate && stopRadius > 0f) {
             drawCircle(cn.enaium.compencil.geometry.Offset(size.width - stopRadius, centerY), stopRadius, color)

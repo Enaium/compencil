@@ -55,7 +55,7 @@ internal fun inputArea(editor: Rect, caret: Rect, sx: Double, sy: Double, availa
     val right = ceil(editor.right * sx).toInt().coerceAtLeast(x + 1)
     val visibleTop = floor(editor.top * sy).toInt()
     val visibleBottom = ceil(editor.bottom * sy).toInt().coerceAtLeast(visibleTop + 1)
-    val wholeEditorFits = availableHeight != null && visibleBottom - visibleTop <= availableHeight
+    val wholeEditorFits = availableHeight != null && visibleTop >= 0 && visibleBottom <= availableHeight
     val y = if (wholeEditorFits) visibleTop else floor(caret.top * sy).toInt().coerceIn(visibleTop, visibleBottom - 1)
     val bottom = if (wholeEditorFits) visibleBottom else ceil(caret.bottom * sy).toInt().coerceIn(y + 1, visibleBottom)
     val cursor = (caret.left * sx).roundToInt().coerceIn(x, right) - x

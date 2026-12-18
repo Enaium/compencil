@@ -73,3 +73,20 @@ tasks.register<JavaExec>("bouncingSquares") {
     jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseSerialGC")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
+
+tasks.register<JavaExec>("bouncingComponents") {
+    group = "application"
+    description = "Runs 3000 moving, edge-bouncing UI components in a real window."
+    dependsOn(windowFrames.classesTaskName)
+    classpath = windowFrames.runtimeClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.components.BouncingComponentsKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").getOrElse("60"),
+            providers.gradleProperty("samples").getOrElse("180"),
+            providers.gradleProperty("count").orNull,
+        ),
+    )
+    jvmArgs("-Xms768m", "-Xmx768m", "-XX:+UseSerialGC")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}

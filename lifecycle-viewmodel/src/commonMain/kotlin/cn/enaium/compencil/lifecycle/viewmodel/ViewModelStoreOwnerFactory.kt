@@ -103,7 +103,7 @@ fun ViewModelStoreOwner(
 
 }
 
-private fun mergeSavedState(existing: SavedState?, defaults: SavedState): SavedState {
+internal fun mergeSavedState(existing: SavedState?, defaults: SavedState): SavedState {
     if (existing == null) return defaults
     if (defaults.isEmpty()) return existing
     return LinkedHashMap<String, Any?>(existing).apply { putAll(defaults) }

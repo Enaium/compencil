@@ -409,7 +409,7 @@ private fun ClockDial(
     } else {
         state.minute.toString().padStart(2, '0')
     }
-    val animatedAngle = animateFloatAsState(selectedAngle, ControlMotion).value
+    val dialSelectionAngle = animatedAngle(selectedAngle, ControlMotion)
     val animatedRadius = animateFloatAsState(selectedRadius, ControlMotion).value
 
     Box(Modifier.size(DialSize).semantics {
@@ -460,7 +460,7 @@ private fun ClockDial(
             val centerX = size.width / 2f
             val centerY = size.height / 2f
             drawCircle(Offset(centerX, centerY), size.width / 2f, scheme.surfaceContainerHighest)
-            val selected = dialOffset(centerX, centerY, animatedRadius, animatedAngle)
+            val selected = dialOffset(centerX, centerY, animatedRadius, dialSelectionAngle)
             drawLine(
                 Offset(centerX, centerY),
                 selected,
@@ -479,7 +479,7 @@ private fun ClockDial(
         )
         DialBubble(
             text = selectedValue,
-            angle = animatedAngle,
+            angle = dialSelectionAngle,
             radius = animatedRadius,
             size = selectorSize,
         )

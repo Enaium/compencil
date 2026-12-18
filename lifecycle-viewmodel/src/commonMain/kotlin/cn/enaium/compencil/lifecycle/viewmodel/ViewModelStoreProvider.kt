@@ -120,7 +120,8 @@ class ViewModelStoreProvider @JvmOverloads constructor(
                 defaultCreationExtras
             } else {
                 MutableCreationExtras(defaultCreationExtras).apply {
-                    this[DEFAULT_ARGS_KEY] = defaultArgs
+                    val existing = this[DEFAULT_ARGS_KEY]
+                    this[DEFAULT_ARGS_KEY] = mergeSavedState(existing, defaultArgs)
                 }
             }
             val owner: ViewModelStoreOwner = if (savedStateRegistryOwner == null) {

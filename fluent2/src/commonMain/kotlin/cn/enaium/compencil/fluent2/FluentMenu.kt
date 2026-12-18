@@ -25,6 +25,8 @@ package cn.enaium.compencil.fluent2
 import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.ImageVector
+import cn.enaium.compencil.foundation.rememberScrollState
+import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
@@ -104,7 +106,7 @@ fun MenuPopover(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 /** A vertical Fluent menu list with 4dp inset and 128dp minimum item width. */
 @Composable
 fun MenuList(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Layout(modifier.padding(4.dp), FluentMenuPolicy) {
+    Layout(modifier.padding(4.dp).verticalScroll(rememberScrollState()), FluentMenuPolicy) {
         content()
     }
 }

@@ -94,6 +94,7 @@ open class UiNode internal constructor(
             modifierElements = nextElements
             val hadPointer = pointerInputElements != null
             val hadFocusListener = focusChangedElements != null
+            val wasModal = isModal
             var clips = false
             var combinedZIndex = 0f
             var nextFocusRequester: FocusRequester? = null
@@ -133,6 +134,7 @@ open class UiNode internal constructor(
                 attachedFocusRequester = nextFocusRequester
             }
             isModal = modal
+            if (wasModal != modal) layoutChanged = true
             hasDrawModifiers = draws
             pointerInputElements = pointerList
             focusChangedElements = focusList

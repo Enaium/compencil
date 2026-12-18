@@ -107,6 +107,21 @@ class SavedStateHandleTest {
     }
 
     @Test
+    fun nestedContainersRestoreFromSavedState() {
+        val original = SavedStateHandle()
+        original.getOrCreateSavedStateHandle("child")["count"] = 3
+        original.getOrCreateContainer("plain").values["label"] = "restored"
+
+        val saved = original.savedStateProvider().saveState()
+        assertEquals(mapOf("count" to 3), saved["child"])
+
+        val restoredHandle = SavedStateHandle.createHandle(saved)
+        assertEquals(3, restoredHandle.getOrCreateSavedStateHandle("child").get<Int>("count"))
+        assertEquals("restored", restoredHandle.getOrCreateContainer("plain").values["label"])
+        assertEquals(3, restoredHandle.getOrCreateContainer("child").values["count"])
+    }
+
+    @Test
     fun validateValueRejectsUnsupportedNestedValues() {
         assertTrue(SavedStateHandle.validateValue(mapOf("numbers" to intArrayOf(1, 2, 3))))
         assertTrue(SavedStateHandle.validateValue(listOf("one", 2, true)))

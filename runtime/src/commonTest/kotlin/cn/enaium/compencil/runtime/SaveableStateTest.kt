@@ -26,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
@@ -139,6 +140,38 @@ class SaveableStateTest {
             show(second)
             assertEquals(0, fields.getValue("a").intValue)
             assertEquals(22, fields.getValue("b").intValue)
+        }
+    }
+
+    @Test
+    fun defaultSaverRestoresSnapshotListAndMapContainers() {
+        var list: SnapshotStateList<String>? = null
+        var map: SnapshotStateMap<String, Int>? = null
+        val saved = Composition().use { composition ->
+            composition.setContent {
+                list = rememberSaveable { mutableStateListOf("a") }
+                map = rememberSaveable { mutableStateMapOf("k" to 1) }
+            }
+            list!!.add("b")
+            list!!.removeAt(0)
+            map!!["x"] = 2
+            composition.saveableStateRegistry.performSave()
+        }
+        list = null
+        map = null
+        Composition(saveableStateRegistry = SaveableStateRegistry(saved)).use { composition ->
+            composition.setContent {
+                list = rememberSaveable { mutableStateListOf("fresh") }
+                map = rememberSaveable { mutableStateMapOf("fresh" to 0) }
+            }
+            val restoredList = assertIs<SnapshotStateList<String>>(list)
+            assertEquals(listOf("b"), restoredList.toList())
+            restoredList.add("c")
+            assertEquals(listOf("b", "c"), restoredList.toList())
+            val restoredMap = assertIs<SnapshotStateMap<String, Int>>(map)
+            assertEquals(mapOf("k" to 1, "x" to 2), restoredMap.toMap())
+            restoredMap["y"] = 3
+            assertEquals(3, map!!["y"])
         }
     }
 

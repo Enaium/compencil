@@ -146,6 +146,8 @@ private val defaultSaver = Saver<Any, List<Any?>>(
             is MutableFloatState -> listOf("float", value.floatValue)
             is MutableDoubleState -> listOf("double", value.doubleValue)
             is MutableState<*> -> listOf("state", savedMutationPolicy(value), value.value)
+            is SnapshotStateList<*> -> listOf("mutableList", value.toList())
+            is SnapshotStateMap<*, *> -> listOf("mutableMap", value.entries.map { listOf(it.key, it.value) })
             else -> listOf("value", value)
         }
     },
@@ -156,6 +158,15 @@ private val defaultSaver = Saver<Any, List<Any?>>(
             "float" -> mutableFloatStateOf(saved[1] as Float)
             "double" -> mutableDoubleStateOf(saved[1] as Double)
             "state" -> mutableStateOf(saved[2], restoredMutationPolicy(saved[1] as String))
+            "mutableList" -> (saved[1] as List<*>).toMutableStateList()
+            "mutableMap" -> {
+                val map = LinkedHashMap<Any?, Any?>()
+                for (entry in saved[1] as List<*>) {
+                    val pair = entry as List<*>
+                    map[pair[0]] = pair[1]
+                }
+                map.toMutableStateMap()
+            }
             "value" -> saved[1]
             else -> null
         }

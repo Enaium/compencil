@@ -293,7 +293,7 @@ private fun StaggeredGrid(
 ) {
     val holder = rememberSaveableStateHolder()
     val rtl = LocalLayoutDirection.current.isRtl
-    val items = remember(content) { LazyIntervals().apply(content) }
+    val items = LazyIntervals().apply(content)
     val animationScope = rememberCoroutineScope()
     val itemScope = remember { LazyItemScope(animationScope) }
     val policy = StaggeredPolicy(

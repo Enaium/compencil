@@ -33,7 +33,10 @@ import kotlinx.coroutines.cancel
 @Composable
 fun SideEffect(effect: () -> Unit) {
     val scope = currentComposer.scope
-    scope.recomposer.runAfterComposition(effect)
+    val pass = currentComposer.passId
+    scope.recomposer.runAfterComposition {
+        if (!scope.isDisposed && !scope.firstComposition && scope.passId == pass) effect()
+    }
 }
 
 internal class DisposableEffectHolder : RememberObserver {

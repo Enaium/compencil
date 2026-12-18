@@ -256,7 +256,7 @@ fun LazyVerticalGrid(
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyGridScope.() -> Unit,
 ) {
-    val intervals = remember(content) { LazyIntervals().apply(content) }
+    val intervals = LazyIntervals().apply(content)
     LazyLayout(modifier, state.lineState, contentPadding, false, Alignment.TopStart, verticalArrangement,
         horizontalArrangement, userScrollEnabled, intervals, columns, state, cacheWindow)
 }
@@ -273,7 +273,7 @@ fun LazyHorizontalGrid(
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
     content: LazyGridScope.() -> Unit,
 ) {
-    val intervals = remember(content) { LazyIntervals().apply(content) }
+    val intervals = LazyIntervals().apply(content)
     LazyLayout(modifier, state.lineState, contentPadding, true, Alignment.TopStart, verticalArrangement,
         horizontalArrangement, userScrollEnabled, intervals, rows, state, cacheWindow)
 }

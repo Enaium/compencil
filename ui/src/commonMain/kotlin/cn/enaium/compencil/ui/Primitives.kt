@@ -489,14 +489,13 @@ private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = Measur
 
 private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart)
 
-private val boxPolicyCache = HashMap<Alignment, MeasurePolicy>()
-
-private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy =
-    if (contentAlignment == Alignment.TopStart) {
-        DefaultBoxPolicy
-    } else {
-        boxPolicyCache.getOrPut(contentAlignment) { createBoxPolicy(contentAlignment) }
-    }
+private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy {
+    if (contentAlignment == Alignment.TopStart) return DefaultBoxPolicy
+    val cache = currentUiScope.composition.boxPolicyCache
+    cache[contentAlignment]?.let { return it }
+    if (cache.size >= 64) cache.clear()
+    return createBoxPolicy(contentAlignment).also { cache[contentAlignment] = it }
+}
 
 private fun createRowPolicy(
     arrangement: HorizontalArrangement,
@@ -614,19 +613,19 @@ private fun createRowPolicy(
 
 private val DefaultRowPolicy = createRowPolicy(HorizontalArrangement.Start, CenterVertically)
 
-private val rowPolicyCache = HashMap<Pair<HorizontalArrangement, Alignment>, MeasurePolicy>()
-
 private fun rowPolicy(
     arrangement: HorizontalArrangement,
     verticalAlignment: Alignment,
-): MeasurePolicy =
+): MeasurePolicy {
     if (arrangement === HorizontalArrangement.Start && verticalAlignment == CenterVertically) {
-        DefaultRowPolicy
-    } else {
-        rowPolicyCache.getOrPut(arrangement to verticalAlignment) {
-            createRowPolicy(arrangement, verticalAlignment)
-        }
+        return DefaultRowPolicy
     }
+    val cache = currentUiScope.composition.rowPolicyCache
+    val key = arrangement to verticalAlignment
+    cache[key]?.let { return it }
+    if (cache.size >= 64) cache.clear()
+    return createRowPolicy(arrangement, verticalAlignment).also { cache[key] = it }
+}
 
 private fun createColumnPolicy(
     arrangement: VerticalArrangement,
@@ -744,19 +743,19 @@ private fun createColumnPolicy(
 
 private val DefaultColumnPolicy = createColumnPolicy(VerticalArrangement.Top, Alignment.CenterStart)
 
-private val columnPolicyCache = HashMap<Pair<VerticalArrangement, Alignment>, MeasurePolicy>()
-
 private fun columnPolicy(
     arrangement: VerticalArrangement,
     horizontalAlignment: Alignment,
-): MeasurePolicy =
+): MeasurePolicy {
     if (arrangement === VerticalArrangement.Top && horizontalAlignment == Alignment.CenterStart) {
-        DefaultColumnPolicy
-    } else {
-        columnPolicyCache.getOrPut(arrangement to horizontalAlignment) {
-            createColumnPolicy(arrangement, horizontalAlignment)
-        }
+        return DefaultColumnPolicy
     }
+    val cache = currentUiScope.composition.columnPolicyCache
+    val key = arrangement to horizontalAlignment
+    cache[key]?.let { return it }
+    if (cache.size >= 64) cache.clear()
+    return createColumnPolicy(arrangement, horizontalAlignment).also { cache[key] = it }
+}
 
 private val SpacerPolicy: MeasurePolicy = MeasurePolicy { scope, _, constraints ->
     scope.layout(

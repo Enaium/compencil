@@ -262,7 +262,6 @@ fun Overflow(
                 menuContent = {
                     for (item in remaining) {
                         MenuItem(onClick = { open.value = false }) {
-                            Text(item.key.toString())
                             Box(Modifier) { item.content() }
                         }
                     }

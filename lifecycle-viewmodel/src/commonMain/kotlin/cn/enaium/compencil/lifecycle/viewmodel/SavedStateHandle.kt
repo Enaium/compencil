@@ -158,7 +158,10 @@ class SavedStateHandle internal constructor(
             val existing = values[key]
             if (existing is SavedStateContainer) return existing
             if (existing is SavedStateHandle) return existing.asContainer()
-            val created = SavedStateContainer()
+            val created = when (existing) {
+                is Map<*, *> -> restoredContainer(existing)
+                else -> SavedStateContainer()
+            }
             values[key] = created
             return created
         }
@@ -169,11 +172,23 @@ class SavedStateHandle internal constructor(
         synchronized(lock) {
             val existing = values[key]
             if (existing is SavedStateHandle) return existing
-            val container = existing as? SavedStateContainer ?: SavedStateContainer()
+            val container = when (existing) {
+                is SavedStateContainer -> existing
+                is Map<*, *> -> restoredContainer(existing)
+                else -> SavedStateContainer()
+            }
             val created = SavedStateHandle(container)
             values[key] = created
             return created
         }
+    }
+
+    private fun restoredContainer(map: Map<*, *>): SavedStateContainer {
+        val restored = LinkedHashMap<String, Any?>()
+        for ((key, value) in map) {
+            if (key is String) restored[key] = value
+        }
+        return SavedStateContainer(restored)
     }
 
     companion object {

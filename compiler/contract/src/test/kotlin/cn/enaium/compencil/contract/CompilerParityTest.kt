@@ -46,6 +46,8 @@ private class ParityProbe {
     var stableRuns = 0
     var computedRuns = 0
     var objectRuns = 0
+    var anyRuns = 0
+    var openRuns = 0
     var computedSeen = -1
     var objectSeen = -1
     val childSeen = ArrayList<Int>()
@@ -60,6 +62,22 @@ private class ParityComputed(private val pad: Int) {
 
 private object ParityMutableObject {
     var value = 0
+}
+
+private open class OpenInput
+
+private class MutableOpenInput : OpenInput() {
+    var value = 0
+}
+
+@Composable
+private fun parityAnyChild(input: Any) {
+    LocalParityProbe.current.anyRuns++
+}
+
+@Composable
+private fun parityOpenChild(input: OpenInput) {
+    LocalParityProbe.current.openRuns++
 }
 
 private val LocalParityProbe = staticCompositionLocalOf<ParityProbe> { error("Missing parity probe") }
@@ -99,6 +117,7 @@ class CompilerParityTest {
         parityComputedCounter = 1
         ParityMutableObject.value = 1
         val computed = ParityComputed(5)
+        val openInput = MutableOpenInput()
         UiComposition().use { ui ->
             ui.setContent {
                 CompositionLocalProvider(LocalParityProbe provides probe) {
@@ -112,6 +131,8 @@ class CompilerParityTest {
                     parityStableChild(probe.input.value)
                     parityComputedChild(computed)
                     parityObjectChild(ParityMutableObject)
+                    parityAnyChild(openInput)
+                    parityOpenChild(openInput)
                 }
             }
             ui.render(100, 100)
@@ -162,6 +183,16 @@ class CompilerParityTest {
             assertEquals(objectBefore + 1, probe.objectRuns)
             assertEquals(105, probe.computedSeen)
             assertEquals(2, probe.objectSeen)
+
+            // Any and open classes cannot be stable skip inputs even when the
+            // reference itself is unchanged.
+            val anyBefore = probe.anyRuns
+            val openBefore = probe.openRuns
+            openInput.value++
+            probe.trigger.intValue++
+            ui.render(100, 100)
+            assertEquals(anyBefore + 1, probe.anyRuns)
+            assertEquals(openBefore + 1, probe.openRuns)
         }
     }
  }

@@ -101,7 +101,14 @@ private class GpuBatch(
     val atlas: ImageAtlas? = null,
 )
 
-private class AtlasRegion(val x: Int, val y: Int, val width: Int, val height: Int, val image: ImageBitmap)
+private class AtlasRegion(
+    val x: Int,
+    val y: Int,
+    val width: Int,
+    val height: Int,
+    val image: ImageBitmap,
+    val snapshot: IntArray,
+)
 
 private class AtlasUpload(val x: Int, val y: Int, val width: Int, val height: Int, val bytes: ByteArray)
 
@@ -120,8 +127,11 @@ private class ImageAtlas(
     private var dirtyLeft = 0
     private var dirtyRight = 0
 
-    fun contains(image: ImageBitmap): Boolean =
-        regions.containsKey(image) || skipped.contains(image)
+    fun contains(image: ImageBitmap): Boolean {
+        val region = regions[image]
+        if (region != null) return region.snapshot.contentEquals(image.pixels)
+        return skipped.contains(image)
+    }
 
     fun missing(images: List<ImageBitmap>): List<ImageBitmap> =
         images.filter { !contains(it) }
@@ -172,7 +182,7 @@ private class ImageAtlas(
                 skippedNow.add(image)
                 continue
             }
-            val region = AtlasRegion(x, y, image.width, image.height, image)
+            val region = AtlasRegion(x, y, image.width, image.height, image, image.pixels.copyOf())
             added.add(image to region)
             x += image.width + padding
             if (image.height > rowHeight) rowHeight = image.height
@@ -702,7 +712,12 @@ internal class SdlGpuRenderer private constructor(
             writeFloat(vertices, offset + 7, color.alphaFloat)
             offset += 8
             count++
-            if (!color.isOpaque) opaque = false
+            if (!color.isOpaque ||
+                rect.left != rect.left.toInt().toFloat() ||
+                rect.top != rect.top.toInt().toFloat() ||
+                rect.right != rect.right.toInt().toFloat() ||
+                rect.bottom != rect.bottom.toInt().toFloat()
+            ) opaque = false
         }
         solidRectBatch = SolidRectBatch(count, opaque, clear)
         return true
@@ -740,7 +755,12 @@ internal class SdlGpuRenderer private constructor(
             writeFloat(vertices, offset + 7, ByteToFloat[alpha])
             offset += 8
             count++
-            if (alpha != 255) opaque = false
+            if (alpha != 255 ||
+                left != left.toInt().toFloat() ||
+                top != top.toInt().toFloat() ||
+                right != right.toInt().toFloat() ||
+                bottom != bottom.toInt().toFloat()
+            ) opaque = false
         }
         solidRectBatch = SolidRectBatch(count, opaque, clear)
         return true
@@ -894,7 +914,7 @@ internal class SdlGpuRenderer private constructor(
                 imageUsed += count * 24
                 if (imageVertices.size < imageUsed * 4) imageVertices = imageVertices.copyOf(imageUsed * 4)
                 val candidates = if (isMask) maskAtlas else colorAtlas
-                val atlas = candidates?.takeIf { it.regions.containsKey(bitmap) }
+                val atlas = candidates?.takeIf { it.contains(bitmap) }
                 if (atlas != null) {
                     frame.writeImageVertices(
                         first,
@@ -926,7 +946,7 @@ internal class SdlGpuRenderer private constructor(
             },
             fastImageGroup = { image, isMask ->
                 val atlas = if (isMask) maskAtlas else colorAtlas
-                if (atlas != null && atlas.regions.containsKey(image)) atlas else image
+                if (atlas != null && atlas.contains(image)) atlas else image
             },
         )
 
@@ -951,7 +971,7 @@ internal class SdlGpuRenderer private constructor(
             val fast = draw.imageFast
             if (fast != null) {
                 val atlas = if (fast.mask) maskAtlas else colorAtlas
-                if (atlas != null && atlas.regions.containsKey(image)) continue
+                if (atlas != null && atlas.contains(image)) continue
             }
             sourceTexture(image)
         }

@@ -35,6 +35,7 @@ import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
@@ -181,10 +182,23 @@ fun Carousel(
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceAtLeast(0))
     val colors = FluentTheme.colors
+    val visibleIndex = state.firstVisibleItemIndex.coerceIn(0, (itemCount - 1).coerceAtLeast(0))
+    val scrolling = state.isScrollInProgress
+    val activeIndex = remember { mutableStateOf(selectedIndex) }
     LaunchedEffect(selectedIndex) {
         val target = selectedIndex.coerceIn(0, (itemCount - 1).coerceAtLeast(0))
         if (target != state.firstVisibleItemIndex) state.scrollToItem(target)
     }
+    LaunchedEffect(selectedIndex, scrolling) {
+        if (!scrolling) activeIndex.value = selectedIndex
+    }
+    LaunchedEffect(visibleIndex, scrolling) {
+        if (scrolling) {
+            activeIndex.value = visibleIndex
+            if (itemCount > 0 && visibleIndex != selectedIndex) onSelectedIndexChange?.invoke(visibleIndex)
+        }
+    }
+    val displayedIndex = activeIndex.value.coerceIn(0, (itemCount - 1).coerceAtLeast(0))
     Column(modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(8.dp)) {
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -197,10 +211,10 @@ fun Carousel(
         Row(horizontalArrangement = HorizontalArrangement.spacedBy(4.dp), verticalAlignment = Alignment.Center) {
             for (index in 0 until itemCount) {
                 val source = remember(index) { MutableInteractionSource() }
-                val active = animateFloatAsState(if (index == selectedIndex) 1f else 0f, ControlMotion).value
+                val active = animateFloatAsState(if (index == displayedIndex) 1f else 0f, ControlMotion).value
                 val dotWidth = 8.dp + 16.dp * active.coerceIn(0f, 1f)
                 val dotColor = animateColorAsState(
-                    if (index == selectedIndex) colors.brandBackground else colors.neutralStroke1,
+                    if (index == displayedIndex) colors.brandBackground else colors.neutralStroke1,
                     ControlMotion,
                 ).value
                 Box(
@@ -211,7 +225,7 @@ fun Carousel(
                         .semantics {
                             role = SemanticsRole.Button
                             label = "Go to item ${index + 1}"
-                            selected = index == selectedIndex
+                            selected = index == displayedIndex
                         },
                 ) {}
             }

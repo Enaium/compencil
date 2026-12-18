@@ -23,6 +23,7 @@
 package cn.enaium.compencil.ui
 
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Rect
@@ -247,6 +248,9 @@ class UiComposition(
     internal var activeMeasuringNode: UiNode? = null
     private var onPlacedNodeCount = 0
     private val layoutStateOwners = HashMap<Any, ArrayList<UiNode>>()
+    internal val boxPolicyCache = HashMap<Alignment, MeasurePolicy>()
+    internal val rowPolicyCache = HashMap<Pair<HorizontalArrangement, Alignment>, MeasurePolicy>()
+    internal val columnPolicyCache = HashMap<Pair<VerticalArrangement, Alignment>, MeasurePolicy>()
 
     internal fun onPlacedPresenceChanged(present: Boolean) {
         onPlacedNodeCount = (onPlacedNodeCount + if (present) 1 else -1).coerceAtLeast(0)
@@ -412,6 +416,8 @@ class UiComposition(
                 activeLayoutReads = null
                 layoutObservedStates = measuredReads
             }
+        } else {
+            inputDispatcher.finishLayout()
         }
         displayListBuilder.clear()
         val viewport = rootNode.bounds

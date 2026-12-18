@@ -262,6 +262,7 @@ public final class cn/enaium/compencil/foundation/LazyListState {
 	public final fun getLayoutInfo ()Lcn/enaium/compencil/foundation/LazyListLayoutInfo;
 	public final fun getViewportHeight ()I
 	public final fun getViewportWidth ()I
+	public final fun isScrollInProgress ()Z
 	public final fun scrollBy (F)V
 	public final fun scrollToItem (II)V
 	public static synthetic fun scrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IIILjava/lang/Object;)V

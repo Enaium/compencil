@@ -25,6 +25,8 @@ package cn.enaium.compencil.material3
 import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.foundation.rememberScrollState
+import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Rect
@@ -103,7 +105,7 @@ fun DropdownMenu(
                         contentColor = scheme.onSurface,
                         shadowElevation = 3.dp,
                     ) {
-                        Layout(Modifier.padding(vertical = 8.dp), MenuColumnPolicy) {
+                        Layout(Modifier.padding(vertical = 8.dp).verticalScroll(rememberScrollState()), MenuColumnPolicy) {
                             content()
                         }
                     }

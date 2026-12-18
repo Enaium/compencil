@@ -78,10 +78,10 @@ internal class PathMaskCache(
         if (determinant <= 0.00001f) return null
         val initialScale = sqrt(determinant).coerceIn(0.5f, 4f)
         val identity = IdentityKey(path, fillType, initialScale)
-        if (identityEntries.containsKey(identity)) {
-            val cached = identityEntries.remove(identity)
-            identityEntries[identity] = cached
-            return cached
+        val cachedIdentity = identityEntries.remove(identity)
+        if (cachedIdentity != null) {
+            identityEntries[identity] = cachedIdentity
+            return cachedIdentity
         }
 
         val bounds = path.bounds()

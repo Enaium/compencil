@@ -28,7 +28,9 @@ import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DrawCommand
@@ -58,15 +60,37 @@ class FluentCompositeTest {
             }
             val display = ui.render(300, 240)
             val runs = display.commands.filterIsInstance<DrawCommand.DrawText>()
-            val iconPath = display.commands.filterIsInstance<DrawCommand.DrawPath>().single()
-            val iconBounds = iconPath.path.bounds()
-            val centerX = (iconBounds.left + iconBounds.right) / 2f
-            assertTrue(kotlin.math.abs(iconBounds.width - iconBounds.height) < .01f)
+            var iconBounds: Rect? = null
+            var iconPathCount = 0
+            var transform = Matrix.Identity
+            val transformStack = ArrayList<Matrix>()
+            for (command in display.commands) {
+                when (command) {
+                    is DrawCommand.PushTransform -> {
+                        transformStack.add(transform)
+                        transform *= command.matrix
+                    }
+                    DrawCommand.PopTransform -> {
+                        if (transformStack.isNotEmpty()) {
+                            transform = transformStack.removeAt(transformStack.lastIndex)
+                        }
+                    }
+                    is DrawCommand.DrawPath -> {
+                        iconPathCount++
+                        iconBounds = command.path.transformed(transform).bounds()
+                    }
+                    else -> Unit
+                }
+            }
+            assertEquals(1, iconPathCount)
+            val icon = checkNotNull(iconBounds)
+            val centerX = (icon.left + icon.right) / 2f
+            assertTrue(kotlin.math.abs(icon.width - icon.height) < .01f)
             val label = runs.single { it.layout.lines.first().text == "Add" }
             val gap = if (direction == LayoutDirection.Ltr) label.origin.x - (centerX + 10)
                 else centerX - 10 - label.origin.x - label.layout.width
             assertEquals(if (density == FluentDensity.Compact) 4f else 6f, gap)
-            assertTrue(kotlin.math.abs((iconBounds.top + iconBounds.bottom) / 2f -
+            assertTrue(kotlin.math.abs((icon.top + icon.bottom) / 2f -
                 (label.origin.y + label.layout.height / 2f)) <= 1)
             val compound = ui.nodes().single { it.properties.role == SemanticsRole.Button && it.properties.disabled == true }
             for (run in runs.filter { it != label }) {

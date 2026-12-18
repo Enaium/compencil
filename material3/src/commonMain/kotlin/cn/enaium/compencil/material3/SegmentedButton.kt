@@ -279,10 +279,10 @@ fun SegmentedButton(
             LocalContentColor provides contentColor,
         ) {
             Row(
-                horizontalArrangement = HorizontalArrangement.spacedBy(8.dp * position),
+                horizontalArrangement = HorizontalArrangement.spacedBy(if (multiSelect) 8.dp * position else Dp.Zero),
                 verticalAlignment = Alignment.Center,
             ) {
-                if (selected || position > 0f) {
+                if (multiSelect && (selected || position > 0f)) {
                     Box(
                         Modifier.alpha(position).scale(0.7f + 0.3f * position),
                         contentAlignment = Alignment.Center,
