@@ -2838,6 +2838,7 @@ public class cn/enaium/compencil/ui/UiNode {
 
 public final class cn/enaium/compencil/ui/UiNodeKt {
 	public static final fun getCurrentUiScope ()Lcn/enaium/compencil/ui/UiScope;
+	public static final fun getLocalInlineLayoutContent ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun key ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)V
 }
 

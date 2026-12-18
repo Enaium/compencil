@@ -116,7 +116,12 @@ internal class SubcomposeNode internal constructor(
         if (needsComposition) {
             slot.constraints = constraints
             slot.policyVersion = policyVersion
-            slot.holder.composeChildrenWithLocals(content, locals)
+            composition.layoutReadSuppression++
+            try {
+                slot.holder.composeChildrenWithLocals(content, locals)
+            } finally {
+                composition.layoutReadSuppression--
+            }
         }
         if (needsComposition || slot.childVersion != slot.holder.childVersion) {
             slot.measurables = slot.holder.children.map { child ->

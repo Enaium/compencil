@@ -213,9 +213,13 @@ class CompencilNativeActivity : SDLActivity() {
                     android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
             )
             window.setDecorFitsSystemWindows(false)
-            window.insetsController?.apply {
-                hide(WindowInsets.Type.systemBars())
-                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            window.decorView.post {
+                runCatching {
+                    window.insetsController?.apply {
+                        hide(WindowInsets.Type.systemBars())
+                        systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    }
+                }
             }
         } else {
             @Suppress("DEPRECATION")

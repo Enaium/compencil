@@ -93,7 +93,7 @@ internal class LookaheadLayoutScopeImpl : LookaheadLayoutScope {
         then(UsingLookaheadElement(this@LookaheadLayoutScopeImpl, block))
 }
 
-private class UsingLookaheadElement(
+private data class UsingLookaheadElement(
     private val lookaheadScope: LookaheadLayoutScopeImpl,
     private val block: LookaheadScope.() -> Unit,
 ) : LayoutModifier {

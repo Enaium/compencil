@@ -32,10 +32,20 @@ import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionEmissionTracker
 import cn.enaium.compencil.runtime.CompositionLocalContext
+import cn.enaium.compencil.runtime.composeInlineWithLocals
+import cn.enaium.compencil.runtime.isComposingInline
 import cn.enaium.compencil.runtime.RecomposeScope
 import cn.enaium.compencil.runtime.currentCompositionLocalContext
+import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import cn.enaium.compencil.runtime.key as compositionKey
 import kotlin.math.roundToInt
+
+/**
+ * Executes layout container content inline in the enclosing recomposition scope
+ * when true. Compose's Row/Column/Box are inline primitives; this opt-in
+ * applies the same granularity to retained subtrees that are self-contained.
+ */
+val LocalInlineLayoutContent = staticCompositionLocalOf { false }
 
 /** Base type of every retained UI node. */
 open class UiNode internal constructor(
@@ -188,6 +198,7 @@ open class UiNode internal constructor(
 
     /** Marks this node and its ancestors for remeasurement on the next layout pass. */
     internal fun invalidateMeasure() {
+        composition.onMeasureInvalidated()
         var node: UiNode? = this
         while (node != null) {
             node.measureInvalidationSerial++
@@ -704,22 +715,28 @@ open class UiNode internal constructor(
 
     private var scopedContent: (@Composable () -> Unit)? = null
     private var scopedLocals: CompositionLocalContext? = null
-    private val scopedWrapper: @Composable () -> Unit = {
-        val uiScope = UiScope(this)
-        val previous = ActiveUiScope.current
-        ActiveUiScope.current = uiScope
-        try {
-            scopedContent?.invoke()
-        } finally {
-            uiScope.finish()
-            ActiveUiScope.current = previous
-        }
-    }
+    private var scopedWrapper: (@Composable () -> Unit)? = null
 
     internal fun composeChildrenWithLocals(
         content: @Composable () -> Unit,
         locals: CompositionLocalContext,
     ) {
+        if (isComposingInline() && LocalInlineLayoutContent.current) {
+            // Compose parity: layout containers are inline primitives whose
+            // content runs in the caller's recomposition scope. State reads in
+            // the content invalidate that caller, just like Compose's inline
+            // Row/Column/Box. This avoids one scope and composer per node.
+            val uiScope = UiScope(this)
+            val previous = ActiveUiScope.current
+            ActiveUiScope.current = uiScope
+            try {
+                composeInlineWithLocals(locals, content)
+            } finally {
+                uiScope.finish()
+                ActiveUiScope.current = previous
+            }
+            return
+        }
         val existing = contentScope
         // Compiler-memoized lambdas keep their identity while their captures
         // are unchanged. Skip re-emitting the same children when neither the
@@ -735,7 +752,19 @@ open class UiNode internal constructor(
         }
         scopedContent = content
         scopedLocals = locals
-        scope.update(scopedWrapper, locals)
+        val wrapper: @Composable () -> Unit = scopedWrapper ?: (@Composable {
+            val uiScope = UiScope(this)
+            val previous = ActiveUiScope.current
+            ActiveUiScope.current = uiScope
+            try {
+                scopedContent?.invoke()
+            } finally {
+                uiScope.finish()
+                ActiveUiScope.current = previous
+            }
+            Unit
+        }).also { scopedWrapper = it }
+        scope.update(wrapper, locals)
         scope.recomposeNow()
     }
 

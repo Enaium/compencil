@@ -50,6 +50,7 @@ class ScrollState(initial: Int = 0) {
 
     var maxValue by mutableStateOf(0)
         internal set
+    internal var measuredMaxValue = 0
 
     val canScrollForward: Boolean get() = value < maxValue
 
@@ -92,7 +93,7 @@ private val ScrollStateSaver = Saver<ScrollState, Int>(
 fun rememberScrollState(initial: Int = 0): ScrollState =
     rememberSaveable(initial, saver = ScrollStateSaver) { ScrollState(initial) }
 
-private class ScrollModifier(
+private data class ScrollModifier(
     private val state: ScrollState,
     private val horizontal: Boolean,
 ) : LayoutModifier, ScrollElement {
@@ -124,7 +125,10 @@ private class ScrollModifier(
         } else {
             max(0, placeable.height - viewportHeight)
         }
-        if (state.maxValue != maxScroll) state.maxValue = maxScroll
+        if (state.measuredMaxValue != maxScroll) {
+            state.measuredMaxValue = maxScroll
+            state.maxValue = maxScroll
+        }
         if (state.value !in 0..maxScroll) state.scrollTo(state.value)
         state.drag.reverseHorizontal = horizontalReverse
         val offset = state.value

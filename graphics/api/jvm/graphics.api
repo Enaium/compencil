@@ -2054,6 +2054,7 @@ public final class cn/enaium/compencil/graphics/text/TextLayout {
 	public final fun getLines ()Ljava/util/List;
 	public final fun getMask ()Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun getMaxLineWidth ()I
+	public final fun getNeedsMaskWarmup ()Z
 	public final fun getSize ()Lcn/enaium/compencil/geometry/IntSize;
 	public final fun getWidth ()I
 	public final fun isEmpty ()Z

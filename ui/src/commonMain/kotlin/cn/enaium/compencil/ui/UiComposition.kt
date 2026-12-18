@@ -59,7 +59,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlin.time.TimeSource
 
 
 private const val COMPOSITION_HOST_STATE_KEY = "cn.enaium.compencil.ui.hostState"
@@ -254,6 +253,7 @@ class UiComposition(
     }
     private var activeLayoutReads: MutableSet<Any>? = null
     private var layoutObservedStates: Set<Any> = emptySet()
+    internal var layoutReadSuppression: Int = 0
     private val frameObserver = Snapshot.observe(writeObserver = { state ->
         frameInvalidated = true
         snapshotGeneration++
@@ -300,6 +300,12 @@ class UiComposition(
     }
 
     private fun invalidateLayout() {
+        frameInvalidated = true
+        layoutDirty = true
+    }
+
+    /** Called when a node's measure is invalidated, without forcing unrelated siblings to remeasure. */
+    internal fun onMeasureInvalidated() {
         frameInvalidated = true
         layoutDirty = true
     }
@@ -358,7 +364,7 @@ class UiComposition(
     /** Delivers a frame time to waiting coroutines and recomposes dirty scopes. */
     fun sendFrame(frameTimeNanos: Long): Boolean {
         val recomposed = recomposer.sendFrame(frameTimeNanos)
-        if (recomposed) invalidateLayout()
+        if (recomposed) frameInvalidated = true
         return recomposed
     }
 
@@ -370,7 +376,7 @@ class UiComposition(
             windowSizeState.value = size
             invalidateLayout()
         }
-        if (recomposer.performRecompose()) invalidateLayout()
+        if (recomposer.performRecompose()) frameInvalidated = true
         val imeBottom = windowInsets.ime.bottom
         val revealEditor = focusedNode is BasicTextFieldNode &&
             (imeBottom > 0f || height < rootNode.height || width < rootNode.width)
@@ -380,24 +386,24 @@ class UiComposition(
             val measuredReads = HashSet<Any>()
             activeLayoutReads = measuredReads
             val layoutReadHandle = Snapshot.observe(readObserver = { state ->
-                measuredReads.add(state)
-                activeMeasuringNode?.recordLayoutDependency(state)
+                if (layoutReadSuppression == 0) {
+                    measuredReads.add(state)
+                    activeMeasuringNode?.recordLayoutDependency(state)
+                }
             })
             try {
                 var layoutPasses = 0
                 var more = true
                 while (more) {
+                    layoutDirty = false
                     placeRoot(constraints)
                     laidOutWidth = width
                     laidOutHeight = height
-                    layoutDirty = false
-                    more = revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f))
+                    more = layoutDirty ||
+                        (revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f)))
                     if (layoutPasses++ >= 4) break
                     val didRecompose = recomposer.performRecompose()
-                    if (didRecompose) {
-                        invalidateLayout()
-                        more = true
-                    }
+                    if (didRecompose && layoutDirty) more = true
                 }
                 inputDispatcher.finishLayout()
                 if (onPlacedNodeCount > 0) dispatchOnPlaced(rootNode)
@@ -489,13 +495,13 @@ class UiComposition(
     }
 
     fun clearFocus() {
-        invalidateLayout()
+        frameInvalidated = true
         inputDispatcher.clearFocus()
     }
 
     /** Requests focus for a node, typically a text field. */
     fun requestFocus(node: UiNode) {
-        invalidateLayout()
+        if (node is BasicTextFieldNode) invalidateLayout() else frameInvalidated = true
         inputDispatcher.focus(node)
     }
 

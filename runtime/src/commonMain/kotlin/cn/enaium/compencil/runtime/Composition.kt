@@ -275,6 +275,8 @@ class Composer internal constructor(
 
     private val tables = ArrayList<SlotTable>(4)
     private var topTable: SlotTable
+    private val pendingSites = ArrayList<String>(4)
+    private val groupMaterialized = ArrayList<Boolean>(8)
 
     init {
         val root = scope.slots
@@ -283,6 +285,25 @@ class Composer internal constructor(
     }
 
     internal val currentTable: SlotTable get() = topTable
+
+    /**
+     * Materializes call groups opened since the last slot use. Leaf composables
+     * that neither remember nor contain nested composables never allocate a
+     * [SlotTable], which keeps first composition and leaf traversal cheap.
+     */
+    private fun ensureTable() {
+        val count = pendingSites.size
+        if (count == 0) return
+        val firstFrame = groupMaterialized.size - count
+        for (i in 0 until count) {
+            val next = topTable.useSite(pendingSites[i])
+            next.reset()
+            tables.add(next)
+            topTable = next
+        }
+        for (i in firstFrame until groupMaterialized.size) groupMaterialized[i] = true
+        pendingSites.clear()
+    }
 
     /**
      * Returns the value stored at the current slot, or calculates and stores a
@@ -311,6 +332,7 @@ class Composer internal constructor(
         key3: Any?,
         calculation: () -> T,
     ): T {
+        if (pendingSites.isNotEmpty()) ensureTable()
         val table = topTable
         val position = table.index
         val slots = table.slots
@@ -335,6 +357,7 @@ class Composer internal constructor(
     }
 
     private fun <T> rememberInternal(keys: List<Any?>?, calculation: () -> T): T {
+        if (pendingSites.isNotEmpty()) ensureTable()
         val table = topTable
         val position = table.index
         val slots = table.slots
@@ -363,6 +386,7 @@ class Composer internal constructor(
     }
 
     internal fun pushKey(key: List<Any?>) {
+        if (pendingSites.isNotEmpty()) ensureTable()
         val next = topTable.useKey(key)
         tables.add(next)
         topTable = next
@@ -378,6 +402,7 @@ class Composer internal constructor(
 
     /** Pushes an externally owned slot table, used by movable content. */
     internal fun pushMovableTable(table: SlotTable) {
+        if (pendingSites.isNotEmpty()) ensureTable()
         tables.add(table)
         topTable = table
     }
@@ -390,21 +415,33 @@ class Composer internal constructor(
 
     /** Opens the next occurrence of a source call site in the current group. */
     fun startCallGroup(site: String) {
-        val child = topTable.useSite(site)
-        child.reset()
-        tables.add(child)
-        topTable = child
+        pendingSites.add(site)
+        groupMaterialized.add(false)
     }
 
     /** Opens the shared source namespace containing this site's explicit keys. */
     fun startMovableCallGroup(site: String) {
+        if (pendingSites.isNotEmpty()) ensureTable()
         val next = topTable.useKey(site)
         tables.add(next)
         topTable = next
+        groupMaterialized.add(true)
     }
 
     /** Balances [startCallGroup], including exceptional and non-local exits. */
-    fun endCallGroup() = popKey()
+    fun endCallGroup() {
+        if (groupMaterialized.isEmpty()) {
+            popKey()
+            return
+        }
+        val materialized = groupMaterialized.removeAt(groupMaterialized.lastIndex)
+        if (materialized) {
+            tables.removeAt(tables.lastIndex)
+            topTable = tables[tables.lastIndex]
+        } else {
+            pendingSites.removeAt(pendingSites.lastIndex)
+        }
+    }
 
     /** Whether this host can retain the output of a skipped compiler group. */
     val canRestartCalls: Boolean get() = scope.allowChildRestarts || scope.emissionTracker != null
@@ -433,10 +470,13 @@ class Composer internal constructor(
         holder.inputs = inputs
     }
 
-    internal fun saveablePosition(): List<Any?> = buildList {
-        addAll(scope.parentPosition)
-        for (i in 1 until tables.size) addAll(tables[i].address)
-        add(topTable.index)
+    internal fun saveablePosition(): List<Any?> {
+        if (pendingSites.isNotEmpty()) ensureTable()
+        return buildList {
+            addAll(scope.parentPosition)
+            for (i in 1 until tables.size) addAll(tables[i].address)
+            add(topTable.index)
+        }
     }
 
     internal fun finishPass() {
@@ -462,6 +502,27 @@ interface CompositionEmissionTracker {
 
     /** Advances the host cursor on success. A mismatch must leave the cursor in place. */
     fun replay(token: Any): Boolean
+}
+
+/**
+ * Whether a composition pass is currently executing on this thread. Retained UI
+ * hosts use this to run child content inline under the active composer and
+ * avoid allocating a separate recomposition scope for every layout node.
+ */
+fun isComposingInline(): Boolean = ActiveComposition.composer != null
+
+/**
+ * Runs [block] with [locals] installed as the active composition locals, then
+ * restores the previous locals. Used together with [composeInline].
+ */
+fun composeInlineWithLocals(locals: CompositionLocalContext, block: @Composable () -> Unit) {
+    val previous = ActiveComposition.locals
+    ActiveComposition.locals = locals
+    try {
+        block()
+    } finally {
+        ActiveComposition.locals = previous
+    }
 }
 
 internal object ActiveComposition {
@@ -601,6 +662,7 @@ class RecomposeScope internal constructor(
     internal var firstComposition = true
 
     internal var passId: Int = 0
+    private var composer: Composer? = null
 
     /** Invoked after this scope's content runs successfully. */
     var onComposed: (() -> Unit)? = null
@@ -633,7 +695,7 @@ class RecomposeScope internal constructor(
     /** Executes the scope immediately, whether or not it was invalidated. */
     fun recomposeNow() {
         if (disposed) return
-        recomposer.unschedule(this)
+        if (scheduled) recomposer.unschedule(this)
         execute()
     }
 
@@ -644,7 +706,7 @@ class RecomposeScope internal constructor(
         val previousLocals = ActiveComposition.locals
         val previousReadObserver = SnapshotObservation.readObserver
         val previousWriteObserver = SnapshotObservation.writeObserver
-        val composer = Composer(this)
+        val composer = this.composer ?: Composer(this).also { this.composer = it }
         readBuffer?.clear()
         writtenBuffer?.clear()
         this.previousWriteObserver = previousWriteObserver

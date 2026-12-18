@@ -44,8 +44,10 @@ public abstract interface class cn/enaium/compencil/runtime/CompositionEmissionT
 }
 
 public final class cn/enaium/compencil/runtime/CompositionKt {
+	public static final fun composeInlineWithLocals (Lcn/enaium/compencil/runtime/CompositionLocalContext;Lkotlin/jvm/functions/Function0;)V
 	public static final fun currentCompositeKeyHashCode ()I
 	public static final fun getCurrentComposer ()Lcn/enaium/compencil/runtime/Composer;
+	public static final fun isComposingInline ()Z
 	public static final fun key ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)V
 	public static final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public static final fun remember (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;

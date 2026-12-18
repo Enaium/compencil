@@ -76,20 +76,7 @@ fun interface VerticalArrangement {
             offsets(total, sizes, free, free)
         }
 
-        fun spacedBy(space: Dp): VerticalArrangement = object : VerticalArrangement {
-            override val spacing: Dp get() = space
-
-            override fun arrange(
-                totalHeight: Int,
-                sizes: IntArray,
-                layoutDirection: LayoutDirection,
-                density: Density,
-            ): IntArray = offsets(
-                totalHeight,
-                sizes,
-                gap = with(density) { space.roundToPx() }.toFloat(),
-            )
-        }
+        fun spacedBy(space: Dp): VerticalArrangement = SpacedVerticalArrangement(space)
     }
 }
 
@@ -141,19 +128,36 @@ fun interface HorizontalArrangement {
             offsets(total, sizes, start = gap, gap = gap, rtl = direction.isRtl)
         }
 
-        fun spacedBy(space: Dp): HorizontalArrangement = object : HorizontalArrangement {
-            override val spacing: Dp get() = space
+        fun spacedBy(space: Dp): HorizontalArrangement = SpacedHorizontalArrangement(space)
+    }
+}
 
-            override fun arrange(
-                totalWidth: Int,
-                sizes: IntArray,
-                layoutDirection: LayoutDirection,
-                density: Density,
-            ): IntArray {
-                val gap = with(density) { space.roundToPx() }.toFloat()
-                return offsets(totalWidth, sizes, gap = gap, rtl = layoutDirection.isRtl)
-            }
-        }
+private data class SpacedVerticalArrangement(val space: Dp) : VerticalArrangement {
+    override val spacing: Dp get() = space
+
+    override fun arrange(
+        totalHeight: Int,
+        sizes: IntArray,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): IntArray = offsets(
+        totalHeight,
+        sizes,
+        gap = with(density) { space.roundToPx() }.toFloat(),
+    )
+}
+
+private data class SpacedHorizontalArrangement(val space: Dp) : HorizontalArrangement {
+    override val spacing: Dp get() = space
+
+    override fun arrange(
+        totalWidth: Int,
+        sizes: IntArray,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): IntArray {
+        val gap = with(density) { space.roundToPx() }.toFloat()
+        return offsets(totalWidth, sizes, gap = gap, rtl = layoutDirection.isRtl)
     }
 }
 

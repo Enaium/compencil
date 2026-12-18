@@ -479,7 +479,6 @@ class SdlApplication(
                     ui.sendFrame(frameClockNanos)
                     val displayList = ui.render(output.x, output.y)
                     accessibility?.sync(ui.semanticsTree(), output.x, output.y)
-
                     if (renderFrames != null) {
                         renderFrames.trySend(RenderFrame(displayList, output.x, output.y))
                     } else {

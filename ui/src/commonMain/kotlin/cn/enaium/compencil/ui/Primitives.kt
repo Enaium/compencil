@@ -489,8 +489,14 @@ private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = Measur
 
 private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart)
 
+private val boxPolicyCache = HashMap<Alignment, MeasurePolicy>()
+
 private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy =
-    if (contentAlignment == Alignment.TopStart) DefaultBoxPolicy else createBoxPolicy(contentAlignment)
+    if (contentAlignment == Alignment.TopStart) {
+        DefaultBoxPolicy
+    } else {
+        boxPolicyCache.getOrPut(contentAlignment) { createBoxPolicy(contentAlignment) }
+    }
 
 private fun createRowPolicy(
     arrangement: HorizontalArrangement,
@@ -608,6 +614,8 @@ private fun createRowPolicy(
 
 private val DefaultRowPolicy = createRowPolicy(HorizontalArrangement.Start, CenterVertically)
 
+private val rowPolicyCache = HashMap<Pair<HorizontalArrangement, Alignment>, MeasurePolicy>()
+
 private fun rowPolicy(
     arrangement: HorizontalArrangement,
     verticalAlignment: Alignment,
@@ -615,7 +623,9 @@ private fun rowPolicy(
     if (arrangement === HorizontalArrangement.Start && verticalAlignment == CenterVertically) {
         DefaultRowPolicy
     } else {
-        createRowPolicy(arrangement, verticalAlignment)
+        rowPolicyCache.getOrPut(arrangement to verticalAlignment) {
+            createRowPolicy(arrangement, verticalAlignment)
+        }
     }
 
 private fun createColumnPolicy(
@@ -734,6 +744,8 @@ private fun createColumnPolicy(
 
 private val DefaultColumnPolicy = createColumnPolicy(VerticalArrangement.Top, Alignment.CenterStart)
 
+private val columnPolicyCache = HashMap<Pair<VerticalArrangement, Alignment>, MeasurePolicy>()
+
 private fun columnPolicy(
     arrangement: VerticalArrangement,
     horizontalAlignment: Alignment,
@@ -741,7 +753,9 @@ private fun columnPolicy(
     if (arrangement === VerticalArrangement.Top && horizontalAlignment == Alignment.CenterStart) {
         DefaultColumnPolicy
     } else {
-        createColumnPolicy(arrangement, horizontalAlignment)
+        columnPolicyCache.getOrPut(arrangement to horizontalAlignment) {
+            createColumnPolicy(arrangement, horizontalAlignment)
+        }
     }
 
 private val SpacerPolicy: MeasurePolicy = MeasurePolicy { scope, _, constraints ->

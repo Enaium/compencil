@@ -495,7 +495,7 @@ private class LazyItemAnimationState {
     }
 }
 
-internal class FillParentMaxElement(
+internal data class FillParentMaxElement(
     private val itemScope: LazyItemScope,
     private val fraction: Float,
     private val horizontal: Boolean,

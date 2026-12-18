@@ -43,6 +43,7 @@ internal fun DisplayList.textLayouts(): List<TextLayout> {
     for (command in commands) {
         if (command !is DrawCommand.DrawText) continue
         val layout = command.layout
+        if (!layout.needsMaskWarmup) continue
         val unique = seen ?: HashSet<TextLayout>().also { seen = it }
         if (!unique.add(layout)) continue
         val list = result ?: ArrayList<TextLayout>().also { result = it }

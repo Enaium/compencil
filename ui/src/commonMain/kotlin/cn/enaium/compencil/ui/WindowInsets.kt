@@ -310,7 +310,7 @@ private object WindowInsetsConsumption {
 private fun consumedAdjusted(insets: InsetsPx): InsetsPx = subtract(insets, WindowInsetsConsumption.current)
 
 /** Adds padding for resolved window insets and consumes them for descendants. */
-internal class WindowInsetsPaddingElement(
+internal data class WindowInsetsPaddingElement(
     private val insets: InsetsPx,
 ) : LayoutModifier {
 
@@ -361,7 +361,7 @@ internal class WindowInsetsPaddingElement(
 }
 
 /** Marks insets as consumed without adding padding. */
-internal class ConsumeWindowInsetsElement(
+internal data class ConsumeWindowInsetsElement(
     private val insets: InsetsPx,
 ) : LayoutModifier {
 

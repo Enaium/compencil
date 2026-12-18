@@ -37,8 +37,20 @@ class CompositionLocalContext internal constructor(
     }
 
     internal fun withProvided(vararg provided: ProvidedValue<*>): CompositionLocalContext {
+        var changed = false
+        for (i in provided.indices) {
+            val value = provided[i]
+            if (!values.containsKey(value.local) || values[value.local] != value.value) {
+                changed = true
+                break
+            }
+        }
+        if (!changed) return this
         val next = LinkedHashMap<CompositionLocal<*>, Any?>(values)
-        provided.forEach { next[it.local] = it.value }
+        for (i in provided.indices) {
+            val value = provided[i]
+            next[value.local] = value.value
+        }
         return CompositionLocalContext(next)
     }
 

@@ -64,6 +64,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 
 /**
  * HarfBuzz-shaped text with HarfBuzz outline extraction and an explicit
@@ -1109,6 +1110,8 @@ private fun blitGlyphMask(placed: PlacedGlyphMask, target: IntArray, targetWidth
     }
 }
 
+private const val GLYPH_SUBSAMPLES = 8
+
 private class GlyphPaths(private val font: HbFont, private val isColor: Boolean) {
     val upem: Float = font.face.upem.toFloat().coerceAtLeast(1f)
     private val pathCaches = HashMap<GlyphStyleKey, HashMap<Int, Path?>>()
@@ -1229,14 +1232,106 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         val local = path.transformed(
             Matrix(scale, 0f, 0f, -scale, fractionX - left, fractionY - top),
         )
-        val builder = DisplayListBuilder()
-        builder.drawPath(local, Brush.Solid(Color.White), fillType = PathFillType.NonZero)
-        val raster = SoftwareRenderer(width, height, Color.Transparent)
-        raster.render(builder.build())
-        val alpha = ByteArray(width * height) { index ->
-            (raster.pixels[index] ushr 24).toByte()
+        val polygons = local.flatten(0.3f)
+        var edgeCapacity = 0
+        for (polygon in polygons) {
+            val count = polygon.size / 2
+            if (count >= 3) edgeCapacity += count
         }
-        raster.close()
+        if (edgeCapacity == 0) return EMPTY_GLYPH_MASK
+        val edgeX1 = FloatArray(edgeCapacity)
+        val edgeY1 = FloatArray(edgeCapacity)
+        val edgeX2 = FloatArray(edgeCapacity)
+        val edgeY2 = FloatArray(edgeCapacity)
+        val edgeDir = IntArray(edgeCapacity)
+        var edges = 0
+        for (polygon in polygons) {
+            val count = polygon.size / 2
+            if (count < 3) continue
+            var previous = count - 1
+            for (index in 0 until count) {
+                val ax = polygon[previous * 2]
+                val ay = polygon[previous * 2 + 1]
+                val bx = polygon[index * 2]
+                val by = polygon[index * 2 + 1]
+                if (ay != by) {
+                    edgeX1[edges] = ax
+                    edgeY1[edges] = ay
+                    edgeX2[edges] = bx
+                    edgeY2[edges] = by
+                    edgeDir[edges] = if (by > ay) 1 else -1
+                    edges++
+                }
+                previous = index
+            }
+        }
+        if (edges == 0) return EMPTY_GLYPH_MASK
+        val alpha = ByteArray(width * height)
+        val coverage = FloatArray(width)
+        val crossX = FloatArray(edges)
+        val crossDir = IntArray(edges)
+        val rowWeight = 1f / GLYPH_SUBSAMPLES
+        for (y in 0 until height) {
+            coverage.fill(0f)
+            for (subsample in 0 until GLYPH_SUBSAMPLES) {
+                val sy = y + (subsample + 0.5f) / GLYPH_SUBSAMPLES
+                var crossings = 0
+                for (edge in 0 until edges) {
+                    val ay = edgeY1[edge]
+                    val by = edgeY2[edge]
+                    if ((ay <= sy) != (by <= sy)) {
+                        val ax = edgeX1[edge]
+                        val bx = edgeX2[edge]
+                        crossX[crossings] = ax + (sy - ay) * (bx - ax) / (by - ay)
+                        crossDir[crossings] = edgeDir[edge]
+                        crossings++
+                    }
+                }
+                if (crossings == 0) continue
+                for (index in 1 until crossings) {
+                    val x = crossX[index]
+                    val direction = crossDir[index]
+                    var cursor = index - 1
+                    while (cursor >= 0 && crossX[cursor] > x) {
+                        crossX[cursor + 1] = crossX[cursor]
+                        crossDir[cursor + 1] = crossDir[cursor]
+                        cursor--
+                    }
+                    crossX[cursor + 1] = x
+                    crossDir[cursor + 1] = direction
+                }
+                var winding = 0
+                var inside = false
+                var spanStart = 0f
+                for (index in 0 until crossings) {
+                    val wasInside = inside
+                    winding += crossDir[index]
+                    inside = winding != 0
+                    val crossingX = crossX[index]
+                    if (!wasInside && inside) {
+                        spanStart = crossingX
+                    } else if (wasInside && !inside) {
+                        val spanLeft = maxOf(spanStart, 0f)
+                        val spanRight = minOf(crossingX, width.toFloat())
+                        if (spanRight > spanLeft) {
+                            val first = floor(spanLeft).toInt().coerceIn(0, width - 1)
+                            val last = ceil(spanRight).toInt().coerceIn(0, width)
+                            for (pixelX in first until last) {
+                                val overlap = minOf(spanRight, (pixelX + 1).toFloat()) - maxOf(spanLeft, pixelX.toFloat())
+                                if (overlap > 0f) coverage[pixelX] += overlap * rowWeight
+                            }
+                        }
+                    }
+                }
+            }
+            val row = y * width
+            for (x in 0 until width) {
+                val value = coverage[x].coerceAtMost(1f)
+                if (value > 0f) {
+                    alpha[row + x] = (value * 255f).roundToInt().coerceIn(0, 255).toByte()
+                }
+            }
+        }
         return CachedGlyphMask(alpha, width, height, left, top)
     }
 

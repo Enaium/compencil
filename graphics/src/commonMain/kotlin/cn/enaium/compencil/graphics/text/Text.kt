@@ -213,6 +213,11 @@ class TextLayout(
 
     private var colorMaskLoader: (() -> ImageBitmap)? = null
 
+    /** Whether a lazy mask still needs to be rasterized before drawing. */
+    val needsMaskWarmup: Boolean
+        get() = (resolvedMask == null && maskLoader != null) ||
+            (resolvedColorMask == null && colorMaskLoader != null)
+
     /** Alpha coverage mask. Platform engines may rasterize it lazily on first draw. */
     val mask: ImageBitmap
         get() {
