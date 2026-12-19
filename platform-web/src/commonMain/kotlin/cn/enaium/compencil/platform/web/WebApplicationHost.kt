@@ -68,7 +68,7 @@ class WebApplicationHost(
         document.body?.appendChild(surface)
 
         val renderer = WebDisplayListRenderer(canvas, backend)
-        val ui = UiComposition(initialSavedState = initialSavedState)
+        val ui = UiComposition(initialSavedState = initialSavedState, clipboardManager = WebClipboardManager())
         activeUi = ui
         ui.textEngine = CanvasTextEngine.platformDefault()
         val inputBridge = WebInputBridge(canvas, ui)

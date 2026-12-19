@@ -60,6 +60,7 @@ apiValidation {
         "tiny",
         "text",
         "compencil",
+        "compencil-bom",
         "compiler-contract",
     )
     if (providers.gradleProperty("compencilUtilities").orNull != "false") {

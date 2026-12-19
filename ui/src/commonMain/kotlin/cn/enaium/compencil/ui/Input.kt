@@ -134,24 +134,36 @@ class FocusRequester {
 }
 
 enum class Key {
-    Tab,
-    Enter,
-    Space,
-    Escape,
-    Backspace,
-    Delete,
-    ArrowLeft,
-    ArrowRight,
-    ArrowUp,
-    ArrowDown,
-    Home,
-    End,
-    A,
-    C,
-    V,
-    X,
-    Y,
-    Z,
+    // Letters (layout-independent logical keys).
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+
+    // Digits.
+    Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+
+    // Printable punctuation.
+    Exclaim, DoubleQuote, Hash, Dollar, Percent, Ampersand, Apostrophe,
+    LeftParen, RightParen, Asterisk, Plus, Comma, Minus, Period, Slash,
+    Colon, Semicolon, Less, Equals, Greater, Question, At,
+    LeftBracket, Backslash, RightBracket, Caret, Underscore, Grave,
+    LeftBrace, Pipe, RightBrace, Tilde,
+
+    // Editing and navigation.
+    Escape, Tab, Enter, Space, Backspace, Delete, Insert,
+    ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Home, End, PageUp, PageDown,
+
+    // Function, lock, and system keys.
+    CapsLock, NumLock, ScrollLock, PrintScreen, Pause, Application,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24,
+
+    // Modifier keys.
+    LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftMeta, RightMeta,
+
+    // Keypad keys.
+    KeypadDivide, KeypadMultiply, KeypadMinus, KeypadPlus, KeypadEnter,
+    Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad5, Keypad6, Keypad7, Keypad8, Keypad9,
+    KeypadPeriod, KeypadEquals,
+
     Unknown,
 }
 

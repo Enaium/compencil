@@ -36,6 +36,136 @@ import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.KeyboardEvent
 
+private val webLetterKeys = arrayOf(
+    Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
+    Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
+)
+private val webDigitKeys = arrayOf(
+    Key.Digit0, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
+    Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9,
+)
+private val webFunctionKeys = arrayOf(
+    Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7, Key.F8,
+    Key.F9, Key.F10, Key.F11, Key.F12, Key.F13, Key.F14, Key.F15, Key.F16,
+    Key.F17, Key.F18, Key.F19, Key.F20, Key.F21, Key.F22, Key.F23, Key.F24,
+)
+
+private fun webFunctionKey(name: String): Key? {
+    if (name.length < 2 || name[0] != 'F') return null
+    val number = name.substring(1).toIntOrNull() ?: return null
+    return webFunctionKeys.getOrNull(number - 1)
+}
+
+private fun webSpecialCode(code: String): Key? = when (code) {
+    "ShiftLeft" -> Key.LeftShift
+    "ShiftRight" -> Key.RightShift
+    "ControlLeft" -> Key.LeftCtrl
+    "ControlRight" -> Key.RightCtrl
+    "AltLeft" -> Key.LeftAlt
+    "AltRight" -> Key.RightAlt
+    "MetaLeft", "OSLeft" -> Key.LeftMeta
+    "MetaRight", "OSRight" -> Key.RightMeta
+    "NumpadDivide" -> Key.KeypadDivide
+    "NumpadMultiply" -> Key.KeypadMultiply
+    "NumpadSubtract" -> Key.KeypadMinus
+    "NumpadAdd" -> Key.KeypadPlus
+    "NumpadEnter" -> Key.KeypadEnter
+    "Numpad0" -> Key.Keypad0
+    "Numpad1" -> Key.Keypad1
+    "Numpad2" -> Key.Keypad2
+    "Numpad3" -> Key.Keypad3
+    "Numpad4" -> Key.Keypad4
+    "Numpad5" -> Key.Keypad5
+    "Numpad6" -> Key.Keypad6
+    "Numpad7" -> Key.Keypad7
+    "Numpad8" -> Key.Keypad8
+    "Numpad9" -> Key.Keypad9
+    "NumpadDecimal" -> Key.KeypadPeriod
+    "NumpadEqual" -> Key.KeypadEquals
+    else -> null
+}
+
+private fun webKey(name: String, code: String): Key? {
+    webSpecialCode(code)?.let { return it }
+    when (name) {
+        "Spacebar", " " -> return Key.Space
+        "Tab" -> return Key.Tab
+        "Enter" -> return Key.Enter
+        "Escape", "Esc" -> return Key.Escape
+        "Backspace" -> return Key.Backspace
+        "Delete", "Del" -> return Key.Delete
+        "Insert" -> return Key.Insert
+        "ArrowLeft" -> return Key.ArrowLeft
+        "ArrowRight" -> return Key.ArrowRight
+        "ArrowUp" -> return Key.ArrowUp
+        "ArrowDown" -> return Key.ArrowDown
+        "Home" -> return Key.Home
+        "End" -> return Key.End
+        "PageUp" -> return Key.PageUp
+        "PageDown" -> return Key.PageDown
+        "CapsLock" -> return Key.CapsLock
+        "NumLock" -> return Key.NumLock
+        "ScrollLock" -> return Key.ScrollLock
+        "PrintScreen" -> return Key.PrintScreen
+        "Pause" -> return Key.Pause
+        "ContextMenu" -> return Key.Application
+        "Shift" -> return Key.LeftShift
+        "Control" -> return Key.LeftCtrl
+        "Alt" -> return Key.LeftAlt
+        "Meta", "OS" -> return Key.LeftMeta
+        else -> webFunctionKey(name)?.let { return it }
+    }
+    if (name.length == 1) {
+        val char = name[0]
+        when {
+            char in 'a'..'z' -> return webLetterKeys[char - 'a']
+            char in 'A'..'Z' -> return webLetterKeys[char - 'A']
+            char in '0'..'9' -> return webDigitKeys[char - '0']
+        }
+        when (char) {
+            '!' -> return Key.Exclaim
+            '"' -> return Key.DoubleQuote
+            '#' -> return Key.Hash
+            '$' -> return Key.Dollar
+            '%' -> return Key.Percent
+            '&' -> return Key.Ampersand
+            '\'' -> return Key.Apostrophe
+            '(' -> return Key.LeftParen
+            ')' -> return Key.RightParen
+            '*' -> return Key.Asterisk
+            '+' -> return Key.Plus
+            ',' -> return Key.Comma
+            '-' -> return Key.Minus
+            '.' -> return Key.Period
+            '/' -> return Key.Slash
+            ':' -> return Key.Colon
+            ';' -> return Key.Semicolon
+            '<' -> return Key.Less
+            '=' -> return Key.Equals
+            '>' -> return Key.Greater
+            '?' -> return Key.Question
+            '@' -> return Key.At
+            '[' -> return Key.LeftBracket
+            '\\' -> return Key.Backslash
+            ']' -> return Key.RightBracket
+            '^' -> return Key.Caret
+            '_' -> return Key.Underscore
+            '`' -> return Key.Grave
+            '{' -> return Key.LeftBrace
+            '|' -> return Key.Pipe
+            '}' -> return Key.RightBrace
+            '~' -> return Key.Tilde
+        }
+    }
+    return when {
+        code.length == 4 && code.startsWith("Key") && code[3] in 'A'..'Z' ->
+            webLetterKeys[code[3] - 'A']
+        code.length == 6 && code.startsWith("Digit") && code[5] in '0'..'9' ->
+            webDigitKeys[code[5] - '0']
+        else -> webFunctionKey(code)
+    }
+}
+
 internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val ui: UiComposition) : AutoCloseable {
     private val layer = document.createElement("div") as HTMLElement
     private val entries = mutableMapOf<Long, Entry>()
@@ -196,21 +326,7 @@ internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val
 
     private fun handleKey(event: KeyboardEvent, pressed: Boolean) {
         if (event.defaultPrevented || event.isComposing || event.keyCode == 229) return
-        val key = when (event.key) {
-            "Tab" -> Key.Tab
-            "Enter" -> Key.Enter
-            " " -> Key.Space
-            "Escape" -> Key.Escape
-            "Backspace" -> Key.Backspace
-            "Delete" -> Key.Delete
-            "ArrowLeft" -> Key.ArrowLeft
-            "ArrowRight" -> Key.ArrowRight
-            "ArrowUp" -> Key.ArrowUp
-            "ArrowDown" -> Key.ArrowDown
-            "Home" -> Key.Home
-            "End" -> Key.End
-            else -> return
-        }
+        val key = webKey(event.key, event.code) ?: return
         val editor = ui.focusedNode as? BasicTextFieldNode
         if (event.target is HTMLTextAreaElement && editor != null && key != Key.Tab && key != Key.Escape && !(key == Key.Enter && editor.singleLine)) return
         if (ui.keyEvent(KeyEvent(key, pressed, event.shiftKey, event.ctrlKey, event.altKey, event.metaKey))) {

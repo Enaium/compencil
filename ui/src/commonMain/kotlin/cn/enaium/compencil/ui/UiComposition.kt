@@ -79,6 +79,7 @@ class UiComposition(
     externalLifecycleOwner: LifecycleOwner? = null,
     externalSavedStateRegistryOwner: SavedStateRegistryOwner? = null,
     initialSavedState: SavedState? = null,
+    private val clipboardManager: ClipboardManager = MemoryClipboardManager,
 ) : AutoCloseable, BackDispatcherOwner {
 
     private val ownedViewModelStoreOwner: ViewModelStoreOwnerImpl? =
@@ -340,7 +341,7 @@ class UiComposition(
                         isImeVisible = windowInsetsState.value.ime.bottom > 0f,
                     ),
                     LocalFocusManager provides focusManager,
-                    LocalClipboardManager provides MemoryClipboardManager,
+                    LocalClipboardManager provides clipboardManager,
                     LocalSystemAppearance provides systemAppearanceState.value,
                     LocalBackDispatcher provides backDispatcher,
                     LocalLifecycleOwner provides lifecycleOwner,

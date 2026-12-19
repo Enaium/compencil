@@ -381,6 +381,10 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
     val cursorIndex: Int get() = inputState.selection.end
     private var originalSelection: TextRange? = null
     private var originalText: String? = null
+    private val undoHistory = ArrayList<HistoryEntry>()
+    private val redoHistory = ArrayList<HistoryEntry>()
+
+    private data class HistoryEntry(val text: String, val selection: TextRange)
 
     internal var isFocused: Boolean = false
 
@@ -444,6 +448,8 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         val previousMinLines = this.minLines
         val previousMaxLines = this.maxLines
         if (this.value != value) {
+            undoHistory.clear()
+            redoHistory.clear()
             val keptSelection = if (applyComposition) originalSelection else null
             val keptText = if (applyComposition) originalText else null
             val keptComposition = if (applyComposition) inputState.composing else null
@@ -666,6 +672,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         }
         val selection = inputState.selection
         val primary = event.isCtrlPressed || event.isMetaPressed
+        val wordModifier = event.isAltPressed || event.isCtrlPressed
         when (event.key) {
             Key.C -> if (primary) {
                 copySelection()
@@ -685,27 +692,57 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                 }
                 return true
             }
+            Key.Z -> if (primary) {
+                if (!readOnly) {
+                    if (event.isShiftPressed) redo() else undo()
+                }
+                return true
+            }
+            Key.Y -> if (primary) {
+                if (!readOnly) redo()
+                return true
+            }
             else -> Unit
         }
         val edge = selection.end
         val previous = value.boundary(edge - 1)
         val next = value.nextBoundary(edge)
+        val line = lineBounds(value, edge)
         val destination = when (event.key) {
-            Key.ArrowLeft -> if (!event.isShiftPressed && !selection.collapsed) selection.min else previous
-            Key.ArrowRight -> if (!event.isShiftPressed && !selection.collapsed) selection.max else next
-            Key.Home -> 0
-            Key.End -> value.length
+            Key.ArrowLeft -> when {
+                !event.isShiftPressed && !selection.collapsed -> selection.min
+                event.isMetaPressed -> line.first
+                wordModifier -> previousWordBoundary(value, edge)
+                else -> previous
+            }
+            Key.ArrowRight -> when {
+                !event.isShiftPressed && !selection.collapsed -> selection.max
+                event.isMetaPressed -> line.last
+                wordModifier -> nextWordBoundary(value, edge)
+                else -> next
+            }
+            Key.Home -> line.first
+            Key.End -> line.last
             Key.A -> {
                 if (!primary) return false
                 return edit(TextEditEvent.Select(TextRange(0, value.length)))
             }
             Key.Backspace, Key.Delete -> {
                 if (readOnly) return true
+                val before = inputState.selection
                 if (selection.collapsed) {
-                    val target = if (event.key == Key.Backspace) previous else next
+                    val target = when {
+                        event.key == Key.Backspace && event.isMetaPressed -> line.first
+                        event.key == Key.Delete && event.isMetaPressed -> line.last
+                        event.key == Key.Backspace && wordModifier -> previousWordBoundary(value, edge)
+                        event.key == Key.Delete && wordModifier -> nextWordBoundary(value, edge)
+                        event.key == Key.Backspace -> previous
+                        else -> next
+                    }
+                    if (target == edge) return true
                     inputState = inputState.copy(selection = TextRange(edge, target))
                 }
-                return edit(TextEditEvent.Commit(""))
+                return edit(TextEditEvent.Commit(""), before)
             }
             Key.Enter -> {
                 if (singleLine) {
@@ -718,6 +755,60 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             else -> return false
         }
         return edit(TextEditEvent.Select(TextRange(if (event.isShiftPressed) selection.start else destination, destination)))
+    }
+
+    private fun lineBounds(text: String, offset: Int): IntRange {
+        val measured = layout ?: return 0..text.length
+        if (measured.lines.isEmpty()) return 0..text.length
+        var start = 0
+        for (line in measured.lines) {
+            val lineStart = if (line.sourceStart >= 0) line.sourceStart.coerceAtMost(text.length)
+                else text.indexOf(line.text, start).takeIf { it >= 0 } ?: start
+            val lineEnd = (if (line.sourceEnd >= 0) line.sourceEnd else lineStart + line.text.length)
+                .coerceIn(lineStart, text.length)
+            if (offset <= lineEnd || line === measured.lines.last()) return lineStart..lineEnd
+            start = lineEnd
+            if (text.getOrNull(start) == '\n') start++
+        }
+        return 0..text.length
+    }
+
+    private fun previousWordBoundary(text: String, offset: Int): Int {
+        var index = offset.coerceIn(0, text.length)
+        while (index > 0 && text[index - 1].isWhitespace()) index--
+        while (index > 0 && !text[index - 1].isWhitespace()) index--
+        return text.boundary(index)
+    }
+
+    private fun nextWordBoundary(text: String, offset: Int): Int {
+        var index = offset.coerceIn(0, text.length)
+        while (index < text.length && text[index].isWhitespace()) index++
+        while (index < text.length && !text[index].isWhitespace()) index++
+        return text.boundary(index)
+    }
+
+    private fun undo() {
+        val entry = undoHistory.removeLastOrNull() ?: return
+        redoHistory.add(HistoryEntry(inputState.text, inputState.selection))
+        applyHistory(entry)
+    }
+
+    private fun redo() {
+        val entry = redoHistory.removeLastOrNull() ?: return
+        undoHistory.add(HistoryEntry(inputState.text, inputState.selection))
+        applyHistory(entry)
+    }
+
+    private fun applyHistory(entry: HistoryEntry) {
+        originalSelection = null
+        originalText = null
+        inputState = TextInputState(entry.text, entry.selection.inText(entry.text))
+        if (entry.text != value) {
+            value = entry.text
+            onValueChange(entry.text)
+        }
+        notifyTextFieldValue()
+        invalidateMeasure()
     }
 
     override fun onTextInput(text: String): Boolean {
@@ -748,7 +839,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         )
     }
 
-    internal fun edit(event: TextEditEvent): Boolean {
+    internal fun edit(event: TextEditEvent, historySelection: TextRange? = null): Boolean {
         if (!enabled || !isFocused) return false
         if (readOnly && (event is TextEditEvent.Commit || event is TextEditEvent.Compose)) return false
         val state = inputState
@@ -774,6 +865,11 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             is TextEditEvent.Commit -> {
                 val replacement = filterInput(event.text)
                 val text = state.text.replaceRange(range.min, range.max, replacement)
+                if (text != state.text) {
+                    undoHistory.add(HistoryEntry(state.text, historySelection ?: state.selection))
+                    if (undoHistory.size > 200) undoHistory.removeAt(0)
+                    redoHistory.clear()
+                }
                 originalSelection = null
                 originalText = null
                 inputState = TextInputState(text, TextRange(range.min + replacement.length).inText(text))

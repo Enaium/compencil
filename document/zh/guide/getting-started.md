@@ -50,6 +50,22 @@ kotlin {
 
 编译器插件负责 `@Composable` 调用检查和重组分组，缺少它时界面不会按预期工作。
 
+如需统一管理所有核心构件版本，可导入 BOM 并省略单个依赖的版本号：
+
+```kotlin
+commonMain.dependencies {
+    implementation(platform("cn.enaium.compencil:compencil-bom:<version>"))
+    implementation("cn.enaium.compencil:runtime")
+    implementation("cn.enaium.compencil:ui")
+    implementation("cn.enaium.compencil:foundation")
+    implementation("cn.enaium.compencil:material3")
+    implementation("cn.enaium.compencil:lifecycle-viewmodel")
+    implementation("cn.enaium.compencil:platform-sdl")
+}
+```
+
+BOM 管理核心库和 `compencil-compiler`；可选的实用库仍使用各自独立的版本号。
+
 ## 第一个界面
 
 ```kotlin

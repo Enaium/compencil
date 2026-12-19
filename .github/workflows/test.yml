@@ -190,7 +190,10 @@ jobs:
           GRADLE
           cat > "$consumer/build.gradle.kts" <<GRADLE
           plugins { java }
-          dependencies { implementation("cn.enaium.compencil:ui:$library_version") }
+          dependencies {
+              implementation(platform("cn.enaium.compencil:compencil-bom:$library_version"))
+              implementation("cn.enaium.compencil:ui")
+          }
           tasks.register("resolveCompencil") {
               doLast {
                   val files = configurations.getByName("runtimeClasspath").files

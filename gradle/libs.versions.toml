@@ -14,7 +14,7 @@ coroutines = "1.11.0"
 atomicfu = "0.33.0"
 junit = "5.11.0"
 junitPlatform = "1.11.0"
-sdl = "1.0.17-fixed.3.4.22"
+sdl = "1.0.18-fixed.3.4.22"
 thorvg = "1.0.0-fixed.1.1.4"
 # Upstream Koin source version ported into utilities/koin.
 koin = "4.2.2"

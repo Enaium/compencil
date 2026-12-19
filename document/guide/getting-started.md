@@ -54,6 +54,24 @@ kotlin {
 The compiler plugin is required for `@Composable` call checking and for the
 composition grouping used by recomposition.
 
+To manage all core artifact versions together, import the BOM and omit the
+individual versions:
+
+```kotlin
+commonMain.dependencies {
+    implementation(platform("cn.enaium.compencil:compencil-bom:<version>"))
+    implementation("cn.enaium.compencil:runtime")
+    implementation("cn.enaium.compencil:ui")
+    implementation("cn.enaium.compencil:foundation")
+    implementation("cn.enaium.compencil:material3")
+    implementation("cn.enaium.compencil:lifecycle-viewmodel")
+    implementation("cn.enaium.compencil:platform-sdl")
+}
+```
+
+The BOM manages the core libraries and `compencil-compiler`. The optional
+utility libraries keep their own independent versions.
+
 ## Your first screen
 
 ```kotlin

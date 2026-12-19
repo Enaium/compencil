@@ -64,9 +64,9 @@ internal actual fun pollSdlInput(onPreedit: (Int, TextEditEvent) -> Unit): SDLEv
             val windowId = SdlJni.eventInt(event, 16)
             if (type == SDLEventType.TEXT_INPUT) SDLEvent.TextInput(timestamp, windowId, text) else {
                 onPreedit(windowId, preeditEvent(text, SdlJni.eventTextStart(event), SdlJni.eventTextLength(event)))
-                SDLEvent.Unknown(type.toULong(), type)
+                SDLEvent.Unknown(timestamp, type)
             }
         }
-        else -> SDLEvent.Unknown(type.toULong(), type)
+        else -> SDLEvent.Unknown(timestamp, type)
     }
 }

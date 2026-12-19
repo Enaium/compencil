@@ -64,6 +64,7 @@ include(":platform-sdl")
 include(":platform-web")
 include(":thorvg")
 include(":testing")
+include(":compencil-bom")
 // CI opts out of utilities so core test and publish gates stay focused.
 if (providers.gradleProperty("compencilUtilities").orNull != "false") {
     include(":utilities:navigation:navigation-runtime")

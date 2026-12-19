@@ -20,6 +20,7 @@
  * SOFTWARE.
  */
 
+import com.vanniktech.maven.publish.JavaPlatform
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
@@ -39,12 +40,16 @@ val hasSigningKey = signingKey.isPresent
 val utilityLicense = project.path.startsWith(":utilities:")
 
 extensions.configure<MavenPublishBaseExtension> {
-    configure(
-        KotlinMultiplatform(
-            javadocJar = JavadocJar.Empty(),
-            sourcesJar = SourcesJar.Sources(),
-        ),
-    )
+    if (plugins.hasPlugin("java-platform")) {
+        configure(JavaPlatform())
+    } else {
+        configure(
+            KotlinMultiplatform(
+                javadocJar = JavadocJar.Empty(),
+                sourcesJar = SourcesJar.Sources(),
+            ),
+        )
+    }
     coordinates("cn.enaium.compencil", project.name, project.version.toString())
     pom {
         name.set("Compencil ${project.name}")

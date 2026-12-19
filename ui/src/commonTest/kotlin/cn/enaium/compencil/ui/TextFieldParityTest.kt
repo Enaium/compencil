@@ -108,6 +108,86 @@ class TextFieldParityTest {
     }
 
     @Test
+    fun metaShortcutsSupportClipboardUndoRedo() {
+        val clipboard = TestClipboard()
+        val value = mutableStateOf("hello")
+        UiComposition().use { ui ->
+            ui.setContent {
+                CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+                    BasicTextField(value.value, { value.value = it }, Modifier.size(160.dp, 30.dp))
+                }
+            }
+            ui.render(160, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            assertTrue(ui.keyEvent(KeyEvent(Key.A, true, isMetaPressed = true)))
+            assertTrue(ui.keyEvent(KeyEvent(Key.C, true, isMetaPressed = true)))
+            assertEquals("hello", clipboard.getText()?.text)
+            clipboard.stored = AnnotatedString("world")
+            assertTrue(ui.keyEvent(KeyEvent(Key.V, true, isMetaPressed = true)))
+            assertEquals("world", value.value)
+            assertTrue(ui.keyEvent(KeyEvent(Key.A, true, isMetaPressed = true)))
+            assertTrue(ui.keyEvent(KeyEvent(Key.X, true, isMetaPressed = true)))
+            assertEquals("", value.value)
+            assertEquals("world", clipboard.getText()?.text)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Z, true, isMetaPressed = true)))
+            assertEquals("world", value.value)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Z, true, isMetaPressed = true)))
+            assertEquals("hello", value.value)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Z, true, isMetaPressed = true, isShiftPressed = true)))
+            assertEquals("world", value.value)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Z, true, isMetaPressed = true)))
+            assertEquals("hello", value.value)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Y, true, isMetaPressed = true)))
+            assertEquals("world", value.value)
+        }
+    }
+
+    @Test
+    fun wordNavigationAndWordDeletionShortcutsWork() {
+        val value = mutableStateOf("hello world")
+        UiComposition().use { ui ->
+            ui.setContent { BasicTextField(value.value, { value.value = it }, Modifier.size(200.dp, 30.dp)) }
+            ui.render(200, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            assertTrue(ui.keyEvent(KeyEvent(Key.A, true, isMetaPressed = true)))
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowRight, true)))
+            assertEquals(TextRange(11), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowLeft, true, isAltPressed = true)))
+            assertEquals(TextRange(6), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowLeft, true, isAltPressed = true, isShiftPressed = true)))
+            assertEquals(TextRange(6, 0), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowRight, true)))
+            assertEquals(TextRange(6), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Backspace, true, isAltPressed = true)))
+            assertEquals("world", value.value)
+            value.value = "hello world"
+            ui.render(200, 30)
+            ui.editText(TextEditEvent.Select(TextRange(0)))
+            assertTrue(ui.keyEvent(KeyEvent(Key.Delete, true, isAltPressed = true)))
+            assertEquals(" world", value.value)
+        }
+    }
+
+    @Test
+    fun horizontalLineShortcutsRespectMultilineLayout() {
+        val value = mutableStateOf("ab\ncd")
+        UiComposition().use { ui ->
+            ui.setContent { BasicTextField(value.value, { value.value = it }, Modifier.size(160.dp, 60.dp)) }
+            ui.render(160, 60)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.editText(TextEditEvent.Select(TextRange(5)))
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowLeft, true, isMetaPressed = true)))
+            assertEquals(TextRange(3), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.ArrowRight, true, isMetaPressed = true)))
+            assertEquals(TextRange(5), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.Home, true)))
+            assertEquals(TextRange(3), ui.textInputState?.selection)
+            assertTrue(ui.keyEvent(KeyEvent(Key.End, true)))
+            assertEquals(TextRange(5), ui.textInputState?.selection)
+        }
+    }
+
+    @Test
     fun readOnlyKeepsFocusButRejectsEditsAndComposition() {
         val value = mutableStateOf("locked")
         var commits = 0

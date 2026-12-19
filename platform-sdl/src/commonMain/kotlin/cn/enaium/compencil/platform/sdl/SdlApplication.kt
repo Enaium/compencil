@@ -31,8 +31,6 @@ import cn.enaium.compencil.platform.PlatformBackBridge
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.BackEvent
-import cn.enaium.compencil.ui.Key
-import cn.enaium.compencil.ui.KeyEvent
 import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
@@ -44,7 +42,6 @@ import cn.enaium.compencil.thorvg.installThorVgImageDecoder
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
 import cn.enaium.sdl.SDLInitFlags
-import cn.enaium.sdl.SDLKeycode
 import cn.enaium.sdl.SDLMouseButton
 import cn.enaium.sdl.SDLWindow
 import cn.enaium.sdl.SDLWindowEventType
@@ -290,6 +287,7 @@ class SdlApplication(
                 externalLifecycleOwner = externalLifecycleOwner,
                 externalSavedStateRegistryOwner = externalSavedStateRegistryOwner,
                 initialSavedState = initialSavedState,
+                clipboardManager = SdlClipboardManager(),
             )
             activeComposition = ui
             running = true
@@ -541,32 +539,5 @@ class SdlApplication(
 
         @Volatile
         internal var pendingWindowInsets: WindowInsets? = null
-    }
-
-    private fun SDLEvent.Key.toUiKey(): KeyEvent {
-        val key = when (keycode) {
-            SDLKeycode.A -> Key.A
-            SDLKeycode.TAB -> Key.Tab
-            SDLKeycode.RETURN -> Key.Enter
-            SDLKeycode.SPACE -> Key.Space
-            SDLKeycode.ESCAPE -> Key.Escape
-            SDLKeycode.BACKSPACE -> Key.Backspace
-            SDLKeycode.DELETE -> Key.Delete
-            SDLKeycode.LEFT -> Key.ArrowLeft
-            SDLKeycode.RIGHT -> Key.ArrowRight
-            SDLKeycode.UP -> Key.ArrowUp
-            SDLKeycode.DOWN -> Key.ArrowDown
-            SDLKeycode.HOME -> Key.Home
-            SDLKeycode.END -> Key.End
-            else -> Key.Unknown
-        }
-        return KeyEvent(
-            key = key,
-            isPressed = down,
-            isShiftPressed = modifiers and 0x0003 != 0,
-            isCtrlPressed = modifiers and 0x00C0 != 0,
-            isAltPressed = modifiers and 0x0300 != 0,
-            isMetaPressed = modifiers and 0x0C00 != 0,
-        )
     }
 }
