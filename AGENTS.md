@@ -75,7 +75,8 @@ concrete HTTP transports (Ktor, OkHttp, etc.) are not; applications provide a
 `NetworkClient`. Disk cache uses `kotlinx-io` on JVM, Android, every
 Kotlin/Native target, and Node.js; WASM and browser JavaScript intentionally
 return "unsupported" because they have no synchronous file-system contract.
-Utility modules are excluded from CI test and publish workflows. The Paging
+Utility modules are excluded from the core release verifier and publication
+commands. The Paging
 port uses the `cn.enaium.compencil.paging`/`.compose`/`.testing` package family;
 only the Paging 3 core, Compose front end and testing API are ported (RecyclerView,
 RxJava and legacy Paging 2 adapters are intentionally omitted).
@@ -219,29 +220,19 @@ while debug APKs intentionally carry all four for adb testing.
 
 ## CI and release engineering
 
-Two GitHub Actions workflows are triggered manually with `workflow_dispatch`:
+GitHub Actions only deploys the documentation site
+(`.github/workflows/docs.yml`). Release verification and publication are run
+locally; test and publish GitHub Actions are intentionally not configured.
 
-- **Test** (`.github/workflows/test.yml`): release verifier, Android and web
-  distribution builds, macOS executable links, signed `publishToMavenLocal` for
-  the core libraries plus `compencil-compiler`, `.asc` verification, and
-  resolution from a separate temporary Gradle consumer. Utilities are excluded
-  from CI through `ORG_GRADLE_PROJECT_compencilUtilities=false`.
-- **Publish** (`.github/workflows/publish.yml`): uploads the core library modules
-  and `compencil-compiler` to Maven Central with automatic release enabled. It
-  does not publish utilities, the Gradle plugin, samples, or benchmarks.
-  The deployment is validated and released automatically.
+Run the release verifier locally:
 
-Required repository secrets:
+```bash
+./gradlew jvmTest :compiler-contract:test apiCheck \
+  :platform-web:wasmJsBrowserTest \
+  :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
+```
 
-| Secret | Source |
-| --- | --- |
-| `MAVEN_CENTRAL_USERNAME` | Central Portal user-token username |
-| `MAVEN_CENTRAL_PASSWORD` | Central Portal user-token password |
-| `SIGNING_KEY` | base64 of the ASCII-armored private key |
-| `SIGNING_KEY_ID` | 8 hex digits without `0x` |
-| `SIGNING_PASSWORD` | private-key passphrase |
-
-Manual publication:
+Manual publication after local verification:
 
 ```bash
 ./gradlew publishToMavenCentral

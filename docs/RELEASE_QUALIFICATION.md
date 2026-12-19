@@ -28,7 +28,7 @@ release-engineering work, not isolated regressions.
 | E. Platform & KMP | CONDITIONAL | JVM, Android, iOS simulator, web, and native targets compile; Windows/Linux runtime is not exercised on this machine. |
 | F. Text & IME | CONDITIONAL | JVM and native desktop use cn.enaium.harfbuzz HarfBuzz shaping with desktop face fallback; Android JVM has an opt-in HarfBuzz engine and keeps AndroidTextEngine as its platform default; iOS uses platform shaping, while native ThorVG remains an explicit fallback. |
 | G. Components & Design Systems | CONDITIONAL | Galleries cover the implemented surface; this is not an exhaustive Material/Fluent conformance suite. |
-| H. Stability & Release | CONDITIONAL | API check, Vanniktech staging publication, signing hooks, and Central upload tasks exist. The manual Test workflow publishes signed artifacts to Maven Local and resolves a separate consumer; no signed Central upload or long-soak evidence yet. |
+| H. Stability & Release | CONDITIONAL | API check, Vanniktech staging publication, signing hooks, and Central upload tasks exist. A local signed publication to Maven Local resolves a separate consumer; no signed Central upload or long-soak evidence yet. |
 
 ## Fixed Release Blockers
 
