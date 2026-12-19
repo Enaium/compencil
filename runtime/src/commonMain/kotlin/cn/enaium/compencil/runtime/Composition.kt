@@ -951,19 +951,21 @@ class Recomposer(
         var iterations = 0
         try {
             while (true) {
-                var ranScope = false
-                while (true) {
-                    val scope = lock.withLock {
-                        val first = invalidScopes.firstOrNull()
-                        if (first == null) {
-                            null
-                        } else {
-                            invalidScopes.remove(first)
-                            first.scheduled = false
-                            first
+                // Recompute only the scopes invalidated before this wave. A scope
+                // invalidated by its own snapshot write runs in the next wave, so
+                // effects registered for this wave keep their pass identity.
+                val wave = lock.withLock {
+                    if (invalidScopes.isEmpty()) {
+                        emptyList()
+                    } else {
+                        invalidScopes.toList().also {
+                            invalidScopes.clear()
+                            it.forEach { scope -> scope.scheduled = false }
                         }
-                    } ?: break
-                    ranScope = true
+                    }
+                }
+                val ranScope = wave.isNotEmpty()
+                for (scope in wave) {
                     if (!scope.disposed) {
                         scope.execute()
                         recomposed = true

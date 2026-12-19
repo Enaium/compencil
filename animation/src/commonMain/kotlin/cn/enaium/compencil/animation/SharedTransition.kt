@@ -42,16 +42,6 @@ import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.size
 
-/**
- * Minimal visibility-scope marker accepted by shared element modifiers.
- *
- * Navigation hosts can pass an instance to identify the visibility owner. The
- * current shared transition implementation only requires a match by key; it
- * keeps this parameter so call sites stay source-compatible with scopes that
- * expose their own visibility lifetime.
- */
-class AnimatedVisibilityScope
-
 /** State shared by the source and destination of one shared element key. */
 class SharedContentState(
     val key: Any? = null,

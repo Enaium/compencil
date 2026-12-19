@@ -24,6 +24,11 @@ package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.IntOffset
+import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.LaunchedEffect
@@ -95,6 +100,46 @@ class InfiniteTransition internal constructor(
         animationSpec: InfiniteRepeatableSpec,
         label: String = "ColorAnimation",
     ): State<Color> = animateInfiniteVectorValue(initialValue, targetValue, animationSpec, ColorConverter)
+
+    @Composable
+    fun animateOffset(
+        initialValue: Offset,
+        targetValue: Offset,
+        animationSpec: InfiniteRepeatableSpec,
+        label: String = "OffsetAnimation",
+    ): State<Offset> = animateInfiniteVectorValue(initialValue, targetValue, animationSpec, OffsetConverter)
+
+    @Composable
+    fun animateIntOffset(
+        initialValue: IntOffset,
+        targetValue: IntOffset,
+        animationSpec: InfiniteRepeatableSpec,
+        label: String = "IntOffsetAnimation",
+    ): State<IntOffset> = animateInfiniteVectorValue(initialValue, targetValue, animationSpec, IntOffsetConverter)
+
+    @Composable
+    fun animateSize(
+        initialValue: Size,
+        targetValue: Size,
+        animationSpec: InfiniteRepeatableSpec,
+        label: String = "SizeAnimation",
+    ): State<Size> = animateInfiniteVectorValue(initialValue, targetValue, animationSpec, SizeConverter)
+
+    @Composable
+    fun animateIntSize(
+        initialValue: IntSize,
+        targetValue: IntSize,
+        animationSpec: InfiniteRepeatableSpec,
+        label: String = "IntSizeAnimation",
+    ): State<IntSize> = animateInfiniteVectorValue(initialValue, targetValue, animationSpec, IntSizeConverter)
+
+    @Composable
+    fun animateRect(
+        initialValue: Rect,
+        targetValue: Rect,
+        animationSpec: InfiniteRepeatableSpec,
+        label: String = "RectAnimation",
+    ): State<Rect> = animateInfiniteVectorValue(initialValue, targetValue, animationSpec, RectConverter)
 
     @Composable
     fun <T, V : AnimationVector> animateValue(

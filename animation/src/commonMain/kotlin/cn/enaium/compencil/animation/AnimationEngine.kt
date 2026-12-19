@@ -89,28 +89,37 @@ private class TimedAnimation(
     private val specification: AnimationSpec,
 ) : VectorAnimation {
 
-    override val durationNanos: Long =
+    private val delayNanos: Long =
+        (specification as? TweenSpec)?.delayMillis?.coerceAtLeast(0)?.toLong()?.times(NanosPerMilli) ?: 0L
+    private val activeNanos: Long =
         specification.durationMillis.coerceAtLeast(0).toLong() * NanosPerMilli
+
+    override val durationNanos: Long = delayNanos + activeNanos
 
     override fun isFinished(elapsedNanos: Long): Boolean = elapsedNanos >= durationNanos
 
     override fun valueAt(elapsedNanos: Long, out: MutableAnimationVector) {
-        if (durationNanos <= 0L) {
+        if (elapsedNanos <= delayNanos) {
+            start.copyInto(out)
+            return
+        }
+        if (activeNanos <= 0L) {
             end.copyInto(out)
             return
         }
-        val fraction = (elapsedNanos.toDouble() / durationNanos.toDouble()).toFloat().coerceIn(0f, 1f)
+        val activeElapsed = (elapsedNanos - delayNanos).coerceIn(0L, activeNanos)
+        val fraction = (activeElapsed.toDouble() / activeNanos.toDouble()).toFloat().coerceIn(0f, 1f)
         val eased = specification.ease(fraction)
         lerpVectors(start, end, eased, out)
     }
 
     override fun velocityAt(elapsedNanos: Long, out: MutableAnimationVector) {
-        if (durationNanos <= 0L) {
+        if (activeNanos <= 0L || elapsedNanos <= delayNanos) {
             out.reset()
             return
         }
-        val durationSeconds = durationNanos / NanosPerSecond
-        val seconds = elapsedNanos.coerceAtLeast(0L) / NanosPerSecond
+        val durationSeconds = activeNanos / NanosPerSecond
+        val seconds = (elapsedNanos - delayNanos).coerceAtLeast(0L) / NanosPerSecond
         val delta = max(durationSeconds * 0.001, 1e-5)
         val from = (seconds - delta).coerceAtLeast(0.0)
         val to = (seconds + delta).coerceAtMost(durationSeconds)

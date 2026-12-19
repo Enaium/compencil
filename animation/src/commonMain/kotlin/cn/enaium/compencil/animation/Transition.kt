@@ -24,6 +24,11 @@ package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.IntOffset
+import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.SideEffect
@@ -39,7 +44,7 @@ import kotlin.math.roundToInt
 
 /** Remembers a transition whose child properties share a frame clock and settle together. */
 @Composable
-fun <S> updateTransition(targetState: S): Transition<S> {
+fun <S> updateTransition(targetState: S, label: String = "Transition"): Transition<S> {
     val scope = rememberCoroutineScope()
     val transition = remember { Transition(targetState, scope) }
     DisposableEffect(transition) { onDispose { transition.dispose() } }
@@ -91,6 +96,136 @@ class Transition<S> internal constructor(initialState: S, private val scope: Cor
     @Composable
     fun animateColor(animationSpec: AnimationSpec = tween(), targetValue: (S) -> Color): State<Color> =
         animate(animationSpec, targetValue, ::interpolateColor)
+
+    /** Segment receiver used to choose an animation spec for the active state transition. */
+    class Segment<S> internal constructor() {
+        internal var initialState: S? = null
+        internal var targetState: S? = null
+
+        fun isTransitioningTo(targetState: S, startingState: S): Boolean =
+            this.targetState == targetState && initialState == startingState
+    }
+
+    private fun resolveTransitionSpec(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+    ): AnimationSpec {
+        val segment = Segment<S>()
+        segment.initialState = currentState
+        segment.targetState = targetState
+        return segment.transitionSpec()
+    }
+
+    @Composable
+    fun animateFloat(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Float,
+    ): State<Float> = animateFloat(resolveTransitionSpec(transitionSpec), targetValue)
+
+    @Composable
+    fun animateInt(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Int,
+    ): State<Int> = animateInt(resolveTransitionSpec(transitionSpec), targetValue)
+
+    @Composable
+    fun animateDp(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Dp,
+    ): State<Dp> = animateDp(resolveTransitionSpec(transitionSpec), targetValue)
+
+    @Composable
+    fun animateColor(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Color,
+    ): State<Color> = animateColor(resolveTransitionSpec(transitionSpec), targetValue)
+
+    @Composable
+    fun <T : Any> animateValue(
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> T,
+        interpolate: (T, T, Float) -> T,
+    ): State<T> = animate(animationSpec, targetValue, interpolate)
+
+    @Composable
+    fun <T : Any> animateValue(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> T,
+        interpolate: (T, T, Float) -> T,
+    ): State<T> = animate(resolveTransitionSpec(transitionSpec), targetValue, interpolate)
+
+    @Composable
+    fun <T : Any, V : AnimationVector> animateValue(
+        typeConverter: TwoWayConverter<T, V>,
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> T,
+    ): State<T> = animate(animationSpec, targetValue, convertedInterpolator(typeConverter))
+
+    @Composable
+    fun <T : Any, V : AnimationVector> animateValue(
+        typeConverter: TwoWayConverter<T, V>,
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> T,
+    ): State<T> = animate(resolveTransitionSpec(transitionSpec), targetValue, convertedInterpolator(typeConverter))
+
+    @Composable
+    fun animateOffset(
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> Offset,
+    ): State<Offset> = animate(animationSpec, targetValue, ::interpolateOffset)
+
+    @Composable
+    fun animateOffset(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Offset,
+    ): State<Offset> = animate(resolveTransitionSpec(transitionSpec), targetValue, ::interpolateOffset)
+
+    @Composable
+    fun animateIntOffset(
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> IntOffset,
+    ): State<IntOffset> = animate(animationSpec, targetValue, ::interpolateIntOffset)
+
+    @Composable
+    fun animateIntOffset(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> IntOffset,
+    ): State<IntOffset> = animate(resolveTransitionSpec(transitionSpec), targetValue, ::interpolateIntOffset)
+
+    @Composable
+    fun animateSize(
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> Size,
+    ): State<Size> = animate(animationSpec, targetValue, ::interpolateSizeValue)
+
+    @Composable
+    fun animateSize(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Size,
+    ): State<Size> = animate(resolveTransitionSpec(transitionSpec), targetValue, ::interpolateSizeValue)
+
+    @Composable
+    fun animateIntSize(
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> IntSize,
+    ): State<IntSize> = animate(animationSpec, targetValue, ::interpolateIntSize)
+
+    @Composable
+    fun animateIntSize(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> IntSize,
+    ): State<IntSize> = animate(resolveTransitionSpec(transitionSpec), targetValue, ::interpolateIntSize)
+
+    @Composable
+    fun animateRect(
+        animationSpec: AnimationSpec = tween(),
+        targetValue: (S) -> Rect,
+    ): State<Rect> = animate(animationSpec, targetValue, ::interpolateRect)
+
+    @Composable
+    fun animateRect(
+        transitionSpec: Segment<S>.() -> AnimationSpec,
+        targetValue: (S) -> Rect,
+    ): State<Rect> = animate(resolveTransitionSpec(transitionSpec), targetValue, ::interpolateRect)
 
     @Composable
     private fun <T : Any> animate(
@@ -236,3 +371,33 @@ internal fun interpolateColor(start: Color, end: Color, fraction: Float): Color 
 
 private fun channel(start: Int, end: Int, fraction: Float): Int =
     (start + (end - start) * fraction).roundToInt().coerceIn(0, 255)
+
+private fun interpolateOffset(start: Offset, end: Offset, fraction: Float): Offset =
+    Offset(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)
+
+private fun interpolateIntOffset(start: IntOffset, end: IntOffset, fraction: Float): IntOffset =
+    IntOffset(interpolateInt(start.x, end.x, fraction), interpolateInt(start.y, end.y, fraction))
+
+private fun interpolateSizeValue(start: Size, end: Size, fraction: Float): Size =
+    Size(start.width + (end.width - start.width) * fraction, start.height + (end.height - start.height) * fraction)
+
+private fun interpolateIntSize(start: IntSize, end: IntSize, fraction: Float): IntSize =
+    IntSize(interpolateInt(start.width, end.width, fraction), interpolateInt(start.height, end.height, fraction))
+
+private fun interpolateRect(start: Rect, end: Rect, fraction: Float): Rect = Rect(
+    start.left + (end.left - start.left) * fraction,
+    start.top + (end.top - start.top) * fraction,
+    start.right + (end.right - start.right) * fraction,
+    start.bottom + (end.bottom - start.bottom) * fraction,
+)
+
+private fun <T, V : AnimationVector> convertedInterpolator(
+    converter: TwoWayConverter<T, V>,
+): (T, T, Float) -> T = { start, end, fraction ->
+    val startVector = converter.convertToVector(start)
+    val endVector = converter.convertToVector(end)
+    val out = startVector.copyToMutable()
+    lerpVectors(startVector, endVector, fraction, out)
+    @Suppress("UNCHECKED_CAST")
+    converter.convertFromVector(out as V)
+}
