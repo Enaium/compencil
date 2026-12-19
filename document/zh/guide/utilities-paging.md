@@ -7,6 +7,8 @@ description: 将 Paging 3.5.3 数据流接入 Compencil Lazy 布局。
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/paging-common?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/paging-common)
 
+上方徽章显示最新发布版本，以下 `<version>` 占位符请使用该版本。
+
 Paging 实用库将 AndroidX Paging 3.5.3 核心、Compose 风格前端和测试工具移植到 Compencil。
 `LazyPagingItems` 驱动 `LazyColumn`、`LazyRow` 或网格，并报告组合加载状态。
 
@@ -124,7 +126,9 @@ RecyclerView、RxJava 和旧版 Paging 2 adapter 刻意没有移植。支持的 
 ## 示例
 
 ```bash
-./gradlew :utilities:paging:paging-sample:jvmRun
+./gradlew :utilities:paging:paging-sample:runDebugExecutableMacosArm64
 ```
+
+在其他桌面宿主上可将 `MacosArm64` 替换为 `MacosX64`、`LinuxX64` 或 `MingwX64`。
 
 示例包含 500 个生成项、占位符、刷新、重试、prepend、append 和失败开关。

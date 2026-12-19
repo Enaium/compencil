@@ -7,6 +7,8 @@ description: 将 Koin 4.2.2 依赖注入接入 Compencil 组合和 ViewModel。
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/koin-core?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/koin-core)
 
+上方徽章显示最新发布版本，以下 `<version>` 占位符请使用该版本。
+
 Koin 实用库移植了 Koin 4.2.2，并增加 Compencil 组合与 ViewModel 集成。
 Koin 核心 API 保持上游 `org.koin` 包名；Compencil 桥接代码位于
 `cn.enaium.compencil.koin`。
@@ -111,5 +113,7 @@ Koin 核心 API 保持 `org.koin`，Compencil 集成的包名为：
 运行示例：
 
 ```bash
-./gradlew :utilities:koin:koin-sample:jvmRun
+./gradlew :utilities:koin:koin-sample:runDebugExecutableMacosArm64
 ```
+
+在其他桌面宿主上可将 `MacosArm64` 替换为 `MacosX64`、`LinuxX64` 或 `MingwX64`。

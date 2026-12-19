@@ -7,6 +7,8 @@ description: 使用 Coil 3.7 请求管线和 AsyncImage 加载图片。
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/coil?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/coil)
 
+上方徽章显示最新发布版本，以下 `<version>` 占位符请使用该版本。
+
 Coil 实用库移植了 Coil 3.7 的图片请求管线、缓存、fetcher、decoder 和 Compose 集成。
 公开 API 使用 `cn.enaium.compencil.coil` 包族。
 
@@ -96,5 +98,7 @@ model 可以是 `ImageRequest`、`ImageBitmap`、`ByteArray`、data URI，或任
 示例交替加载内存位图和 base64 PNG data URI：
 
 ```bash
-./gradlew :utilities:coil:coil-sample:jvmRun
+./gradlew :utilities:coil:coil-sample:runDebugExecutableMacosArm64
 ```
+
+在其他桌面宿主上可将 `MacosArm64` 替换为 `MacosX64`、`LinuxX64` 或 `MingwX64`。

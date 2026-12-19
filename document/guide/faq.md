@@ -18,9 +18,9 @@ No. SDL3 supplies windows and input; ThorVG supplies vector assets and
 real-font text. Rendering uses SDL_GPU/WebGPU/WebGL or the portable software
 rasterizer.
 
-## Is 0.1.3 production-ready?
+## Is the current release production-ready?
 
-No. 0.1.3 is a developer preview. The UI surface, platform coverage, and release
+No. The current release is a developer preview. The UI surface, platform coverage, and release
 engineering are still evolving. See the release notes for the supported scope
 and known limitations.
 

@@ -41,7 +41,11 @@ commonMain.dependencies {
 
 The utility libraries use the same Kotlin, Android, JVM, JS, Wasm, and native
 target matrix as the core modules unless a library-specific note says otherwise.
-UI-facing utilities also need the Compencil compiler plugin:
+The Maven Central badges above show the latest utility versions used by the
+`<version>` placeholders. UI-facing utilities also need the Compencil compiler
+plugin; its latest version is shown by the Gradle Plugin Portal badge:
+
+[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/cn.enaium.compencil.compiler?label=Gradle%20Plugin%20Portal)](https://plugins.gradle.org/plugin/cn.enaium.compencil.compiler)
 
 ```kotlin
 plugins {
@@ -61,11 +65,14 @@ plugins {
 - [Paging](/guide/utilities-paging) connects Paging 3.5.3 to Compencil lazy
   layouts through `LazyPagingItems`.
 
-The repository samples run on the same targets as the core samples:
+The repository samples run on the same targets as the core samples. The
+commands below use the macOS Apple Silicon Kotlin/Native target; replace
+`MacosArm64` with `MacosX64`, `LinuxX64`, or `MingwX64` for another desktop
+host:
 
 ```bash
-./gradlew :utilities:navigation:navigation-sample:jvmRun
-./gradlew :utilities:koin:koin-sample:jvmRun
-./gradlew :utilities:coil:coil-sample:jvmRun
-./gradlew :utilities:paging:paging-sample:jvmRun
+./gradlew :utilities:navigation:navigation-sample:runDebugExecutableMacosArm64
+./gradlew :utilities:koin:koin-sample:runDebugExecutableMacosArm64
+./gradlew :utilities:coil:coil-sample:runDebugExecutableMacosArm64
+./gradlew :utilities:paging:paging-sample:runDebugExecutableMacosArm64
 ```
