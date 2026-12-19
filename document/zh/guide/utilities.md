@@ -35,7 +35,9 @@ commonMain.dependencies {
 }
 ```
 
-实用库使用与核心模块相同的 Kotlin、Android、JVM、JS、Wasm 和原生目标矩阵；各库页面的特殊说明除外。带 UI 的实用库还需要 Compencil 编译器插件：
+实用库使用与核心模块相同的 Kotlin、Android、JVM、JS、Wasm 和原生目标矩阵；各库页面的特殊说明除外。上方 Maven Central 徽章显示最新实用库版本，`<version>` 占位符请使用对应版本。带 UI 的实用库还需要 Compencil 编译器插件，其最新版本见 Gradle Plugin Portal 徽章：
+
+[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/cn.enaium.compencil.compiler?label=Gradle%20Plugin%20Portal)](https://plugins.gradle.org/plugin/cn.enaium.compencil.compiler)
 
 ```kotlin
 plugins {
@@ -51,11 +53,11 @@ plugins {
 - [Coil](/zh/guide/utilities-coil)：通过 Coil 3.7 请求管线和 `AsyncImage` 加载图片。
 - [Paging](/zh/guide/utilities-paging)：通过 `LazyPagingItems` 将 Paging 3.5.3 接入 Lazy 布局。
 
-仓库 sample 与核心 sample 使用相同平台目标：
+仓库 sample 与核心 sample 使用相同平台目标。以下命令使用 macOS Apple Silicon 的 Kotlin/Native 目标；在其他桌面宿主上可将 `MacosArm64` 替换为 `MacosX64`、`LinuxX64` 或 `MingwX64`：
 
 ```bash
-./gradlew :utilities:navigation:navigation-sample:jvmRun
-./gradlew :utilities:koin:koin-sample:jvmRun
-./gradlew :utilities:coil:coil-sample:jvmRun
-./gradlew :utilities:paging:paging-sample:jvmRun
+./gradlew :utilities:navigation:navigation-sample:runDebugExecutableMacosArm64
+./gradlew :utilities:koin:koin-sample:runDebugExecutableMacosArm64
+./gradlew :utilities:coil:coil-sample:runDebugExecutableMacosArm64
+./gradlew :utilities:paging:paging-sample:runDebugExecutableMacosArm64
 ```

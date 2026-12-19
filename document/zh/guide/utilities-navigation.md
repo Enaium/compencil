@@ -7,6 +7,8 @@ description: Compencil 的返回栈导航、条目提供器、场景和对话框
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/navigation-runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/navigation-runtime)
 
+上方徽章显示最新发布版本，以下 `<version>` 占位符请使用该版本。
+
 Navigation 实用库将 Navigation 3 风格的组合模型移植到 Compencil。`NavBackStack`
 保存稳定的 `NavKey`，条目提供器把 key 映射到组合目标，`NavDisplay` 渲染当前场景。
 
@@ -110,5 +112,7 @@ entry(
 运行交互示例：
 
 ```bash
-./gradlew :utilities:navigation:navigation-sample:jvmRun
+./gradlew :utilities:navigation:navigation-sample:runDebugExecutableMacosArm64
 ```
+
+在其他桌面宿主上可将 `MacosArm64` 替换为 `MacosX64`、`LinuxX64` 或 `MingwX64`。

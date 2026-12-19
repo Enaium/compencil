@@ -7,6 +7,9 @@ description: Load images with the Coil 3.7 request pipeline and AsyncImage.
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/coil?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/coil)
 
+The badge above shows the latest published version for the `<version>`
+placeholders below.
+
 The Coil utility ports the Coil 3.7 image request pipeline, caches, fetchers,
 decoders, and Compose integration. Public APIs use the
 `cn.enaium.compencil.coil` package family.
@@ -101,5 +104,8 @@ custom decoder if those targets need image decoding.
 The sample exercises an in-memory bitmap and a base64 PNG data URI:
 
 ```bash
-./gradlew :utilities:coil:coil-sample:jvmRun
+./gradlew :utilities:coil:coil-sample:runDebugExecutableMacosArm64
 ```
+
+Replace `MacosArm64` with `MacosX64`, `LinuxX64`, or `MingwX64` for another
+desktop host.

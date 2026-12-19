@@ -7,6 +7,9 @@ description: Back-stack navigation, entry providers, scenes, and dialogs for Com
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/navigation-runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/navigation-runtime)
 
+The badge above shows the latest published version for the `<version>`
+placeholders below.
+
 The Navigation utility ports the Navigation 3-style composition model to
 Compencil. A `NavBackStack` holds stable `NavKey` values, an entry provider maps
 keys to composable destinations, and `NavDisplay` renders the current scene.
@@ -115,5 +118,7 @@ their own key representation and recreate the stack.
 - `cn.enaium.compencil.navigation.ui`
 - `cn.enaium.compencil.navigation.scene`
 
-Run the interactive sample with
-`./gradlew :utilities:navigation:navigation-sample:jvmRun`.
+Run the interactive native sample with
+`./gradlew :utilities:navigation:navigation-sample:runDebugExecutableMacosArm64`;
+replace `MacosArm64` with `MacosX64`, `LinuxX64`, or `MingwX64` for another
+desktop host.

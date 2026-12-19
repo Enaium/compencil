@@ -26,7 +26,7 @@ fun main() {
 }
 ```
 
-`SdlApplication` 选择渲染器、创建窗口、转发指针和键盘事件并呈现帧。macOS 需要在主线程运行。
+`SdlApplication` 选择渲染器、创建窗口、转发指针和键盘事件并呈现帧。Kotlin/Native 桌面可执行文件在主线程运行；macOS 上的 JVM 宿主需要 `-XstartOnFirstThread`。
 
 ## 浏览器
 

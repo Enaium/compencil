@@ -7,6 +7,9 @@ description: Stream Paging 3.5.3 data into Compencil Lazy layouts.
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/paging-common?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/paging-common)
 
+The badge above shows the latest published version for the `<version>`
+placeholders below.
+
 The Paging utility ports AndroidX Paging 3.5.3 core, its Compose-style front
 end, and testing helpers to Compencil. `LazyPagingItems` drives a
 `LazyColumn`, `LazyRow`, or grid and reports combined load states.
@@ -131,8 +134,11 @@ The Compose front end is the supported UI integration.
 ## Sample
 
 ```bash
-./gradlew :utilities:paging:paging-sample:jvmRun
+./gradlew :utilities:paging:paging-sample:runDebugExecutableMacosArm64
 ```
+
+Replace `MacosArm64` with `MacosX64`, `LinuxX64`, or `MingwX64` for another
+desktop host.
 
 The sample includes 500 generated items, placeholders, refresh, retry, prepend,
 append, and a failure toggle.

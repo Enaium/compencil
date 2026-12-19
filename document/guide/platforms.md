@@ -28,7 +28,8 @@ fun main() {
 ```
 
 `SdlApplication` selects a renderer, creates the window, forwards pointer and
-keyboard events, and presents frames. On macOS, run on the first thread.
+keyboard events, and presents frames. Kotlin/Native desktop executables run on
+the main thread; JVM hosts on macOS need `-XstartOnFirstThread`.
 
 ## Browser
 

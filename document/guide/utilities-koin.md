@@ -7,6 +7,9 @@ description: Connect Koin 4.2.2 dependency injection to Compencil compositions a
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/koin-core?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/koin-core)
 
+The badge above shows the latest published version for the `<version>`
+placeholders below.
+
 The Koin utility ports Koin 4.2.2 and adds Compencil composition and ViewModel
 integration. The core Koin API keeps its upstream `org.koin` package; the
 Compencil bridge uses `cn.enaium.compencil.koin`.
@@ -115,4 +118,6 @@ integrations are in:
 - `cn.enaium.compencil.koin.compose`
 - `cn.enaium.compencil.koin.compose.viewmodel`
 
-Run the sample with `./gradlew :utilities:koin:koin-sample:jvmRun`.
+Run the native sample with
+`./gradlew :utilities:koin:koin-sample:runDebugExecutableMacosArm64`; replace
+`MacosArm64` with `MacosX64`, `LinuxX64`, or `MingwX64` for another desktop host.

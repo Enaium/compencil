@@ -6,6 +6,7 @@ description: Add Compencil to a Kotlin Multiplatform project and render your fir
 # Getting started
 
 [![Maven Central](https://img.shields.io/maven-central/v/cn.enaium.compencil/runtime?label=Maven%20Central)](https://central.sonatype.com/artifact/cn.enaium.compencil/runtime)
+[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/cn.enaium.compencil.compiler?label=Gradle%20Plugin%20Portal)](https://plugins.gradle.org/plugin/cn.enaium.compencil.compiler)
 
 Compencil is a declarative UI framework. You describe the interface with
 `@Composable` functions and keep mutable UI values in snapshot state.
@@ -15,10 +16,12 @@ Compencil is a declarative UI framework. You describe the interface with
 - JDK 21
 - Kotlin `2.4.21`
 - Gradle `9.9.3` or a compatible Gradle release
-- A window or browser host for the platforms you target
+- Kotlin/Native toolchain for your desktop target (Xcode command line tools on macOS)
 
-Compencil `0.1.3` is a developer preview. The library modules and compiler
-plugin are published to Maven Central.
+Compencil is a developer preview. The Maven Central badge above tracks the
+latest core library release; use that version for the `<version>` placeholders
+on core artifacts. The Gradle Plugin Portal badge tracks the latest compiler
+plugin release.
 
 ## Add Compencil to your project
 
@@ -31,12 +34,21 @@ plugins {
 }
 ```
 
-Add the libraries you need. A desktop application typically starts with the
-runtime, UI, foundation, Material 3, and SDL host:
+The compiler plugin is required for `@Composable` call checking and for the
+composition grouping used by recomposition. Its `<version>` is the Gradle
+Plugin Portal version shown above.
+
+Add the libraries you need. `platform-sdl` and `thorvg` are multi-target
+libraries too, so keep all Compencil artifacts in `commonMain`:
 
 ```kotlin
 kotlin {
-    jvm()
+    val desktopTargets = listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64())
+    desktopTargets.forEach { target ->
+        target.binaries.executable()
+    }
+
+    applyDefaultHierarchyTemplate()
 
     sourceSets {
         commonMain.dependencies {
@@ -46,26 +58,32 @@ kotlin {
             implementation("cn.enaium.compencil:material3:<version>")
             implementation("cn.enaium.compencil:lifecycle-viewmodel:<version>")
             implementation("cn.enaium.compencil:platform-sdl:<version>")
+            implementation("cn.enaium.compencil:thorvg:<version>")
         }
     }
 }
 ```
 
-The compiler plugin is required for `@Composable` call checking and for the
-composition grouping used by recomposition.
+Use the Maven Central version shown above for every core `<version>`
+placeholder. `platform-sdl` provides the window, input, and platform host for
+desktop, Android, and iOS; `thorvg` provides real-font text shaping on supported
+targets.
 
 To manage all core artifact versions together, import the BOM and omit the
 individual versions:
 
 ```kotlin
-commonMain.dependencies {
-    implementation(platform("cn.enaium.compencil:compencil-bom:<version>"))
-    implementation("cn.enaium.compencil:runtime")
-    implementation("cn.enaium.compencil:ui")
-    implementation("cn.enaium.compencil:foundation")
-    implementation("cn.enaium.compencil:material3")
-    implementation("cn.enaium.compencil:lifecycle-viewmodel")
-    implementation("cn.enaium.compencil:platform-sdl")
+sourceSets {
+    commonMain.dependencies {
+        implementation(platform("cn.enaium.compencil:compencil-bom:<version>"))
+        implementation("cn.enaium.compencil:runtime")
+        implementation("cn.enaium.compencil:ui")
+        implementation("cn.enaium.compencil:foundation")
+        implementation("cn.enaium.compencil:material3")
+        implementation("cn.enaium.compencil:lifecycle-viewmodel")
+        implementation("cn.enaium.compencil:platform-sdl")
+        implementation("cn.enaium.compencil:thorvg")
+    }
 }
 ```
 
@@ -105,21 +123,95 @@ Without an explicit `MaterialTheme`, Material components use the default
 Material 3 light color scheme; pass `lightColorScheme()` or `darkColorScheme()`
 to select a scheme explicitly.
 
-Start a desktop window with the SDL host:
+Start the application with the platform host:
 
-```kotlin
+::: code-group
+
+```kotlin [Desktop]
+import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.sdl.SdlApplication
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.thorvg.loadDesktopTextEngine
+import cn.enaium.compencil.ui.LocalTextEngine
 
 fun main() {
-    SdlApplication().run(WindowConfig("My app", 960, 640)) {
+    loadDesktopTextEngine().use { engine ->
+        SdlApplication().run(WindowConfig("My app", 960, 640)) {
+            CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
+                App()
+            }
+        }
+    }
+}
+```
+
+```kotlin [Android]
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.platform.sdl.SdlApplicationActivity
+import cn.enaium.compencil.runtime.Composable
+
+class MainActivity : SdlApplicationActivity() {
+    override val windowConfig = WindowConfig("My app", 960, 640)
+
+    @Composable
+    override fun Content() {
         App()
     }
 }
 ```
 
-On macOS the host must run on the first thread. Give the launcher
-`-XstartOnFirstThread` (the repository's sample Gradle tasks already do this).
+```kotlin [iOS]
+@file:OptIn(
+    kotlinx.cinterop.ExperimentalForeignApi::class,
+    kotlinx.cinterop.BetaInteropApi::class,
+)
+
+import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.platform.sdl.AppleTextEngine
+import cn.enaium.compencil.platform.sdl.SdlApplication
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.ui.LocalTextEngine
+import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.CPointer
+import kotlinx.cinterop.CPointerVar
+import kotlinx.cinterop.staticCFunction
+import kotlinx.cinterop.useContents
+import platform.UIKit.UIScreen
+import sdl3.SDL_RunApp
+
+class AppLauncher {
+    fun run() {
+        SDL_RunApp(0, null, appEntry, null)
+    }
+}
+
+private fun launchApp(argc: Int, argv: CPointer<CPointerVar<ByteVar>>?): Int {
+    val engine = AppleTextEngine()
+    val scale = UIScreen.mainScreen.scale.toFloat()
+    val config = UIScreen.mainScreen.bounds.useContents {
+        WindowConfig("My app", size.width.toInt(), size.height.toInt())
+    }
+    SdlApplication(contentDensity = scale).run(config) {
+        CompositionLocalProvider(LocalTextEngine provides engine) {
+            App()
+        }
+    }
+    return 0
+}
+
+private val appEntry = staticCFunction(::launchApp)
+```
+
+:::
+
+On Android, declare `MainActivity` in `AndroidManifest.xml` as the launcher
+activity. On iOS, build `AppLauncher` into a framework and call
+`AppLauncher().run()` from `main.swift` (after `import MyApp`).
+
+Desktop Kotlin/Native entry points run on the main thread. Build and run a
+native target such as `macosArm64` from your IDE or Gradle. If you also target
+the JVM on macOS, add `-XstartOnFirstThread` to the JVM launcher.
 
 ## Next steps
 
