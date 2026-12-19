@@ -24,13 +24,20 @@ package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.IntOffset
+import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.runtime.withFrameNanos
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
@@ -43,20 +50,77 @@ fun interface Easing {
 
 val LinearEasing: Easing = Easing { it }
 
-val FastOutSlowInEasing: Easing = Easing { fraction ->
-    // Invert x(t) of the Material cubic Bezier (0.4, 0), (0.2, 1), then sample y(t).
-    val x = fraction.coerceIn(0f, 1f)
-    var t = x
-    repeat(4) {
-        val error = t * (1.2f + t * (-1.8f + 1.6f * t)) - x
-        t -= error / (1.2f + t * (-3.6f + 4.8f * t))
+/** Cubic Bezier easing defined by two control points between (0, 0) and (1, 1). */
+class CubicBezierEasing(
+    private val a: Float,
+    private val b: Float,
+    private val c: Float,
+    private val d: Float,
+) : Easing {
+
+    override fun transform(fraction: Float): Float {
+        val x = fraction.coerceIn(0f, 1f)
+        if (x <= 0f) return 0f
+        if (x >= 1f) return 1f
+        var t = x
+        var solved = false
+        repeat(8) {
+            val estimate = bezier(t, a, c)
+            val error = estimate - x
+            if (abs(error) < 1e-5f) {
+                solved = true
+                return@repeat
+            }
+            val derivative = bezierDerivative(t, a, c)
+            if (abs(derivative) < 1e-6f) return@repeat
+            t = (t - error / derivative).coerceIn(0f, 1f)
+        }
+        if (!solved && abs(bezier(t, a, c) - x) > 1e-3f) {
+            var low = 0f
+            var high = 1f
+            repeat(24) {
+                val middle = (low + high) * 0.5f
+                if (bezier(middle, a, c) < x) low = middle else high = middle
+            }
+            t = (low + high) * 0.5f
+        }
+        return bezier(t, b, d)
     }
-    t * t * (3f - 2f * t)
+
+    override fun equals(other: Any?): Boolean =
+        other is CubicBezierEasing && other.a == a && other.b == b && other.c == c && other.d == d
+
+    override fun hashCode(): Int = (((a.hashCode() * 31 + b.hashCode()) * 31 + c.hashCode()) * 31 + d.hashCode())
+
+    override fun toString(): String = "CubicBezierEasing($a, $b, $c, $d)"
 }
+
+private fun bezier(t: Float, p1: Float, p2: Float): Float {
+    val inverse = 1f - t
+    return 3f * inverse * inverse * t * p1 + 3f * inverse * t * t * p2 + t * t * t
+}
+
+private fun bezierDerivative(t: Float, p1: Float, p2: Float): Float =
+    3f * (1f - t) * (1f - t) * p1 + 6f * (1f - t) * t * (p2 - p1) + 3f * t * t * (1f - p2)
+
+val FastOutSlowInEasing: Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
+val LinearOutSlowInEasing: Easing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+
+val FastOutLinearInEasing: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 
 val EaseOutEasing: Easing = Easing { fraction ->
     val t = fraction.coerceIn(0f, 1f)
     1f - (1f - t).pow(3)
+}
+
+/** Shared animation constants matching Compose's animation-core defaults. */
+object AnimationConstants {
+    const val DefaultDurationMillis: Int = 300
+    const val DefaultDelayMillis: Int = 0
+    const val UnspecifiedTime: Long = Long.MIN_VALUE
+    const val DefaultDisplacement: Float = 0f
+    const val DefaultTension: Float = 0f
 }
 
 /**
@@ -78,12 +142,33 @@ fun tween(
     easing: Easing = FastOutSlowInEasing,
 ): AnimationSpec = TweenSpec(durationMillis, easing)
 
+fun tween(
+    durationMillis: Int = 300,
+    delayMillis: Int,
+    easing: Easing = FastOutSlowInEasing,
+): AnimationSpec = TweenSpec(durationMillis, easing, delayMillis)
+
 data class TweenSpec(
     override val durationMillis: Int = 300,
     val easing: Easing = FastOutSlowInEasing,
+    val delayMillis: Int = 0,
 ) : AnimationSpec {
 
+    /** Compose-compatible positional constructor order: duration, delay, easing. */
+    constructor(durationMillis: Int, delayMillis: Int, easing: Easing = FastOutSlowInEasing) :
+        this(durationMillis, easing, delayMillis)
+
+    init {
+        require(durationMillis >= 0) { "durationMillis must be non-negative" }
+        require(delayMillis >= 0) { "delayMillis must be non-negative" }
+    }
+
     override fun ease(fraction: Float): Float = easing.transform(fraction.coerceIn(0f, 1f))
+}
+
+internal fun AnimationSpec.totalDurationMillis(): Int = when (this) {
+    is TweenSpec -> durationMillis + delayMillis
+    else -> durationMillis
 }
 
 /**
@@ -199,21 +284,28 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
     targetValue: T,
     converter: TwoWayConverter<T, V>,
     animationSpec: AnimationSpec,
+    visibilityThreshold: T? = null,
+    label: String = "ValueAnimation",
+    finishedListener: ((T) -> Unit)? = null,
 ): State<T> {
     // Static targets are the common case. Keep only the displayed value state
     // here and allocate the animation engine and effect only when the target
     // actually differs from what is displayed.
     val state = remember { mutableStateOf(targetValue) }
+    val latestFinished = rememberUpdatedState(finishedListener)
     if (state.value != targetValue) {
-        LaunchedEffect(targetValue, animationSpec) {
+        LaunchedEffect(targetValue, animationSpec, visibilityThreshold) {
             val start = state.value
             if (start != targetValue) {
+                val threshold = visibilityThreshold
+                    ?.let { converter.convertToVector(it).maxAbs() }
+                    ?: DefaultVisibilityThreshold
                 val animation = createVectorAnimation(
                     animationSpec,
                     converter.convertToVector(start),
                     converter.convertToVector(targetValue),
                     null,
-                    DefaultVisibilityThreshold,
+                    threshold,
                 )
                 val output = converter.convertToVector(start).copyToMutable()
                 @Suppress("UNCHECKED_CAST")
@@ -227,12 +319,14 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
                         state.value = converter.convertFromVector(typedOutput)
                     }
                 }
-                state.value = if (animation.finalValueIsEnd) {
+                val finalValue = if (animation.finalValueIsEnd) {
                     targetValue
                 } else {
                     animation.finalValue(output)
                     converter.convertFromVector(typedOutput)
                 }
+                state.value = finalValue
+                latestFinished.value?.invoke(finalValue)
             }
         }
     }
@@ -243,19 +337,96 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
 fun animateFloatAsState(
     targetValue: Float,
     animationSpec: AnimationSpec = tween(),
-): State<Float> = animateConvertedValueAsState(targetValue, FloatConverter, animationSpec)
+    label: String = "FloatAnimation",
+    finishedListener: ((Float) -> Unit)? = null,
+): State<Float> = animateConvertedValueAsState(targetValue, FloatConverter, animationSpec, label = label, finishedListener = finishedListener)
 
 @Composable
 fun animateColorAsState(
     targetValue: Color,
     animationSpec: AnimationSpec = tween(),
-): State<Color> = animateConvertedValueAsState(targetValue, ColorConverter, animationSpec)
+    label: String = "ColorAnimation",
+    finishedListener: ((Color) -> Unit)? = null,
+): State<Color> = animateConvertedValueAsState(targetValue, ColorConverter, animationSpec, label = label, finishedListener = finishedListener)
 
 @Composable
 fun animateDpAsState(
     targetValue: Dp,
     animationSpec: AnimationSpec = tween(),
-): State<Dp> = animateConvertedValueAsState(targetValue, DpConverter, animationSpec)
+    label: String = "DpAnimation",
+    finishedListener: ((Dp) -> Unit)? = null,
+): State<Dp> = animateConvertedValueAsState(targetValue, DpConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+@Composable
+fun animateIntAsState(
+    targetValue: Int,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "IntAnimation",
+    finishedListener: ((Int) -> Unit)? = null,
+): State<Int> = animateConvertedValueAsState(targetValue, IntConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+@Composable
+fun animateOffsetAsState(
+    targetValue: Offset,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "OffsetAnimation",
+    finishedListener: ((Offset) -> Unit)? = null,
+): State<Offset> = animateConvertedValueAsState(targetValue, OffsetConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+@Composable
+fun animateSizeAsState(
+    targetValue: Size,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "SizeAnimation",
+    finishedListener: ((Size) -> Unit)? = null,
+): State<Size> = animateConvertedValueAsState(targetValue, SizeConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+@Composable
+fun animateRectAsState(
+    targetValue: Rect,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "RectAnimation",
+    finishedListener: ((Rect) -> Unit)? = null,
+): State<Rect> = animateConvertedValueAsState(targetValue, RectConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+@Composable
+fun animateIntOffsetAsState(
+    targetValue: IntOffset,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "IntOffsetAnimation",
+    finishedListener: ((IntOffset) -> Unit)? = null,
+): State<IntOffset> = animateConvertedValueAsState(targetValue, IntOffsetConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+@Composable
+fun animateIntSizeAsState(
+    targetValue: IntSize,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "IntSizeAnimation",
+    finishedListener: ((IntSize) -> Unit)? = null,
+): State<IntSize> = animateConvertedValueAsState(targetValue, IntSizeConverter, animationSpec, label = label, finishedListener = finishedListener)
+
+/**
+ * Animates any value through a [TwoWayConverter].
+ *
+ * [visibilityThreshold] is converted to a vector threshold and controls spring
+ * settlement. The callback runs once the animation reaches its final value.
+ */
+@Composable
+fun <T, V : AnimationVector> animateValueAsState(
+    targetValue: T,
+    typeConverter: TwoWayConverter<T, V>,
+    animationSpec: AnimationSpec = tween(),
+    visibilityThreshold: T? = null,
+    label: String = "ValueAnimation",
+    finishedListener: ((T) -> Unit)? = null,
+): State<T> = animateConvertedValueAsState(
+    targetValue,
+    typeConverter,
+    animationSpec,
+    visibilityThreshold,
+    label,
+    finishedListener,
+)
 
 /**
  * Animates any immutable value between successive [targetValue]s.
@@ -269,8 +440,11 @@ fun <T : Any> animateValueAsState(
     targetValue: T,
     animationSpec: AnimationSpec,
     interpolate: (T, T, Float) -> T,
+    label: String = "ValueAnimation",
+    finishedListener: ((T) -> Unit)? = null,
 ): State<T> {
     val state = remember { mutableStateOf(targetValue) }
+    val latestFinished = rememberUpdatedState(finishedListener)
     if (state.value != targetValue) {
         LaunchedEffect(targetValue, animationSpec) {
             val start = state.value
@@ -292,12 +466,14 @@ fun <T : Any> animateValueAsState(
                         state.value = interpolate(start, targetValue, out.value)
                     }
                 }
-                state.value = if (animation.finalValueIsEnd) {
+                val finalValue = if (animation.finalValueIsEnd) {
                     targetValue
                 } else {
                     animation.finalValue(out)
                     interpolate(start, targetValue, out.value)
                 }
+                state.value = finalValue
+                latestFinished.value?.invoke(finalValue)
             }
         }
     }

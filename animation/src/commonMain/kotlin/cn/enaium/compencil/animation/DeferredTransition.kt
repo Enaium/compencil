@@ -79,7 +79,7 @@ fun <T> DeferredTransition<T>.DeferredAnimatedVisibility(
     exit: ExitTransition = fadeOut(),
     content: @Composable () -> Unit,
 ) {
-    AnimatedVisibility(visible(if (isDeferred) currentState else targetState), modifier, enter, exit, content)
+    AnimatedVisibility(visible(if (isDeferred) currentState else targetState), modifier, enter, exit) { content() }
 }
 
 /** Bridges a deferred transition to [AnimatedContent] for simple state changes. */

@@ -109,8 +109,8 @@ class AnimationUiTest {
         var clicks = 0
         UiComposition().use { ui ->
             ui.setContent {
-                AnimatedVisibility(visible.value, enter = slideInVertically((-16).dp, linear),
-                    exit = slideOutVertically(24.dp, linear)) {
+                AnimatedVisibility(visible.value, enter = slideInVertically((-16).dp, linear) + fadeIn(linear),
+                    exit = slideOutVertically(24.dp, linear) + fadeOut(linear)) {
                     Box(Modifier.size(8.dp, 12.dp).background(Color.Red).clickable { clicks++ }) {}
                 }
             }
@@ -376,7 +376,7 @@ class AnimationUiTest {
                     animationSpec = tween(100, LinearEasing),
                     transitionSpec = {
                         fadeIn(tween(100, LinearEasing)) togetherWith
-                            slideOutVertically(24.dp, tween(100, LinearEasing))
+                            (slideOutVertically(24.dp, tween(100, LinearEasing)) + fadeOut(tween(100, LinearEasing)))
                     },
                 ) { state ->
                     Box(Modifier.size(20.dp).background(if (state) Color.Red else Color.Blue)) {}

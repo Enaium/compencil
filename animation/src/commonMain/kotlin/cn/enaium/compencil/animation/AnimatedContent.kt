@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.animation
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
@@ -66,6 +67,9 @@ fun <S> AnimatedContent(
     modifier: Modifier = Modifier,
     animationSpec: AnimationSpec = tween(300),
     transitionSpec: (AnimatedContentTransitionScope<S>.() -> ContentTransform)? = null,
+    contentAlignment: Alignment = Alignment.TopStart,
+    label: String = "AnimatedContent",
+    contentKey: (S) -> Any? = { it },
     content: @Composable AnimatedContentScope.(S) -> Unit,
 ) {
     val scope = AnimatedContentScope()
@@ -78,9 +82,9 @@ fun <S> AnimatedContent(
         } ?: ContentTransform(fadeIn(animationSpec), fadeOut(animationSpec))
         animation.animateTo(targetState, transform)
     }
-    Box(modifier) {
+    Box(modifier, contentAlignment = contentAlignment) {
         for (layer in animation.layers) {
-            key(layer.state) {
+            key(contentKey(layer.state)) {
                 val total = animation.totalDurationMillis
                 val progress = animation.progress
                 Box(
@@ -91,7 +95,7 @@ fun <S> AnimatedContent(
                             scaleX = scale
                             scaleY = scale
                         }
-                        .offset(y = layer.offsetY(progress, total)),
+                        .offset(x = layer.offsetX(progress, total), y = layer.offsetY(progress, total)),
                 ) {
                     scope.content(layer.state)
                 }
@@ -110,6 +114,8 @@ private data class ContentLayer<S>(
     val state: S,
     val fromAlpha: Float,
     val toAlpha: Float,
+    val fromOffsetX: Dp,
+    val toOffsetX: Dp,
     val fromOffsetY: Dp,
     val toOffsetY: Dp,
     val fromScale: Float,
@@ -128,6 +134,11 @@ private data class ContentLayer<S>(
         return (fromAlpha + (toAlpha - fromAlpha) * fraction).coerceIn(0f, 1f)
     }
 
+    fun offsetX(progress: Float, totalMillis: Int): Dp {
+        val fraction = fraction(progress, totalMillis)
+        return fromOffsetX + (toOffsetX - fromOffsetX) * fraction
+    }
+
     fun offsetY(progress: Float, totalMillis: Int): Dp {
         val fraction = fraction(progress, totalMillis)
         return fromOffsetY + (toOffsetY - fromOffsetY) * fraction
@@ -142,6 +153,7 @@ private data class ContentLayer<S>(
 private class DisplayedLayer<S>(
     val state: S,
     val alpha: Float,
+    val offsetX: Dp,
     val offsetY: Dp,
     val scale: Float,
 )
@@ -161,12 +173,14 @@ private class AnimatedContentAnimation<S>(initial: S) {
             DisplayedLayer(
                 state = layer.state,
                 alpha = layer.alpha(progress, totalDurationMillis),
+                offsetX = layer.offsetX(progress, totalDurationMillis),
                 offsetY = layer.offsetY(progress, totalDurationMillis),
                 scale = layer.scale(progress, totalDurationMillis),
             )
         }
         if (displayed.size == 1 && displayed[0].state == target && progress == 1f &&
-            displayed[0].alpha == 1f && displayed[0].offsetY == Dp.Zero && displayed[0].scale == 1f
+            displayed[0].alpha == 1f && displayed[0].offsetX == Dp.Zero &&
+            displayed[0].offsetY == Dp.Zero && displayed[0].scale == 1f
         ) {
             currentTarget = target
             layers = listOf(settledLayer(target, transform.enter.animationSpec))
@@ -187,6 +201,8 @@ private class AnimatedContentAnimation<S>(initial: S) {
                         state = target,
                         fromAlpha = item.alpha,
                         toAlpha = 1f,
+                        fromOffsetX = item.offsetX,
+                        toOffsetX = Dp.Zero,
                         fromOffsetY = item.offsetY,
                         toOffsetY = Dp.Zero,
                         fromScale = item.scale,
@@ -199,7 +215,9 @@ private class AnimatedContentAnimation<S>(initial: S) {
                     ContentLayer(
                         state = item.state,
                         fromAlpha = item.alpha,
-                        toAlpha = 0f,
+                        toAlpha = exit.targetAlpha,
+                        fromOffsetX = item.offsetX,
+                        toOffsetX = exit.targetOffsetX,
                         fromOffsetY = item.offsetY,
                         toOffsetY = exit.targetOffsetY,
                         fromScale = item.scale,
@@ -213,8 +231,10 @@ private class AnimatedContentAnimation<S>(initial: S) {
             next.add(
                 ContentLayer(
                     state = target,
-                    fromAlpha = 0f,
+                    fromAlpha = enter.initialAlpha,
                     toAlpha = 1f,
+                    fromOffsetX = enter.initialOffsetX,
+                    toOffsetX = Dp.Zero,
                     fromOffsetY = enter.initialOffsetY,
                     toOffsetY = Dp.Zero,
                     fromScale = enter.initialScale,
@@ -248,6 +268,8 @@ private class AnimatedContentAnimation<S>(initial: S) {
             state = state,
             fromAlpha = 1f,
             toAlpha = 1f,
+            fromOffsetX = Dp.Zero,
+            toOffsetX = Dp.Zero,
             fromOffsetY = Dp.Zero,
             toOffsetY = Dp.Zero,
             fromScale = 1f,

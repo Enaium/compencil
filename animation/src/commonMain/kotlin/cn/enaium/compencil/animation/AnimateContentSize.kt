@@ -22,10 +22,12 @@
 
 package cn.enaium.compencil.animation
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberCoroutineScope
+import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.LayoutModifier
@@ -43,10 +45,18 @@ import kotlinx.coroutines.launch
  * Apply before size-changing modifiers, once per independently animated layout.
  */
 @Composable
-fun Modifier.animateContentSize(animationSpec: AnimationSpec = tween()): Modifier {
+fun Modifier.animateContentSize(
+    animationSpec: AnimationSpec = tween(),
+    alignment: Alignment = Alignment.TopStart,
+    finishedListener: ((initialValue: IntSize, targetValue: IntSize) -> Unit)? = null,
+    label: String = "animateContentSize",
+): Modifier {
     val scope = rememberCoroutineScope()
     val element = remember { ContentSizeElement(scope, animationSpec) }
+    val latestFinished = rememberUpdatedState(finishedListener)
     element.spec = animationSpec
+    element.alignment = alignment
+    element.finishedListener = { initial, target -> latestFinished.value?.invoke(initial, target) }
     return clipToBounds().then(element)
 }
 
@@ -57,16 +67,26 @@ private class ContentSizeElement(
     private var animation: PropertyAnimation<IntSize>? = null
     private var job: Job? = null
     private var previousConstraints: Constraints? = null
+    var alignment: Alignment = Alignment.TopStart
+    var finishedListener: ((initialValue: IntSize, targetValue: IntSize) -> Unit)? = null
+    private var animationStart: IntSize = IntSize.Zero
+    private var animationTarget: IntSize = IntSize.Zero
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
         val child = measurable.measure(constraints)
         val width = constraints.constrainWidth(child.width)
         val height = constraints.constrainHeight(child.height)
         val displayed = animatedSize(width, height, constraints)
-        return scope.layout(
-            constraints.constrainWidth(displayed.width),
-            constraints.constrainHeight(displayed.height),
-        ) { x, y -> child.place(x, y) }
+        val layoutWidth = constraints.constrainWidth(displayed.width)
+        val layoutHeight = constraints.constrainHeight(displayed.height)
+        return scope.layout(layoutWidth, layoutHeight) { x, y ->
+            val offset = alignment.align(
+                IntSize(child.width, child.height),
+                IntSize(layoutWidth, layoutHeight),
+                scope.layoutDirection,
+            )
+            child.place(x + offset.x, y + offset.y)
+        }
     }
 
     private fun animatedSize(width: Int, height: Int, constraints: Constraints): IntSize {
@@ -89,14 +109,23 @@ private class ContentSizeElement(
             IntSize(startWidth, startHeight)
         } else null
         previousConstraints = constraints
+        val initial = track.value
         if (track.retarget(target, spec, constrainedStart)) {
             if (!track.running) {
                 job?.cancel()
                 job = null
-            } else if (job == null) {
-                job = scope.launch {
-                    while (track.running) track.advance(withFrameNanos { it })
-                    job = null
+                finishedListener?.invoke(initial, target)
+            } else {
+                if (job == null) {
+                    animationStart = initial
+                    animationTarget = target
+                    job = scope.launch {
+                        while (track.running) track.advance(withFrameNanos { it })
+                        job = null
+                        finishedListener?.invoke(animationStart, animationTarget)
+                    }
+                } else {
+                    animationTarget = target
                 }
             }
         }
