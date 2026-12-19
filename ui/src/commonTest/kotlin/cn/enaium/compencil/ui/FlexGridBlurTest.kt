@@ -31,6 +31,7 @@ import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.BlurStop
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.runtime.mutableStateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -79,6 +80,43 @@ class FlexGridBlurTest {
             assertEquals(50, children[0].width)
             assertEquals(50, children[1].width)
             assertEquals(50, children[1].absoluteX)
+        }
+    }
+
+    @Test
+    fun flexItemConfigChangeRelayoutsParent() {
+        val grow = mutableStateOf(0f)
+        UiComposition().use { ui ->
+            ui.setContent {
+                FlexBox(Modifier.size(100.dp, 20.dp)) {
+                    Box(Modifier.size(20.dp, 10.dp).flex { grow(grow.value) }) {}
+                    Box(Modifier.size(20.dp, 10.dp)) {}
+                }
+            }
+            ui.render(120, 40)
+            val children = ui.root.children.single().children
+            assertEquals(20, children[0].width)
+            grow.value = 1f
+            ui.render(120, 40)
+            assertEquals(80, children[0].width)
+        }
+    }
+
+    @Test
+    fun gridItemConfigChangeRelayoutsParent() {
+        val column = mutableStateOf(1)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Grid({ columns(1.fr, 1.fr); rows(1.fr) }, Modifier.size(100.dp, 50.dp)) {
+                    Box(Modifier.size(10.dp).gridItem(row = 1, column = column.value)) {}
+                }
+            }
+            ui.render(120, 60)
+            val child = ui.root.children.single().children.single()
+            assertEquals(0, child.absoluteX)
+            column.value = 2
+            ui.render(120, 60)
+            assertEquals(50, child.absoluteX)
         }
     }
 

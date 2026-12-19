@@ -194,6 +194,30 @@ class ModifierDrawingParityTest {
     }
 
     @Test
+    fun conditionalDrawModifierBeforeLayoutKeepsChildrenDrawn() {
+        val show = mutableStateOf(false)
+        val renderer = SoftwareRenderer(40, 40, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(
+                    Modifier.size(40.dp)
+                        .let { base -> if (show.value) base.background(Color.Red) else base }
+                        .padding(4.dp),
+                ) {
+                    Box(Modifier.size(8.dp).background(Color.Blue)) {}
+                }
+            }
+            renderer.render(ui.render(40, 40))
+            assertTrue(renderer.pixel(8, 8).blue > 200)
+            show.value = true
+            renderer.render(ui.render(40, 40))
+            val child = renderer.pixel(8, 8)
+            assertTrue(child.blue > 200 && child.red < 50, "child was not drawn after modifier insertion: $child")
+            assertTrue(renderer.pixel(1, 1).red > 200)
+        }
+    }
+
+    @Test
     fun pressedIndicationIsDrawnOnClickables() {
         val renderer = SoftwareRenderer(20, 20, Color.White)
         UiComposition().use { ui ->

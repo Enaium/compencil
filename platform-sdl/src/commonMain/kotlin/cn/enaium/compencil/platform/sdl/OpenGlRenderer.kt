@@ -276,7 +276,7 @@ internal class OpenGlRenderer private constructor(
         if (frameWidth <= 0 || frameHeight <= 0) return
         val table = ParameterTable()
         val frame = DeviceFrame(displayList, frameWidth, frameHeight, table,
-            enableGpuLayers = true, flipLayerV = true, pathMasks = pathMasks)
+            enableFastRects = false, enableGpuLayers = true, flipLayerV = true, pathMasks = pathMasks)
         val renderedLayers = HashMap<DeviceLayer, Texture>()
         for (draw in frame.draws) {
             val layer = draw.layer ?: continue

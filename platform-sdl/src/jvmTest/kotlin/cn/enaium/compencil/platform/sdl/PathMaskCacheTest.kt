@@ -51,6 +51,33 @@ class PathMaskCacheTest {
     }
 
     @Test
+    fun maskGeometryCacheSeparatesTransformScales() {
+        val cache = PathMaskCache()
+        val path = Path().addRect(Rect(0f, 0f, 0.4f, 0.4f))
+
+        assertNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
+        val one = assertNotNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
+        assertEquals(Rect(-1f, -1f, 2f, 2f), one.rect)
+        val scaled = Matrix.scale(2f, 2f)
+        assertNull(cache.get(path, PathFillType.NonZero, scaled))
+        val two = assertNotNull(cache.get(path, PathFillType.NonZero, scaled))
+        assertEquals(Rect(-0.5f, -0.5f, 1f, 1f), two.rect)
+    }
+
+    @Test
+    fun zoomedSmallPathKeepsTransformResolution() {
+        val cache = PathMaskCache()
+        val path = Path().addRect(Rect(0f, 0f, 2f, 2f))
+        val zoomed = Matrix.scale(8f, 8f)
+
+        assertNull(cache.get(path, PathFillType.NonZero, zoomed))
+        val mask = assertNotNull(cache.get(path, PathFillType.NonZero, zoomed))
+        assertEquals(18, mask.image.width)
+        assertEquals(18, mask.image.height)
+        assertEquals(Rect(-0.125f, -0.125f, 2.125f, 2.125f), mask.rect)
+    }
+
+    @Test
     fun largePathStaysOnGpuInsteadOfUsingADownscaledMask() {
         val cache = PathMaskCache()
         val path = Path().addRect(Rect(0f, 0f, 400f, 120f))

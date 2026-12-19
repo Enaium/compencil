@@ -193,17 +193,23 @@ private class ImageAtlas(
             var bottom = previousBottom
             var left = width
             var right = 0
+            var top = height
             for ((_, region) in added) {
                 if (region.y + region.height > bottom) bottom = region.y + region.height
                 if (region.x < left) left = region.x
                 val regionRight = region.x + region.width
                 if (regionRight > right) right = regionRight
+                if (region.y - 1 < top) top = region.y - 1
             }
             contentBottom = bottom
-            dirtyTop = startRow
-            dirtyBottom = (contentBottom + padding).coerceAtMost(height)
-            dirtyLeft = left.coerceAtLeast(0)
-            dirtyRight = right.coerceAtMost(width)
+            // Upload the one-pixel replicate border around each new region.
+            // Adjacent regions share the reserved two-pixel gutter, so each
+            // side keeps its own edge color without overlapping its neighbour.
+            dirtyTop = (if (previousBottom > 0) minOf(top, previousBottom) else top).coerceAtLeast(0)
+            dirtyBottom = (bottom + 1 + padding).coerceAtMost(height)
+            dirtyLeft = (left - 1).coerceAtLeast(0)
+            dirtyRight = (right + 1).coerceAtMost(width)
+            if (dirtyRight <= dirtyLeft) dirtyRight = width
         }
         return true
     }
@@ -222,18 +228,8 @@ private class ImageAtlas(
         if (mask) {
             val band = ByteArray(bandWidth * heightRows)
             for (region in regions.values) {
-                if (region.x < left || region.x + region.width > right) continue
-                val fromY = maxOf(region.y, top)
-                val toY = minOf(region.y + region.height, bottom)
-                if (fromY >= toY) continue
-                val source = region.image.pixels
-                for (row in fromY until toY) {
-                    var dst = (row - top) * bandWidth + (region.x - left)
-                    var srcIndex = (row - region.y) * region.width
-                    val end = srcIndex + region.width
-                    while (srcIndex < end) {
-                        band[dst++] = (source[srcIndex++] ushr 24).toByte()
-                    }
+                writeRegion(region, top, bottom, left, right) { x, y, argb ->
+                    band[(y - top) * bandWidth + (x - left)] = (argb ushr 24).toByte()
                 }
             }
             return AtlasUpload(left, top, bandWidth, heightRows, band)
@@ -241,25 +237,40 @@ private class ImageAtlas(
         val band = ByteArray(bandWidth * heightRows * 4)
         val stride = bandWidth * 4
         for (region in regions.values) {
-            if (region.x < left || region.x + region.width > right) continue
-            val fromY = maxOf(region.y, top)
-            val toY = minOf(region.y + region.height, bottom)
-            if (fromY >= toY) continue
-            val source = region.image.pixels
-            for (row in fromY until toY) {
-                var dst = (row - top) * stride + (region.x - left) * 4
-                var srcIndex = (row - region.y) * region.width
-                val end = srcIndex + region.width
-                while (srcIndex < end) {
-                    val argb = source[srcIndex++]
-                    band[dst++] = (argb ushr 16).toByte()
-                    band[dst++] = (argb ushr 8).toByte()
-                    band[dst++] = argb.toByte()
-                    band[dst++] = (argb ushr 24).toByte()
-                }
+            writeRegion(region, top, bottom, left, right) { x, y, argb ->
+                val dst = (y - top) * stride + (x - left) * 4
+                band[dst] = (argb ushr 16).toByte()
+                band[dst + 1] = (argb ushr 8).toByte()
+                band[dst + 2] = argb.toByte()
+                band[dst + 3] = (argb ushr 24).toByte()
             }
         }
         return AtlasUpload(left, top, bandWidth, heightRows, band)
+    }
+
+    /** Writes a region plus a one-pixel replicated border clipped to the upload band. */
+    private inline fun writeRegion(
+        region: AtlasRegion,
+        top: Int,
+        bottom: Int,
+        left: Int,
+        right: Int,
+        write: (x: Int, y: Int, argb: Int) -> Unit,
+    ) {
+        val x0 = maxOf(region.x - 1, left)
+        val x1 = minOf(region.x + region.width + 1, right)
+        val y0 = maxOf(region.y - 1, top)
+        val y1 = minOf(region.y + region.height + 1, bottom)
+        if (x0 >= x1 || y0 >= y1) return
+        val source = region.image.pixels
+        for (y in y0 until y1) {
+            val sy = (y - region.y).coerceIn(0, region.height - 1)
+            val row = sy * region.width
+            for (x in x0 until x1) {
+                val sx = (x - region.x).coerceIn(0, region.width - 1)
+                write(x, y, source[row + sx])
+            }
+        }
     }
 
     override fun close() {

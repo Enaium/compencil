@@ -148,7 +148,7 @@ interface GridScope {
     }
 }
 
-internal class GridElement(
+internal data class GridElement(
     val areaId: Any?,
     val row: Int,
     val column: Int,

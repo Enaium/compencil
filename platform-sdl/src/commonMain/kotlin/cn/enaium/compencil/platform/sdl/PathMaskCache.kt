@@ -66,6 +66,7 @@ internal class PathMaskCache(
         val fillType: PathFillType,
         val width: Int,
         val height: Int,
+        val scale: Float,
         val nodes: List<PathNode>,
     )
 
@@ -76,7 +77,10 @@ internal class PathMaskCache(
         if (path.isEmpty) return null
         val determinant = abs(transform.a * transform.d - transform.b * transform.c)
         if (determinant <= 0.00001f) return null
-        val initialScale = sqrt(determinant).coerceIn(0.5f, 4f)
+        // Never under-sample zoomed paths: keep the mask at the actual transform
+        // scale and let the maxDimension check send truly large paths to the GPU
+        // vector shader instead of upscaling a low-resolution mask.
+        val initialScale = sqrt(determinant).coerceAtLeast(0.5f)
         val identity = IdentityKey(path, fillType, initialScale)
         val cachedIdentity = identityEntries.remove(identity)
         if (cachedIdentity != null) {
@@ -104,7 +108,7 @@ internal class PathMaskCache(
         val rect = Rect(left / scale, top / scale, right / scale, bottom / scale)
 
         val nodes = path.toAbsoluteNodes()
-        val geometry = GeometryKey(fillType, width, height, nodes)
+        val geometry = GeometryKey(fillType, width, height, scale, nodes)
         if (geometryEntries.containsKey(geometry)) {
             val cached = geometryEntries.remove(geometry)
             if (cached != null) {

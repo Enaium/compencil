@@ -36,8 +36,10 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.fillMaxSize
@@ -89,6 +91,60 @@ class MaterialMotionTest {
             ui.sendFrame(550_000_000L)
             assertEquals(0, brightness())
             assertFalse(ui.recomposer.frameClock.hasAwaiters())
+        }
+    }
+
+    @Test
+    fun outlinedAndTextButtonsKeepContentVisibleOnHover() {
+        val outlinedSource = MutableInteractionSource()
+        UiComposition().use { ui ->
+            ui.setContent {
+                MaterialTheme {
+                    Column {
+                        OutlinedButton(
+                            onClick = {},
+                            modifier = Modifier.size(120.dp, 40.dp),
+                            colors = ButtonColors(Color.White, Color.Red, Color.White, Color.Gray),
+                            interactionSource = outlinedSource,
+                        ) { Text("Hover") }
+                        TextButton(
+                            onClick = {},
+                            modifier = Modifier.size(120.dp, 40.dp),
+                            colors = ButtonColors(Color.White, Color.Red, Color.White, Color.Gray),
+                        ) { Text("Hover") }
+                    }
+                }
+            }
+            val renderer = SoftwareRenderer(160, 100, Color.White)
+            fun redCount(top: Int, bottom: Int): Int {
+                renderer.render(ui.render(160, 100))
+                var count = 0
+                for (y in top until bottom) for (x in 0 until 120) {
+                    val pixel = Color.fromArgb(renderer.pixels[y * 160 + x])
+                    if (pixel.red > 150 && pixel.green < 100 && pixel.blue < 100) count++
+                }
+                return count
+            }
+            assertTrue(redCount(0, 40) > 0)
+            assertTrue(redCount(40, 80) > 0)
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(60f, 20f)))
+            ui.sendFrame(0L)
+            ui.sendFrame(75_000_000L)
+            redCount(0, 40)
+            ui.sendFrame(160_000_000L)
+            renderer.render(ui.render(160, 100))
+            assertTrue(outlinedSource.isHovered.value, "outlined button was not hovered")
+            assertTrue(renderer.pixels[10 * 160 + 12] != Color.White.toArgb(), "hover overlay did not apply")
+            assertTrue(redCount(0, 40) > 0, "OutlinedButton lost its content on hover")
+            assertTrue(redCount(40, 80) > 0, "TextButton content disappeared while OutlinedButton was hovered")
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(60f, 60f)))
+            ui.sendFrame(170_000_000L)
+            ui.sendFrame(245_000_000L)
+            redCount(40, 80)
+            ui.sendFrame(330_000_000L)
+            renderer.render(ui.render(160, 100))
+            assertTrue(renderer.pixels[50 * 160 + 12] != Color.White.toArgb(), "TextButton hover overlay did not apply")
+            assertTrue(redCount(40, 80) > 0, "TextButton lost its content on hover")
         }
     }
 

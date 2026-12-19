@@ -223,6 +223,11 @@ open class UiNode internal constructor(
             val oldDone = oldIndex >= previous.size
             val newDone = newIndex >= next.size
             if (oldDone || newDone) return oldDone && newDone
+            // Layout layers are cached by modifier index, so inserting or
+            // removing an earlier non-layout modifier shifts those indexes and
+            // requires a fresh measure/place pass even when the layout
+            // modifier sequence itself is unchanged.
+            if (oldIndex != newIndex) return false
             val oldElement = previous[oldIndex]
             val newElement = next[newIndex]
             if (oldElement !== newElement && oldElement != newElement) return false
@@ -233,7 +238,7 @@ open class UiNode internal constructor(
 
     private fun ModifierElement.affectsLayout(): Boolean =
         this is LayoutModifier || this is WeightElement || this is AlignElement ||
-            this is ClipElement || this is ClipToBoundsElement
+            this is FlexElement || this is GridElement || this is ClipElement || this is ClipToBoundsElement
 
     internal fun recordLayoutDependency(state: Any) {
         val deps = layoutDependencies ?: ArrayList<Any>(2).also { layoutDependencies = it }

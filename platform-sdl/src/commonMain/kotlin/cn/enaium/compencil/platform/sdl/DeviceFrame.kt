@@ -179,6 +179,7 @@ internal class DeviceFrame(
     private val width: Int,
     private val height: Int,
     private val table: ParameterTable,
+    private val enableFastRects: Boolean = true,
     private val enableFastBorders: Boolean = false,
     private val enableGpuBlur: Boolean = false,
     private val enableGpuLayers: Boolean = false,
@@ -855,7 +856,7 @@ internal class DeviceFrame(
             if (a == 0) return
             val packed = (a shl 24) or (solid.color.red shl 16) or (solid.color.green shl 8) or solid.color.blue
             val axisAlignedClip = clip == 0 || (fastClipOk && fastClipRadii == CornerRadius.Zero)
-            if (kind == RECT && transform.isIdentity && axisAlignedClip) {
+            if (enableFastRects && kind == RECT && transform.isIdentity && axisAlignedClip) {
                 val bounds = rect.intersect(visible)
                 if (bounds.isEmpty) return
                 val aligned = bounds.left == bounds.left.toInt().toFloat() &&
