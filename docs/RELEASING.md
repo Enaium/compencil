@@ -25,33 +25,26 @@ Library versions and the Gradle plugin version are declared separately in
 - A PGP signing key for a production release
 - Maven Central Portal credentials for the final upload
 
-## Manual release workflows
+## Manual release
 
-Two GitHub Actions workflows replace the previous push/PR CI:
+GitHub Actions only deploys the documentation site. Release verification and
+publication are run locally.
 
-- **Test** (`.github/workflows/test.yml`): manually runs the release verifier,
-  builds Android and web distributions, links the macOS executables, publishes
-  the core libraries plus `compencil-compiler` to Maven Local with signing
-  enabled, verifies the `.asc` files, and resolves the library UI artifact from
-  a separate temporary Gradle consumer using the version catalog value.
-- **Publish** (`.github/workflows/publish.yml`): manually uploads the core
-  library modules and `compencil-compiler` to Maven Central. It deliberately
-  does not publish utilities, the Gradle plugin, samples, or benchmarks.
+Run the release verifier locally:
 
-Both workflows require these repository secrets:
+```bash
+./gradlew jvmTest :compiler-contract:test apiCheck \
+  :platform-web:wasmJsBrowserTest \
+  :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
+```
 
-| Secret | Source |
-| --- | --- |
-| `MAVEN_CENTRAL_USERNAME` | Central Portal user-token username |
-| `MAVEN_CENTRAL_PASSWORD` | Central Portal user-token password |
-| `SIGNING_KEY` | base64 of the ASCII-armored private key |
-| `SIGNING_KEY_ID` | 8 hex digits without `0x` |
-| `SIGNING_PASSWORD` | private-key passphrase |
-
-The Test workflow always publishes to the runner's Maven Local repository, not
-to Central. The Publish workflow uploads a Central Portal deployment with
-automatic release enabled; the deployment is validated and released
-automatically. Gradle Plugin Portal publication remains a separate manual process.
+For a signed Maven Local check, run the core publication locally and verify the
+`.asc` files and a separate consumer resolution. Publish to Central only after
+the local checks pass. Central publication uploads a deployment with automatic
+release enabled; Gradle Plugin Portal publication remains a separate manual
+process. Configure credentials and signing variables locally as described in
+[Publish to Maven Central](#publish-to-maven-central), and never commit or print
+signing keys or tokens.
 
 ## Build the staging repository
 
@@ -77,9 +70,10 @@ property, the utility modules are included in the same staging repository.
 
 ## Publish utility libraries
 
-Utility modules are independently versioned and are not part of the GitHub
-Actions test or publish workflows. They use the same `com.vanniktech.maven.publish`
-configuration as core modules, including POM metadata, sources, signing, the
+Utility modules are independently versioned and are not part of the core
+release verifier or publication commands. They use the same
+`com.vanniktech.maven.publish` configuration as core modules, including POM
+metadata, sources, signing, the
 `staging` repository, and `publishToMavenCentral` tasks.
 
 The utility publications are:
@@ -184,15 +178,14 @@ repository. The module tasks are created by
 
 Before uploading:
 
-1. Run the manual **Test** workflow on the release candidate commit.
-2. Confirm its signed Maven Local publication and separate consumer resolution steps pass.
-3. Run the full verifier locally as well when iterating:
+1. Run the full verifier locally on the release candidate commit:
    `./gradlew jvmTest :compiler-contract:test apiCheck :platform-web:wasmJsBrowserTest :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest`
-4. Build both Android galleries and both web distributions.
-5. If the release includes utilities, publish and verify the affected
-   utility family manually; the CI workflows intentionally exclude them.
-6. Update `docs/RELEASE_QUALIFICATION.md` with the release result.
-7. Confirm the compiler artifact is published from its standalone build. The
+2. Confirm a signed Maven Local publication and separate consumer resolution pass.
+3. Build both Android galleries and both web distributions.
+4. If the release includes utilities, publish and verify the affected
+   utility family manually; the core verifier intentionally excludes them.
+5. Update `docs/RELEASE_QUALIFICATION.md` with the release result.
+6. Confirm the compiler artifact is published from its standalone build. The
    Gradle plugin is intentionally outside CI and is published separately after
    the compiler artifact.
 
@@ -200,9 +193,8 @@ Before uploading:
 
 Every published library module has a committed JVM API dump under
 `<module>/api/jvm/<module>.api`. The root build applies the Kotlin
-binary-compatibility validator and `apiCheck` is part of the local verifier and
-the manual Test workflow. A release must not leave an unreviewed API dump
-change.
+binary-compatibility validator and `apiCheck` is part of the local verifier. A release must not leave an
+unreviewed API dump change.
 
 Utility ports preserve the upstream API where practical, but their package
 namespaces are Compencil-owned. The 0.1.1 Coil and Paging package migrations are
