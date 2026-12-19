@@ -140,6 +140,11 @@ class GalleryNavigationTest {
             screen.click("Search bars")
             screen.click("Search")
             assertTrue(ui.focusedNode is BasicTextFieldNode, "the search editor must receive focus on open")
+            // Let the popup entrance transform settle before clicking its layout bounds.
+            ui.sendFrame(0L)
+            ui.render(1100, 760)
+            ui.sendFrame(200_000_000L)
+            ui.render(1100, 760)
             screen.click("Close search")
             assertNull(ui.focusedNode as? BasicTextFieldNode)
         }
