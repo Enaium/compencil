@@ -268,7 +268,19 @@ private fun GalleryIndex(nav: GalleryNavigation, width: GalleryWidth, state: Laz
     val library = nav.library
     val category = nav.category
     val term = nav.query.trim()
-    val results = remember(library, category, term) { library.families.filter { (category == null || category == it.category) && it.matches(term) } }
+    val results = remember(library, category, term) {
+        val matches = library.families.filter { (category == null || category == it.category) && it.matches(term) }
+        if (term.isEmpty()) matches else matches.sortedWith(
+            compareBy<GalleryEntry> { entry ->
+                when {
+                    entry.title.equals(term, ignoreCase = true) -> 0
+                    entry.title.startsWith(term, ignoreCase = true) -> 1
+                    entry.title.contains(term, ignoreCase = true) -> 2
+                    else -> 3
+                }
+            }.thenBy { it.title },
+        )
+    }
     LazyVerticalGrid(GridCells.Fixed(width.columns), Modifier.fillMaxWidth().weight(1f), state,
         contentPadding = Insets(width.margin, 4.dp, width.margin, 28.dp),
         horizontalArrangement = HorizontalArrangement.spacedBy(14.dp), verticalArrangement = VerticalArrangement.spacedBy(14.dp)) {
