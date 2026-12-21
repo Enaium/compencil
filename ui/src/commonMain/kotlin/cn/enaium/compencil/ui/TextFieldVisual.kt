@@ -134,7 +134,6 @@ internal fun mapDisplayEditToOriginal(
     mapping: OffsetMapping,
 ): String {
     if (oldDisplay == proposedDisplay) return original
-    if (mapping === OffsetMapping.Identity) return proposedDisplay
     var prefix = 0
     val common = minOf(oldDisplay.length, proposedDisplay.length)
     while (prefix < common && oldDisplay[prefix] == proposedDisplay[prefix]) prefix++

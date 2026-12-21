@@ -83,6 +83,45 @@ class TextFieldParityTest {
     }
 
     @Test
+    fun equalLengthMaskWithIdentityMappingPreservesOriginalTextAcrossImeEdits() {
+        val masked = VisualTransformation { input ->
+            TransformedText(
+                AnnotatedString(input.text.map { if (it == '\n' || it == '\r') it else '•' }.joinToString("")),
+                OffsetMapping.Identity,
+            )
+        }
+        assertEquals(
+            "12345",
+            mapDisplayEditToOriginal("1234", "••••", "••••5", OffsetMapping.Identity),
+        )
+        assertEquals(
+            "12534",
+            mapDisplayEditToOriginal("1234", "••••", "••5••", OffsetMapping.Identity),
+        )
+
+        val value = mutableStateOf("1234")
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(
+                    value = value.value,
+                    onValueChange = { value.value = it },
+                    modifier = Modifier.size(160.dp, 30.dp),
+                    singleLine = true,
+                    selection = TextRange(value.value.length),
+                    visualTransformation = masked,
+                )
+            }
+            ui.render(160, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.textInput("5")
+            assertEquals("12345", value.value)
+            ui.render(160, 30)
+            ui.textInput("6")
+            assertEquals("123456", value.value)
+        }
+    }
+
+    @Test
     fun clipboardShortcutsCopyCutAndPasteThroughCompositionLocal() {
         val clipboard = TestClipboard()
         val value = mutableStateOf("hello")
