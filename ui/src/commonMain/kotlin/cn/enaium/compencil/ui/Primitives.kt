@@ -456,6 +456,7 @@ private fun BasicTextFieldCore(
         applyComposition = applyControlledComposition,
     )
     node.modifier = modifier.then(FocusableElement(enabled, source))
+    FieldSelectionOverlay(node)
 }
 
 private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->

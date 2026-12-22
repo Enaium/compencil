@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.thorvg
 
+import cn.enaium.compencil.graphics.ImageAnimationInfo
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.thorvg.ThorVG
 import cn.enaium.thorvg.TvgAnimation
@@ -31,6 +32,7 @@ import cn.enaium.thorvg.TvgPixelBuffer
 import cn.enaium.thorvg.TvgPoint
 import cn.enaium.thorvg.TvgResult
 import cn.enaium.thorvg.require
+import kotlin.math.roundToInt
 
 /**
  * A small ThorVG bridge for vector assets.
@@ -145,6 +147,33 @@ object ThorVg {
         }
     }
 
+    /** Reads frame count and duration from a Lottie document. */
+    fun lottieInfo(
+        data: ByteArray,
+        threads: Int = 0,
+    ): ImageAnimationInfo {
+        require(data.isNotEmpty()) { "Lottie data must not be empty" }
+        return ThorVG.use(threads) {
+            TvgAnimation.lottie().use { animation ->
+                val picture = animation.picture as TvgPicture
+                picture.loadData(data, "lottie").require("picture.loadData")
+                val total = animation.totalFrame
+                val duration = animation.duration
+                val frameCount = if (total.isFinite() && total > 0f) {
+                    total.roundToInt().coerceAtLeast(1)
+                } else {
+                    1
+                }
+                val durationMillis = if (duration.isFinite() && duration > 0f) {
+                    (duration * 1000f).roundToInt().toLong().coerceAtLeast(1L)
+                } else {
+                    1L
+                }
+                ImageAnimationInfo(frameCount, durationMillis)
+            }
+        }
+    }
+
     /** Renders Lottie JSON into an ARGB image of the requested size. */
     fun renderLottie(
         data: ByteArray,
@@ -159,7 +188,8 @@ object ThorVg {
                 val picture = animation.picture as TvgPicture
                 picture.loadData(data, "lottie").require("picture.loadData")
                 picture.size = TvgPoint(width.toFloat(), height.toFloat())
-                animation.frame = frame
+                // ThorVG treats setting the already-current frame as a no-op error.
+                if (frame != 0f) animation.frame = frame
                 TvgPixelBuffer(width, height).use { buffer ->
                     TvgCanvas.sw().use { canvas ->
                         canvas.setTarget(buffer).require("canvas.setTarget")

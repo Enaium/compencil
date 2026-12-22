@@ -132,6 +132,9 @@ internal class InputDispatcher(
     private var lastTapNode: UiNode? = null
     private var lastTapTime: Long? = null
     private var lastTapPosition: Offset = Offset.Zero
+    private var lastTextTapNode: BasicTextFieldNode? = null
+    private var lastTextTapTime: Long? = null
+    private var lastTextTapPosition: Offset = Offset.Zero
     private var pendingClickNode: UiNode? = null
     private var pendingClickJob: Job? = null
 
@@ -532,7 +535,24 @@ internal class InputDispatcher(
         val path = hitPath(event.position)
         val target = path.firstOrNull { it.isFocusTarget() }
         if (target != null || modals.isEmpty()) focus(target)
-        if (event.button == PointerButton.Primary && target is BasicTextFieldNode) target.selectAt(event.position, extend = false)
+        if (event.button == PointerButton.Primary && target is BasicTextFieldNode) {
+            val doubleTimeout = ViewConfiguration.Default.doubleTapTimeoutMillis
+            val slop = touchSlopFor(target) * 4f
+            val dx = event.position.x - lastTextTapPosition.x
+            val dy = event.position.y - lastTextTapPosition.y
+            val doubleTap = lastTextTapNode === target && lastTextTapTime != null &&
+                event.uptimeMillis - lastTextTapTime!! <= doubleTimeout &&
+                dx * dx + dy * dy <= slop * slop
+            if (doubleTap && target.selectWordAt(event.position)) {
+                lastTextTapNode = null
+                lastTextTapTime = null
+            } else {
+                lastTextTapNode = target
+                lastTextTapTime = event.uptimeMillis
+                lastTextTapPosition = event.position
+                target.selectAt(event.position, extend = false)
+            }
+        }
         track.capturedPath = path
         track.capturedBounds = snapshotPointerBounds(path)
         track.downPosition = event.position

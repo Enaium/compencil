@@ -22,12 +22,14 @@
 
 package cn.enaium.compencil.thorvg
 
+import cn.enaium.compencil.graphics.ImageAnimationInfo
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageDecoder
 import cn.enaium.compencil.graphics.ImageDecoders
 import cn.enaium.compencil.graphics.ImageSource
 import cn.enaium.compencil.graphics.detectImageFormat
 import cn.enaium.compencil.graphics.normalizeImageFormat
+import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
 
 /**
@@ -41,12 +43,56 @@ object ThorVgImageDecoder : ImageDecoder {
     override val name: String = "ThorVG"
 
     private val supported = setOf("svg", "png", "jpg", "webp", "lottie")
+    @Volatile
+    private var lottieCache: Map<Int, ImageAnimationInfo> = emptyMap()
+
+    override fun animationInfo(source: ImageSource): ImageAnimationInfo? {
+        val format = resolveFormat(source) ?: return null
+        if (format != "lottie") return null
+        val key = source.bytes.contentHashCode() * 31 + source.bytes.size
+        lottieCache[key]?.let { return it }
+        val info = ThorVg.lottieInfo(source.bytes)
+        val current = lottieCache
+        lottieCache = if (current.size >= 32) {
+            mapOf(key to info)
+        } else {
+            current + (key to info)
+        }
+        return info
+    }
+
+    override fun decodeFrame(
+        source: ImageSource,
+        frame: Int,
+        width: Int?,
+        height: Int?,
+    ): ImageBitmap {
+        if (resolveFormat(source) != "lottie") return decode(source, width, height)
+        val info = animationInfo(source) ?: return decode(source, width, height)
+        val (resolvedWidth, resolvedHeight) = resolveSize(source, width, height)
+        val index = frame.coerceIn(0, info.frameCount - 1)
+        return ThorVg.renderLottie(
+            data = source.bytes,
+            width = resolvedWidth,
+            height = resolvedHeight,
+            frame = index.toFloat(),
+        )
+    }
 
     override fun supports(source: ImageSource): Boolean = resolveFormat(source) != null
 
     override fun decode(source: ImageSource, width: Int?, height: Int?): ImageBitmap {
         val format = resolveFormat(source)
             ?: throw IllegalArgumentException("ThorVG does not support ${source.formatName ?: "unknown"} images")
+        val (resolvedWidth, resolvedHeight) = resolveSize(source, width, height)
+        return when (format) {
+            "svg" -> ThorVg.renderSvg(source.bytes, resolvedWidth, resolvedHeight)
+            "lottie" -> ThorVg.renderLottie(source.bytes, resolvedWidth, resolvedHeight)
+            else -> ThorVg.renderImage(source.bytes, resolvedWidth, resolvedHeight, format)
+        }
+    }
+
+    private fun resolveSize(source: ImageSource, width: Int?, height: Int?): Pair<Int, Int> {
         val intrinsic = source.intrinsicSize()
         var targetWidth = width ?: source.width
         var targetHeight = height ?: source.height
@@ -67,15 +113,11 @@ object ThorVgImageDecoder : ImageDecoder {
             }
         }
         val resolvedWidth = targetWidth
-            ?: throw IllegalArgumentException("ThorVG decoder requires width/height or intrinsic dimensions for $format data")
+            ?: throw IllegalArgumentException("ThorVG decoder requires width/height or intrinsic dimensions")
         val resolvedHeight = targetHeight
-            ?: throw IllegalArgumentException("ThorVG decoder requires width/height or intrinsic dimensions for $format data")
+            ?: throw IllegalArgumentException("ThorVG decoder requires width/height or intrinsic dimensions")
         require(resolvedWidth > 0 && resolvedHeight > 0) { "Image dimensions must be positive" }
-        return when (format) {
-            "svg" -> ThorVg.renderSvg(source.bytes, resolvedWidth, resolvedHeight)
-            "lottie" -> ThorVg.renderLottie(source.bytes, resolvedWidth, resolvedHeight)
-            else -> ThorVg.renderImage(source.bytes, resolvedWidth, resolvedHeight, format)
-        }
+        return resolvedWidth to resolvedHeight
     }
 
     private fun resolveFormat(source: ImageSource): String? {

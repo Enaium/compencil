@@ -57,6 +57,20 @@ class Font(
     }
 
     override fun toString(): String = "Font(identity=$identity, weight=$weight, style=$style, data=${data?.size ?: 0})"
+
+    companion object {
+        /** Builds a font reference whose bytes are loaded through [FontResources]. */
+        fun resource(
+            resource: String,
+            weight: FontWeight = FontWeight.Normal,
+            style: FontStyle = FontStyle.Normal,
+        ): Font = Font(
+            identity = FontResources.identity(resource),
+            weight = weight,
+            style = style,
+            data = FontResources.load(resource),
+        )
+    }
 }
 
 /** A family of font faces. Named families resolve to platform/registered fallbacks. */

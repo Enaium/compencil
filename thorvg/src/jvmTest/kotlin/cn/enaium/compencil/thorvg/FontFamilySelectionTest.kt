@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.graphics.text.Font
 import cn.enaium.compencil.graphics.text.FontFamily
+import cn.enaium.compencil.graphics.text.FontResources
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.text.sp
@@ -45,6 +46,7 @@ class FontFamilySelectionTest {
     @AfterEach
     fun cleanup() {
         ThorVgFontRegistry.clear()
+        FontResources.install(null)
     }
 
     @Test
@@ -146,6 +148,41 @@ class FontFamilySelectionTest {
                 request("iiii", TextStyle(fontSize = 24.sp, fontFamily = FontFamily.Custom(listOf(Font("missing-face"))))),
             )
             assertEquals(normal, fallback, 0.02f)
+        }
+    }
+
+
+    @Test
+    fun resourceBackedFontResolvesLazilyThroughFontResources() = withFixtures { proportional, mono ->
+        val monoBytes = mono.readBytes()
+        val lazyFont = Font.resource("mono")
+        assertTrue(lazyFont.data == null, "resource font captured bytes before a loader was installed")
+        FontResources.install { resource -> if (resource == "mono") monoBytes else null }
+        try {
+            ThorVgTextEngine(proportional.readBytes(), "test-primary").use { engine ->
+                val normal = engine.measureAdvance(request("iiii"))
+                val direct = engine.measureAdvance(
+                    request(
+                        "iiii",
+                        TextStyle(
+                            fontSize = 24.sp,
+                            fontFamily = FontFamily.Custom(listOf(Font("direct-mono", data = monoBytes))),
+                        ),
+                    ),
+                )
+                val resource = engine.measureAdvance(
+                    request(
+                        "iiii",
+                        TextStyle(fontSize = 24.sp, fontFamily = FontFamily.Custom(listOf(lazyFont))),
+                    ),
+                )
+                assertTrue(resource > normal, "resource font did not change advances: normal=$normal resource=$resource")
+                assertEquals(direct, resource, 0.02f)
+            }
+            val eager = Font.resource("mono")
+            assertTrue(eager.data?.contentEquals(monoBytes) == true)
+        } finally {
+            FontResources.install(null)
         }
     }
 

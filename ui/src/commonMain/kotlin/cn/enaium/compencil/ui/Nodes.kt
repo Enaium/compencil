@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.graphics.Brush
@@ -375,18 +376,32 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
 
     private var reportedLayout: TextLayout? = null
 
-    var inputState = TextInputState("", TextRange(0))
-        private set
+    private var inputStateValue = TextInputState("", TextRange(0))
+    internal val selectionState = mutableStateOf(TextRange(0))
+
+    var inputState: TextInputState
+        get() = inputStateValue
+        private set(value) {
+            inputStateValue = value
+            selectionState.value = value.selection
+        }
 
     val cursorIndex: Int get() = inputState.selection.end
     private var originalSelection: TextRange? = null
     private var originalText: String? = null
     private val undoHistory = ArrayList<HistoryEntry>()
     private val redoHistory = ArrayList<HistoryEntry>()
+    private var handleDrag: SelectionHandle? = null
+    private var handleAnchor: Int = 0
 
     private data class HistoryEntry(val text: String, val selection: TextRange)
 
-    internal var isFocused: Boolean = false
+    internal val focusState = mutableStateOf(false)
+    internal var isFocused: Boolean
+        get() = focusState.value
+        set(value) {
+            focusState.value = value
+        }
 
     private var layout: TextLayout? = null
 
@@ -630,8 +645,109 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             cancelComposition()
             return
         }
-        val measured = layout ?: return
-        if (measured.lines.isEmpty()) return
+        val offset = offsetAt(position) ?: return
+        edit(TextEditEvent.Select(TextRange(if (extend) inputState.selection.start else offset, offset)))
+    }
+
+    internal fun selectWordAt(position: cn.enaium.compencil.geometry.Offset): Boolean {
+        if (!enabled || !isFocused) return false
+        if (originalSelection != null) {
+            cancelComposition()
+            return false
+        }
+        val offset = offsetAt(position) ?: return false
+        val range = wordRangeAt(inputState.text, offset) ?: return false
+        return edit(TextEditEvent.Select(range))
+    }
+
+    internal fun selectionHandlePositionInRoot(handle: SelectionHandle): Offset? {
+        val selection = inputState.selection
+        if (selection.collapsed) return null
+        val measured = decoratedLayout ?: layout ?: return null
+        val offset = if (handle == SelectionHandle.Start) selection.min else selection.max
+        val local = offsetPosition(measured, inputState.text, offset) ?: return null
+        return Offset(local.x + contentX, local.y + contentY)
+    }
+
+    internal fun selectionBoundsInRoot(): Rect? {
+        if (highlights.isEmpty()) return null
+        var left = Float.POSITIVE_INFINITY
+        var top = Float.POSITIVE_INFINITY
+        var right = Float.NEGATIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        for (rect in highlights) {
+            left = minOf(left, rect.left + contentX)
+            top = minOf(top, rect.top + contentY)
+            right = maxOf(right, rect.right + contentX)
+            bottom = maxOf(bottom, rect.bottom + contentY)
+        }
+        return if (left <= right && top <= bottom) Rect(left, top, right, bottom) else null
+    }
+
+    private fun offsetPosition(measured: TextLayout, text: String, offset: Int): Offset? {
+        if (measured.lines.isEmpty()) return null
+        val target = offset.coerceIn(0, text.length)
+        val measurer = TextMeasurer(engine, density, layoutDirection)
+        var lineOffset = 0
+        for (line in measured.lines) {
+            val start = if (line.sourceStart >= 0) line.sourceStart.coerceAtMost(text.length)
+            else text.indexOf(line.text, lineOffset).takeIf { it >= 0 } ?: lineOffset
+            val end = (if (line.sourceEnd >= 0) line.sourceEnd else start + line.text.length)
+                .coerceIn(start, text.length)
+            if (target in start..end) {
+                val x = line.left + when (target) {
+                    start -> 0f
+                    end -> line.width.toFloat()
+                    else -> measurer.measureAdvance(text.substring(start, target), textStyle)
+                }
+                return Offset(x, (line.top + measured.lineHeight).toFloat())
+            }
+            lineOffset = end
+            if (text.getOrNull(lineOffset) == '\n') lineOffset++
+        }
+        val last = measured.lines.last()
+        return Offset((last.left + last.width).toFloat(), (last.top + measured.lineHeight).toFloat())
+    }
+
+    internal fun beginHandleDrag(handle: SelectionHandle): Boolean {
+        val selection = inputState.selection
+        if (selection.collapsed) return false
+        handleDrag = handle
+        handleAnchor = if (handle == SelectionHandle.Start) selection.max else selection.min
+        return true
+    }
+
+    internal fun dragSelectionHandle(position: Offset) {
+        handleDrag ?: return
+        val offset = offsetAt(position) ?: return
+        edit(TextEditEvent.Select(TextRange(handleAnchor, offset)))
+    }
+
+    internal fun endHandleDrag() {
+        handleDrag = null
+    }
+
+    internal fun collapseSelection() {
+        val selection = inputState.selection
+        if (!selection.collapsed) edit(TextEditEvent.Select(TextRange(selection.max)))
+    }
+
+    internal fun selectAllText(): Boolean = edit(TextEditEvent.Select(TextRange(0, value.length)))
+
+    internal fun cutSelection(): Boolean {
+        if (readOnly || !copySelection()) return false
+        return edit(TextEditEvent.Commit(""))
+    }
+
+    internal fun pasteFromClipboard(): Boolean {
+        if (readOnly) return false
+        val pasted = clipboard?.getText()?.text ?: return false
+        return edit(TextEditEvent.Commit(pasted))
+    }
+
+    private fun offsetAt(position: cn.enaium.compencil.geometry.Offset): Int? {
+        val measured = layout ?: return null
+        if (measured.lines.isEmpty()) return null
         val text = inputState.text
         val lineIndex = ((position.y.toInt() - contentY) / measured.lineHeight.coerceAtLeast(1)).coerceIn(measured.lines.indices)
         var start = 0
@@ -655,13 +771,12 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                     val next = text.nextBoundary(middle).coerceAtMost(high)
                     if (x < (advance(middle) + advance(next)) / 2f) high = middle else low = next
                 }
-                val offset = text.boundary(low)
-                edit(TextEditEvent.Select(TextRange(if (extend) inputState.selection.start else offset, offset)))
-                return
+                return text.boundary(low)
             }
             start = end
             if (text.getOrNull(start) == '\n') start++
         }
+        return null
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -821,7 +936,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         keyboardActions.forAction(keyboardOptions.imeAction)?.invoke()
     }
 
-    private fun copySelection(): Boolean {
+    internal fun copySelection(): Boolean {
         val selection = inputState.selection
         if (selection.collapsed) return false
         val manager = clipboard ?: return false

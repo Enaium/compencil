@@ -24,11 +24,15 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.mutableStateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TextEditingTest {
     @Test
@@ -150,5 +154,92 @@ class TextEditingTest {
             assertEquals(firstId, ui.focusedSemanticsId)
             assertEquals(TextInputState("first", TextRange(1, 4)), ui.textInputState)
         }
+    }
+
+    @Test
+    fun doubleTapSelectsTheWordUnderThePointer() {
+        UiComposition().use { ui ->
+            ui.setContent { BasicTextField("hello world", {}, Modifier.size(200.dp, 30.dp)) }
+            ui.render(200, 30)
+            fun tap(time: Long) {
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(90f, 10f), uptimeMillis = time))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(90f, 10f), uptimeMillis = time + 20))
+            }
+            tap(1_000L)
+            tap(1_100L)
+            val state = assertNotNull(ui.textInputState)
+            assertEquals("world", state.text.substring(state.selection.min, state.selection.max))
+        }
+    }
+
+    private class TestClipboard(var value: String) : ClipboardManager {
+        override fun getText(): AnnotatedString? = AnnotatedString(value)
+        override fun setText(annotatedString: AnnotatedString) {
+            value = annotatedString.text
+        }
+    }
+
+    @Test
+    fun selectionToolbarPastesAndKeepsTheFieldFocused() {
+        val clipboard = TestClipboard("Pasted")
+        val value = mutableStateOf("hello world")
+        UiComposition().use { ui ->
+            ui.setContent {
+                CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+                    BasicTextField(value.value, { value.value = it }, Modifier.size(200.dp, 30.dp))
+                }
+            }
+            ui.render(200, 80)
+            fun tap(time: Long) {
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(90f, 10f), uptimeMillis = time))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(90f, 10f), uptimeMillis = time + 20))
+            }
+            tap(1_000L)
+            tap(1_100L)
+            assertEquals("world", ui.textInputState?.let { it.text.substring(it.selection.min, it.selection.max) })
+            ui.render(200, 80)
+            ui.render(200, 80)
+            val paste = findSemantics(assertNotNull(ui.semanticsTree())) { it.properties.label == "Paste" }
+            assertNotNull(paste, "text field selection toolbar did not expose Paste")
+            val center = paste.bounds.center
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, center, uptimeMillis = 2_000L))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, center, uptimeMillis = 2_020L))
+            ui.render(200, 80)
+            assertEquals("hello Pasted", value.value)
+            assertTrue(ui.textInput("!"))
+            assertEquals("hello Pasted!", value.value)
+        }
+    }
+
+    @Test
+    fun draggingTextFieldSelectionHandleShortensSelection() {
+        val value = mutableStateOf("hello world")
+        UiComposition().use { ui ->
+            ui.setContent { BasicTextField(value.value, { value.value = it }, Modifier.size(200.dp, 30.dp)) }
+            ui.render(200, 80)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            val field = assertNotNull(ui.focusedNode as? BasicTextFieldNode)
+            assertTrue(field.selectAllText())
+            ui.render(200, 80)
+            ui.render(200, 80)
+            val anchor = assertNotNull(field.selectionHandlePositionInRoot(SelectionHandle.End))
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(anchor.x, anchor.y + 24f), uptimeMillis = 3_000L))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(30f, 10f), uptimeMillis = 3_020L))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(30f, 10f), uptimeMillis = 3_040L))
+            ui.render(200, 80)
+            val state = assertNotNull(ui.textInputState)
+            val selected = state.text.substring(state.selection.min, state.selection.max)
+            assertTrue(selected.isNotEmpty() && selected.length < "hello world".length, "expected shortened field selection, got '$selected'")
+            assertTrue("hello world".startsWith(selected))
+        }
+    }
+
+    private fun findSemantics(
+        node: SemanticsNode,
+        predicate: (SemanticsNode) -> Boolean,
+    ): SemanticsNode? {
+        if (predicate(node)) return node
+        for (child in node.children) findSemantics(child, predicate)?.let { return it }
+        return null
     }
 }

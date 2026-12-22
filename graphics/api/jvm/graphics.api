@@ -756,6 +756,19 @@ public final class cn/enaium/compencil/graphics/GenericShape : cn/enaium/compenc
 	public fun createOutline (Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/LayoutDirection;Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/graphics/Outline;
 }
 
+public final class cn/enaium/compencil/graphics/ImageAnimationInfo {
+	public fun <init> (IJ)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun copy (IJ)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ImageAnimationInfo;IJILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDurationMillis ()J
+	public final fun getFrameCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/graphics/ImageBitmap {
 	public static final field Companion Lcn/enaium/compencil/graphics/ImageBitmap$Companion;
 	public fun <init> (II[I)V
@@ -774,27 +787,41 @@ public final class cn/enaium/compencil/graphics/ImageBitmap$Companion {
 }
 
 public abstract interface class cn/enaium/compencil/graphics/ImageDecoder {
+	public fun animationInfo (Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public abstract fun decode (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public static synthetic fun decode$default (Lcn/enaium/compencil/graphics/ImageDecoder;Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public fun decodeFrame (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static synthetic fun decodeFrame$default (Lcn/enaium/compencil/graphics/ImageDecoder;Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun supports (Lcn/enaium/compencil/graphics/ImageSource;)Z
 }
 
 public final class cn/enaium/compencil/graphics/ImageDecoder$DefaultImpls {
+	public static fun animationInfo (Lcn/enaium/compencil/graphics/ImageDecoder;Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public static synthetic fun decode$default (Lcn/enaium/compencil/graphics/ImageDecoder;Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static fun decodeFrame (Lcn/enaium/compencil/graphics/ImageDecoder;Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static synthetic fun decodeFrame$default (Lcn/enaium/compencil/graphics/ImageDecoder;Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 }
 
 public final class cn/enaium/compencil/graphics/ImageDecoderKt {
+	public static final fun animationInfo (Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public static final fun decode (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public static synthetic fun decode$default (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static final fun decodeFrame (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static synthetic fun decodeFrame$default (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 }
 
 public final class cn/enaium/compencil/graphics/ImageDecoders {
 	public static final field INSTANCE Lcn/enaium/compencil/graphics/ImageDecoders;
 	public final fun all ()Ljava/util/List;
+	public final fun animationInfo (Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public final fun clear ()V
 	public final fun decode (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public static synthetic fun decode$default (Lcn/enaium/compencil/graphics/ImageDecoders;Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public final fun decodeFrame (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static synthetic fun decodeFrame$default (Lcn/enaium/compencil/graphics/ImageDecoders;Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public final fun decodeFrameOrNull (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static synthetic fun decodeFrameOrNull$default (Lcn/enaium/compencil/graphics/ImageDecoders;Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun decodeOrNull (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public static synthetic fun decodeOrNull$default (Lcn/enaium/compencil/graphics/ImageDecoders;Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun lookup (Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageDecoder;
@@ -908,6 +935,8 @@ public final class cn/enaium/compencil/graphics/ImageSource {
 public final class cn/enaium/compencil/graphics/ImageSource$Companion {
 	public final fun jpeg ([BLjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageSource;
 	public static synthetic fun jpeg$default (Lcn/enaium/compencil/graphics/ImageSource$Companion;[BLjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageSource;
+	public final fun lottie ([BLjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageSource;
+	public static synthetic fun lottie$default (Lcn/enaium/compencil/graphics/ImageSource$Companion;[BLjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageSource;
 	public final fun of ([BLjava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageSource;
 	public static synthetic fun of$default (Lcn/enaium/compencil/graphics/ImageSource$Companion;[BLjava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageSource;
 	public final fun png ([BLjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageSource;
@@ -1783,6 +1812,7 @@ public final class cn/enaium/compencil/graphics/text/BitmapTextEngine : cn/enaiu
 }
 
 public final class cn/enaium/compencil/graphics/text/Font {
+	public static final field Companion Lcn/enaium/compencil/graphics/text/Font$Companion;
 	public fun <init> (Ljava/lang/String;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontStyle;[B)V
 	public synthetic fun <init> (Ljava/lang/String;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontStyle;[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
@@ -1792,6 +1822,11 @@ public final class cn/enaium/compencil/graphics/text/Font {
 	public final fun getWeight ()Lcn/enaium/compencil/graphics/text/FontWeight;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/graphics/text/Font$Companion {
+	public final fun resource (Ljava/lang/String;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontStyle;)Lcn/enaium/compencil/graphics/text/Font;
+	public static synthetic fun resource$default (Lcn/enaium/compencil/graphics/text/Font$Companion;Ljava/lang/String;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontStyle;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/text/Font;
 }
 
 public abstract class cn/enaium/compencil/graphics/text/FontFamily {
@@ -1845,6 +1880,17 @@ public final class cn/enaium/compencil/graphics/text/FontFamily$Serif : cn/enaiu
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/graphics/text/FontResourceLoader {
+	public abstract fun load (Ljava/lang/String;)[B
+}
+
+public final class cn/enaium/compencil/graphics/text/FontResources {
+	public static final field INSTANCE Lcn/enaium/compencil/graphics/text/FontResources;
+	public final fun install (Lcn/enaium/compencil/graphics/text/FontResourceLoader;)V
+	public final fun load (Ljava/lang/String;)[B
+	public final fun resolve (Ljava/lang/String;)[B
 }
 
 public final class cn/enaium/compencil/graphics/text/FontStyle : java/lang/Enum {

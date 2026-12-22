@@ -24,6 +24,7 @@ package cn.enaium.compencil.thorvg
 
 import cn.enaium.compencil.graphics.text.Font
 import cn.enaium.compencil.graphics.text.FontFamily
+import cn.enaium.compencil.graphics.text.FontResources
 import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.FontWeight
 import kotlin.math.abs
@@ -158,7 +159,7 @@ object ThorVgFontRegistry {
         val result = ArrayList<Pair<Int, FontCandidate>>(fonts.size)
         fonts.forEachIndexed { index, font ->
             val registered = findRegistered(font.identity)
-            val inlineData = font.data
+            val inlineData = font.data ?: FontResources.resolve(font.identity)
             val candidate = if (inlineData != null) {
                 FontCandidate(
                     font.identity,

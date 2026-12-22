@@ -19,6 +19,8 @@ public final class cn/enaium/compencil/thorvg/ThorVg {
 	public final fun loadFont (Ljava/lang/String;)Lcn/enaium/thorvg/TvgResult;
 	public final fun loadFontData (Ljava/lang/String;[BLjava/lang/String;)Lcn/enaium/thorvg/TvgResult;
 	public static synthetic fun loadFontData$default (Lcn/enaium/compencil/thorvg/ThorVg;Ljava/lang/String;[BLjava/lang/String;ILjava/lang/Object;)Lcn/enaium/thorvg/TvgResult;
+	public final fun lottieInfo ([BI)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
+	public static synthetic fun lottieInfo$default (Lcn/enaium/compencil/thorvg/ThorVg;[BIILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public final fun measureText (Ljava/lang/String;Lcn/enaium/compencil/thorvg/ThorVgTextStyle;)Lcn/enaium/compencil/thorvg/ThorVgTextMetrics;
 	public final fun renderImage ([BIILjava/lang/String;I)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public static synthetic fun renderImage$default (Lcn/enaium/compencil/thorvg/ThorVg;[BIILjava/lang/String;IILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageBitmap;
@@ -62,7 +64,9 @@ public final class cn/enaium/compencil/thorvg/ThorVgFontRegistryKt {
 
 public final class cn/enaium/compencil/thorvg/ThorVgImageDecoder : cn/enaium/compencil/graphics/ImageDecoder {
 	public static final field INSTANCE Lcn/enaium/compencil/thorvg/ThorVgImageDecoder;
+	public fun animationInfo (Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public fun decode (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public fun decodeFrame (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public fun getName ()Ljava/lang/String;
 	public fun supports (Lcn/enaium/compencil/graphics/ImageSource;)Z
 }

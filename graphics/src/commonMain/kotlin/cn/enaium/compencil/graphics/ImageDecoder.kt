@@ -24,6 +24,17 @@ package cn.enaium.compencil.graphics
 
 import kotlin.concurrent.Volatile
 
+/** Static metadata for an image source that has multiple animation frames. */
+data class ImageAnimationInfo(
+    val frameCount: Int,
+    val durationMillis: Long,
+) {
+    init {
+        require(frameCount >= 1) { "frameCount must be positive" }
+        require(durationMillis > 0L) { "durationMillis must be positive" }
+    }
+}
+
 /**
  * A backend that decodes encoded [ImageSource] data into an [ImageBitmap].
  *
@@ -44,6 +55,13 @@ interface ImageDecoder {
      * intrinsic or declared dimensions.
      */
     fun decode(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap
+
+    /** Returns animation metadata when this decoder can render individual frames. */
+    fun animationInfo(source: ImageSource): ImageAnimationInfo? = null
+
+    /** Decodes [frame] of an animated source; static decoders repeat their single image. */
+    fun decodeFrame(source: ImageSource, frame: Int, width: Int? = null, height: Int? = null): ImageBitmap =
+        decode(source, width, height)
 }
 
 /** Process-wide registry consulted by [decode] and UI image loaders. */
@@ -90,8 +108,30 @@ object ImageDecoders {
     /** Decodes [source], returning null when no decoder supports it. */
     fun decodeOrNull(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap? =
         lookup(source)?.decode(source, width, height)
+
+    /** Returns animation metadata for [source] when the selected decoder supports it. */
+    fun animationInfo(source: ImageSource): ImageAnimationInfo? = lookup(source)?.animationInfo(source)
+
+    /** Decodes [frame] of [source] through the selected decoder. */
+    fun decodeFrame(source: ImageSource, frame: Int, width: Int? = null, height: Int? = null): ImageBitmap {
+        val decoder = lookup(source) ?: throw IllegalArgumentException(
+            "No ImageDecoder registered for ${source.formatName ?: "unknown"} image",
+        )
+        return decoder.decodeFrame(source, frame, width, height)
+    }
+
+    /** Decodes [frame] of [source], returning null when no decoder supports it. */
+    fun decodeFrameOrNull(source: ImageSource, frame: Int, width: Int? = null, height: Int? = null): ImageBitmap? =
+        lookup(source)?.decodeFrame(source, frame, width, height)
 }
 
 /** Decodes this source through the registered [ImageDecoders]. */
 fun ImageSource.decode(width: Int? = null, height: Int? = null): ImageBitmap =
     ImageDecoders.decode(this, width, height)
+
+/** Returns animation metadata for this source through the registered [ImageDecoders]. */
+fun ImageSource.animationInfo(): ImageAnimationInfo? = ImageDecoders.animationInfo(this)
+
+/** Decodes [frame] of this animated source through the registered [ImageDecoders]. */
+fun ImageSource.decodeFrame(frame: Int, width: Int? = null, height: Int? = null): ImageBitmap =
+    ImageDecoders.decodeFrame(this, frame, width, height)

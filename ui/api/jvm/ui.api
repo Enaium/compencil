@@ -16,6 +16,11 @@ public final class cn/enaium/compencil/ui/AlphaElement : cn/enaium/compencil/ui/
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
+public final class cn/enaium/compencil/ui/AnimatedImageKt {
+	public static final fun AnimatedImage (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Integer;Ljava/lang/Integer;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/ColorFilter;ZILjava/lang/Integer;)V
+	public static synthetic fun AnimatedImage$default (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Integer;Ljava/lang/Integer;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/ColorFilter;ZILjava/lang/Integer;ILjava/lang/Object;)V
+}
+
 public final class cn/enaium/compencil/ui/ArrangementKt {
 	public static final fun getAlignBottom ()Lcn/enaium/compencil/geometry/Alignment;
 	public static final fun getAlignTop ()Lcn/enaium/compencil/geometry/Alignment;
@@ -2951,6 +2956,7 @@ public final class cn/enaium/compencil/ui/TextNode : cn/enaium/compencil/ui/UiNo
 	public final fun getStyle ()Lcn/enaium/compencil/graphics/text/TextStyle;
 	public final fun getText ()Ljava/lang/String;
 	public fun selectableContent ()Lcn/enaium/compencil/graphics/text/AnnotatedString;
+	public fun selectionHandlePosition (I)Lcn/enaium/compencil/geometry/Offset;
 	public fun selectionOffsetAt (Lcn/enaium/compencil/geometry/Offset;Z)Ljava/lang/Integer;
 	public fun selectionRects (Lcn/enaium/compencil/ui/TextRange;)Ljava/util/List;
 	public final fun setSelectionRegistrar (Lcn/enaium/compencil/ui/SelectionRegistrar;)V

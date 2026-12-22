@@ -154,4 +154,74 @@ class SelectionTest {
         }
         renderer.close()
     }
+
+    @Test
+    fun doubleTapSelectsWordAndToolbarCopyUsesTheSelection() {
+        val clipboard = TestClipboard()
+        var registrar: SelectionRegistrar? = null
+        UiComposition().use { ui ->
+            ui.setContent {
+                CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+                    SelectionContainer {
+                        registrar = LocalSelectionRegistrar.current
+                        Text("hello world", style = TextStyle(fontSize = 20.sp))
+                    }
+                }
+            }
+            ui.render(200, 80)
+            val current = assertNotNull(registrar)
+            fun tap(time: Long) {
+                ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(90f, 6f), uptimeMillis = time))
+                ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(90f, 6f), uptimeMillis = time + 20))
+            }
+            tap(1_000L)
+            tap(1_100L)
+            assertEquals("world", current.getSelectedText()?.text)
+            ui.render(200, 80)
+            ui.render(200, 80)
+            val copy = findSemantics(assertNotNull(ui.semanticsTree())) {
+                it.properties.label == "Copy" && it.properties.onClick != null
+            }
+            assertNotNull(copy, "selection toolbar did not expose a Copy action")
+            val center = copy.bounds.center
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, center, uptimeMillis = 2_000L))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, center, uptimeMillis = 2_020L))
+            assertEquals("world", clipboard.stored?.text)
+            assertNull(current.selection)
+        }
+    }
+
+    @Test
+    fun draggingSelectionHandleReplacesTheRange() {
+        var registrar: SelectionRegistrar? = null
+        UiComposition().use { ui ->
+            ui.setContent {
+                SelectionContainer {
+                    registrar = LocalSelectionRegistrar.current
+                    Text("hello world", style = TextStyle(fontSize = 20.sp))
+                }
+            }
+            ui.render(200, 80)
+            val current = assertNotNull(registrar) as SelectionRegistrarImpl
+            current.selectAll()
+            ui.render(200, 80)
+            ui.render(200, 80)
+            val anchor = assertNotNull(current.handlePositionInRoot(SelectionHandle.End))
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(anchor.x, anchor.y + 24f), uptimeMillis = 3_000L))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(24f, 6f), uptimeMillis = 3_020L))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(24f, 6f), uptimeMillis = 3_040L))
+            val selected = assertNotNull(current.getSelectedText()).text
+            assertTrue(selected.isNotEmpty() && selected.length < "hello world".length, "expected shortened selection, got '$selected'")
+            assertTrue("hello world".startsWith(selected))
+        }
+    }
+
+    private fun findSemantics(
+        node: SemanticsNode,
+        predicate: (SemanticsNode) -> Boolean,
+    ): SemanticsNode? {
+        if (predicate(node)) return node
+        for (child in node.children) findSemantics(child, predicate)?.let { return it }
+        return null
+    }
 }

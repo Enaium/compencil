@@ -24,13 +24,19 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.graphics.text.TextStyle
+import cn.enaium.compencil.graphics.text.sp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.compositionLocalOf
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import kotlin.math.roundToInt
 
 /** The selection range inside one registered selectable text node. */
 data class Selection(
@@ -87,6 +93,36 @@ internal interface SelectableTextNode {
 
     /** Local rectangles covering [range], in the node's content coordinates. */
     fun selectionRects(range: TextRange): List<Rect>
+
+    /** Local anchor for a selection handle at [offset], in the node's content coordinates. */
+    fun selectionHandlePosition(offset: Int): Offset? {
+        val content = selectableContent().text
+        if (content.isEmpty()) return null
+        val clamped = offset.coerceIn(0, content.length)
+        if (clamped < content.length) {
+            val from = content.boundary(clamped)
+            val to = content.nextBoundary(from)
+            val rect = selectionRects(TextRange(from, to)).firstOrNull() ?: return null
+            return Offset(rect.left, rect.bottom)
+        }
+        val from = content.boundary((content.length - 1).coerceAtLeast(0))
+        val to = content.boundary(content.length)
+        val rect = selectionRects(TextRange(from, to)).lastOrNull() ?: return null
+        return Offset(rect.right, rect.bottom)
+    }
+}
+
+/** Which end of the active selection a drag handle controls. */
+internal enum class SelectionHandle {
+    Start,
+    End,
+}
+
+/** Which handle is being dragged and the offset held fixed at the other end. */
+internal class SelectionHandleDrag {
+    var handle: SelectionHandle? = null
+    var anchor: Int = 0
+    var selectableId: Long = -1
 }
 
 internal interface SelectionRegistry : SelectionRegistrar {
@@ -104,15 +140,19 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
     SelectionRegistry, SelectionRegistrar {
 
     private val nodes = ArrayList<SelectableTextNode>()
-    private var currentSelection: Selection? = null
+    private val selectionState = mutableStateOf<Selection?>(null)
     private val drag = SelectionDrag()
+    private val handleDrag = SelectionHandleDrag()
 
     var clipboard: ClipboardManager? = null
+
+    internal val activeSelection: Selection?
+        get() = selectionState.value
 
     override val selection: Selection?
         get() {
             pruneDeadNodes()
-            return currentSelection
+            return selectionState.value
         }
 
     private fun isLive(node: SelectableTextNode): Boolean =
@@ -123,13 +163,14 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
         val frame = composition.layoutFrame
         if (frame <= 1L) return
         nodes.removeAll { it.selectableNode.placedFrame >= 0L && it.selectableNode.placedFrame < frame }
-        val selected = currentSelection
+        val selected = selectionState.value
         if (selected != null && nodes.none {
                 it.selectableNode.semanticsId == selected.selectableId && isLive(it)
             }
         ) {
-            currentSelection = null
+            selectionState.value = null
             drag.active = false
+            handleDrag.handle = null
         }
     }
 
@@ -138,20 +179,21 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
         if (composition.layoutFrame > 1L) {
             nodes.removeAll { it !== node && it.selectableNode.placedFrame >= 0L &&
                 it.selectableNode.placedFrame < composition.layoutFrame }
-            val selected = currentSelection
+            val selected = selectionState.value
             if (selected != null && nodes.none {
                     it.selectableNode.semanticsId == selected.selectableId && isLive(it)
                 }
             ) {
-                currentSelection = null
+                selectionState.value = null
                 drag.active = false
+                handleDrag.handle = null
             }
         }
     }
 
     override fun unregister(node: SelectableTextNode) {
         nodes.removeAll { it === node }
-        if (currentSelection?.selectableId == node.selectableNode.semanticsId) clearSelection()
+        if (selectionState.value?.selectableId == node.selectableNode.semanticsId) clearSelection()
     }
 
     private fun liveNodes(): List<SelectableTextNode> {
@@ -167,7 +209,7 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
 
     override fun getSelectedText(): AnnotatedString? {
         pruneDeadNodes()
-        val selected = currentSelection ?: return null
+        val selected = selectionState.value ?: return null
         if (selected.isCollapsed) return null
         val node = nodeById(selected.selectableId) ?: return null
         val content = node.selectableContent()
@@ -185,9 +227,10 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
     }
 
     override fun clearSelection() {
-        if (currentSelection == null) return
-        currentSelection = null
+        if (selectionState.value == null) return
+        selectionState.value = null
         drag.active = false
+        handleDrag.handle = null
         composition.requestFrame()
     }
 
@@ -205,9 +248,81 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
             start.coerceIn(0, contentLength),
             end.coerceIn(0, contentLength),
         )
-        if (next == currentSelection) return
-        currentSelection = next
+        if (next == selectionState.value) return
+        selectionState.value = next
         composition.requestFrame()
+    }
+
+    internal fun selectWordAt(position: Offset): Boolean {
+        val hit = liveNodes().mapNotNull { node ->
+            node.selectionOffsetAt(position, clamped = false)?.let { node to it }
+        }.firstOrNull() ?: return false
+        val (node, offset) = hit
+        val range = wordRangeAt(node.selectableContent().text, offset) ?: return false
+        drag.active = false
+        handleDrag.handle = null
+        setSelection(node.selectableNode.semanticsId, range.start, range.end)
+        return true
+    }
+
+    internal fun selectionBoundsInRoot(): Rect? {
+        val selected = selectionState.value ?: return null
+        if (selected.isCollapsed) return null
+        val node = nodeById(selected.selectableId) ?: return null
+        val rects = node.selectionRects(TextRange(selected.min, selected.max))
+        if (rects.isEmpty()) return null
+        val offsetX = node.selectableNode.contentX.toFloat()
+        val offsetY = node.selectableNode.contentY.toFloat()
+        var left = Float.POSITIVE_INFINITY
+        var top = Float.POSITIVE_INFINITY
+        var right = Float.NEGATIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        for (rect in rects) {
+            left = minOf(left, rect.left + offsetX)
+            top = minOf(top, rect.top + offsetY)
+            right = maxOf(right, rect.right + offsetX)
+            bottom = maxOf(bottom, rect.bottom + offsetY)
+        }
+        return if (left <= right && top <= bottom) Rect(left, top, right, bottom) else null
+    }
+
+    internal fun handlePositionInRoot(handle: SelectionHandle): Offset? {
+        val selected = selectionState.value ?: return null
+        if (selected.isCollapsed) return null
+        val node = nodeById(selected.selectableId) ?: return null
+        val offset = if (handle == SelectionHandle.Start) selected.min else selected.max
+        val local = node.selectionHandlePosition(offset) ?: return null
+        return Offset(
+            local.x + node.selectableNode.contentX,
+            local.y + node.selectableNode.contentY,
+        )
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    internal fun beginHandleDrag(handle: SelectionHandle, position: Offset): Boolean {
+        val selected = selectionState.value ?: return false
+        if (selected.isCollapsed) return false
+        handlePositionInRoot(handle) ?: return false
+        handleDrag.handle = handle
+        handleDrag.anchor = if (handle == SelectionHandle.Start) selected.max else selected.min
+        handleDrag.selectableId = selected.selectableId
+        drag.active = false
+        return true
+    }
+
+    internal fun dragHandle(position: Offset) {
+        handleDrag.handle ?: return
+        val node = nodeById(handleDrag.selectableId) ?: run {
+            endHandleDrag()
+            return
+        }
+        val offset = node.selectionOffsetAt(position, clamped = true) ?: return
+        setSelection(handleDrag.selectableId, handleDrag.anchor, offset)
+    }
+
+    internal fun endHandleDrag() {
+        handleDrag.handle = null
+        handleDrag.selectableId = -1
     }
 
     internal fun beginSelection(position: Offset, dragState: SelectionDrag = drag) {
@@ -288,18 +403,40 @@ fun SelectionContainer(
     val node = currentUiScope.obtainLayout("SelectionContainer", SelectionContainerPolicy)
     node.measurePolicy = SelectionContainerPolicy
     val interactive = registrar as? SelectionRegistrarImpl
+    val gesture = remember { SelectionGesture() }
+    val doubleTapSlop = with(LocalDensity.current) { 24.dp.toPx() }
     var composedModifier = modifier
     if (interactive != null) {
         composedModifier = composedModifier
             .pointerInput { change ->
                 when (change.type) {
                     PointerEventType.Press -> if (change.button == PointerButton.Primary) {
-                        interactive.beginSelection(change.position)
+                        val now = change.uptimeMillis
+                        val current = interactive.activeSelection
+                        val dx = change.position.x - gesture.lastPressPosition.x
+                        val dy = change.position.y - gesture.lastPressPosition.y
+                        val isDouble = current != null && current.isCollapsed &&
+                            gesture.lastPressTime != 0L &&
+                            now - gesture.lastPressTime <= ViewConfiguration.Default.doubleTapTimeoutMillis &&
+                            dx * dx + dy * dy <= doubleTapSlop * doubleTapSlop
+                        if (isDouble && interactive.selectWordAt(change.position)) {
+                            gesture.lastPressTime = 0L
+                            gesture.lastPressPosition = Offset.Zero
+                            gesture.selecting = false
+                        } else {
+                            gesture.lastPressTime = now
+                            gesture.lastPressPosition = change.position
+                            gesture.selecting = true
+                            interactive.beginSelection(change.position)
+                        }
                     }
-                    PointerEventType.Move -> if (change.pressed) {
+                    PointerEventType.Move -> if (change.pressed && gesture.selecting) {
                         interactive.dragSelection(change.position)
                     }
-                    PointerEventType.Release -> interactive.endSelection()
+                    PointerEventType.Release -> {
+                        if (gesture.selecting) interactive.endSelection()
+                        gesture.selecting = false
+                    }
                     else -> Unit
                 }
             }
@@ -327,7 +464,199 @@ fun SelectionContainer(
     node.modifier = composedModifier.focusable(enabled = true, interactionSource = interactionSource)
     CompositionLocalProvider(LocalSelectionRegistrar provides registrar) {
         node.composeChildren(content)
+        if (interactive != null) SelectionOverlay(interactive)
     }
+}
+
+private class SelectionGesture {
+    var selecting: Boolean = false
+    var lastPressTime: Long = 0L
+    var lastPressPosition: Offset = Offset.Zero
+}
+
+private class HandleGesture {
+    var active: Boolean = false
+}
+
+internal data class SelectionToolbarItem(
+    val label: String,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun SelectionOverlay(registrar: SelectionRegistrarImpl) {
+    val selection = registrar.activeSelection
+    if (selection == null || selection.isCollapsed) return
+    SelectionToolbarPopup(
+        bounds = { registrar.selectionBoundsInRoot() },
+        items = listOf(
+            SelectionToolbarItem("Copy") {
+                if (registrar.copySelection()) registrar.clearSelection()
+            },
+            SelectionToolbarItem("Select all") { registrar.selectAll() },
+        ),
+    )
+    SelectionHandlePopup(
+        anchorPosition = { registrar.handlePositionInRoot(SelectionHandle.Start) },
+        onBegin = { position -> registrar.beginHandleDrag(SelectionHandle.Start, position) },
+        onDrag = { position -> registrar.dragHandle(position) },
+        onEnd = { registrar.endHandleDrag() },
+    )
+    SelectionHandlePopup(
+        anchorPosition = { registrar.handlePositionInRoot(SelectionHandle.End) },
+        onBegin = { position -> registrar.beginHandleDrag(SelectionHandle.End, position) },
+        onDrag = { position -> registrar.dragHandle(position) },
+        onEnd = { registrar.endHandleDrag() },
+    )
+}
+
+@Composable
+internal fun SelectionToolbarPopup(
+    bounds: () -> Rect?,
+    items: List<SelectionToolbarItem>,
+) {
+    val density = LocalDensity.current
+    val marginPx = with(density) { 8.dp.toPx() }
+    val gapPx = with(density) { 8.dp.toPx() }
+    val provider = PopupPositionProvider { _, windowSize, _, popupSize ->
+        val anchor = bounds()
+        if (anchor == null) {
+            IntOffset.Zero
+        } else {
+            val margin = marginPx.roundToInt()
+            val maxX = (windowSize.width - marginPx - popupSize.width).roundToInt().coerceAtLeast(margin)
+            val maxY = (windowSize.height - marginPx - popupSize.height).roundToInt().coerceAtLeast(margin)
+            val centerX = (anchor.left + anchor.right) * 0.5f
+            val x = (centerX - popupSize.width * 0.5f).roundToInt().coerceIn(margin, maxX)
+            var y = (anchor.top - gapPx - popupSize.height).roundToInt()
+            if (y < margin) y = (anchor.bottom + gapPx).roundToInt()
+            IntOffset(x, y.coerceIn(margin, maxY))
+        }
+    }
+    Popup(
+        popupPositionProvider = provider,
+        onDismissRequest = null,
+        properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
+    ) {
+        Row(Modifier.background(Color(0xFF2C2C2E)).padding(horizontal = 4.dp, vertical = 4.dp)) {
+            for (item in items) {
+                SelectionToolbarAction(item.label, item.onClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionToolbarAction(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.semantics {
+            this.label = label
+            role = SemanticsRole.Button
+        }.clickable { onClick() }.padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(label, color = Color.White, style = TextStyle(fontSize = 14.sp), maxLines = 1)
+    }
+}
+
+@Composable
+internal fun SelectionHandlePopup(
+    anchorPosition: () -> Offset?,
+    onBegin: (Offset) -> Boolean,
+    onDrag: (Offset) -> Unit,
+    onEnd: () -> Unit,
+) {
+    val gesture = remember { HandleGesture() }
+    val provider = PopupPositionProvider { _, windowSize, _, popupSize ->
+        val anchor = anchorPosition()
+        if (anchor == null) {
+            IntOffset.Zero
+        } else {
+            val x = (anchor.x - popupSize.width * 0.5f).roundToInt()
+                .coerceIn(0, (windowSize.width - popupSize.width).coerceAtLeast(0))
+            val y = anchor.y.roundToInt()
+                .coerceIn(0, (windowSize.height - popupSize.height).coerceAtLeast(0))
+            IntOffset(x, y)
+        }
+    }
+    Popup(
+        popupPositionProvider = provider,
+        onDismissRequest = null,
+        properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
+    ) {
+        Box(
+            Modifier.size(32.dp, 44.dp).pointerInput { change ->
+                when (change.type) {
+                    PointerEventType.Press -> if (change.button == PointerButton.Primary) {
+                        gesture.active = onBegin(change.position)
+                    }
+                    PointerEventType.Move -> if (gesture.active && change.pressed) {
+                        onDrag(change.position)
+                    }
+                    PointerEventType.Release -> if (gesture.active) {
+                        onEnd()
+                        gesture.active = false
+                    }
+                    else -> Unit
+                }
+            },
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val handleColor = Color(0xFF6750A4)
+                val radius = with(density) { 6.5.dp.toPx() }
+                val stem = with(density) { 2.dp.toPx() }
+                val center = Offset(size.width * 0.5f, with(density) { 24.dp.toPx() })
+                drawLine(Offset(size.width * 0.5f, 0f), center, handleColor, stem)
+                drawCircle(center, radius + with(density) { 1.5.dp.toPx() }, Color.White)
+                drawCircle(center, radius, handleColor)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FieldSelectionOverlay(node: BasicTextFieldNode) {
+    val focused = node.focusState.value
+    val selection = node.selectionState.value
+    if (!focused || !node.enabled || selection.collapsed) return
+    SelectionToolbarPopup(
+        bounds = { node.selectionBoundsInRoot() },
+        items = listOf(
+            SelectionToolbarItem("Cut") {
+                node.composition.requestFocus(node)
+                if (node.cutSelection()) node.collapseSelection()
+            },
+            SelectionToolbarItem("Copy") {
+                node.composition.requestFocus(node)
+                if (node.copySelection()) node.collapseSelection()
+            },
+            SelectionToolbarItem("Paste") {
+                node.composition.requestFocus(node)
+                node.pasteFromClipboard()
+            },
+            SelectionToolbarItem("Select all") {
+                node.composition.requestFocus(node)
+                node.selectAllText()
+            },
+        ),
+    )
+    SelectionHandlePopup(
+        anchorPosition = { node.selectionHandlePositionInRoot(SelectionHandle.Start) },
+        onBegin = {
+            node.composition.requestFocus(node)
+            node.beginHandleDrag(SelectionHandle.Start)
+        },
+        onDrag = { position -> node.dragSelectionHandle(position) },
+        onEnd = { node.endHandleDrag() },
+    )
+    SelectionHandlePopup(
+        anchorPosition = { node.selectionHandlePositionInRoot(SelectionHandle.End) },
+        onBegin = {
+            node.composition.requestFocus(node)
+            node.beginHandleDrag(SelectionHandle.End)
+        },
+        onDrag = { position -> node.dragSelectionHandle(position) },
+        onEnd = { node.endHandleDrag() },
+    )
 }
 
 /** Shared highlight rectangles for a range of [TextNode] layout lines. */
@@ -414,4 +743,29 @@ internal fun plainTextOffsetAt(
         if (text.getOrNull(offset) == '\n') offset++
     }
     return text.boundary(offset)
+}
+
+
+private fun Char.isWordCharacter(): Boolean = isLetterOrDigit() || this == '_' || this == '\''
+
+internal fun wordRangeAt(text: String, offset: Int): TextRange? {
+    if (text.isEmpty()) return null
+    var index = offset.coerceIn(0, text.length)
+    if (index == text.length) index = text.length - 1
+    index = text.boundary(index)
+    if (!text[index].isWordCharacter() && index > 0 && text[index - 1].isWordCharacter()) {
+        index = text.boundary(index - 1)
+    }
+    if (text[index].isWordCharacter()) {
+        var start = index
+        while (start > 0 && text[start - 1].isWordCharacter()) start--
+        var end = index + 1
+        while (end < text.length && text[end].isWordCharacter()) end++
+        val from = text.boundary(start)
+        val to = text.boundary(end)
+        return if (from < to) TextRange(from, to) else null
+    }
+    val from = text.boundary(index)
+    val to = text.nextBoundary(from)
+    return if (from < to) TextRange(from, to) else null
 }

@@ -121,6 +121,9 @@ class ImageSource(
         fun jpeg(bytes: ByteArray, width: Int? = null, height: Int? = null): ImageSource =
             ImageSource(bytes, "image/jpeg", "jpg", width, height)
 
+        fun lottie(bytes: ByteArray, width: Int? = null, height: Int? = null): ImageSource =
+            ImageSource(bytes, "application/json", "lottie", width, height)
+
         fun of(
             bytes: ByteArray,
             format: String? = null,
@@ -224,7 +227,16 @@ private fun detectIntrinsicSize(bytes: ByteArray, format: String?): IntSize? = w
     } else null
     "jpg" -> jpegIntrinsicSize(bytes)
     "svg" -> svgIntrinsicSize(bytes)
+    "lottie" -> lottieIntrinsicSize(bytes)
     else -> null
+}
+
+private fun lottieIntrinsicSize(bytes: ByteArray): IntSize? {
+    val head = bytes.decodeToString(0, minOf(bytes.size, 4096))
+    val width = Regex("""\s*"w"\s*:\s*([0-9]+(?:\.[0-9]+)?)""").find(head)?.groupValues?.get(1)?.toFloatOrNull()
+    val height = Regex("""\s*"h"\s*:\s*([0-9]+(?:\.[0-9]+)?)""").find(head)?.groupValues?.get(1)?.toFloatOrNull()
+    if (width == null || height == null || width <= 0f || height <= 0f) return null
+    return IntSize(width.roundToInt(), height.roundToInt())
 }
 
 private fun readBigEndianInt(bytes: ByteArray, offset: Int): Int =
