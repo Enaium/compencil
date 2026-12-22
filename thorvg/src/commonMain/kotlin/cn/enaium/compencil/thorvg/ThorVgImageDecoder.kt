@@ -44,19 +44,18 @@ object ThorVgImageDecoder : ImageDecoder {
 
     private val supported = setOf("svg", "png", "jpg", "webp", "lottie")
     @Volatile
-    private var lottieCache: Map<Int, ImageAnimationInfo> = emptyMap()
+    private var lottieCache: Map<ImageSource, ImageAnimationInfo> = emptyMap()
 
     override fun animationInfo(source: ImageSource): ImageAnimationInfo? {
         val format = resolveFormat(source) ?: return null
         if (format != "lottie") return null
-        val key = source.bytes.contentHashCode() * 31 + source.bytes.size
-        lottieCache[key]?.let { return it }
+        lottieCache[source]?.let { return it }
         val info = ThorVg.lottieInfo(source.bytes)
         val current = lottieCache
         lottieCache = if (current.size >= 32) {
-            mapOf(key to info)
+            mapOf(source to info)
         } else {
-            current + (key to info)
+            current + (source to info)
         }
         return info
     }

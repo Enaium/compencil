@@ -340,10 +340,7 @@ class SdlApplication(
             activeComposition = ui
             running = true
             resources.releaseWith(ui::close)
-            createSdlDefaultTextEngine()?.let { engine ->
-                ui.textEngine = engine
-                if (engine is AutoCloseable) resources.own(engine)
-            }
+            ui.textEngine = resources.own(SdlLazyTextEngine(::createSdlDefaultTextEngine))
             if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
             ui.windowInsets = windowInsets
             ui.systemAppearance = systemAppearanceProvider()

@@ -405,7 +405,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 val raster = SoftwareRenderer(width, height)
                 raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
                 val rendered = ImageBitmap(width, height, raster.pixels).filtered(filter, 1f)
-                if (filteredLayerCache.size >= 8) filteredLayerCache.remove(filteredLayerCache.keys.first())
+                if (filteredLayerCache.size >= 4) filteredLayerCache.remove(filteredLayerCache.keys.first())
                 filteredLayerCache[key] = rendered
                 rendered
             }

@@ -23,6 +23,7 @@
 package cn.enaium.compencil.graphics
 
 import cn.enaium.compencil.geometry.Color
+import kotlin.concurrent.Volatile
 
 /**
  * Rewrites a display list for a [ColorFilter.Tint] with [BlendMode.SrcIn]:
@@ -32,12 +33,19 @@ import cn.enaium.compencil.geometry.Color
  * (bitmap images, procedural shader brushes, backdrop blurs, filtered sublayers,
  * or color glyph masks). Callers should then use the CPU filter path.
  */
-private var cachedTintSource: DisplayList? = null
-private var cachedTintColor: Color? = null
-private var cachedTintResult: DisplayList? = null
+private data class TintCacheEntry(
+    val source: DisplayList,
+    val tint: Color,
+    val result: DisplayList?,
+)
+
+@Volatile
+private var tintCacheEntry: TintCacheEntry? = null
 
 fun DisplayList.tintSrcIn(tint: Color): DisplayList? {
-    if (cachedTintSource === this && cachedTintColor == tint) return cachedTintResult
+    tintCacheEntry?.let { cached ->
+        if (cached.source === this && cached.tint == tint) return cached.result
+    }
     val out = ArrayList<DrawCommand>(commands.size)
     fun tintColor(source: Color): Color = tint.withAlpha(source.alpha)
     fun tintBrush(brush: Brush): Brush? = when (brush) {
@@ -75,16 +83,12 @@ fun DisplayList.tintSrcIn(tint: Color): DisplayList? {
             DrawCommand.PopAlpha,
             -> command
         } ?: run {
-            cachedTintSource = this
-            cachedTintColor = tint
-            cachedTintResult = null
+            tintCacheEntry = TintCacheEntry(this, tint, null)
             return null
         }
         out.add(next)
     }
     val result = DisplayList(out)
-    cachedTintSource = this
-    cachedTintColor = tint
-    cachedTintResult = result
+    tintCacheEntry = TintCacheEntry(this, tint, result)
     return result
 }

@@ -218,8 +218,8 @@ private open class SnapshotMutableStateImpl<T>(
                     committed = newValue
                     version++
                 }
-                notifyStateWrite(this)
                 ApplyObservation.schedule(this)
+                notifyStateWrite(this)
             }
         }
 
