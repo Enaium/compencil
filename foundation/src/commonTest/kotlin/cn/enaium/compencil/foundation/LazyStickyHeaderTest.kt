@@ -24,6 +24,7 @@ package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.Box
@@ -62,6 +63,29 @@ class LazyStickyHeaderTest {
             assertEquals(Color.Red.toArgb(), renderer.pixel(50, 5), "sticky header was not pinned")
             assertEquals(Color.Red.toArgb(), renderer.pixel(50, 15), "sticky header height changed")
             assertEquals(Color.Blue.toArgb(), renderer.pixel(50, 60), "scrolled item was not visible")
+        }
+    }
+
+    @Test
+    fun horizontalRtlStickyHeaderKeepsPlacement() {
+        val renderer = SoftwareRenderer(100, 40, Color.White)
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.layoutDirection = LayoutDirection.Rtl
+            ui.setContent {
+                LazyRow(Modifier.size(100.dp, 40.dp)) {
+                    stickyHeader(key = "header") {
+                        Box(Modifier.size(20.dp, 40.dp).background(Color.Red)) {}
+                    }
+                    items(3, key = { it }) {
+                        Box(Modifier.size(20.dp, 40.dp).background(Color.Blue)) {}
+                    }
+                }
+            }
+            repeat(3) { ui.render(100, 40) }
+            renderer.render(ui.render(100, 40))
+            assertEquals(Color.Red.toArgb(), renderer.pixel(90, 20), "RTL header was placed at the wrong edge")
+            assertEquals(Color.Blue.toArgb(), renderer.pixel(30, 20), "RTL item was placed at the wrong edge")
         }
     }
 

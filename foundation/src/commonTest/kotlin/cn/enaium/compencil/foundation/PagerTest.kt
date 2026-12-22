@@ -66,6 +66,48 @@ class PagerTest {
     }
 
     @Test
+    fun pageSpacingUsesStrideForSnapThreshold() {
+        val state = PagerState(0) { 3 }
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                HorizontalPager(state, Modifier.size(100.dp, 80.dp), pageSpacing = 20.dp) {
+                    Box(Modifier.fillMaxSize()) {}
+                }
+            }
+            repeat(2) { ui.render(100, 80) }
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(90f, 40f), uptimeMillis = 0))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(30f, 40f), uptimeMillis = 300))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(30f, 40f), uptimeMillis = 500))
+            var frame = 16_000_000L
+            repeat(80) {
+                ui.sendFrame(frame)
+                ui.render(100, 80)
+                frame += 16_000_000L
+            }
+            assertEquals(0, state.currentPage)
+            assertEquals(0f, state.currentPageOffsetFraction)
+        }
+    }
+
+    @Test
+    fun requestScrollToPageFromCallbackAppliesOnNextRender() {
+        val state = PagerState(0) { 3 }
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                HorizontalPager(state, Modifier.size(100.dp, 80.dp)) {
+                    Box(Modifier.fillMaxSize()) {}
+                }
+            }
+            repeat(2) { ui.render(100, 80) }
+            state.requestScrollToPage(2)
+            repeat(3) { ui.render(100, 80) }
+            assertEquals(2, state.currentPage)
+        }
+    }
+
+    @Test
     fun animateScrollToPageUpdatesPagerPage() {
         val state = PagerState(0) { 3 }
         UiComposition().use { ui ->

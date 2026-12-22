@@ -347,6 +347,7 @@ internal class SdlGpuRenderer private constructor(
         var closers: ArrayList<() -> Unit>? = null
     }
     private val pendingFrames = ArrayDeque<FrameSubmission>()
+    private var frameRetirements: ArrayList<() -> Unit>? = null
 
     init {
         prepareTextMaskWarmup()
@@ -389,13 +390,35 @@ internal class SdlGpuRenderer private constructor(
     }
 
     private fun retire(action: () -> Unit) {
+        frameRetirements?.let {
+            it.add(action)
+            return
+        }
         val last = pendingFrames.lastOrNull()
         if (last == null) {
+            // Every submitted frame is fenced, so with no pending frame the
+            // device is idle with respect to tracked resources. This branch is
+            // only reachable outside a render call.
+            device.waitForIdle()
             action()
             return
         }
         val closers = last.closers ?: ArrayList<() -> Unit>().also { last.closers = it }
         closers.add(action)
+    }
+
+    private fun attachRetirements(retirements: List<() -> Unit>, previousLast: FrameSubmission?) {
+        if (retirements.isEmpty()) return
+        val last = pendingFrames.lastOrNull()
+        if (last == null || last === previousLast) {
+            // No top-level submission was recorded for this frame. Do not
+            // attach current-frame resources to an older fence.
+            device.waitForIdle()
+            retirements.forEach { it() }
+            return
+        }
+        val closers = last.closers ?: ArrayList<() -> Unit>().also { last.closers = it }
+        closers.addAll(retirements)
     }
 
     private fun releaseFrame(frame: FrameSubmission) {
@@ -812,7 +835,10 @@ internal class SdlGpuRenderer private constructor(
                     }
                 }
             submitted = true
-            if (!device.submit(cmd)) deviceFailure("SDL_GPU render submission")
+            val fence = device.submitAndAcquireFence(cmd)
+                ?: deviceFailure("SDL_GPU solid rectangle submission")
+            pendingFrames.addLast(FrameSubmission(fence))
+            while (pendingFrames.size > 3) waitOldestFrame()
         } finally {
             if (!submitted) cmd.close()
         }
@@ -824,16 +850,34 @@ internal class SdlGpuRenderer private constructor(
         check(!closed)
         flushCompletedFrames()
         val target = target ?: return
-        if (renderSolidRects(displayList)) return
-        val slot = frameSlot
-        frameSlot = (frameSlot + 1) % slotResources.size
-        sourceTextures.beginFrame()
+        val previousLast = pendingFrames.lastOrNull()
+        val retirements = ArrayList<() -> Unit>()
+        frameRetirements = retirements
         try {
-            renderFrame(displayList, target, width, height, DefaultClearColor, FrameContext(slot), 0)
+            if (renderSolidRects(displayList)) {
+                attachRetirements(retirements, previousLast)
+                return
+            }
+            val slot = frameSlot
+            frameSlot = (frameSlot + 1) % slotResources.size
+            sourceTextures.beginFrame()
+            try {
+                renderFrame(displayList, target, width, height, DefaultClearColor, FrameContext(slot), 0)
+            } finally {
+                sourceTextures.endFrame()
+            }
+            attachRetirements(retirements, previousLast)
+            hasRendered = true
+        } catch (error: Throwable) {
+            frameRetirements = null
+            if (retirements.isNotEmpty()) {
+                runCatching { device.waitForIdle() }
+                retirements.forEach { runCatching(it).getOrNull() }
+            }
+            throw error
         } finally {
-            sourceTextures.endFrame()
+            frameRetirements = null
         }
-        hasRendered = true
     }
 
     private fun renderFrame(

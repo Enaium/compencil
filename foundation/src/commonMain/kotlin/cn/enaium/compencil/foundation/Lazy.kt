@@ -151,13 +151,14 @@ class LazyListState(
     internal var estimate = 48
     internal var backward = false
     internal var hasScrolled = false
-    internal val drag = ScrollDrag(::consume)
+    private var animationGeneration = 0L
+    internal val drag = ScrollDrag(::consume) { animationGeneration++ }
     private var sizes: LineSizes? = null
     private var awaitingAnchorMeasurement = true
     private var pinEnd = false
     private var fraction = 0f
     private var forward by mutableStateOf(false)
-    private var pendingRequest: Pair<Int, Int>? = null
+    private var pendingRequest by mutableStateOf<Pair<Int, Int>?>(null)
     val canScrollForward: Boolean get() = forward
     val canScrollBackward: Boolean get() = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0
 
@@ -304,7 +305,10 @@ class LazyListState(
         moveTo(if (pinEnd) maximum() else target)
     }
 
-    fun stopFling() = drag.stop()
+    fun stopFling() {
+        drag.stop()
+        animationGeneration++
+    }
 
     fun scrollToItem(index: Int, scrollOffset: Int = 0) {
         stopFling()
@@ -339,6 +343,7 @@ class LazyListState(
         val targetIndex = index.coerceIn(0, count - 1)
         val targetOffset = scrollOffset.coerceAtLeast(0)
         stopFling()
+        val generation = animationGeneration
         if (awaitingAnchorMeasurement) {
             normalize()
             awaitingAnchorMeasurement = false
@@ -357,11 +362,11 @@ class LazyListState(
         animateScrollPixels(
             start = start,
             durationNanos = scrollAnimationDurationNanos(initialTarget - start),
-            interrupted = { drag.isActive },
+            interrupted = { drag.isActive || animationGeneration != generation },
             target = { targetPixel() },
             apply = { pixel -> moveTo(pixel) },
         )
-        if (!drag.isActive) scrollToItem(targetIndex, targetOffset)
+        if (!drag.isActive && animationGeneration == generation) scrollToItem(targetIndex, targetOffset)
     }
 
     fun scrollBy(delta: Float) { scrollByConsuming(delta) }
@@ -416,21 +421,13 @@ fun rememberLazyListState(
     LazyListState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
 }
 
-/** The scope used to describe items inside a [LazyColumn]. */
-interface LazyListScope {
-
+/** Shared item DSL for lazy list, grid, and staggered grid scopes. */
+interface LazyItemsScope {
     fun item(
         key: Any? = null,
         contentType: Any? = null,
         content: @Composable LazyItemScope.() -> Unit,
     )
-
-    /** Adds a header that remains pinned at the viewport start while its section is visible. */
-    fun stickyHeader(
-        key: Any? = null,
-        contentType: Any? = null,
-        content: @Composable LazyItemScope.() -> Unit,
-    ) = item(key, contentType, content)
 
     fun items(
         count: Int,
@@ -445,6 +442,16 @@ interface LazyListScope {
         contentType: ((item: T) -> Any?)? = null,
         itemContent: @Composable LazyItemScope.(item: T) -> Unit,
     )
+}
+
+/** The scope used to describe items inside a [LazyColumn]. */
+interface LazyListScope : LazyItemsScope {
+    /** Adds a header that remains pinned at the viewport start while its section is visible. */
+    fun stickyHeader(
+        key: Any? = null,
+        contentType: Any? = null,
+        content: @Composable LazyItemScope.() -> Unit,
+    ) = item(key, contentType, content)
 }
 
 /** Receiver available inside a lazy item's content. */
@@ -610,7 +617,7 @@ internal class LazyInterval(
     val sticky: Boolean = false,
 )
 
-internal class LazyIntervals : LazyGridScope {
+internal class LazyIntervals : LazyListScope, LazyGridScope, LazyStaggeredGridScope {
     private val intervals = ArrayList<LazyInterval>()
     private val stickyIndices = ArrayList<Int>()
     var count = 0
@@ -964,9 +971,9 @@ private fun LazySubcomposeList(
             if (stable || iterations++ >= 2) break
         }
         val itemRtl = horizontal && layoutDirection.isRtl
-        val stickyIndex = items.stickyAtOrBefore(finalFirst)
+        val stickyIndex = if (itemRtl) null else items.stickyAtOrBefore(finalFirst)
         val stickyPlaceable: Placeable? = when {
-            stickyIndex == null || (horizontal && itemRtl) -> null
+            stickyIndex == null -> null
             stickyIndex == finalFirst -> finalPlaceables.firstOrNull()
             else -> {
                 val interval = items.at(stickyIndex)
@@ -993,12 +1000,11 @@ private fun LazySubcomposeList(
         val arranged = if (finalFirst == 0 && finalPlaceables.size == count &&
             finalFirstOffset == 0 && used <= finalMain
         ) {
-            val raw = if (horizontal) {
+            if (horizontal) {
                 horizontalArrangement.arrange(finalMain, finalSizes.toIntArray(), layoutDirection, density)
             } else {
                 verticalArrangement.arrange(finalMain, finalSizes.toIntArray(), layoutDirection, density)
             }
-            if (itemRtl) IntArray(raw.size) { finalMain - raw[it] - finalSizes[it] } else raw
         } else {
             null
         }

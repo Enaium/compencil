@@ -492,7 +492,8 @@ class UiComposition(
                     revealDelta(target.top, target.bottom, viewport.top, viewport.bottom)
                 }
                 if (delta == 0f) continue
-                val consumed = scroll.scrollByConsuming(delta)
+                val scrollDelta = if (scroll.isHorizontal && scroll.horizontalReverse) -delta else delta
+                val consumed = scroll.scrollByConsuming(scrollDelta)
                 if (consumed != 0f) {
                     scrolled = true
                     target = when {

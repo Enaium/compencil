@@ -55,7 +55,7 @@ value class GridItemSpan(val currentLineSpan: Int) {
 
 class LazyGridItemSpanScope internal constructor(val maxLineSpan: Int)
 
-interface LazyGridScope : LazyListScope {
+interface LazyGridScope : LazyItemsScope {
     fun item(key: Any? = null, span: LazyGridItemSpanScope.() -> GridItemSpan, contentType: Any? = null,
              content: @Composable LazyItemScope.() -> Unit)
     fun items(count: Int, key: ((Int) -> Any?)? = null, span: LazyGridItemSpanScope.(Int) -> GridItemSpan,
@@ -194,7 +194,7 @@ class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset
     val canScrollForward: Boolean get() = lineState.canScrollForward
     val canScrollBackward: Boolean get() = lineState.canScrollBackward
     val isScrollInProgress: Boolean get() = lineState.isScrollInProgress
-    private var pendingRequest: Pair<Int, Int>? = null
+    private var pendingRequest by mutableStateOf<Pair<Int, Int>?>(null)
     var layoutInfo by mutableStateOf(LazyGridLayoutInfo())
         internal set
     val columns: Int get() = layoutInfo.columns

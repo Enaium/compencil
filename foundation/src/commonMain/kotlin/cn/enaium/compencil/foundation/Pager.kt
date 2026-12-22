@@ -37,7 +37,7 @@ import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.width
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collect
 
 /** Horizontal or vertical pager state backed by a lazy scrolling position. */
 class PagerState(
@@ -46,18 +46,31 @@ class PagerState(
 ) {
     internal val lazyState = LazyListState(initialPage.coerceAtLeast(0))
     internal var pageSizePx by mutableStateOf(0)
+    internal var pageSpacingPx by mutableStateOf(0)
 
     /** Number of pages in the pager. */
     val pageCount: Int get() = pageCountProvider().coerceAtLeast(0)
 
-    /** The page whose start is currently closest to the viewport start. */
-    val currentPage: Int get() = lazyState.firstVisibleItemIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    private val pageStridePx: Int
+        get() = (pageSizePx + pageSpacingPx).coerceAtLeast(1)
 
-    /** Fractional offset from [currentPage] toward the next page. */
+    /** The page whose origin is currently nearest to the viewport start. */
+    val currentPage: Int
+        get() {
+            val pages = pageCount
+            if (pages <= 0) return 0
+            val index = lazyState.firstVisibleItemIndex
+            val offset = lazyState.firstVisibleItemScrollOffset
+            val candidate = index + if (offset > pageStridePx / 2) 1 else 0
+            return candidate.coerceIn(0, pages - 1)
+        }
+
+    /** Fractional offset from [currentPage], in the range (-0.5, 0.5]. */
     val currentPageOffsetFraction: Float
         get() {
-            val size = pageSizePx
-            return if (size > 0) lazyState.firstVisibleItemScrollOffset.toFloat() / size else 0f
+            val stride = pageStridePx
+            val raw = lazyState.firstVisibleItemScrollOffset.toFloat() / stride
+            return if (raw > 0.5f) raw - 1f else raw
         }
 
     /** The page most recently targetted by a scroll or animation. */
@@ -156,21 +169,21 @@ private fun Pager(
         val density = LocalDensity.current
         val pageMainSize = if (horizontal) maxWidth else maxHeight
         val pageSizePx = with(density) { pageMainSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
+        val spacingPx = with(density) { pageSpacing.toPx() }.roundToIntCompat().coerceAtLeast(0)
         state.pageSizePx = pageSizePx
+        state.pageSpacingPx = spacingPx
         val count = state.pageCount
         val lazy = state.lazyState
         val latestContent = rememberUpdatedState(content)
         LaunchedEffect(state, count, pageSizePx) {
             var wasScrolling = false
-            while (isActive) {
-                withFrameNanos { }
-                val scrolling = lazy.isScrollInProgress
+            snapshotFlow { lazy.isScrollInProgress }.collect { scrolling ->
                 if (wasScrolling && !scrolling) {
                     val index = lazy.firstVisibleItemIndex
                     val offset = lazy.firstVisibleItemScrollOffset
-                    val width = state.pageSizePx
-                    if (width > 0) {
-                        val next = (index + if (offset > width / 2) 1 else 0)
+                    val stride = (state.pageSizePx + state.pageSpacingPx).coerceAtLeast(1)
+                    if (state.pageSizePx > 0) {
+                        val next = (index + if (offset > stride / 2) 1 else 0)
                             .coerceIn(0, (count - 1).coerceAtLeast(0))
                         if (next != index || offset != 0) lazy.animateScrollToItem(next)
                     }

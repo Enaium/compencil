@@ -22,11 +22,13 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.BringIntoViewRequester
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.bringIntoViewRequester
 import cn.enaium.compencil.ui.size
@@ -54,6 +56,29 @@ class BringIntoViewTest {
             assertEquals(140, scroll.value)
             ui.render(100, 100)
             assertEquals(140, scroll.value)
+        }
+    }
+
+    @Test
+    fun requesterScrollsHorizontalRtlAncestorToRevealTarget() {
+        UiComposition().use { ui ->
+            ui.layoutDirection = LayoutDirection.Rtl
+            val scroll = ScrollState()
+            val requester = BringIntoViewRequester()
+            ui.setContent {
+                Box(Modifier.size(100.dp, 20.dp).horizontalScroll(scroll)) {
+                    Row {
+                        Box(Modifier.size(100.dp, 20.dp)) {}
+                        Box(Modifier.size(100.dp, 20.dp)) {}
+                        Box(Modifier.size(100.dp, 20.dp).bringIntoViewRequester(requester)) {}
+                    }
+                }
+            }
+            ui.render(100, 20)
+            assertEquals(0, scroll.value)
+            requester.bringIntoView()
+            ui.render(100, 20)
+            assertEquals(200, scroll.value)
         }
     }
 }

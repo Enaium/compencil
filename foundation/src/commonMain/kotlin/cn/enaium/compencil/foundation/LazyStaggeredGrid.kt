@@ -32,8 +32,8 @@ import cn.enaium.compencil.ui.*
 import cn.enaium.compencil.ui.key
 import kotlin.math.max
 
-/** Public scope alias; staggered grids expose the same item DSL as lazy lists. */
-typealias LazyStaggeredGridScope = LazyListScope
+/** Item DSL exposed by staggered grids. */
+interface LazyStaggeredGridScope : LazyItemsScope
 
 /** A measured item in a staggered grid. */
 data class LazyStaggeredGridItemInfo(
@@ -180,7 +180,8 @@ class LazyStaggeredGridState(
     internal var cacheBehindPx = 0
     internal val isScrolling: Boolean get() = drag.isActive
     internal val packer = StaggeredPacker()
-    internal val drag = ScrollDrag(::consume)
+    private var animationGeneration = 0L
+    internal val drag = ScrollDrag(::consume) { animationGeneration++ }
     private var pendingScrollTo: Pair<Int, Int>? = null
     private var initialPending = true
     private var initialIndex = firstVisibleItemIndex
@@ -192,9 +193,12 @@ class LazyStaggeredGridState(
     val canScrollForward: Boolean get() = packer.total() - viewportMain > scrollOffset
     val canScrollBackward: Boolean get() = scrollOffset > 0
     val isScrollInProgress: Boolean get() = drag.isActive
-    private var pendingRequest: Pair<Int, Int>? = null
+    private var pendingRequest by mutableStateOf<Pair<Int, Int>?>(null)
 
-    fun stopFling() = drag.stop()
+    fun stopFling() {
+        drag.stop()
+        animationGeneration++
+    }
 
     fun scrollToItem(index: Int, scrollOffset: Int = 0) {
         val item = if (count > 0) index.coerceIn(0, count - 1) else index.coerceAtLeast(0)
@@ -226,6 +230,7 @@ class LazyStaggeredGridState(
         fun maxScroll(): Long = (packer.total() - viewportMain).coerceAtLeast(0).toLong()
         fun targetPixel(): Long = (packer.offset(targetIndex).toLong() + targetOffset).coerceIn(0L, maxScroll())
         stopFling()
+        val generation = animationGeneration
         val start = this.scrollOffset.toLong()
         val initialTarget = targetPixel()
         if (start == initialTarget) {
@@ -236,7 +241,7 @@ class LazyStaggeredGridState(
         animateScrollPixels(
             start = start,
             durationNanos = scrollAnimationDurationNanos(initialTarget - start),
-            interrupted = { drag.isActive },
+            interrupted = { drag.isActive || animationGeneration != generation },
             target = { targetPixel() },
             apply = { pixel ->
                 val value = pixel.coerceIn(0L, maxScroll()).toInt()
@@ -245,12 +250,15 @@ class LazyStaggeredGridState(
                 version++
             },
         )
-        if (!drag.isActive) scrollToItem(targetIndex, targetOffset)
+        if (!drag.isActive && animationGeneration == generation) scrollToItem(targetIndex, targetOffset)
     }
 
     fun scrollBy(delta: Float) { scrollByConsuming(delta) }
 
-    internal fun scrollByConsuming(delta: Float): Float = consume(delta)
+    internal fun scrollByConsuming(delta: Float): Float {
+        stopFling()
+        return consume(delta)
+    }
 
     private fun consume(delta: Float): Float {
         if (!delta.isFinite() || count == 0) return 0f

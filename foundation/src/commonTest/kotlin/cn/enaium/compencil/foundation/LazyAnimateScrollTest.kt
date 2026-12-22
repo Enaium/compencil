@@ -91,6 +91,57 @@ class LazyAnimateScrollTest {
     }
 
     @Test
+    fun requestScrollToItemFromCallbackAppliesOnNextRender() {
+        val state = LazyListState()
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                LazyColumn(Modifier.size(100.dp, 100.dp), state = state) {
+                    items(50) { Box(Modifier.size(100.dp, 20.dp)) {} }
+                }
+            }
+            repeat(2) { ui.render(100, 100) }
+            assertEquals(0, state.firstVisibleItemIndex)
+            state.requestScrollToItem(10)
+            ui.render(100, 100)
+            assertEquals(10, state.firstVisibleItemIndex)
+        }
+    }
+
+    @Test
+    fun scrollToItemCancelsRunningAnimation() {
+        val state = LazyListState()
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val trigger = mutableStateOf(false)
+            ui.setContent {
+                LaunchedEffect(trigger.value) {
+                    if (trigger.value) state.animateScrollToItem(10)
+                }
+                LazyColumn(Modifier.size(100.dp, 100.dp), state = state) {
+                    items(50) { Box(Modifier.size(100.dp, 20.dp)) {} }
+                }
+            }
+            repeat(2) { ui.render(100, 100) }
+            trigger.value = true
+            ui.render(100, 100)
+            var frame = 16_000_000L
+            repeat(4) {
+                ui.sendFrame(frame)
+                ui.render(100, 100)
+                frame += 16_000_000L
+            }
+            state.scrollToItem(3)
+            repeat(60) {
+                ui.sendFrame(frame)
+                ui.render(100, 100)
+                frame += 16_000_000L
+            }
+            assertEquals(3, state.firstVisibleItemIndex)
+        }
+    }
+
+    @Test
     fun scrollStateAnimateScrollToReachesTarget() {
         val state = ScrollState()
         UiComposition().use { ui ->

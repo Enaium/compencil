@@ -425,6 +425,15 @@ suspend fun PointerInputScope.detectTransformGestures(
             if (!moved) continue
 
             val activeIds = positions.keys.toList()
+            // A pointer added or removed in the same event as movement changes
+            // the centroid/distance baseline. Skip that frame so the next
+            // frame starts from a consistent pointer set instead of emitting
+            // a jump in pan or zoom.
+            if (previous.isNotEmpty() &&
+                (activeIds.size != previous.size || activeIds.any { it !in previous })
+            ) {
+                continue
+            }
             if (!slopReached) {
                 val overSlop = activeIds.any { id ->
                     val down = downPositions[id] ?: return@any false

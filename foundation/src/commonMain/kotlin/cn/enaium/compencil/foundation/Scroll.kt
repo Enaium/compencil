@@ -85,11 +85,16 @@ class ScrollState(initial: Int = 0) {
     /** Whether a drag or fling is currently controlling this scroll position. */
     val isScrollInProgress: Boolean get() = drag.isActive
 
-    internal val drag = ScrollDrag(::consume)
+    private var animationGeneration = 0L
+
+    internal val drag = ScrollDrag(::consume) { animationGeneration++ }
     internal var horizontalReverse = false
     private var fraction = 0f
 
-    fun stopFling() = drag.stop()
+    fun stopFling() {
+        drag.stop()
+        animationGeneration++
+    }
 
     fun scrollBy(delta: Float) { scrollByConsuming(delta) }
 
@@ -107,10 +112,14 @@ class ScrollState(initial: Int = 0) {
         return (target - previous).toFloat()
     }
 
-    fun scrollTo(position: Int) {
-        stopFling()
+    private fun applyScrollValue(position: Int) {
         fraction = 0f
         value = position.coerceIn(0, maxValue)
+    }
+
+    fun scrollTo(position: Int) {
+        stopFling()
+        applyScrollValue(position)
     }
 
     /** Smoothly scrolls to [value], clamped to the measured scroll range. */
@@ -121,15 +130,16 @@ class ScrollState(initial: Int = 0) {
             return
         }
         stopFling()
+        val generation = animationGeneration
         val start = this.value.toLong()
         animateScrollPixels(
             start = start,
             durationNanos = scrollAnimationDurationNanos(target - start),
-            interrupted = { drag.isActive },
+            interrupted = { drag.isActive || animationGeneration != generation },
             target = { target.toLong() },
-            apply = { pixel -> scrollTo(pixel.toInt().coerceIn(0, maxValue)) },
+            apply = { pixel -> applyScrollValue(pixel.toInt()) },
         )
-        if (!drag.isActive) scrollTo(target)
+        if (!drag.isActive && animationGeneration == generation) applyScrollValue(target)
     }
 }
 
@@ -192,21 +202,27 @@ private data class ScrollModifier(
     override fun scrollByConsuming(delta: Float): Float = state.scrollByConsuming(delta)
 }
 
-internal class ScrollDrag(private val consume: (Float) -> Float) {
+internal class ScrollDrag(
+    private val consume: (Float) -> Float,
+    private val onInteraction: () -> Unit = {},
+) {
     private var job: Job? = null
     private var tracking = false
+    private var active by mutableStateOf(false)
     private var sampleTime = 0L
     private var pending = 0f
     private var velocity = 0f
 
     var reverseHorizontal: Boolean = false
 
-    internal val isActive: Boolean get() = tracking || job?.isActive == true
+    internal val isActive: Boolean get() = active
 
     fun stop() {
-        job?.cancel()
+        val previous = job
         job = null
+        previous?.cancel()
         tracking = false
+        active = false
         pending = 0f
         velocity = 0f
     }
@@ -215,7 +231,9 @@ internal class ScrollDrag(private val consume: (Float) -> Float) {
         when (change.type) {
             PointerEventType.Press -> {
                 stop()
+                onInteraction()
                 tracking = true
+                active = true
                 sampleTime = change.uptimeMillis
             }
             PointerEventType.Move -> if (tracking && change.pressed) {
@@ -239,29 +257,46 @@ internal class ScrollDrag(private val consume: (Float) -> Float) {
                 val scope = change.coroutineScope
                 if (scope != null && change.uptimeMillis - sampleTime in 0..100 && abs(velocity) >= 40f) {
                     startFling(scope, velocity)
+                } else {
+                    active = false
                 }
             }
-            PointerEventType.Scroll -> stop()
+            PointerEventType.Scroll -> {
+                onInteraction()
+                stop()
+            }
             else -> Unit
         }
     }
 
     private fun startFling(scope: CoroutineScope, initialVelocity: Float) {
-        job?.cancel()
-        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            var speed = initialVelocity
-            var previous = withFrameNanos { it }
-            while (abs(speed) >= 10f) {
-                val now = withFrameNanos { it }
-                if (now <= previous) continue
-                val seconds = (now - previous) / 1_000_000_000.0
-                previous = now
-                val decay = exp(-5.0 * seconds).toFloat()
-                val delta = speed * (1f - decay) / 5f
-                if (abs(consume(delta) - delta) > 0.01f) break
-                speed *= decay
+        val previous = job
+        job = null
+        previous?.cancel()
+        var started: Job? = null
+        started = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                var speed = initialVelocity
+                var previousTime = withFrameNanos { it }
+                while (abs(speed) >= 10f) {
+                    val now = withFrameNanos { it }
+                    if (now <= previousTime) continue
+                    val seconds = (now - previousTime) / 1_000_000_000.0
+                    previousTime = now
+                    val decay = exp(-5.0 * seconds).toFloat()
+                    val delta = speed * (1f - decay) / 5f
+                    if (abs(consume(delta) - delta) > 0.01f) break
+                    speed *= decay
+                }
+            } finally {
+                if (job === started) {
+                    job = null
+                    if (!tracking) active = false
+                }
             }
         }
+        job = started
+        active = started.isActive
     }
 }
 
