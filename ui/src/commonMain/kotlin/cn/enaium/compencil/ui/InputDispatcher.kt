@@ -1194,7 +1194,7 @@ private fun UiNode.ancestorClip(): Rect {
     return clip
 }
 
-private fun UiNode.boundsAt(target: ModifierElement): Rect {
+internal fun UiNode.boundsAt(target: ModifierElement): Rect {
     var area = bounds
     for ((index, element) in modifierElements.withIndex()) {
         if (element === target) break

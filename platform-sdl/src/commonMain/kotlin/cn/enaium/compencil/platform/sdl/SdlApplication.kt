@@ -31,6 +31,7 @@ import cn.enaium.compencil.platform.PlatformBackBridge
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.BackEvent
+import cn.enaium.compencil.ui.BackResult
 import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
@@ -198,7 +199,13 @@ class SdlApplication(
     @Volatile
     private var running = false
 
-    private class BackRequest(val event: BackEvent, val onResult: (Boolean) -> Unit)
+    private sealed interface BackRequest {
+        class Dispatch(val event: BackEvent, val onResult: (Boolean) -> Unit) : BackRequest
+        class Started(val event: BackEvent) : BackRequest
+        class Progressed(val event: BackEvent) : BackRequest
+        object Cancelled : BackRequest
+        class Committed(val onResult: (Boolean) -> Unit) : BackRequest
+    }
 
     private val backRequests = Channel<BackRequest>(Channel.UNLIMITED)
 
@@ -217,13 +224,48 @@ class SdlApplication(
 
     override fun dispatchBack(event: BackEvent, onResult: (Boolean) -> Unit): Boolean {
         if (!running) return false
-        return backRequests.trySend(BackRequest(event, onResult)).isSuccess
+        return backRequests.trySend(BackRequest.Dispatch(event, onResult)).isSuccess
+    }
+
+    /** Starts a predictive back gesture on the SDL thread; returns false if not running. */
+    fun dispatchBackStarted(event: BackEvent): Boolean {
+        if (!running) return false
+        return backRequests.trySend(BackRequest.Started(event)).isSuccess
+    }
+
+    /** Reports a predictive back progress update on the SDL thread. */
+    fun dispatchBackProgressed(event: BackEvent): Boolean {
+        if (!running) return false
+        return backRequests.trySend(BackRequest.Progressed(event)).isSuccess
+    }
+
+    /** Cancels a predictive back gesture on the SDL thread. */
+    fun dispatchBackCancelled(): Boolean {
+        if (!running) return false
+        return backRequests.trySend(BackRequest.Cancelled).isSuccess
+    }
+
+    /** Commits a predictive back gesture and reports whether the UI consumed it. */
+    fun dispatchBackCommitted(onResult: (Boolean) -> Unit): Boolean {
+        if (!running) return false
+        return backRequests.trySend(BackRequest.Committed(onResult)).isSuccess
     }
 
     private fun flushBackRequests(ui: UiComposition) {
         while (true) {
-            val request = backRequests.tryReceive().getOrNull() ?: break
-            request.onResult(ui.dispatchBack(request.event))
+            when (val request = backRequests.tryReceive().getOrNull() ?: break) {
+                is BackRequest.Dispatch -> request.onResult(ui.dispatchBack(request.event))
+                is BackRequest.Started -> ui.backDispatcher.dispatchBackStarted(request.event)
+                is BackRequest.Progressed -> ui.backDispatcher.dispatchBackProgressed(request.event)
+                BackRequest.Cancelled -> ui.backDispatcher.dispatchBackCancelled()
+                is BackRequest.Committed -> {
+                    val result = ui.backDispatcher.dispatchBackCommitted()
+                    request.onResult(
+                        if (result == BackResult.Consumed) true
+                        else ui.dispatchBack(BackEvent()),
+                    )
+                }
+            }
         }
     }
 

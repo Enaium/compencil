@@ -314,6 +314,47 @@ fun rememberDraggableState(onDelta: (Float) -> Unit): DraggableState {
     return remember { DraggableState { delta -> current.value(delta) } }
 }
 
+/** State for [Modifier.transformable] that reports zoom, pan, and rotation changes. */
+fun interface TransformableState {
+
+    /** Applies a simultaneous zoom, pan, and rotation increment. */
+    fun transformBy(zoomChange: Float, panChange: Offset, rotationChange: Float)
+}
+
+/**
+ * Remembers a [TransformableState] whose callback always sees the latest
+ * [onTransformation] function without restarting the gesture detector.
+ */
+@Composable
+fun rememberTransformableState(
+    onTransformation: (zoomChange: Float, panChange: Offset, rotationChange: Float) -> Unit,
+): TransformableState {
+    val current = rememberUpdatedState(onTransformation)
+    return remember {
+        TransformableState { zoomChange, panChange, rotationChange ->
+            current.value(zoomChange, panChange, rotationChange)
+        }
+    }
+}
+
+/** Enables pan, zoom, and rotation gestures on this element. */
+fun Modifier.transformable(
+    state: TransformableState,
+    lockRotationOnZoomPan: Boolean = false,
+    enabled: Boolean = true,
+): Modifier {
+    if (!enabled) return this
+    return then(
+        SuspendPointerInputElement(
+            keys = arrayOf(state, lockRotationOnZoomPan, enabled),
+        ) {
+            detectTransformGestures(panZoomLock = lockRotationOnZoomPan) { _, pan, zoom, rotation ->
+                state.transformBy(zoom, pan, rotation)
+            }
+        },
+    )
+}
+
 /** A minimal pointer icon description used by [Modifier.pointerHoverIcon]. */
 class PointerIcon private constructor(val name: String) {
 

@@ -463,6 +463,53 @@ class UiComposition(
     /** Returns the root node's semantics tree. */
     fun semanticsTree(): SemanticsNode? = inputDispatcher.inputRoot.let { it.semanticsTree(it.visibleBounds()) }
 
+    /**
+     * Scrolls placed ancestor [ScrollElement]s by the minimum amount needed to
+     * reveal [node] inside their viewports.
+     */
+    internal fun bringIntoView(node: UiNode): Boolean {
+        if (closed || node.placedFrame != layoutFrame) return false
+        var root: UiNode? = node
+        while (root?.parent != null) root = root.parent
+        if (root !== rootNode && root !== overlayRoot) return false
+        var target = node.bounds
+        var scrolled = false
+        var ancestor = node.parent
+        while (ancestor != null) {
+            val elements = ancestor.modifierElements
+            for (index in elements.indices.reversed()) {
+                val scroll = elements[index] as? ScrollElement ?: continue
+                val viewport = ancestor.boundsAt(scroll)
+                if (viewport.isEmpty) continue
+                val delta = if (scroll.isHorizontal) {
+                    revealDelta(target.left, target.right, viewport.left, viewport.right)
+                } else {
+                    revealDelta(target.top, target.bottom, viewport.top, viewport.bottom)
+                }
+                if (delta == 0f) continue
+                val consumed = scroll.scrollByConsuming(delta)
+                if (consumed != 0f) {
+                    scrolled = true
+                    target = when {
+                        scroll.isHorizontal && scroll.horizontalReverse -> target.translate(consumed, 0f)
+                        scroll.isHorizontal -> target.translate(-consumed, 0f)
+                        else -> target.translate(0f, -consumed)
+                    }
+                }
+            }
+            ancestor = ancestor.parent
+        }
+        if (scrolled) invalidateLayout()
+        return scrolled
+    }
+
+    private fun revealDelta(start: Float, end: Float, viewportStart: Float, viewportEnd: Float): Float = when {
+        start < viewportStart && end > viewportEnd -> start - viewportStart
+        start < viewportStart -> start - viewportStart
+        end > viewportEnd -> end - viewportEnd
+        else -> 0f
+    }
+
     /** Dispatches a pointer event in root coordinates. */
     fun pointerEvent(event: PointerEvent) {
         frameInvalidated = true

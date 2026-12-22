@@ -22,11 +22,14 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import android.annotation.TargetApi
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets as AndroidWindowInsets
 import android.view.WindowManager
+import android.window.BackEvent as AndroidBackEvent
+import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedDispatcher
 import cn.enaium.compencil.geometry.InsetsPx
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
@@ -43,6 +46,7 @@ import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.ui.BackEdge
 import cn.enaium.compencil.ui.BackEvent
 import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.ui.WindowInsets
@@ -174,13 +178,64 @@ abstract class SdlApplicationActivity :
             return
         }
         val enqueued = app.dispatchBack(BackEvent()) { consumed ->
-            if (!consumed) {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) superOnBackPressed()
-                }
-            }
+            if (!consumed) fallbackFromBack()
         }
         if (!enqueued) superOnBackPressed()
+    }
+
+    private fun fallbackFromBack() {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) superOnBackPressed()
+        }
+    }
+
+    private fun AndroidBackEvent.toCompencilBackEvent(): BackEvent = BackEvent(
+        progress = progress.coerceIn(0f, 1f),
+        edge = when (swipeEdge) {
+            AndroidBackEvent.EDGE_LEFT -> BackEdge.Left
+            AndroidBackEvent.EDGE_RIGHT -> BackEdge.Right
+            else -> BackEdge.Unknown
+        },
+        touchX = touchX,
+        touchY = touchY,
+    )
+
+    @TargetApi(34)
+    private fun registerPredictiveBack() {
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            object : OnBackAnimationCallback {
+                override fun onBackStarted(backEvent: AndroidBackEvent) {
+                    if (latestWindowInsets.ime.bottom > 0f) return
+                    application?.dispatchBackStarted(backEvent.toCompencilBackEvent())
+                }
+
+                override fun onBackProgressed(backEvent: AndroidBackEvent) {
+                    if (latestWindowInsets.ime.bottom > 0f) return
+                    application?.dispatchBackProgressed(backEvent.toCompencilBackEvent())
+                }
+
+                override fun onBackCancelled() {
+                    application?.dispatchBackCancelled()
+                }
+
+                override fun onBackInvoked() {
+                    if (latestWindowInsets.ime.bottom > 0f) {
+                        superOnBackPressed()
+                        return
+                    }
+                    val app = application
+                    if (app == null) {
+                        superOnBackPressed()
+                        return
+                    }
+                    val enqueued = app.dispatchBackCommitted { consumed ->
+                        if (!consumed) fallbackFromBack()
+                    }
+                    if (!enqueued) superOnBackPressed()
+                }
+            },
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -191,7 +246,9 @@ abstract class SdlApplicationActivity :
         }
         savedStateController.performRestore(initialSavedState)
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_CREATE)
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            registerPredictiveBack()
+        } else if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
             ) { onPlatformBack() }

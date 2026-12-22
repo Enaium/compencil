@@ -102,6 +102,32 @@ class GraphicsLayerExpansionTest {
     }
 
     @Test
+    fun clippedLayerWithoutEffectsUsesClipCommand() {
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(Modifier.size(40.dp)) {
+                    Box(
+                        Modifier.size(20.dp)
+                            .graphicsLayer {
+                                clip = true
+                                shape = CircleShape
+                                translationX = 4f
+                            }
+                            .background(Color.Red),
+                    ) {}
+                }
+            }
+            val displayList = ui.render(40, 40)
+            assertTrue(
+                displayList.commands.none { it is DrawCommand.DrawLayer },
+                "Clip-only layer should not allocate an offscreen texture",
+            )
+            assertTrue(displayList.commands.any { it is DrawCommand.PushClip })
+            assertTrue(displayList.commands.any { it is DrawCommand.PushTransform })
+        }
+    }
+
+    @Test
     fun graphicsLayerClipAppliesShape() {
         val renderer = render(20) {
             Box(Modifier.size(20.dp)) {

@@ -80,6 +80,27 @@ class WebApplicationHost(
         updateSystemAppearance()
         val appearanceListener: (org.w3c.dom.events.Event) -> Unit = { updateSystemAppearance() }
         appearanceQuery.addEventListener("change", appearanceListener)
+        var backGuardArmed = false
+        fun armBackGuard() {
+            if (backGuardArmed || !ui.backDispatcher.hasEnabledHandlers) return
+            try {
+                window.history.pushState(null, "", window.location.href)
+                backGuardArmed = true
+            } catch (_: Throwable) {
+                // Opaque origins and some file:// pages reject history mutation.
+            }
+        }
+        val backListener: (org.w3c.dom.events.Event) -> Unit = {
+            if (backGuardArmed) {
+                backGuardArmed = false
+                if (ui.dispatchBack()) {
+                    armBackGuard()
+                } else {
+                    window.history.back()
+                }
+            }
+        }
+        window.addEventListener("popstate", backListener)
 
         var pixelWidth = 1
         var pixelHeight = 1
@@ -117,6 +138,7 @@ class WebApplicationHost(
 
         fun close() {
             window.removeEventListener("resize", resize)
+            window.removeEventListener("popstate", backListener)
             releaseOutside?.let {
                 window.removeEventListener("pointerup", it)
                 window.removeEventListener("pointercancel", it)
@@ -219,6 +241,7 @@ class WebApplicationHost(
             try {
                 ui.sendFrame((timeMillis * 1_000_000.0).toLong())
                 val displayList = ui.render(pixelWidth, pixelHeight)
+                armBackGuard()
                 inputBridge.sync()
                 renderer.render(displayList)
             } catch (error: Throwable) {

@@ -922,12 +922,19 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 val shadowPx = with(node.density) { scope.shadowElevation.toPx() }
                 val needsGroupAlphaLayer = layerAlpha < 1f &&
                     scope.compositingStrategy != CompositingStrategy.ModulateAlpha
-                if (filter == null && shadowPx <= 0f && !scope.clip && !needsGroupAlphaLayer) {
+                val canFlatten = filter == null && shadowPx <= 0f && !needsGroupAlphaLayer &&
+                    scope.compositingStrategy != CompositingStrategy.Offscreen
+                if (canFlatten) {
                     if (layerAlpha < 1f) builder.pushAlpha(layerAlpha)
                     if (!transform.isIdentity) builder.pushTransform(transform)
+                    if (scope.clip) {
+                        val outline = outlineOf(node, scope.shape, bounds)
+                        pushOutlineClip(builder, outline, bounds)
+                    }
                     try {
                         drawModifiers(node, builder, index + 1, bounds, baseBounds)
                     } finally {
+                        if (scope.clip) builder.popClip()
                         if (!transform.isIdentity) builder.popTransform()
                         if (layerAlpha < 1f) builder.popAlpha()
                     }

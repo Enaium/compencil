@@ -371,6 +371,130 @@ suspend fun PointerInputScope.detectDragGesturesAfterLongPress(
     }
 }
 
+/**
+ * Recognizes pan, zoom, and rotation gestures across one or more pointers.
+ *
+ * The callback receives the current centroid, the pan delta since the previous
+ * event, the zoom factor relative to the previous event, and the rotation
+ * delta in radians. The gesture starts after the pointer moves beyond touch
+ * slop and continues until all pointers are released or cancelled.
+ */
+suspend fun PointerInputScope.detectTransformGestures(
+    panZoomLock: Boolean = false,
+    onGesture: (centroid: Offset, pan: Offset, zoom: Float, rotation: Float) -> Unit,
+) {
+    awaitPointerEventScope {
+        val touchSlop = viewConfiguration.touchSlop
+        val positions = LinkedHashMap<Int, Offset>()
+        val downPositions = LinkedHashMap<Int, Offset>()
+        var slopReached = false
+        var panLocked = false
+        var zoomLocked = false
+
+        while (true) {
+            val event = awaitPointerEvent()
+            val previous = if (positions.isEmpty()) emptyMap() else LinkedHashMap(positions)
+            var moved = false
+            for (change in event.changes) {
+                val wasDown = positions.containsKey(change.id)
+                when {
+                    event.isCancelled -> {
+                        positions.remove(change.id)
+                        downPositions.remove(change.id)
+                    }
+                    change.type == PointerEventType.Press || change.changedToDown || (change.pressed && !wasDown) -> {
+                        positions[change.id] = change.localPosition
+                        downPositions[change.id] = change.localPosition
+                    }
+                    change.type == PointerEventType.Release || !change.pressed || change.changedToUp -> {
+                        positions.remove(change.id)
+                        downPositions.remove(change.id)
+                    }
+                    change.type == PointerEventType.Move && wasDown -> {
+                        positions[change.id] = change.localPosition
+                        moved = true
+                    }
+                }
+            }
+            if (positions.isEmpty()) {
+                slopReached = false
+                panLocked = false
+                zoomLocked = false
+                continue
+            }
+            if (!moved) continue
+
+            val activeIds = positions.keys.toList()
+            if (!slopReached) {
+                val overSlop = activeIds.any { id ->
+                    val down = downPositions[id] ?: return@any false
+                    positions.getValue(id).distanceTo(down) > touchSlop
+                }
+                if (!overSlop) continue
+                slopReached = true
+                if (panZoomLock && activeIds.size >= 2) {
+                    val oldCentroid = centroid(previous.ifEmpty { positions }, activeIds)
+                    val newCentroid = centroid(positions, activeIds)
+                    val panDistance = newCentroid.distanceTo(oldCentroid)
+                    val oldDistance = distanceBetween(previous.ifEmpty { positions }, activeIds)
+                    val newDistance = distanceBetween(positions, activeIds)
+                    if (panDistance >= abs(newDistance - oldDistance)) panLocked = true else zoomLocked = true
+                }
+            }
+
+            val oldPositions = previous.ifEmpty { positions }
+            val oldCentroid = centroid(oldPositions, activeIds)
+            val newCentroid = centroid(positions, activeIds)
+            val pan = if (zoomLocked) Offset.Zero else newCentroid - oldCentroid
+            val zoom = if (panLocked || activeIds.size < 2) 1f else {
+                val oldDistance = distanceBetween(oldPositions, activeIds)
+                val newDistance = distanceBetween(positions, activeIds)
+                if (oldDistance > 0.0001f && newDistance > 0f) newDistance / oldDistance else 1f
+            }
+            val rotation = if (panLocked || activeIds.size < 2) 0f else {
+                val oldAngle = angleBetween(oldPositions, activeIds)
+                val newAngle = angleBetween(positions, activeIds)
+                if (oldAngle != null && newAngle != null) newAngle - oldAngle else 0f
+            }
+            if (pan != Offset.Zero || zoom != 1f || rotation != 0f) {
+                onGesture(newCentroid, pan, zoom, rotation)
+                for (change in event.changes) {
+                    if (positions.containsKey(change.id)) change.consume()
+                }
+            }
+        }
+    }
+}
+
+private fun centroid(positions: Map<Int, Offset>, ids: List<Int>): Offset {
+    if (ids.isEmpty()) return Offset.Zero
+    var x = 0f
+    var y = 0f
+    for (id in ids) {
+        val point = positions[id] ?: continue
+        x += point.x
+        y += point.y
+    }
+    return Offset(x / ids.size, y / ids.size)
+}
+
+private fun distanceBetween(positions: Map<Int, Offset>, ids: List<Int>): Float {
+    if (ids.size < 2) return 0f
+    val first = positions[ids[0]] ?: return 0f
+    val second = positions[ids[1]] ?: return 0f
+    return first.distanceTo(second)
+}
+
+private fun angleBetween(positions: Map<Int, Offset>, ids: List<Int>): Float? {
+    if (ids.size < 2) return null
+    val first = positions[ids[0]] ?: return null
+    val second = positions[ids[1]] ?: return null
+    return kotlin.math.atan2(
+        (second.y - first.y).toDouble(),
+        (second.x - first.x).toDouble(),
+    ).toFloat()
+}
+
 /** Recognizes horizontal drags only. */
 suspend fun PointerInputScope.detectHorizontalDragGestures(
     onDragStart: (Offset) -> Unit = {},

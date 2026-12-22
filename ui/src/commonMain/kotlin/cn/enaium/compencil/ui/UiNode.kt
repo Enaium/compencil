@@ -101,6 +101,7 @@ open class UiNode internal constructor(
             var clips = false
             var combinedZIndex = 0f
             var nextFocusRequester: FocusRequester? = null
+            val nextBringIntoViewRequesters = ArrayList<BringIntoViewRequester>()
             var modal = false
             var draws = false
             var nextOnPlaced = false
@@ -113,6 +114,9 @@ open class UiNode internal constructor(
                     is ClipElement, is ClipToBoundsElement -> clips = true
                     is ZIndexElement -> combinedZIndex += element.zIndex
                     is FocusRequesterElement -> if (nextFocusRequester == null) nextFocusRequester = element.requester
+                    is BringIntoViewRequesterElement -> if (element.requester !in nextBringIntoViewRequesters) {
+                        nextBringIntoViewRequesters.add(element.requester)
+                    }
                     is ModalElement -> modal = true
                     is OnPlacedElement -> nextOnPlaced = true
                     is OnSizeChangedElement -> {
@@ -140,6 +144,13 @@ open class UiNode internal constructor(
                 attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
                 nextFocusRequester?.node = this
                 attachedFocusRequester = nextFocusRequester
+            }
+            if (attachedBringIntoViewRequesters != nextBringIntoViewRequesters) {
+                for (requester in attachedBringIntoViewRequesters) {
+                    if (requester !in nextBringIntoViewRequesters && requester.node === this) requester.node = null
+                }
+                for (requester in nextBringIntoViewRequesters) requester.node = this
+                attachedBringIntoViewRequesters = nextBringIntoViewRequesters
             }
             isModal = modal
             if (wasModal != modal) layoutChanged = true
@@ -267,6 +278,7 @@ open class UiNode internal constructor(
     }
 
     private var attachedFocusRequester: FocusRequester? = null
+    private var attachedBringIntoViewRequesters: List<BringIntoViewRequester> = emptyList()
 
     internal var modifierElements: List<ModifierElement> = emptyList()
         private set
@@ -793,6 +805,10 @@ open class UiNode internal constructor(
         if (isRoot) return
         attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
         attachedFocusRequester = null
+        for (requester in attachedBringIntoViewRequesters) {
+            if (requester.node === this) requester.node = null
+        }
+        attachedBringIntoViewRequesters = emptyList()
         if (hasOnPlaced) {
             hasOnPlaced = false
             composition.onPlacedPresenceChanged(false)

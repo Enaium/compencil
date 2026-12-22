@@ -290,6 +290,25 @@ public abstract interface class cn/enaium/compencil/ui/BoxWithConstraintsScope {
 	public abstract fun getMinWidth-bmd1Vgg ()F
 }
 
+public final class cn/enaium/compencil/ui/BringIntoViewKt {
+	public static final fun bringIntoViewRequester (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/BringIntoViewRequester;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun rememberBringIntoViewRequester ()Lcn/enaium/compencil/ui/BringIntoViewRequester;
+}
+
+public final class cn/enaium/compencil/ui/BringIntoViewRequester {
+	public fun <init> ()V
+	public final fun bringIntoView ()V
+	public final fun bringIntoView (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun bringIntoView$default (Lcn/enaium/compencil/ui/BringIntoViewRequester;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/ui/BringIntoViewRequesterElement : cn/enaium/compencil/ui/ModifierElement {
+	public fun <init> (Lcn/enaium/compencil/ui/BringIntoViewRequester;)V
+	public final fun getRequester ()Lcn/enaium/compencil/ui/BringIntoViewRequester;
+	public fun isInteractive ()Z
+	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
+}
+
 public final class cn/enaium/compencil/ui/BrushPainter : cn/enaium/compencil/ui/Painter {
 	public fun <init> (Lcn/enaium/compencil/graphics/Brush;)V
 	public fun applyAlpha (F)Z
@@ -992,10 +1011,13 @@ public final class cn/enaium/compencil/ui/GestureModifiersKt {
 	public static synthetic fun pointerHoverIcon$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/PointerIcon;ZILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun pointerInput (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Object;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun rememberDraggableState (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/DraggableState;
+	public static final fun rememberTransformableState (Lkotlin/jvm/functions/Function3;)Lcn/enaium/compencil/ui/TransformableState;
 	public static final fun selectable (Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;ZLcn/enaium/compencil/ui/SemanticsRole;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun selectable$default (Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;ZLcn/enaium/compencil/ui/SemanticsRole;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun toggleable (Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;ZLcn/enaium/compencil/ui/SemanticsRole;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun toggleable$default (Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;ZLcn/enaium/compencil/ui/SemanticsRole;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun transformable (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/TransformableState;ZZ)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun transformable$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/TransformableState;ZZILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/GesturesKt {
@@ -1007,6 +1029,8 @@ public final class cn/enaium/compencil/ui/GesturesKt {
 	public static synthetic fun detectHorizontalDragGestures$default (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun detectTapGestures (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun detectTapGestures$default (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun detectTransformGestures (Lcn/enaium/compencil/ui/PointerInputScope;ZLkotlin/jvm/functions/Function4;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun detectTransformGestures$default (Lcn/enaium/compencil/ui/PointerInputScope;ZLkotlin/jvm/functions/Function4;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun detectVerticalDragGestures (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun detectVerticalDragGestures$default (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
@@ -2874,6 +2898,10 @@ public final class cn/enaium/compencil/ui/TransformOrigin {
 
 public final class cn/enaium/compencil/ui/TransformOrigin$Companion {
 	public final fun getCenter ()Lcn/enaium/compencil/ui/TransformOrigin;
+}
+
+public abstract interface class cn/enaium/compencil/ui/TransformableState {
+	public abstract fun transformBy (FLcn/enaium/compencil/geometry/Offset;F)V
 }
 
 public final class cn/enaium/compencil/ui/TransformedText {
