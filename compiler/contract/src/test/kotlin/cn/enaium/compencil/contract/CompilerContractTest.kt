@@ -51,6 +51,13 @@ private fun readChild(multiplier: Int) {
     Observations.results.add("${Observations.local.current}:${Observations.state.value * multiplier}")
 }
 
+private class UnstableHolder(var value: Int)
+
+@Composable
+private fun readUnstableChild(holder: UnstableHolder) {
+    Observations.results.add("unstable:${holder.value}:${Observations.state.value}")
+}
+
 class CompilerContractTest {
     @Test
     fun stateRestartsTheChildAndParametersAndLocalsInvalidateSkippedCalls() {
@@ -82,6 +89,34 @@ class CompilerContractTest {
             recomposer.performRecompose()
             Observations.state.value = 8
             assertFalse(recomposer.performRecompose())
+        }
+    }
+
+    @Test
+    fun unstableParameterChildrenKeepRestartScopesButDoNotSkipParentUpdates() {
+        Observations.results.clear()
+        Observations.state.value = 1
+        val holder = UnstableHolder(1)
+        val parentTick = mutableStateOf(0)
+        var parents = 0
+        Recomposer().use { recomposer ->
+            val scope = recomposer.createHeadlessScope {
+                parents++
+                parentTick.value
+                readUnstableChild(holder)
+            }
+            scope.recomposeNow()
+            assertEquals(listOf("unstable:1:1"), Observations.results)
+            Observations.state.value = 2
+            assertTrue(recomposer.performRecompose())
+            assertEquals(1, parents, "state change in a child should not recompose its parent")
+            assertEquals("unstable:1:2", Observations.results.last())
+            holder.value = 9
+            parentTick.value = 1
+            assertTrue(recomposer.performRecompose())
+            assertEquals(2, parents)
+            assertEquals("unstable:9:2", Observations.results.last())
+            assertEquals(3, Observations.results.size)
         }
     }
 
@@ -217,7 +252,8 @@ class CompilerContractTest {
             val messages = output.toString(Charsets.UTF_8)
             assertEquals(ExitCode.COMPILATION_ERROR, result, messages)
             assertEquals(4, messages.lineSequence().count { "requires a @Composable context" in it }, messages)
-            assertEquals(1, messages.lineSequence().count { "requires a @Composable function type" in it }, messages)
+            assertEquals(2, messages.lineSequence().count { "requires a @Composable function type" in it }, messages)
+            assertTrue("storing a @composable callback" in messages.lowercase(), messages)
             assertTrue("cannot suspend during a composition pass" in messages, messages)
             assertTrue("Invalid.kt:" in messages, messages)
         } finally {

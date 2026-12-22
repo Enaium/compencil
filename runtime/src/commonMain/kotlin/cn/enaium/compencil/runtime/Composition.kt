@@ -471,8 +471,21 @@ class Composer internal constructor(
     /** Whether this host can retain the output of a skipped compiler group. */
     val canRestartCalls: Boolean get() = scope.allowChildRestarts || scope.emissionTracker != null
 
-    /** Compiler entry point for a Unit body with immutable scalar parameters. */
-    fun restartCall(function: String, inputs: Array<out Any?>, body: (Composer) -> Unit) {
+    /** Compiler entry point for a restartable Unit body whose parameters can be compared. */
+    fun restartCall(function: String, inputs: Array<out Any?>, body: (Composer) -> Unit) =
+        restartCall(function, inputs, true, body)
+
+    /**
+     * Compiler entry point for a Unit body. Unstable parameter types pass
+     * [skipWhenInputsUnchanged] as false so the body still owns a restart scope
+     * but reruns whenever its parent recomposes.
+     */
+    fun restartCall(
+        function: String,
+        inputs: Array<out Any?>,
+        skipWhenInputsUnchanged: Boolean,
+        body: (Composer) -> Unit,
+    ) {
         val tracker = scope.emissionTracker
         val holder = remember(function) {
             val child = scope.recomposer.createHeadlessScope()
@@ -482,7 +495,8 @@ class Composer internal constructor(
         }
         val child = holder.scope
         val locals = ActiveComposition.locals
-        val unchanged = child.emissionTracker === tracker && !child.firstComposition && !child.scheduled &&
+        val unchanged = skipWhenInputsUnchanged && child.emissionTracker === tracker &&
+            !child.firstComposition && !child.scheduled &&
             holder.inputs?.contentEquals(inputs) == true && child.locals.sameBindings(locals)
         if (unchanged && (tracker == null || holder.emissions?.let(tracker::replay) == true)) return
 

@@ -269,4 +269,94 @@ class SnapshotTest {
         assertEquals(2, ints.intValue)
         assertTrue(ints.value == 2)
     }
+
+    @Test
+    fun applyObserversReceiveBatchedGlobalWritesAndImmediateSnapshotApplies() {
+        val state = mutableIntStateOf(0)
+        val batches = mutableListOf<Pair<Set<Any>, Snapshot>>()
+        val handle = Snapshot.registerApplyObserver { changed, snapshot -> batches.add(changed to snapshot) }
+        try {
+            state.value = 1
+            state.value = 2
+            assertTrue(batches.isEmpty(), "global apply notifications fired before sendApplyNotifications")
+            Snapshot.sendApplyNotifications()
+            assertEquals(1, batches.size)
+            assertEquals(setOf<Any>(state), batches.single().first)
+            assertIs<GlobalSnapshot>(batches.single().second)
+
+            val snapshot = Snapshot.takeMutableSnapshot()
+            try {
+                snapshot.enter { state.value = 3 }
+                assertTrue(batches.size == 1, "isolated snapshot write notified apply observers")
+                assertIs<SnapshotApplyResult.Success>(snapshot.apply())
+            } finally {
+                snapshot.close()
+            }
+            assertEquals(2, batches.size)
+            assertEquals(setOf<Any>(state), batches.last().first)
+            assertEquals(3, state.value)
+            // Applying an already-equal value is idempotent and does not notify.
+            val noop = Snapshot.takeMutableSnapshot()
+            try {
+                noop.enter { state.value = 3 }
+                assertIs<SnapshotApplyResult.Success>(noop.apply())
+            } finally {
+                noop.close()
+            }
+            assertEquals(2, batches.size)
+        } finally {
+            handle.close()
+            Snapshot.sendApplyNotifications()
+        }
+    }
+
+    @Test
+    fun snapshotsThatWriteTheAlreadyCommittedValueApplyWithoutConflict() {
+        val state = mutableIntStateOf(1)
+        val first = Snapshot.takeMutableSnapshot()
+        val second = Snapshot.takeMutableSnapshot()
+        try {
+            first.enter { state.value = 2 }
+            second.enter { state.value = 2 }
+            assertIs<SnapshotApplyResult.Success>(first.apply())
+            assertEquals(2, state.value)
+            assertIs<SnapshotApplyResult.Success>(second.apply())
+            assertEquals(2, state.value)
+        } finally {
+            first.close()
+            second.close()
+        }
+    }
+
+    @Test
+    fun nestedSnapshotDetectsParentWritesMadeAfterItsRead() {
+        val state = mutableIntStateOf(1)
+        val outer = Snapshot.takeMutableSnapshot()
+        try {
+            outer.enter {
+                assertEquals(1, state.value)
+                state.value = 2
+                val inner = Snapshot.takeMutableSnapshot()
+                try {
+                    inner.enter {
+                        assertEquals(2, state.value)
+                        state.value = 3
+                    }
+                    // Parent moves on before the child is applied.
+                    state.value = 4
+                    val result = inner.apply()
+                    assertIs<SnapshotApplyResult.Failure>(result)
+                    assertEquals(setOf<Any>(state), result.conflictingStates.toSet())
+                    assertEquals(4, state.value)
+                } finally {
+                    inner.close()
+                }
+            }
+            assertEquals(1, state.value)
+            assertIs<SnapshotApplyResult.Success>(outer.apply())
+            assertEquals(4, state.value)
+        } finally {
+            outer.close()
+        }
+    }
 }

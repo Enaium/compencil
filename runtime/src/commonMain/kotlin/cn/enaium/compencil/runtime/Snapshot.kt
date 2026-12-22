@@ -219,6 +219,7 @@ private open class SnapshotMutableStateImpl<T>(
                     version++
                 }
                 notifyStateWrite(this)
+                ApplyObservation.schedule(this)
             }
         }
 
@@ -347,8 +348,16 @@ abstract class Snapshot internal constructor() {
             }
         }
 
-        /** Applies pending global notifications. Currently a no-op. */
-        fun sendApplyNotifications() = Unit
+        /**
+         * Registers an observer for state changes applied to the global snapshot.
+         * Global writes are batched until [sendApplyNotifications]; top-level
+         * [MutableSnapshot.apply] commits notify immediately with that snapshot.
+         */
+        fun registerApplyObserver(observer: (Set<Any>, Snapshot) -> Unit): ObserverHandle =
+            ApplyObservation.addObserver(observer)
+
+        /** Dispatches pending global state writes to registered apply observers. */
+        fun sendApplyNotifications() = ApplyObservation.flush(GlobalSnapshot)
 
         internal fun enter(snapshot: Snapshot): Snapshot {
             val previous = current
@@ -437,21 +446,25 @@ class MutableSnapshot internal constructor(
             val conflicts = if (parent == null) {
                 changes.filter { (state, record) ->
                     state.version != record.initialVersion &&
-                        !state.equivalent(state.committedValue, record.initialValue)
+                        conflictsWith(state, record, state.committedValue)
                 }
             } else {
                 changes.filter { (state, record) ->
-                    !state.equivalent(parent.readState(state), record.initialValue)
+                    conflictsWith(state, record, parent.readState(state))
                 }
             }
             if (conflicts.isNotEmpty()) {
                 return SnapshotApplyResult.Failure(conflicts.keys.toList())
             }
             if (parent == null) {
-                applied = changes.keys.toList()
+                val changed = ArrayList<SnapshotStateRecord>(changes.size)
                 changes.forEach { (state, record) ->
-                    state.commitValue(record.value)
+                    if (!state.equivalent(state.committedValue, record.value)) {
+                        state.commitValue(record.value)
+                        changed.add(state)
+                    }
                 }
+                applied = changed
                 changes.clear()
             } else {
                 changes.forEach { (state, record) ->
@@ -465,8 +478,17 @@ class MutableSnapshot internal constructor(
                 changes.clear()
             }
         }
-        applied?.forEach { notifyStateWrite(it) }
+        val committed = applied.orEmpty()
+        committed.forEach { notifyStateWrite(it) }
+        if (committed.isNotEmpty()) ApplyObservation.dispatch(committed.toSet(), this)
         return SnapshotApplyResult.Success
+    }
+
+    private fun conflictsWith(state: SnapshotStateRecord, record: StateRecord, current: Any?): Boolean {
+        if (state.equivalent(current, record.initialValue)) return false
+        // Another writer already produced the same value; applying is idempotent.
+        if (state.equivalent(current, record.value)) return false
+        return true
     }
 
     override fun close() {
@@ -573,4 +595,57 @@ internal fun notifyStateRead(state: Any) {
 
 internal fun notifyStateWrite(state: Any) {
     SnapshotObservation.notifyWrite(state)
+}
+
+private class ApplyObserverRegistration(val callback: (Set<Any>, Snapshot) -> Unit) {
+    @Volatile
+    var active: Boolean = true
+
+    fun dispatch(states: Set<Any>, snapshot: Snapshot) {
+        if (active) callback(states, snapshot)
+    }
+}
+
+private object ApplyObservation {
+
+    private val lock = reentrantLock()
+    private val pending = LinkedHashSet<Any>()
+
+    @Volatile
+    private var observers: Array<ApplyObserverRegistration> = emptyArray()
+
+    fun addObserver(callback: (Set<Any>, Snapshot) -> Unit): ObserverHandle {
+        val registration = ApplyObserverRegistration(callback)
+        lock.withLock {
+            observers = observers + registration
+        }
+        return ObserverHandle {
+            registration.active = false
+            lock.withLock {
+                observers = observers.filterNot { it === registration }.toTypedArray()
+                if (observers.isEmpty()) pending.clear()
+            }
+        }
+    }
+
+    fun schedule(state: Any) {
+        if (observers.isEmpty()) return
+        lock.withLock { pending.add(state) }
+    }
+
+    fun flush(snapshot: Snapshot) {
+        val states = lock.withLock {
+            if (pending.isEmpty()) return
+            val snapshotStates = LinkedHashSet(pending)
+            pending.clear()
+            snapshotStates
+        }
+        dispatch(states, snapshot)
+    }
+
+    fun dispatch(states: Set<Any>, snapshot: Snapshot) {
+        val active = observers
+        if (active.isEmpty()) return
+        for (observer in active) observer.dispatch(states, snapshot)
+    }
 }
