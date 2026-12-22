@@ -43,6 +43,32 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
 
+internal fun scrollAnimationDurationNanos(distance: Long): Long {
+    val pixels = abs(distance).coerceAtMost(1_200L)
+    return (150_000_000L + pixels * 200_000L).coerceAtMost(400_000_000L)
+}
+
+internal suspend fun animateScrollPixels(
+    start: Long,
+    durationNanos: Long,
+    interrupted: () -> Boolean,
+    target: () -> Long,
+    apply: (Long) -> Unit,
+) {
+    val startTime = withFrameNanos { it }
+    while (true) {
+        val now = withFrameNanos { it }
+        if (interrupted()) return
+        val fraction = ((now - startTime).toDouble() / durationNanos.coerceAtLeast(1L).toDouble())
+            .coerceIn(0.0, 1.0)
+        val remaining = 1.0 - fraction
+        val eased = 1.0 - remaining * remaining * remaining
+        val goal = target()
+        apply((start + (goal - start) * eased).toLong())
+        if (fraction >= 1.0) return
+    }
+}
+
 /** A scrollable position in pixels. */
 class ScrollState(initial: Int = 0) {
 
@@ -82,6 +108,25 @@ class ScrollState(initial: Int = 0) {
         stopFling()
         fraction = 0f
         value = position.coerceIn(0, maxValue)
+    }
+
+    /** Smoothly scrolls to [value], clamped to the measured scroll range. */
+    suspend fun animateScrollTo(value: Int) {
+        val target = value.coerceIn(0, maxValue)
+        if (target == this.value) {
+            scrollTo(target)
+            return
+        }
+        stopFling()
+        val start = this.value.toLong()
+        animateScrollPixels(
+            start = start,
+            durationNanos = scrollAnimationDurationNanos(target - start),
+            interrupted = { drag.isActive },
+            target = { target.toLong() },
+            apply = { pixel -> scrollTo(pixel.toInt().coerceIn(0, maxValue)) },
+        )
+        if (!drag.isActive) scrollTo(target)
     }
 }
 

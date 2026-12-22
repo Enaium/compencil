@@ -39,6 +39,8 @@ import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.runtime.Snapshot
+import cn.enaium.compencil.runtime.State
 import kotlin.jvm.JvmInline
 
 /**
@@ -694,16 +696,31 @@ class DrawWithCacheElement(val onDraw: CacheDrawScope.() -> DrawResult) : Modifi
 
     private var cachedKey: DrawCacheKey? = null
     private var cachedResult: DrawResult? = null
+    private var observedStates: List<Pair<Any, Any?>>? = null
+    private var fallbackGeneration: Long? = null
 
     internal fun result(scope: CacheDrawScope): DrawResult {
-        val key = DrawCacheKey(
-            scope.size, scope.density, scope.fontScale, scope.layoutDirection, scope.snapshotGeneration,
-        )
+        val key = DrawCacheKey(scope.size, scope.density, scope.fontScale, scope.layoutDirection)
         val cached = cachedResult
-        if (key == cachedKey && cached != null) return cached
-        val built = scope.onDraw()
+        if (cached != null && key == cachedKey) {
+            val statesUnchanged = observedStates?.all { (state, value) ->
+                state !is State<*> || state.value == value
+            } ?: false
+            val generationUnchanged = fallbackGeneration == null ||
+                fallbackGeneration == scope.snapshotGeneration
+            if (statesUnchanged && generationUnchanged) return cached
+        }
+        val reads = LinkedHashSet<Any>()
+        val handle = Snapshot.observe(readObserver = { reads.add(it) })
+        val built = try {
+            scope.onDraw()
+        } finally {
+            handle.close()
+        }
         cachedKey = key
         cachedResult = built
+        observedStates = reads.map { state -> state to (state as? State<*>)?.value }
+        fallbackGeneration = if (reads.any { it !is State<*> }) scope.snapshotGeneration else null
         return built
     }
 }
@@ -713,7 +730,6 @@ internal data class DrawCacheKey(
     val density: Float,
     val fontScale: Float,
     val layoutDirection: LayoutDirection,
-    val snapshotGeneration: Long,
 )
 
 /**

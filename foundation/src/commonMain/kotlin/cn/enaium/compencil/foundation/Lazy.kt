@@ -315,6 +315,40 @@ class LazyListState(
         placeAt(if (count > 0) index.coerceAtMost(count - 1) else index, scrollOffset)
     }
 
+    /** Smoothly scrolls to the item at [index] and aligns its start with [scrollOffset]. */
+    suspend fun animateScrollToItem(index: Int, scrollOffset: Int = 0) {
+        if (count <= 0 || viewport <= 0 || sizes == null) {
+            scrollToItem(index, scrollOffset)
+            return
+        }
+        val targetIndex = index.coerceIn(0, count - 1)
+        val targetOffset = scrollOffset.coerceAtLeast(0)
+        stopFling()
+        if (awaitingAnchorMeasurement) {
+            normalize()
+            awaitingAnchorMeasurement = false
+        }
+        fun targetPixel(): Long =
+            (position(targetIndex) + targetOffset.toLong()).coerceIn(0L, maximum())
+        val start = current()
+        val initialTarget = targetPixel()
+        if (start == initialTarget) {
+            scrollToItem(targetIndex, targetOffset)
+            return
+        }
+        hasScrolled = true
+        pinEnd = false
+        backward = initialTarget < start
+        animateScrollPixels(
+            start = start,
+            durationNanos = scrollAnimationDurationNanos(initialTarget - start),
+            interrupted = { drag.isActive },
+            target = { targetPixel() },
+            apply = { pixel -> moveTo(pixel) },
+        )
+        if (!drag.isActive) scrollToItem(targetIndex, targetOffset)
+    }
+
     fun scrollBy(delta: Float) { scrollByConsuming(delta) }
 
     internal fun scrollByConsuming(delta: Float): Float {

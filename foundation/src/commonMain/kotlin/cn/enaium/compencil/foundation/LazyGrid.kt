@@ -218,6 +218,18 @@ class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset
             lineState.scrollToItem(line, scrollOffset)
         }
     }
+
+    /** Smoothly scrolls to the grid item at [index]. */
+    suspend fun animateScrollToItem(index: Int, scrollOffset: Int = 0) {
+        val current = lines
+        if (current == null || current.items.count == 0) {
+            scrollToItem(index, scrollOffset)
+            return
+        }
+        val line = current.lineOf(index)
+        lineState.count = current.estimatedCount
+        lineState.animateScrollToItem(line, scrollOffset)
+    }
     fun scrollBy(delta: Float) = lineState.scrollBy(delta)
     fun stopFling() = lineState.stopFling()
 }

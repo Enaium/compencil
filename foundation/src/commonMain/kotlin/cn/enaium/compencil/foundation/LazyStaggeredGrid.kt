@@ -201,6 +201,40 @@ class LazyStaggeredGridState(
         version++
     }
 
+    /** Smoothly scrolls to the staggered grid item at [index]. */
+    suspend fun animateScrollToItem(index: Int, scrollOffset: Int = 0) {
+        applyPendingScroll()
+        if (count <= 0 || viewportMain <= 0) {
+            scrollToItem(index, scrollOffset)
+            return
+        }
+        val targetIndex = index.coerceIn(0, count - 1)
+        val targetOffset = scrollOffset.coerceAtLeast(0)
+        fun maxScroll(): Long = (packer.total() - viewportMain).coerceAtLeast(0).toLong()
+        fun targetPixel(): Long = (packer.offset(targetIndex).toLong() + targetOffset).coerceIn(0L, maxScroll())
+        stopFling()
+        val start = this.scrollOffset.toLong()
+        val initialTarget = targetPixel()
+        if (start == initialTarget) {
+            scrollToItem(targetIndex, targetOffset)
+            return
+        }
+        backward = initialTarget < start
+        animateScrollPixels(
+            start = start,
+            durationNanos = scrollAnimationDurationNanos(initialTarget - start),
+            interrupted = { drag.isActive },
+            target = { targetPixel() },
+            apply = { pixel ->
+                val value = pixel.coerceIn(0L, maxScroll()).toInt()
+                this.scrollOffset = value
+                updateVisible(value)
+                version++
+            },
+        )
+        if (!drag.isActive) scrollToItem(targetIndex, targetOffset)
+    }
+
     fun scrollBy(delta: Float) { scrollByConsuming(delta) }
 
     internal fun scrollByConsuming(delta: Float): Float = consume(delta)

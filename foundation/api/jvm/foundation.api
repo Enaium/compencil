@@ -155,6 +155,8 @@ public final class cn/enaium/compencil/foundation/LazyGridState {
 	public fun <init> ()V
 	public fun <init> (II)V
 	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun animateScrollToItem (IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateScrollToItem$default (Lcn/enaium/compencil/foundation/LazyGridState;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getCanScrollBackward ()Z
 	public final fun getCanScrollForward ()Z
 	public final fun getColumns ()I
@@ -255,6 +257,8 @@ public final class cn/enaium/compencil/foundation/LazyListState {
 	public fun <init> ()V
 	public fun <init> (II)V
 	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun animateScrollToItem (IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateScrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getCanScrollBackward ()Z
 	public final fun getCanScrollForward ()Z
 	public final fun getFirstVisibleItemIndex ()I
@@ -323,6 +327,8 @@ public final class cn/enaium/compencil/foundation/LazyStaggeredGridState {
 	public fun <init> ()V
 	public fun <init> (II)V
 	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun animateScrollToItem (IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateScrollToItem$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridState;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getCanScrollBackward ()Z
 	public final fun getCanScrollForward ()Z
 	public final fun getFirstVisibleItemIndex ()I
@@ -346,6 +352,7 @@ public final class cn/enaium/compencil/foundation/ScrollState {
 	public fun <init> ()V
 	public fun <init> (I)V
 	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun animateScrollTo (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getCanScrollBackward ()Z
 	public final fun getCanScrollForward ()Z
 	public final fun getMaxValue ()I

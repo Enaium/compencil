@@ -92,6 +92,33 @@ class ModifierDrawingParityTest {
     }
 
     @Test
+    fun drawWithCacheIgnoresWritesToUnobservedStates() {
+        var builds = 0
+        val color = mutableStateOf(Color.Red)
+        val other = mutableStateOf(0)
+        val renderer = SoftwareRenderer(20, 20, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(
+                    Modifier.size(20.dp).drawWithCache {
+                        builds++
+                        val cached = color.value
+                        onDrawBehind { drawRect(cached) }
+                    },
+                ) {}
+            }
+            renderer.render(ui.render(20, 20))
+            assertEquals(1, builds)
+            other.value = 1
+            renderer.render(ui.render(20, 20))
+            assertEquals(1, builds, "Unrelated state write rebuilt drawWithCache")
+            color.value = Color.Blue
+            renderer.render(ui.render(20, 20))
+            assertEquals(2, builds, "Observed state write did not rebuild drawWithCache")
+        }
+    }
+
+    @Test
     fun drawWithCacheBuildsOnceForAnUnchangedSizeAndRebuildsOnStateWrites() {
         var builds = 0
         val color = mutableStateOf(Color.Red)
