@@ -36,6 +36,22 @@ import kotlin.test.assertTrue
 class ShaderRenderTest {
 
     @Test
+    fun rasterizedShaderShapeIsBoundedAndPreservesShaderColors() {
+        val shader = Shader { x, _ -> if (x < 25f) Color.Red else Color.Blue }
+        val result = rasterizeShaderShape(Rect(10f, 20f, 30f, 40f)) {
+            drawRect(Rect(10f, 20f, 30f, 40f), ShaderBrush(shader))
+        }
+        assertEquals(22, result.image.width)
+        assertEquals(22, result.image.height)
+        assertEquals(9f, result.destination.left)
+        assertEquals(19f, result.destination.top)
+        val left = Color.fromArgb(result.image.pixels[12 * result.image.width + 6])
+        val right = Color.fromArgb(result.image.pixels[12 * result.image.width + 18])
+        assertTrue(left.red > left.blue)
+        assertTrue(right.blue > right.red)
+    }
+
+    @Test
     fun softwareRendererSamplesProceduralShaderPerPixel() {
         val renderer = SoftwareRenderer(100, 20, Color.Transparent)
         val shader = Shader { x, _ -> if (x < 50f) Color.Red else Color.Blue }

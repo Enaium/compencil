@@ -27,10 +27,13 @@ import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.BlurEffect
 import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.DisplayList
+import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
@@ -38,8 +41,10 @@ import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.filtered
+import cn.enaium.compencil.graphics.tintSrcIn
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.renderer.rasterizeShaderShape
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.set
 import org.w3c.dom.CanvasRenderingContext2D
@@ -85,7 +90,6 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     }
 
     private fun renderGpu(list: DisplayList): Boolean {
-        if (list.usesShaderBrush()) return false
         return try {
             frame++
             encode(list)
@@ -220,17 +224,38 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     gpu.popClip()
                 }
                 is DrawCommand.DrawRect -> {
-                    paint(command.brush, command.alpha * opacity)
-                    rect(command.rect)
+                    val brush = command.brush
+                    if (brush is Brush.Shader) {
+                        shaderShape(command.rect, command.alpha * opacity) { drawRect(command.rect, brush) }
+                    } else {
+                        paint(brush, command.alpha * opacity)
+                        rect(command.rect)
+                    }
                 }
                 is DrawCommand.DrawRoundRect -> {
-                    paint(command.brush, command.alpha * opacity)
-                    rect(command.rect, command.cornerRadius)
+                    val brush = command.brush
+                    if (brush is Brush.Shader) {
+                        shaderShape(command.rect, command.alpha * opacity) {
+                            drawRoundRect(command.rect, command.cornerRadius, brush)
+                        }
+                    } else {
+                        paint(brush, command.alpha * opacity)
+                        rect(command.rect, command.cornerRadius)
+                    }
                 }
                 is DrawCommand.DrawCircle -> {
-                    paint(command.brush, command.alpha * opacity)
-                    val r = command.radius
-                    gpu.rect(command.center.x - r, command.center.y - r, 2 * r, 2 * r, r, r, r, r, 0f)
+                    val brush = command.brush
+                    if (brush is Brush.Shader) {
+                        val r = command.radius
+                        shaderShape(
+                            Rect(command.center.x - r, command.center.y - r, command.center.x + r, command.center.y + r),
+                            command.alpha * opacity,
+                        ) { drawCircle(command.center, r, brush) }
+                    } else {
+                        paint(brush, command.alpha * opacity)
+                        val r = command.radius
+                        gpu.rect(command.center.x - r, command.center.y - r, 2 * r, 2 * r, r, r, r, r, 0f)
+                    }
                 }
                 is DrawCommand.DrawBorder -> {
                     gpu.solid(command.color.toArgb(), command.alpha * opacity)
@@ -261,16 +286,23 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawPath -> {
-                    gpu.beginPath()
-                    for (contour in command.path.flatten(flattenTolerance(matrix))) {
-                        var i = 0
-                        while (i < contour.size) {
-                            gpu.point(contour[i], contour[i + 1], i == 0)
-                            i += 2
+                    val brush = command.brush
+                    if (brush is Brush.Shader) {
+                        shaderShape(command.path.bounds(), command.alpha * opacity) {
+                            drawPath(command.path, brush, fillType = command.fillType)
                         }
+                    } else {
+                        gpu.beginPath()
+                        for (contour in command.path.flatten(flattenTolerance(matrix))) {
+                            var i = 0
+                            while (i < contour.size) {
+                                gpu.point(contour[i], contour[i + 1], i == 0)
+                                i += 2
+                            }
+                        }
+                        paint(brush, command.alpha * opacity)
+                        gpu.fillPath(command.fillType == PathFillType.EvenOdd)
                     }
-                    paint(command.brush, command.alpha * opacity)
-                    gpu.fillPath(command.fillType == PathFillType.EvenOdd)
                 }
                 is DrawCommand.DrawText -> {
                     gpu.solid(command.color.toArgb(), command.alpha * opacity)
@@ -319,7 +351,14 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         val height = bottom - top
         if (width <= 0 || height <= 0) return
         check(width <= gpu.limit && height <= gpu.limit) { "WebGPU layer target exceeds texture limits" }
-        if (filter == null || filter is ImageFilter.Blur) {
+        val tintedContent = if (filter is ImageFilter.Color) {
+            val tint = (filter.colorFilter as? ColorFilter.Tint)
+                ?.takeIf { it.blendMode == BlendMode.SrcIn }
+            tint?.let { command.content.tintSrcIn(it.color) }
+        } else {
+            null
+        }
+        if (filter == null || filter is ImageFilter.Blur || tintedContent != null) {
             val blur = filter as? ImageFilter.Blur
             val sigmaX = blur?.sigmaX ?: 0f
             val sigmaY = blur?.sigmaY ?: 0f
@@ -330,7 +369,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 if (blurring) 1 else 0, sigmaX, sigmaY, tileIndex(tile), alpha,
             )
             encode(
-                command.content,
+                tintedContent ?: command.content,
                 Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix,
                 Rect(0f, 0f, width.toFloat(), height.toFloat()),
             )
@@ -411,15 +450,28 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
 
     private fun transform(m: Matrix) = gpu.transform(m.a, m.b, m.c, m.d, m.tx, m.ty)
 
-    private fun DisplayList.usesShaderBrush(): Boolean = commands.any { command ->
-        when (command) {
-            is DrawCommand.DrawRect -> command.brush is Brush.Shader
-            is DrawCommand.DrawRoundRect -> command.brush is Brush.Shader
-            is DrawCommand.DrawCircle -> command.brush is Brush.Shader
-            is DrawCommand.DrawPath -> command.brush is Brush.Shader
-            is DrawCommand.DrawLayer -> command.content.usesShaderBrush()
-            else -> false
-        }
+    private fun shaderShape(
+        bounds: Rect,
+        alpha: Float,
+        draw: DisplayListBuilder.() -> Unit,
+    ) {
+        if (bounds.isEmpty || alpha <= 0f) return
+        val rasterized = rasterizeShaderShape(bounds, draw)
+        val destination = rasterized.destination
+        gpu.solid(Color.White.toArgb(), alpha)
+        gpu.image(
+            texture(rasterized.image),
+            destination.left,
+            destination.top,
+            destination.width,
+            destination.height,
+            0f,
+            0f,
+            1f,
+            1f,
+            true,
+            false,
+        )
     }
 
     private fun paint(brush: Brush, alpha: Float) {
@@ -429,7 +481,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 brush.colors, brush.stops, brush.tileMode, alpha)
             is Brush.Radial -> gradient(2, brush.center.x, brush.center.y, brush.radius, 0f, brush.colors, brush.stops, brush.tileMode, alpha)
             is Brush.Sweep -> gradient(3, brush.center.x, brush.center.y, brush.startAngleDegrees, 0f, brush.colors, brush.stops, brush.tileMode, alpha)
-            // Procedural brushes force renderGpu to fall back to the CPU renderer.
+            // Shader brushes are rasterized into bounded images at the command
+            // site before reaching paint().
             is Brush.Shader -> gpu.solid(brush.shader.colorAt(0f, 0f).toArgb(), alpha)
         }
     }

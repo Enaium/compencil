@@ -1621,6 +1621,10 @@ public final class cn/enaium/compencil/graphics/TileMode : java/lang/Enum {
 	public static fun values ()[Lcn/enaium/compencil/graphics/TileMode;
 }
 
+public final class cn/enaium/compencil/graphics/TintKt {
+	public static final fun tintSrcIn-sMNuMZM (Lcn/enaium/compencil/graphics/DisplayList;J)Lcn/enaium/compencil/graphics/DisplayList;
+}
+
 public final class cn/enaium/compencil/graphics/VectorGroup : cn/enaium/compencil/graphics/VectorNode {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;FFFFFFFLjava/util/List;FLjava/util/List;)V

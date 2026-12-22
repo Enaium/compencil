@@ -26,12 +26,17 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageFilter
+import cn.enaium.compencil.graphics.Shader
+import cn.enaium.compencil.graphics.ShaderBrush
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DeviceFrameFastPathTest {
 
@@ -86,6 +91,36 @@ class DeviceFrameFastPathTest {
         val image = assertNotNull(frame.draws[2].imageFast)
         assertEquals(clip, image.clip)
         assertEquals(radii, image.clipRadii)
+    }
+
+    @Test
+    fun shaderBrushRasterizesOnlyTheShapeBounds() {
+        val frame = frame {
+            drawRect(
+                Rect(20f, 30f, 60f, 70f),
+                ShaderBrush(Shader { _, _ -> Color.Red }),
+            )
+        }
+        val draw = frame.draws.single()
+        val image = assertNotNull(draw.imageFast)
+        assertTrue(image.image.width < 200 && image.image.height < 200)
+        assertEquals(Rect(19f, 29f, 61f, 71f), image.rect)
+    }
+
+    @Test
+    fun sourceInTintLayerStaysOnTheGpuLayerPath() {
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
+        }.build()
+        val frame = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f),
+                content,
+                ImageFilter.color(ColorFilter.tint(Color.Blue)),
+            )
+        }
+        val layer = assertNotNull(frame.draws.single().layer)
+        assertNull(layer.filter)
     }
 
     @Test

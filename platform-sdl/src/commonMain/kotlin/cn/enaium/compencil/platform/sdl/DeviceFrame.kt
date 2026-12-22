@@ -27,6 +27,7 @@ import cn.enaium.compencil.graphics.*
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.renderer.rasterizeShaderShape
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -214,28 +215,26 @@ internal class DeviceFrame(
     init {
         table.clear()
         table.word(0) // Null clip link.
-        if (usesShaderBrush(list)) {
-            // GPU pipelines have no procedural shader path; rasterize the frame
-            // on the CPU reference renderer and encode it as one image layer.
-            val rasterizer = SoftwareRenderer(width, height, Color.Transparent)
-            rasterizer.render(list)
-            val image = ImageBitmap(width, height, rasterizer.pixels)
-            encode(DrawCommand.DrawImage(
-                image = image,
-                destination = Rect(0f, 0f, width.toFloat(), height.toFloat()),
-            ))
-        } else {
-            for (command in list.commands) encode(command)
-        }
+        for (command in list.commands) encode(command)
     }
 
-    private fun usesShaderBrush(list: DisplayList): Boolean = list.commands.any { command ->
-        when (command) {
-            is DrawCommand.DrawRect -> command.brush is Brush.Shader
-            is DrawCommand.DrawRoundRect -> command.brush is Brush.Shader
-            is DrawCommand.DrawCircle -> command.brush is Brush.Shader
-            is DrawCommand.DrawPath -> command.brush is Brush.Shader
-            else -> false
+    private fun encodeShaderShape(
+        bounds: Rect,
+        brush: Brush.Shader,
+        opacity: Float,
+        draw: DisplayListBuilder.() -> Unit,
+    ) {
+        if (bounds.isEmpty) return
+        val rasterized = rasterizeShaderShape(bounds, draw)
+        shape(
+            IMAGE,
+            rasterized.destination,
+            Brush.Solid(Color.White),
+            opacity,
+            rasterized.image,
+            linear = true,
+        ) {
+            table.rect(Rect(0f, 0f, 1f, 1f))
         }
     }
 
@@ -743,9 +742,38 @@ internal class DeviceFrame(
         return true
     }
 
+    private class GpuLayerPlan(val content: DisplayList, val blur: ImageFilter.Blur?)
+
+    private fun gpuLayerPlan(command: DrawCommand.DrawLayer): GpuLayerPlan? {
+        val filter = command.filter
+        val content: DisplayList
+        val blur: ImageFilter.Blur?
+        when (filter) {
+            null -> { content = command.content; blur = null }
+            is ImageFilter.Blur -> {
+                if (!gpuBlurSupported(filter)) return null
+                content = command.content
+                blur = filter
+            }
+            is ImageFilter.Color -> {
+                val tint = (filter.colorFilter as? ColorFilter.Tint)
+                    ?.takeIf { it.blendMode == BlendMode.SrcIn }
+                    ?: return null
+                content = command.content.tintSrcIn(tint.color) ?: return null
+                blur = null
+            }
+            else -> return null
+        }
+        for (child in content.commands) {
+            if (child is DrawCommand.DrawLayer && gpuLayerPlan(child) == null) return null
+        }
+        return GpuLayerPlan(content, blur)
+    }
+
     private fun encodeLayer(c: DrawCommand.DrawLayer) {
-        if (enableGpuLayers && gpuLayerSupported(c)) {
-            val blurFilter = (c.filter as? ImageFilter.Blur)
+        val gpuPlan = if (enableGpuLayers) gpuLayerPlan(c) else null
+        if (gpuPlan != null) {
+            val blurFilter = gpuPlan.blur
                 ?.takeIf { it.sigmaX > 0f || it.sigmaY > 0f }
             val padding = layerPadding(blurFilter)
             val inverse = transform.inverted()
@@ -765,8 +793,8 @@ internal class DeviceFrame(
                     if (textureWidth > 0 && textureHeight > 0 && opacity > 0f) {
                         val device = bounds(renderRect).inflate(0.5f, 0.5f).intersect(visible.inflate(0.5f, 0.5f))
                         if (!device.isEmpty) {
-                            val content = c.content.withoutBackdropBlur()
-                                .translated(-renderRect.left, -renderRect.top)
+                        val content = gpuPlan.content.withoutBackdropBlur()
+                            .translated(-renderRect.left, -renderRect.top)
                             val passes = if (blurFilter != null) {
                                 ceil(maxOf(blurFilter.sigmaX, blurFilter.sigmaY)).toInt().coerceIn(1, 6)
                             } else 0
@@ -818,14 +846,6 @@ internal class DeviceFrame(
         }
     }
 
-    private fun gpuLayerSupported(command: DrawCommand.DrawLayer): Boolean {
-        val filter = command.filter
-        if (filter != null && (filter !is ImageFilter.Blur || !gpuBlurSupported(filter))) return false
-        return command.content.commands.all { child ->
-            child !is DrawCommand.DrawLayer || gpuLayerSupported(child)
-        }
-    }
-
     private class LayerPadding(val left: Int, val right: Int, val top: Int, val bottom: Int)
 
     private fun layerPadding(filter: ImageFilter.Blur?): LayerPadding {
@@ -856,6 +876,16 @@ internal class DeviceFrame(
                              source: Rect = Rect(0f, 0f, 1f, 1f), borderWidth: Float = 0f,
                              blur: Boolean = false, params: () -> Unit) {
         if (rect.isEmpty || opacity * alpha <= 0f || visible.isEmpty) return
+        if (brush is Brush.Shader) {
+            encodeShaderShape(rect, brush, opacity) {
+                when (kind) {
+                    RECT -> drawRect(rect, brush, 1f)
+                    ROUNDED_RECT -> drawRoundRect(rect, corners, brush, 1f)
+                    else -> error("Unsupported shader shape kind $kind")
+                }
+            }
+            return
+        }
         val factor = opacity * alpha
         val solid = brush as? Brush.Solid
         val translationOnly = transform.isTranslationOnly
@@ -1014,6 +1044,12 @@ internal class DeviceFrame(
         shape(ROUNDED_RECT, r, brush, opacity, corners = corners) { table.radii(corners.clampedTo(r)) }
 
     private fun path(path: Path, rule: PathFillType, brush: Brush, opacity: Float) {
+        if (brush is Brush.Shader) {
+            encodeShaderShape(path.bounds(), brush, opacity) {
+                drawPath(path, brush, 1f, rule)
+            }
+            return
+        }
         if (brush is Brush.Solid) {
             val mask = pathMasks?.get(path, rule, transform)
             if (mask != null) {

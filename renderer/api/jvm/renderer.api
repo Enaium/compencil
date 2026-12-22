@@ -1,3 +1,9 @@
+public final class cn/enaium/compencil/renderer/RasterizedShaderShape {
+	public fun <init> (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/geometry/Rect;)V
+	public final fun getDestination ()Lcn/enaium/compencil/geometry/Rect;
+	public final fun getImage ()Lcn/enaium/compencil/graphics/ImageBitmap;
+}
+
 public abstract interface class cn/enaium/compencil/renderer/Renderer : java/lang/AutoCloseable {
 	public fun close ()V
 	public abstract fun getHeight ()I
@@ -10,6 +16,10 @@ public abstract interface class cn/enaium/compencil/renderer/Renderer : java/lan
 
 public final class cn/enaium/compencil/renderer/Renderer$DefaultImpls {
 	public static fun close (Lcn/enaium/compencil/renderer/Renderer;)V
+}
+
+public final class cn/enaium/compencil/renderer/ShaderShapeRasterizerKt {
+	public static final fun rasterizeShaderShape (Lcn/enaium/compencil/geometry/Rect;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/renderer/RasterizedShaderShape;
 }
 
 public final class cn/enaium/compencil/renderer/SoftwareRenderer : cn/enaium/compencil/renderer/Renderer {
