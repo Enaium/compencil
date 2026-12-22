@@ -442,6 +442,15 @@ class UiComposition(
 
     private fun dispatchOnPlaced(node: UiNode) {
         if (node.placedFrame != layoutFrame) return
+        if (node.hasOnSizeChanged) {
+            val size = node.size
+            if (node.reportedSize != size) {
+                node.reportedSize = size
+                for (element in node.modifierElements) {
+                    if (element is OnSizeChangedElement) element.callback(size)
+                }
+            }
+        }
         if (node.hasOnPlaced) {
             for (element in node.modifierElements) {
                 if (element is OnPlacedElement) element.callback(NodeLayoutCoordinates(node))
@@ -515,6 +524,9 @@ class UiComposition(
     /** The node currently holding input focus, if any. */
     val focusedNode: UiNode? get() = inputDispatcher.focusedNode
     val focusedSemanticsId: Long? get() = focusedNode?.semanticsId
+
+    /** Cursor requested by the topmost hovered pointer icon modifier, if any. */
+    val pointerIcon: PointerIcon? get() = inputDispatcher.hoveredPointerIcon
 
     internal var nodePool: UiNodePool? = null
 

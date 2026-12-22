@@ -647,18 +647,51 @@ private class Rasterizer(
         val bounds = command.bounds.intersect(clipBounds()).intersect(surface)
         if (bounds.isEmpty) return
         if (command.sigmaX <= 0f && command.sigmaY <= 0f) return
-        val blurred = ImageBitmap(width, height, pixels.copyOf()).filtered(
-            ImageFilter.Blur(command.sigmaX, command.sigmaY, command.tileMode),
-        )
         val x0 = max(0, floor(bounds.left).toInt())
         val y0 = max(0, floor(bounds.top).toInt())
         val x1 = min(width, ceil(bounds.right).toInt())
         val y1 = min(height, ceil(bounds.bottom).toInt())
-        for (y in y0 until y1) {
-            val row = y * width
-            for (x in x0 until x1) {
-                pixels[row + x] = blurred.pixels[row + x]
+        if (x0 >= x1 || y0 >= y1) return
+        if (command.tileMode == TileMode.Repeat || command.tileMode == TileMode.Mirror) {
+            // Wrapped tiling uses the destination surface extent as the tile
+            // period, so it cannot be cropped without changing the result.
+            val blurred = ImageBitmap(width, height, pixels.copyOf()).filtered(
+                ImageFilter.Blur(command.sigmaX, command.sigmaY, command.tileMode),
+            )
+            for (y in y0 until y1) {
+                val row = y * width
+                for (x in x0 until x1) pixels[row + x] = blurred.pixels[row + x]
             }
+            return
+        }
+        // Blur only the source region needed by the destination. Two box
+        // passes per axis make the support radius twice radiusFor(sigma);
+        // padding that far keeps every destination pixel identical while
+        // avoiding a whole-surface copy/filter per backdrop command.
+        fun radiusFor(sigma: Float): Int =
+            if (sigma <= 0f) 0 else ceil(sigma * 1.5f).toInt().coerceAtLeast(1)
+        val padX = 2 * radiusFor(command.sigmaX)
+        val padY = 2 * radiusFor(command.sigmaY)
+        val sourceLeft = max(0, x0 - padX)
+        val sourceTop = max(0, y0 - padY)
+        val sourceRight = min(width, x1 + padX)
+        val sourceBottom = min(height, y1 + padY)
+        val sourceWidth = sourceRight - sourceLeft
+        val sourceHeight = sourceBottom - sourceTop
+        if (sourceWidth <= 0 || sourceHeight <= 0) return
+        val sourcePixels = IntArray(sourceWidth * sourceHeight)
+        for (row in 0 until sourceHeight) {
+            val sourceRow = (sourceTop + row) * width + sourceLeft
+            pixels.copyInto(sourcePixels, row * sourceWidth, sourceRow, sourceRow + sourceWidth)
+        }
+        val blurred = ImageBitmap(sourceWidth, sourceHeight, sourcePixels).filtered(
+            ImageFilter.Blur(command.sigmaX, command.sigmaY, command.tileMode),
+        )
+        val copyWidth = x1 - x0
+        for (y in y0 until y1) {
+            val destinationRow = y * width + x0
+            val sourceRow = (y - sourceTop) * sourceWidth + (x0 - sourceLeft)
+            blurred.pixels.copyInto(pixels, destinationRow, sourceRow, sourceRow + copyWidth)
         }
     }
 

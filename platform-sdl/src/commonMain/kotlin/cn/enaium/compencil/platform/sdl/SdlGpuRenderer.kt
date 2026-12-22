@@ -31,6 +31,9 @@ import cn.enaium.compencil.graphics.SolidRectData
 import cn.enaium.sdl.*
 import kotlin.io.encoding.Base64
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 
 internal class SdlDeviceLost(message: String) : IllegalStateException(message)
 
@@ -378,6 +381,8 @@ internal class SdlGpuRenderer private constructor(
     private var backdropTextureHeight = 0
     private var backdropVertexBuffer: SDLGPUBuffer? = null
     private var backdropVertexBytes = 0
+    private var backdropRegionBuffer: SDLGPUBuffer? = null
+    private var backdropRegionCapacity = 0
 
     private fun sourceTexture(image: ImageBitmap) = sourceTextures.get(image) { bitmap, owner ->
         upload(bitmap.width, bitmap.height, bitmap.rgba(), owner)
@@ -460,10 +465,7 @@ internal class SdlGpuRenderer private constructor(
             SDLGPUBufferUsage.VERTEX, capacity,
         )).gpu("SDL_GPU reusable vertex buffer"))
         val previous = entry.vertexBuffers[invocation][kind]
-        if (previous != null) {
-            device.waitForIdle()
-            resources.release(previous)
-        }
+        if (previous != null) retire { resources.release(previous) }
         entry.vertexBuffers[invocation][kind] = next
         entry.vertexBufferBytes[invocation][kind] = capacity
         return next
@@ -478,10 +480,7 @@ internal class SdlGpuRenderer private constructor(
                 format = SDLGPUTextureFormat.R8G8B8A8_UNORM, usage = SDLGPUTextureUsage.SAMPLE,
                 width = width, height = nextHeight,
             )).gpu("SDL_GPU parameter texture"))
-            if (current != null) {
-                device.waitForIdle()
-                resources.release(current)
-            }
+            if (current != null) retire { resources.release(current) }
             entry.parameterTextures[invocation] = next
             entry.parameterTextureHeights[invocation] = nextHeight
             return next
@@ -493,11 +492,21 @@ internal class SdlGpuRenderer private constructor(
         while (layerTextureSets.size <= index) layerTextureSets.add(LayerTextureSet())
         val set = layerTextureSets[index]
         if (set.a == null || set.width != width || set.height != height) {
-            if (set.a != null || set.b != null) device.waitForIdle()
-            set.a?.close()
-            set.b?.close()
+            val previousA = set.a
+            val previousB = set.b
             set.a = null
             set.b = null
+            set.width = 0
+            set.height = 0
+            if (previousA != null || previousB != null) {
+                // Resizing an animated layer is common. Retire the previous
+                // textures behind the last submitted frame fence instead of
+                // stalling the UI thread with SDL_GPU device.waitForIdle().
+                retire {
+                    previousA?.close()
+                    previousB?.close()
+                }
+            }
             val usage = SDLGPUTextureUsage.SAMPLE or SDLGPUTextureUsage.COLOR_TARGET
             set.a = device.createTexture(SDLGPUTextureCreateInfo(
                 format = SDLGPUTextureFormat.R8G8B8A8_UNORM,
@@ -968,6 +977,10 @@ internal class SdlGpuRenderer private constructor(
         val imageBytes = if (imageUsed == 0) null else if (imageVertices.size == imageUsed * 4) imageVertices else imageVertices.copyOf(imageUsed * 4)
         val backdropBytes = if (backdropUsed == 0) null else buildBackdropVertices(batches, backdropUsed)
         val backdropBuffer = if (backdropBytes != null) ensureBackdropBuffer(backdropBytes.size) else null
+        val backdropRegionData = if (backdropUsed == 0) null else buildBackdropRegions(batches, backdropUsed)
+        val backdropRegionBuffer = if (backdropRegionData != null) {
+            ensureBackdropRegionBuffer(backdropRegionData.size)
+        } else null
         val backdropTextures = if (backdropUsed == 0) null else ensureBackdropTextures()
 
         // Frames made only of the specialized pipelines do not sample the parameter table.
@@ -998,6 +1011,10 @@ internal class SdlGpuRenderer private constructor(
             if (backdropBytes != null && backdropBuffer != null) {
                 gpuCheck(cmd.uploadToBuffer(backdropBuffer, backdropBytes), "SDL_GPU backdrop vertex upload")
             }
+            if (backdropRegionData != null && backdropRegionBuffer != null) {
+                gpuCheck(cmd.uploadToBuffer(backdropRegionBuffer, backdropRegionData),
+                    "SDL_GPU backdrop region vertex upload")
+            }
             var pass: SDLGPURenderPass? = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, clear)))
                 .gpu("SDL_GPU render pass")
             var uniformKind = 0
@@ -1023,7 +1040,8 @@ internal class SdlGpuRenderer private constructor(
                         pass = null
                         val textures = checkNotNull(backdropTextures) { "Missing backdrop textures" }
                         val buffer = checkNotNull(backdropBuffer) { "Missing backdrop vertex buffer" }
-                        applyBackdrop(cmd, batch.backdrop!!, batch.first, textures, buffer)
+                        val regionBuffer = checkNotNull(backdropRegionBuffer) { "Missing backdrop region vertex buffer" }
+                        applyBackdrop(cmd, batch.backdrop!!, batch.first, textures, buffer, regionBuffer)
                         pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(target, loadOp = SDLGPULoadOp.LOAD)))
                             .gpu("SDL_GPU post-backdrop render pass")
                         uniformKind = 0
@@ -1132,6 +1150,54 @@ internal class SdlGpuRenderer private constructor(
         return bytes
     }
 
+    private data class BackdropRegion(
+        val passes: Int,
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+    )
+
+    private fun backdropRegion(command: DrawCommand.DrawBackdropBlur): BackdropRegion? {
+        val bounds = command.bounds.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
+        if (bounds.isEmpty) return null
+        val passes = ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceIn(1, 6)
+        // Only copy and blur the destination plus the kernel support instead
+        // of the whole target. A 3x3 separable pass expands support by one
+        // screen pixel, so two extra pixels keep bilinear sampling exact.
+        val padding = passes + 2
+        val left = max(0, floor(bounds.left).toInt() - padding)
+        val top = max(0, floor(bounds.top).toInt() - padding)
+        val right = min(width, ceil(bounds.right).toInt() + padding)
+        val bottom = min(height, ceil(bounds.bottom).toInt() + padding)
+        if (right <= left || bottom <= top) return null
+        return BackdropRegion(passes, left, top, right, bottom)
+    }
+
+    private fun buildBackdropRegions(batches: List<GpuBatch>, count: Int): ByteArray {
+        val bytes = ByteArray(count * 96)
+        var index = 0
+        for (batch in batches) {
+            val command = batch.backdrop ?: continue
+            val region = backdropRegion(command)
+            if (region != null) {
+                writeBackdropQuad(
+                    bytes,
+                    index * 24,
+                    Rect(region.left.toFloat(), region.top.toFloat(), region.right.toFloat(), region.bottom.toFloat()),
+                    Rect(
+                        region.left.toFloat() / width,
+                        region.top.toFloat() / height,
+                        region.right.toFloat() / width,
+                        region.bottom.toFloat() / height,
+                    ),
+                )
+            }
+            index++
+        }
+        return bytes
+    }
+
     private fun writeBackdropQuad(bytes: ByteArray, offset: Int, bounds: Rect, uv: Rect) {
         val values = floatArrayOf(
             bounds.left, bounds.top, bounds.right, bounds.bottom,
@@ -1144,13 +1210,26 @@ internal class SdlGpuRenderer private constructor(
         for (index in values.indices) writeFloat(bytes, offset + index, values[index])
     }
 
+    private fun ensureBackdropRegionBuffer(requiredBytes: Int): SDLGPUBuffer {
+        val current = backdropRegionBuffer
+        if (current != null && backdropRegionCapacity >= requiredBytes) return current
+        if (current != null) retire { current.close() }
+        val capacity = maxOf(requiredBytes, 1024)
+        val next = device.createBuffer(SDLGPUBufferCreateInfo(
+            SDLGPUBufferUsage.VERTEX, capacity,
+        )).gpu("SDL_GPU backdrop region vertex buffer")
+        backdropRegionBuffer = next
+        backdropRegionCapacity = capacity
+        return next
+    }
+
     private fun ensureBackdropBuffer(requiredBytes: Int): SDLGPUBuffer {
         val current = backdropVertexBuffer
         if (current != null && backdropVertexBytes >= requiredBytes) return current
         // Recreating a buffer while a previously submitted frame still samples
-        // it would be a use-after-free. Growth is rare, so drain before reuse.
-        if (current != null) device.waitForIdle()
-        current?.close()
+        // it would be a use-after-free. Retire it behind the pending frame
+        // fence so growth does not stall the UI thread.
+        if (current != null) retire { current.close() }
         val capacity = maxOf(requiredBytes, 1024)
         val next = device.createBuffer(SDLGPUBufferCreateInfo(
             SDLGPUBufferUsage.VERTEX, capacity,
@@ -1166,9 +1245,12 @@ internal class SdlGpuRenderer private constructor(
         if (currentA != null && currentB != null && backdropTextureWidth == width && backdropTextureHeight == height) {
             return currentA to currentB
         }
-        if (currentA != null || currentB != null) device.waitForIdle()
-        currentA?.close()
-        currentB?.close()
+        if (currentA != null || currentB != null) {
+            retire {
+                currentA?.close()
+                currentB?.close()
+            }
+        }
         val usage = SDLGPUTextureUsage.SAMPLE or SDLGPUTextureUsage.COLOR_TARGET
         fun create(label: String): SDLGPUTexture = device.createTexture(SDLGPUTextureCreateInfo(
             format = SDLGPUTextureFormat.R8G8B8A8_UNORM,
@@ -1201,23 +1283,40 @@ internal class SdlGpuRenderer private constructor(
         quadIndex: Int,
         textures: Pair<SDLGPUTexture, SDLGPUTexture>,
         quadBuffer: SDLGPUBuffer,
+        regionBuffer: SDLGPUBuffer,
     ) {
         val target = target ?: return
-        val bounds = command.bounds.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
-        if (bounds.isEmpty) return
-        gpuCheck(cmd.copyTextureToTexture(target, textures.first, width, height, 1),
-            "SDL_GPU backdrop capture")
+        val region = backdropRegion(command) ?: return
+        val x0 = region.left
+        val y0 = region.top
+        val regionWidth = region.right - x0
+        val regionHeight = region.bottom - y0
+        val passes = region.passes
+        gpuCheck(cmd.copyTextureToTexture(
+            source = target,
+            destination = textures.first,
+            width = regionWidth,
+            height = regionHeight,
+            depth = 1,
+            sourceX = x0,
+            sourceY = y0,
+            destinationX = x0,
+            destinationY = y0,
+        ), "SDL_GPU backdrop capture")
         var source = textures.first
         var destination = textures.second
-        val passes = ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceIn(1, 6)
         repeat(passes) {
-            val pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(destination, SDLColor(0, 0, 0, 0))))
-                .gpu("SDL_GPU backdrop blur pass")
+            // LOAD avoids clearing the full target while the region quad only
+            // rasterizes the requested backdrop rectangle.
+            val pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(
+                texture = destination,
+                loadOp = SDLGPULoadOp.LOAD,
+            ))).gpu("SDL_GPU backdrop blur pass")
             try {
                 writeViewport()
                 cmd.pushVertexUniformData(0, viewport)
                 pass.bindGraphicsPipeline(blurPipeline)
-                pass.bindVertexBuffers(quadBuffer to 0)
+                pass.bindVertexBuffers(regionBuffer to (quadIndex * 96))
                 pass.bindGraphicsTextureSamplers(0, source to linear)
                 pass.drawPrimitives(4)
             } finally {
@@ -1283,6 +1382,7 @@ internal class SdlGpuRenderer private constructor(
         backdropA?.close()
         backdropB?.close()
         backdropVertexBuffer?.close()
+        backdropRegionBuffer?.close()
         layerQuadBuffer?.close()
         for (set in layerTextureSets) {
             set.a?.close()

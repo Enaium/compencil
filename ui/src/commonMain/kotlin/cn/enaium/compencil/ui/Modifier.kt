@@ -638,6 +638,9 @@ internal fun ModifierElement.affectsDrawing(): Boolean = when (this) {
 
 class OnPlacedElement(val callback: (LayoutCoordinates) -> Unit) : ModifierElement
 
+/** Reports the node's laid-out pixel size when it first places and whenever it changes. */
+class OnSizeChangedElement(val callback: (IntSize) -> Unit) : ModifierElement
+
 class ZIndexElement(val zIndex: Float) : ModifierElement {
     override fun equals(other: Any?): Boolean = other is ZIndexElement && zIndex == other.zIndex
     override fun hashCode(): Int = zIndex.hashCode()
@@ -965,6 +968,10 @@ fun Modifier.onPlaced(callback: (LayoutCoordinates) -> Unit): Modifier = then(On
 /** Reports this node's coordinates whenever it is placed by layout. */
 fun Modifier.onGloballyPositioned(callback: (LayoutCoordinates) -> Unit): Modifier =
     then(OnPlacedElement(callback))
+
+/** Reports this node's size when placed and whenever its layout size changes. */
+fun Modifier.onSizeChanged(callback: (IntSize) -> Unit): Modifier =
+    then(OnSizeChangedElement(callback))
 
 /**
  * Controls the draw and hit-test order among siblings. Children with a larger

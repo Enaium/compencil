@@ -51,11 +51,17 @@ internal class ClickTarget(
     val toggleableState: Boolean? = null,
 )
 
+private fun touchSlopFor(node: UiNode?): Float =
+    ViewConfiguration.Default.touchSlop * (node?.density?.density ?: 1f)
+
 internal class InputDispatcher(
     private val composition: UiComposition,
 ) {
 
     internal var focusedNode: UiNode? = null
+        private set
+
+    internal var hoveredPointerIcon: PointerIcon? = null
         private set
 
     private var focusSource: MutableInteractionSource? = null
@@ -591,7 +597,7 @@ internal class InputDispatcher(
             if (pressedNode != null && !track.longPressFired) {
                 val dx = event.position.x - track.downPosition.x
                 val dy = event.position.y - track.downPosition.y
-                val slop = ViewConfiguration.Default.touchSlop
+                val slop = touchSlopFor(pressedNode)
                 if (dx * dx + dy * dy > slop * slop) {
                     val wasMoved = track.moved
                     track.moved = true
@@ -680,10 +686,11 @@ internal class InputDispatcher(
         val previousTime = lastTapTime
         val previousNode = lastTapNode
         val previousPosition = lastTapPosition
+        val doubleSlop = touchSlopFor(node) * 4f
         val isDouble = previousNode === node && previousTime != null && upTime - previousTime <= doubleTimeout &&
             (downPosition.x - previousPosition.x) * (downPosition.x - previousPosition.x) +
                 (downPosition.y - previousPosition.y) * (downPosition.y - previousPosition.y) <=
-                (ViewConfiguration.Default.touchSlop * 4f) * (ViewConfiguration.Default.touchSlop * 4f)
+                doubleSlop * doubleSlop
         if (isDouble) {
             resetTapState()
             cancelPendingClick()
@@ -922,6 +929,14 @@ internal class InputDispatcher(
 
     private fun updateHover(position: Offset) {
         val path = hitPath(position)
+        var icon: PointerIcon? = null
+        for (node in path) {
+            val element = node.modifierElements.lastOrNull { it is PointerHoverIconElement }
+                as? PointerHoverIconElement
+                ?: continue
+            if (element.overrideDescendants || icon == null) icon = element.icon
+        }
+        hoveredPointerIcon = icon
         val nowHovered = LinkedHashSet<UiNode>()
         for (node in path) {
             val hoverable = node.hoverableElements?.firstOrNull { it.enabled }

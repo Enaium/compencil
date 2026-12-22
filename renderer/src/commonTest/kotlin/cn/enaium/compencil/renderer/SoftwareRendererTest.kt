@@ -34,6 +34,7 @@ import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import kotlin.test.Test
@@ -323,6 +324,31 @@ class SoftwareRendererTest {
         assertTrue(halo.alpha in 1..254, "expected blur halo outside layer bounds, alpha=${halo.alpha}")
         assertTrue(halo.red > 250)
         assertTrue(decal.pixel(20, 20).alpha >= 240)
+    }
+
+    @Test
+    fun backdropBlurMatchesFullFrameReferenceInsideBounds() {
+        val width = 48
+        val height = 40
+        fun background(builder: DisplayListBuilder) = with(builder) {
+            drawRect(Rect(0f, 0f, 24f, 40f), Brush.Solid(Color(0xFFAA3311)))
+            drawRect(Rect(24f, 0f, 48f, 40f), Brush.Solid(Color(0xFF1155CC)))
+            drawRect(Rect(10f, 8f, 30f, 26f), Brush.Solid(Color(0xFF22CC44)))
+        }
+        val base = renderer(width, height)
+        base.render(DisplayListBuilder().apply { background(this) }.build())
+        val blurredFull = ImageBitmap(width, height, base.pixels.copyOf())
+            .filtered(ImageFilter.Blur(3f, 3f, TileMode.Clamp))
+        val expected = base.pixels.copyOf()
+        for (y in 10 until 28) {
+            for (x in 14 until 34) expected[y * width + x] = blurredFull.pixels[y * width + x]
+        }
+        val actual = renderer(width, height)
+        actual.render(DisplayListBuilder().apply {
+            background(this)
+            drawBackdropBlur(Rect(14f, 10f, 34f, 28f), 3f, 3f)
+        }.build())
+        assertTrue(expected.contentEquals(actual.pixels), "localized backdrop blur diverged from full-frame reference")
     }
 
     @Test

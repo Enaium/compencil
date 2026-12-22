@@ -1761,6 +1761,7 @@ public final class cn/enaium/compencil/ui/ModifierKt {
 	public static final fun onGloballyPositioned (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun onKeyEvent (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun onPlaced (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun onSizeChanged (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun padding-EwyyFwE (Lcn/enaium/compencil/ui/Modifier;F)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun padding-ap5b2b4 (Lcn/enaium/compencil/ui/Modifier;FF)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun padding-ap5b2b4$default (Lcn/enaium/compencil/ui/Modifier;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
@@ -1835,6 +1836,13 @@ public final class cn/enaium/compencil/ui/OffsetMapping$Companion {
 }
 
 public final class cn/enaium/compencil/ui/OnPlacedElement : cn/enaium/compencil/ui/ModifierElement {
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public final fun getCallback ()Lkotlin/jvm/functions/Function1;
+	public fun isInteractive ()Z
+	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/ui/OnSizeChangedElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (Lkotlin/jvm/functions/Function1;)V
 	public final fun getCallback ()Lkotlin/jvm/functions/Function1;
 	public fun isInteractive ()Z
@@ -2900,6 +2908,7 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun getHasFrameWork ()Z
 	public final fun getLayoutDirection ()Lcn/enaium/compencil/geometry/LayoutDirection;
 	public final fun getLifecycleOwner ()Lcn/enaium/compencil/lifecycle/LifecycleOwner;
+	public final fun getPointerIcon ()Lcn/enaium/compencil/ui/PointerIcon;
 	public final fun getRecomposer ()Lcn/enaium/compencil/runtime/Recomposer;
 	public final fun getRoot ()Lcn/enaium/compencil/ui/UiNode;
 	public final fun getSaveableStateRegistry ()Lcn/enaium/compencil/runtime/SaveableStateRegistry;

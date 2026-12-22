@@ -30,6 +30,7 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.PointerIcon
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.theme.SystemAppearance
 import kotlinx.browser.document
@@ -161,6 +162,14 @@ class WebApplicationHost(
             inputBridge.sync()
             event.preventDefault()
         }
+        fun syncCursor() {
+            canvas.style.cursor = when (ui.pointerIcon) {
+                PointerIcon.Hand -> "pointer"
+                PointerIcon.Text -> "text"
+                PointerIcon.Crosshair -> "crosshair"
+                else -> ""
+            }
+        }
         canvas.onpointermove = { event: DomPointerEvent ->
             ui.pointerEvent(
                 PointerEvent(
@@ -168,6 +177,7 @@ class WebApplicationHost(
                     localPoint(event),
                 ),
             )
+            syncCursor()
         }
         canvas.onpointerup = { event: DomPointerEvent ->
             releasePointer(event)

@@ -23,12 +23,16 @@
 package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CircleShape
+import cn.enaium.compencil.graphics.DrawCommand
+import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.Composable
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GraphicsLayerExpansionTest {
 
@@ -73,6 +77,28 @@ class GraphicsLayerExpansionTest {
         // Pivot is the layer center (5, 5), so 10x10 scales to [-5, 15).
         assertEquals(Color.Red.toArgb(), renderer.pixel(12, 12).toArgb())
         assertEquals(Color.White.toArgb(), renderer.pixel(17, 17).toArgb())
+    }
+
+    @Test
+    fun unclippedFilteredLayerUsesContentBoundsInsteadOfParentClip() {
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(Modifier.size(200.dp)) {
+                    Box(
+                        Modifier
+                            .offset(20.dp, 20.dp)
+                            .size(20.dp)
+                            .graphicsLayer { filter = ImageFilter.Blur(1f, 1f) }
+                            .background(Color.Red),
+                    ) {}
+                }
+            }
+            val displayList = ui.render(200, 200)
+            val layers = displayList.commands.filterIsInstance<DrawCommand.DrawLayer>()
+            val layer = layers.single()
+            assertEquals(Rect(20f, 20f, 40f, 40f), layer.bounds)
+            assertTrue(layer.bounds.width < 100f && layer.bounds.height < 100f)
+        }
     }
 
     @Test

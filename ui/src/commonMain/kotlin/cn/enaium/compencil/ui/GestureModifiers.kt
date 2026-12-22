@@ -57,6 +57,12 @@ interface ViewConfiguration {
     }
 }
 
+private class DensityViewConfiguration(private val densityScale: Float) : ViewConfiguration {
+    override val touchSlop: Float get() = ViewConfiguration.Default.touchSlop * densityScale
+    override val longPressTimeoutMillis: Long get() = ViewConfiguration.Default.longPressTimeoutMillis
+    override val doubleTapTimeoutMillis: Long get() = ViewConfiguration.Default.doubleTapTimeoutMillis
+}
+
 /** A multi-pointer event delivered to coroutine-based pointer input handlers. */
 data class PointerInputEvent(
     val changes: List<PointerInputChange>,
@@ -204,7 +210,7 @@ private class PointerInputScopeImpl(
 
     override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: runtime.node.size
 
-    override val viewConfiguration: ViewConfiguration get() = ViewConfiguration.Default
+    override val viewConfiguration: ViewConfiguration = DensityViewConfiguration(density)
 
     override suspend fun <R> awaitPointerEventScope(block: suspend AwaitPointerEventScope.() -> R): R =
         AwaitPointerEventScopeImpl(runtime, size).block()
@@ -221,7 +227,7 @@ private class AwaitPointerEventScopeImpl(
 
     override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: initialSize
 
-    override val viewConfiguration: ViewConfiguration get() = ViewConfiguration.Default
+    override val viewConfiguration: ViewConfiguration = DensityViewConfiguration(density)
 
     override var currentEvent: PointerInputEvent? = null
         private set

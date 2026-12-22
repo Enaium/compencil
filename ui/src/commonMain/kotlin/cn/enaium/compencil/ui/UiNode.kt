@@ -63,6 +63,9 @@ open class UiNode internal constructor(
         private set
     internal var hasOnPlaced = false
         private set
+    internal var hasOnSizeChanged = false
+        private set
+    internal var reportedSize: IntSize? = null
     internal var pointerInputElements: List<SuspendPointerInputElement>? = null
         private set
     internal var focusChangedElements: List<OnFocusChangedElement>? = null
@@ -101,6 +104,7 @@ open class UiNode internal constructor(
             var modal = false
             var draws = false
             var nextOnPlaced = false
+            var nextOnSizeChanged = false
             var pointerList: ArrayList<SuspendPointerInputElement>? = null
             var focusList: ArrayList<OnFocusChangedElement>? = null
             var hoverList: ArrayList<HoverableElement>? = null
@@ -111,6 +115,10 @@ open class UiNode internal constructor(
                     is FocusRequesterElement -> if (nextFocusRequester == null) nextFocusRequester = element.requester
                     is ModalElement -> modal = true
                     is OnPlacedElement -> nextOnPlaced = true
+                    is OnSizeChangedElement -> {
+                        nextOnPlaced = true
+                        nextOnSizeChanged = true
+                    }
                     is SuspendPointerInputElement -> {
                         val list = pointerList ?: ArrayList<SuspendPointerInputElement>(2).also { pointerList = it }
                         list.add(element)
@@ -145,6 +153,11 @@ open class UiNode internal constructor(
             if (nextOnPlaced != hasOnPlaced) {
                 hasOnPlaced = nextOnPlaced
                 composition.onPlacedPresenceChanged(nextOnPlaced)
+                layoutChanged = true
+            }
+            if (nextOnSizeChanged != hasOnSizeChanged) {
+                hasOnSizeChanged = nextOnSizeChanged
+                if (!nextOnSizeChanged) reportedSize = null
                 layoutChanged = true
             }
             if (layoutChanged) invalidateMeasure()
@@ -784,6 +797,8 @@ open class UiNode internal constructor(
             hasOnPlaced = false
             composition.onPlacedPresenceChanged(false)
         }
+        hasOnSizeChanged = false
+        reportedSize = null
         composition.inputDispatcher.invalidateFocus(this)
         composition.inputDispatcher.forgetNode(this)
         clearLayoutDependencies()

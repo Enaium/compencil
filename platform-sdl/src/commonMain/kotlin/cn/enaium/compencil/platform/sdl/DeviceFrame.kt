@@ -787,21 +787,34 @@ internal class DeviceFrame(
             }
             return
         }
-        val raster = SoftwareRenderer(width, height, Color.Transparent)
-        raster.render(c.content.withoutBackdropBlur())
-        val layerImage = ImageBitmap(width, height, raster.pixels)
+        // A CPU-rasterized layer only needs the visible local region (plus
+        // blur padding), not a full-target rasterizer. The previous fallback
+        // allocated and filtered width * height pixels for every unsupported
+        // layer, which made large lists with color/progressive filters or
+        // nested layers quadratic in the viewport size.
         val blurFilter = c.filter as? ImageFilter.Blur
+        val padding = layerPadding(blurFilter)
+        val inverse = transform.inverted() ?: return
+        if (visible.isEmpty) return
+        val localVisible = mapRect(visible, inverse)
+        val clippedBase = c.bounds.intersect(localVisible)
+        if (clippedBase.isEmpty) return
+        val renderRect = Rect(
+            floor(clippedBase.left).toFloat() - padding.left,
+            floor(clippedBase.top).toFloat() - padding.top,
+            ceil(clippedBase.right).toFloat() + padding.right,
+            ceil(clippedBase.bottom).toFloat() + padding.bottom,
+        )
+        val layerWidth = renderRect.width.toInt()
+        val layerHeight = renderRect.height.toInt()
+        if (layerWidth <= 0 || layerHeight <= 0) return
+        val raster = SoftwareRenderer(layerWidth, layerHeight, Color.Transparent)
+        raster.render(c.content.withoutBackdropBlur().translated(-renderRect.left, -renderRect.top))
+        val layerImage = ImageBitmap(layerWidth, layerHeight, raster.pixels)
         val blur = enableGpuBlur && blurFilter != null && gpuBlurSupported(blurFilter)
         val image = if (blur) layerImage else layerImage.filtered(c.filter)
-        val whole = Rect(0f, 0f, width.toFloat(), height.toFloat())
-        val source = c.bounds.intersect(whole)
-        if (!source.isEmpty) {
-            shape(IMAGE, c.bounds, Brush.Solid(Color.White), c.alpha, image, false,
-                source = Rect(source.left / width, source.top / height,
-                    source.right / width, source.bottom / height), blur = blur) {
-                table.rect(Rect(source.left / width, source.top / height,
-                    source.right / width, source.bottom / height))
-            }
+        shape(IMAGE, renderRect, Brush.Solid(Color.White), c.alpha, image, false, blur = blur) {
+            table.rect(Rect(0f, 0f, 1f, 1f))
         }
     }
 

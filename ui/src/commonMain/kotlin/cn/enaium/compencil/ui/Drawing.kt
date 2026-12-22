@@ -38,7 +38,9 @@ import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.geometry.CornerRadius as GfxCornerRadius
 import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DisplayListBuilder
+import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
@@ -948,8 +950,13 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 drawModifiers(node, inner, index + 1, bounds, if (scope.clip) baseBounds else clip)
                 if (outline != null) inner.popClip()
                 val innerList = inner.build()
-                val contentBounds = capturedBounds(bounds, transform)
-                val layerBounds = if (scope.clip) contentBounds.intersect(clip) else clip
+                val nodeBounds = capturedBounds(bounds, transform)
+                val contentBounds = if (scope.clip) {
+                    nodeBounds
+                } else {
+                    capturedBounds(innerContentBounds(innerList, bounds), transform)
+                }
+                val layerBounds = contentBounds.intersect(clip)
                 if (layerBounds.isEmpty) return
                 if (filter == null && innerList.commands.size == 1) {
                     // A single draw is mathematically identical with direct alpha and
@@ -1068,6 +1075,99 @@ private fun capturedTransform(bounds: Rect, offsetY: Float, scale: Float): Matri
     if (offsetY == 0f && scale == 1f) return Matrix()
     val center = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
     return Matrix.translation(0f, offsetY) * Matrix.scaleAroundPivot(scale, scale, center)
+}
+
+/**
+ * Conservative bounds of the actual geometry emitted by a captured layer.
+ *
+ * Using the parent clip as the layer bounds made every unclipped filtered or
+ * shadowed node allocate a full-viewport texture. The emitted commands already
+ * contain their absolute coordinates and nested transforms, so their union is
+ * the tight texture region needed for filtering/compositing.
+ */
+private fun innerContentBounds(list: DisplayList, fallback: Rect): Rect {
+    if (list.isEmpty) return fallback
+    var minX = Float.POSITIVE_INFINITY
+    var minY = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    var maxY = Float.NEGATIVE_INFINITY
+    var matrix = Matrix.Identity
+    val transforms = ArrayList<Matrix>()
+
+    fun include(rect: Rect) {
+        if (rect.isEmpty) return
+        val mapped = if (matrix.isIdentity) rect else {
+            val a = matrix.map(Offset(rect.left, rect.top))
+            val b = matrix.map(Offset(rect.right, rect.top))
+            val c = matrix.map(Offset(rect.right, rect.bottom))
+            val d = matrix.map(Offset(rect.left, rect.bottom))
+            Rect(
+                minOf(a.x, b.x, c.x, d.x),
+                minOf(a.y, b.y, c.y, d.y),
+                maxOf(a.x, b.x, c.x, d.x),
+                maxOf(a.y, b.y, c.y, d.y),
+            )
+        }
+        minX = minOf(minX, mapped.left)
+        minY = minOf(minY, mapped.top)
+        maxX = maxOf(maxX, mapped.right)
+        maxY = maxOf(maxY, mapped.bottom)
+    }
+
+    for (command in list.commands) {
+        when (command) {
+            is DrawCommand.PushTransform -> {
+                transforms.add(matrix)
+                matrix *= command.matrix
+            }
+            DrawCommand.PopTransform -> if (transforms.isNotEmpty()) {
+                matrix = transforms.removeAt(transforms.lastIndex)
+            }
+            is DrawCommand.DrawRect -> include(command.rect)
+            is DrawCommand.DrawRoundRect -> include(command.rect)
+            is DrawCommand.DrawCircle -> {
+                val r = command.radius
+                include(Rect(command.center.x - r, command.center.y - r, command.center.x + r, command.center.y + r))
+            }
+            is DrawCommand.DrawPath -> include(command.path.bounds())
+            is DrawCommand.DrawLine -> {
+                val half = command.width * 0.5f
+                include(Rect(
+                    minOf(command.from.x, command.to.x) - half,
+                    minOf(command.from.y, command.to.y) - half,
+                    maxOf(command.from.x, command.to.x) + half,
+                    maxOf(command.from.y, command.to.y) + half,
+                ))
+            }
+            is DrawCommand.DrawBorder -> include(command.rect.inflate(command.width * 0.5f))
+            is DrawCommand.DrawText -> {
+                val layout = command.layout
+                include(Rect(
+                    command.origin.x,
+                    command.origin.y,
+                    command.origin.x + layout.width,
+                    command.origin.y + layout.height,
+                ))
+            }
+            is DrawCommand.DrawImage -> include(command.destination)
+            is DrawCommand.DrawShadow -> include(
+                command.rect.inflate(command.blurRadius + command.spread)
+                    .translate(command.offsetX, command.offsetY),
+            )
+            is DrawCommand.DrawBackdropBlur -> include(command.bounds)
+            is DrawCommand.DrawLayer -> include(command.bounds)
+            is DrawCommand.PushClip, DrawCommand.PopClip, is DrawCommand.PushClipPath,
+            is DrawCommand.PushAlpha, DrawCommand.PopAlpha -> Unit
+        }
+    }
+    if (minX > maxX || minY > maxY) return fallback
+    val content = Rect(minX, minY, maxX, maxY)
+    return Rect(
+        minOf(fallback.left, content.left),
+        minOf(fallback.top, content.top),
+        maxOf(fallback.right, content.right),
+        maxOf(fallback.bottom, content.bottom),
+    )
 }
 
 private fun capturedBounds(bounds: Rect, matrix: Matrix): Rect {
