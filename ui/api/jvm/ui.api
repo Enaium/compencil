@@ -420,6 +420,38 @@ public final class cn/enaium/compencil/ui/ClipboardManager$DefaultImpls {
 	public static fun setText (Lcn/enaium/compencil/ui/ClipboardManager;Ljava/lang/String;)V
 }
 
+public final class cn/enaium/compencil/ui/CollectionInfo {
+	public fun <init> (IIZ)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Z
+	public final fun copy (IIZ)Lcn/enaium/compencil/ui/CollectionInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/CollectionInfo;IIZILjava/lang/Object;)Lcn/enaium/compencil/ui/CollectionInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumnCount ()I
+	public final fun getHierarchical ()Z
+	public final fun getRowCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/ui/CollectionItemInfo {
+	public fun <init> (IIII)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun copy (IIII)Lcn/enaium/compencil/ui/CollectionItemInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/CollectionItemInfo;IIIIILjava/lang/Object;)Lcn/enaium/compencil/ui/CollectionItemInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumnIndex ()I
+	public final fun getColumnSpan ()I
+	public final fun getRowIndex ()I
+	public final fun getRowSpan ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/ui/ColorPainter : cn/enaium/compencil/ui/Painter {
 	public synthetic fun <init> (JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun applyAlpha (F)Z
@@ -2381,16 +2413,23 @@ public final class cn/enaium/compencil/ui/SelectionRegistrar$DefaultImpls {
 
 public final class cn/enaium/compencil/ui/SemanticsConfiguration {
 	public fun <init> ()V
+	public final fun collectionInfo (IIZ)V
+	public static synthetic fun collectionInfo$default (Lcn/enaium/compencil/ui/SemanticsConfiguration;IIZILjava/lang/Object;)V
+	public final fun collectionItemInfo (IIII)V
 	public final fun customAction (Lcn/enaium/compencil/ui/CustomAccessibilityAction;)V
 	public final fun customAction (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
 	public final fun customActions (Ljava/util/Map;)V
 	public final fun editableText (Ljava/lang/String;)V
+	public final fun error (Ljava/lang/String;)V
 	public final fun getChecked ()Ljava/lang/Boolean;
+	public final fun getCollectionInfo ()Lcn/enaium/compencil/ui/CollectionInfo;
+	public final fun getCollectionItemInfo ()Lcn/enaium/compencil/ui/CollectionItemInfo;
 	public final fun getContentDescription ()Ljava/lang/String;
 	public final fun getCustomActions ()Ljava/util/Map;
 	public final fun getDisabled ()Ljava/lang/Boolean;
 	public final fun getEditable ()Z
 	public final fun getEditableText ()Ljava/lang/String;
+	public final fun getError ()Ljava/lang/String;
 	public final fun getFocused ()Z
 	public final fun getHeading ()Z
 	public final fun getHideFromAccessibility ()Z
@@ -2399,6 +2438,7 @@ public final class cn/enaium/compencil/ui/SemanticsConfiguration {
 	public final fun getInvisibleToUser ()Z
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getLiveRegion ()Lcn/enaium/compencil/ui/LiveRegionMode;
+	public final fun getMaxTextLength ()Ljava/lang/Integer;
 	public final fun getMergeDescendants ()Z
 	public final fun getOnClick ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnCopy ()Lkotlin/jvm/functions/Function0;
@@ -2423,6 +2463,7 @@ public final class cn/enaium/compencil/ui/SemanticsConfiguration {
 	public final fun getVerticalScrollAxisRange ()Lcn/enaium/compencil/ui/ScrollAxisRange;
 	public final fun heading ()V
 	public final fun isTraversalGroup ()Z
+	public final fun maxTextLength (I)V
 	public final fun onClick (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun onClick$default (Lcn/enaium/compencil/ui/SemanticsConfiguration;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public final fun onCopy (Lkotlin/jvm/functions/Function0;)V
@@ -2437,11 +2478,14 @@ public final class cn/enaium/compencil/ui/SemanticsConfiguration {
 	public final fun onSetText (Lkotlin/jvm/functions/Function1;)V
 	public final fun scrollBy (Lkotlin/jvm/functions/Function2;)V
 	public final fun setChecked (Ljava/lang/Boolean;)V
+	public final fun setCollectionInfo (Lcn/enaium/compencil/ui/CollectionInfo;)V
+	public final fun setCollectionItemInfo (Lcn/enaium/compencil/ui/CollectionItemInfo;)V
 	public final fun setContentDescription (Ljava/lang/String;)V
 	public final fun setCustomActions (Ljava/util/Map;)V
 	public final fun setDisabled (Ljava/lang/Boolean;)V
 	public final fun setEditable (Z)V
 	public final fun setEditableText (Ljava/lang/String;)V
+	public final fun setError (Ljava/lang/String;)V
 	public final fun setFocused (Z)V
 	public final fun setHeading (Z)V
 	public final fun setHideFromAccessibility (Z)V
@@ -2450,6 +2494,7 @@ public final class cn/enaium/compencil/ui/SemanticsConfiguration {
 	public final fun setInvisibleToUser (Z)V
 	public final fun setLabel (Ljava/lang/String;)V
 	public final fun setLiveRegion (Lcn/enaium/compencil/ui/LiveRegionMode;)V
+	public final fun setMaxTextLength (Ljava/lang/Integer;)V
 	public final fun setMergeDescendants (Z)V
 	public final fun setOnClick (Lkotlin/jvm/functions/Function0;)V
 	public final fun setOnCopy (Lkotlin/jvm/functions/Function0;)V
@@ -2520,54 +2565,61 @@ public final class cn/enaium/compencil/ui/SemanticsNode {
 
 public final class cn/enaium/compencil/ui/SemanticsProperties {
 	public fun <init> ()V
-	public fun <init> (Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;Z)V
-	public synthetic fun <init> (Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/CollectionInfo;Lcn/enaium/compencil/ui/CollectionItemInfo;Ljava/lang/String;Ljava/lang/Integer;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;Z)V
+	public synthetic fun <init> (Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/CollectionInfo;Lcn/enaium/compencil/ui/CollectionItemInfo;Ljava/lang/String;Ljava/lang/Integer;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcn/enaium/compencil/ui/SemanticsRole;
 	public final fun component10 ()Ljava/lang/String;
 	public final fun component11 ()Ljava/lang/String;
 	public final fun component12 ()Ljava/lang/String;
 	public final fun component13 ()Z
 	public final fun component14 ()Lcn/enaium/compencil/ui/ProgressBarRangeInfo;
-	public final fun component15 ()Lcn/enaium/compencil/ui/ScrollAxisRange;
-	public final fun component16 ()Lcn/enaium/compencil/ui/ScrollAxisRange;
-	public final fun component17 ()Z
-	public final fun component18 ()Z
-	public final fun component19 ()Z
+	public final fun component15 ()Lcn/enaium/compencil/ui/CollectionInfo;
+	public final fun component16 ()Lcn/enaium/compencil/ui/CollectionItemInfo;
+	public final fun component17 ()Ljava/lang/String;
+	public final fun component18 ()Ljava/lang/Integer;
+	public final fun component19 ()Lcn/enaium/compencil/ui/ScrollAxisRange;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun component20 ()Z
+	public final fun component20 ()Lcn/enaium/compencil/ui/ScrollAxisRange;
 	public final fun component21 ()Z
 	public final fun component22 ()Z
-	public final fun component23 ()Lcn/enaium/compencil/ui/LiveRegionMode;
-	public final fun component24 ()Ljava/lang/String;
-	public final fun component25 ()Ljava/lang/String;
-	public final fun component26 ()Lkotlin/jvm/functions/Function0;
-	public final fun component27 ()Lkotlin/jvm/functions/Function0;
-	public final fun component28 ()Lkotlin/jvm/functions/Function1;
-	public final fun component29 ()Lkotlin/jvm/functions/Function1;
+	public final fun component23 ()Z
+	public final fun component24 ()Z
+	public final fun component25 ()Z
+	public final fun component26 ()Z
+	public final fun component27 ()Lcn/enaium/compencil/ui/LiveRegionMode;
+	public final fun component28 ()Ljava/lang/String;
+	public final fun component29 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component30 ()Lkotlin/jvm/functions/Function0;
 	public final fun component31 ()Lkotlin/jvm/functions/Function0;
-	public final fun component32 ()Lkotlin/jvm/functions/Function0;
-	public final fun component33 ()Lkotlin/jvm/functions/Function0;
+	public final fun component32 ()Lkotlin/jvm/functions/Function1;
+	public final fun component33 ()Lkotlin/jvm/functions/Function1;
 	public final fun component34 ()Lkotlin/jvm/functions/Function0;
-	public final fun component35 ()Lkotlin/jvm/functions/Function2;
-	public final fun component36 ()Ljava/util/Map;
-	public final fun component37 ()Z
+	public final fun component35 ()Lkotlin/jvm/functions/Function0;
+	public final fun component36 ()Lkotlin/jvm/functions/Function0;
+	public final fun component37 ()Lkotlin/jvm/functions/Function0;
+	public final fun component38 ()Lkotlin/jvm/functions/Function0;
+	public final fun component39 ()Lkotlin/jvm/functions/Function2;
 	public final fun component4 ()Ljava/lang/String;
+	public final fun component40 ()Ljava/util/Map;
+	public final fun component41 ()Z
 	public final fun component5 ()Ljava/lang/Boolean;
 	public final fun component6 ()Ljava/lang/Boolean;
 	public final fun component7 ()Ljava/lang/Boolean;
 	public final fun component8 ()Ljava/lang/Boolean;
 	public final fun component9 ()Lkotlin/jvm/functions/Function0;
-	public final fun copy (Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;Z)Lcn/enaium/compencil/ui/SemanticsProperties;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/SemanticsProperties;Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;ZIILjava/lang/Object;)Lcn/enaium/compencil/ui/SemanticsProperties;
+	public final fun copy (Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/CollectionInfo;Lcn/enaium/compencil/ui/CollectionItemInfo;Ljava/lang/String;Ljava/lang/Integer;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;Z)Lcn/enaium/compencil/ui/SemanticsProperties;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/SemanticsProperties;Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLcn/enaium/compencil/ui/ProgressBarRangeInfo;Lcn/enaium/compencil/ui/CollectionInfo;Lcn/enaium/compencil/ui/CollectionItemInfo;Ljava/lang/String;Ljava/lang/Integer;Lcn/enaium/compencil/ui/ScrollAxisRange;Lcn/enaium/compencil/ui/ScrollAxisRange;ZZZZZZLcn/enaium/compencil/ui/LiveRegionMode;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/Map;ZIILjava/lang/Object;)Lcn/enaium/compencil/ui/SemanticsProperties;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getChecked ()Ljava/lang/Boolean;
+	public final fun getCollectionInfo ()Lcn/enaium/compencil/ui/CollectionInfo;
+	public final fun getCollectionItemInfo ()Lcn/enaium/compencil/ui/CollectionItemInfo;
 	public final fun getContentDescription ()Ljava/lang/String;
 	public final fun getCustomActions ()Ljava/util/Map;
 	public final fun getDisabled ()Ljava/lang/Boolean;
 	public final fun getEditable ()Z
 	public final fun getEditableText ()Ljava/lang/String;
+	public final fun getError ()Ljava/lang/String;
 	public final fun getFocused ()Z
 	public final fun getHeading ()Z
 	public final fun getHideFromAccessibility ()Z
@@ -2576,6 +2628,7 @@ public final class cn/enaium/compencil/ui/SemanticsProperties {
 	public final fun getInvisibleToUser ()Z
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getLiveRegion ()Lcn/enaium/compencil/ui/LiveRegionMode;
+	public final fun getMaxTextLength ()Ljava/lang/Integer;
 	public final fun getMergeDescendants ()Z
 	public final fun getOnClick ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnCopy ()Lkotlin/jvm/functions/Function0;
@@ -2611,18 +2664,25 @@ public final class cn/enaium/compencil/ui/SemanticsRole : java/lang/Enum {
 	public static final field Chip Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field ColumnHeader Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Dialog Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field Drawer Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field DropdownList Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field EditableText Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field Grid Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Heading Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field Icon Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Image Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field ImageButton Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Link Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field List Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field ListItem Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Menu Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field MenuItem Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field ModalDialog Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field NavigationBar Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field PopUp Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field ProgressBar Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field RadioButton Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field RadioGroup Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Row Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Slider Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Switch Lcn/enaium/compencil/ui/SemanticsRole;
@@ -2631,6 +2691,7 @@ public final class cn/enaium/compencil/ui/SemanticsRole : java/lang/Enum {
 	public static final field Table Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Text Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field TextField Lcn/enaium/compencil/ui/SemanticsRole;
+	public static final field ToggleButton Lcn/enaium/compencil/ui/SemanticsRole;
 	public static final field Toolbar Lcn/enaium/compencil/ui/SemanticsRole;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/SemanticsRole;

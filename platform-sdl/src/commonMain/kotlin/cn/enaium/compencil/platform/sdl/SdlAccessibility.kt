@@ -27,6 +27,9 @@ import cn.enaium.sdl.SDLWindow
 
 internal interface SdlAccessibilityBridge : AutoCloseable {
     fun sync(root: SemanticsNode?, pixelWidth: Int, pixelHeight: Int)
+
+    /** Routes accessibility actions onto the composition's UI thread. */
+    fun setActionDispatcher(dispatcher: (() -> Unit) -> Unit) {}
 }
 
 internal expect fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge?

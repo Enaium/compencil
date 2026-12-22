@@ -53,7 +53,30 @@ enum class SemanticsRole {
     Toolbar,
     Card,
     Chip,
+    Icon,
+    ImageButton,
+    ToggleButton,
+    RadioGroup,
+    Grid,
+    Drawer,
+    ModalDialog,
+    PopUp,
 }
+
+/** Describes the row and column structure of a collection semantics node. */
+data class CollectionInfo(
+    val rowCount: Int,
+    val columnCount: Int,
+    val hierarchical: Boolean,
+)
+
+/** Describes the position and span of an item inside a collection. */
+data class CollectionItemInfo(
+    val rowIndex: Int,
+    val rowSpan: Int,
+    val columnIndex: Int,
+    val columnSpan: Int,
+)
 
 /** Whether a live region announces changes politely or assertively. */
 enum class LiveRegionMode {
@@ -112,6 +135,10 @@ data class SemanticsProperties(
     val testTag: String? = null,
     val heading: Boolean = false,
     val progressBarRangeInfo: ProgressBarRangeInfo? = null,
+    val collectionInfo: CollectionInfo? = null,
+    val collectionItemInfo: CollectionItemInfo? = null,
+    val error: String? = null,
+    val maxTextLength: Int? = null,
     val horizontalScrollAxisRange: ScrollAxisRange? = null,
     val verticalScrollAxisRange: ScrollAxisRange? = null,
     val focused: Boolean = false,
@@ -166,6 +193,10 @@ class SemanticsConfiguration {
     var testTag: String? = null
     var heading: Boolean = false
     var progressBarRangeInfo: ProgressBarRangeInfo? = null
+    var collectionInfo: CollectionInfo? = null
+    var collectionItemInfo: CollectionItemInfo? = null
+    var error: String? = null
+    var maxTextLength: Int? = null
     var horizontalScrollAxisRange: ScrollAxisRange? = null
     var verticalScrollAxisRange: ScrollAxisRange? = null
     var focused: Boolean = false
@@ -257,6 +288,31 @@ class SemanticsConfiguration {
         onImeAction = action
     }
 
+    /** Describes the collection structure exposed to accessibility services. */
+    fun collectionInfo(rowCount: Int, columnCount: Int, hierarchical: Boolean = false) {
+        collectionInfo = CollectionInfo(rowCount, columnCount, hierarchical)
+    }
+
+    /** Describes the item position and span inside a collection. */
+    fun collectionItemInfo(
+        rowIndex: Int,
+        rowSpan: Int,
+        columnIndex: Int,
+        columnSpan: Int,
+    ) {
+        collectionItemInfo = CollectionItemInfo(rowIndex, rowSpan, columnIndex, columnSpan)
+    }
+
+    /** Marks this node as reporting a validation error. */
+    fun error(value: String) {
+        error = value
+    }
+
+    /** Limits the number of characters accepted by an editable node. */
+    fun maxTextLength(value: Int) {
+        maxTextLength = value
+    }
+
     /** Adds a scroll action receiving horizontal and vertical deltas. */
     fun scrollBy(action: (Float, Float) -> Boolean) {
         onScrollBy = action
@@ -292,6 +348,10 @@ class SemanticsConfiguration {
         testTag = testTag,
         heading = heading,
         progressBarRangeInfo = progressBarRangeInfo,
+        collectionInfo = collectionInfo,
+        collectionItemInfo = collectionItemInfo,
+        error = error,
+        maxTextLength = maxTextLength,
         horizontalScrollAxisRange = horizontalScrollAxisRange,
         verticalScrollAxisRange = verticalScrollAxisRange,
         focused = focused,

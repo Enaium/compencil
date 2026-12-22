@@ -94,6 +94,8 @@ abstract class SdlApplicationActivity :
     @Volatile
     private var latestWindowInsets = WindowInsets()
 
+    private var accessibilityOverlay: AndroidAccessibilityOverlay? = null
+
     final override fun getLibraries(): Array<String> = arrayOf("sdl_jni")
 
     final override fun main() {
@@ -144,6 +146,8 @@ abstract class SdlApplicationActivity :
     }
 
     override fun onDestroy() {
+        accessibilityOverlay?.let { AndroidAccessibilityHost.uninstall(mLayout, it) }
+        accessibilityOverlay = null
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_DESTROY)
         if (!isChangingConfigurations) viewModelStore.clear()
         super.onDestroy()
@@ -254,6 +258,7 @@ abstract class SdlApplicationActivity :
             ) { onPlatformBack() }
         }
         if (mBrokenLibraries) return
+        accessibilityOverlay = AndroidAccessibilityHost.install(this, mLayout)
         val mode = window.attributes.softInputMode
         val adjust = if (Build.VERSION.SDK_INT >= 30) {
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING

@@ -158,4 +158,49 @@ class WebInputBridgeBrowserTest {
             canvas.parentNode?.removeChild(canvas)
         }
     }
+
+    @Test
+    fun collectionAndValidationSemanticsExposeAriaAttributes() {
+        val canvas = document.createElement("canvas") as HTMLCanvasElement
+        canvas.width = 120
+        canvas.height = 80
+        document.body!!.appendChild(canvas)
+        try {
+            UiComposition().use { ui ->
+                ui.setContent {
+                    Column(
+                        Modifier.size(120.dp, 80.dp).semantics {
+                            role = SemanticsRole.Grid
+                            collectionInfo(rowCount = 2, columnCount = 3, hierarchical = true)
+                            error("Invalid grid")
+                        },
+                    ) {
+                        Box(
+                            Modifier.size(30.dp, 20.dp).semantics {
+                                role = SemanticsRole.Cell
+                                collectionItemInfo(rowIndex = 1, rowSpan = 1, columnIndex = 2, columnSpan = 1)
+                            },
+                        ) {}
+                    }
+                }
+                ui.render(120, 80)
+                WebInputBridge(canvas, ui).use { bridge ->
+                    bridge.sync()
+                    val layer = canvas.nextElementSibling!!
+                    val grid = layer.querySelector("[role=grid]") as HTMLElement
+                    assertEquals("2", grid.getAttribute("aria-rowcount"))
+                    assertEquals("3", grid.getAttribute("aria-colcount"))
+                    assertEquals("true", grid.getAttribute("aria-invalid"))
+                    assertEquals("Invalid grid", grid.getAttribute("aria-description"))
+                    val cell = grid.querySelector("[role=cell]") as HTMLElement
+                    assertEquals("1", cell.getAttribute("aria-rowindex"))
+                    assertEquals("1", cell.getAttribute("aria-rowspan"))
+                    assertEquals("2", cell.getAttribute("aria-colindex"))
+                    assertEquals("1", cell.getAttribute("aria-colspan"))
+                }
+            }
+        } finally {
+            canvas.parentNode?.removeChild(canvas)
+        }
+    }
 }

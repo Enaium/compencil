@@ -210,6 +210,7 @@ class SdlApplication(
     }
 
     private val backRequests = Channel<BackRequest>(Channel.UNLIMITED)
+    private val accessibilityActions = Channel<() -> Unit>(Channel.UNLIMITED)
 
     private class SaveRequest(val result: CompletableDeferred<SavedState?>)
 
@@ -371,7 +372,10 @@ class SdlApplication(
             var lastMouseX = 0f
             var lastMouseY = 0f
             val inputBridge = resources.own(SdlInputBridge(window, ui))
-            val accessibility = createSdlAccessibilityBridge(window)?.let(resources::own)
+            val accessibility = createSdlAccessibilityBridge(window)?.let {
+                it.setActionDispatcher { action -> accessibilityActions.trySend(action) }
+                resources.own(it)
+            }
             val clock = TimeSource.Monotonic.markNow()
             val frameDelay = frameDelayFor(window)
             val windowId = window.id
@@ -391,6 +395,16 @@ class SdlApplication(
             var lastWheelNanos = 0L
             try {
             while (!exitRequested) {
+                while (true) {
+                    val action = accessibilityActions.tryReceive().getOrNull() ?: break
+                    try {
+                        action()
+                    } catch (error: Throwable) {
+                        renderError = error
+                        break
+                    }
+                }
+                renderError?.let { throw it }
                 flushBackRequests(ui)
                 flushSaveRequests(ui)
                 var refreshChanged = false

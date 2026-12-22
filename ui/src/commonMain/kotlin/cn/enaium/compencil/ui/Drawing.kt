@@ -1418,6 +1418,11 @@ private fun mergeDescendantSemantics(
         heading = own.heading || descendants.any { it.properties.heading },
         progressBarRangeInfo = own.progressBarRangeInfo
             ?: descendants.firstNotNullOfOrNull { it.properties.progressBarRangeInfo },
+        collectionInfo = own.collectionInfo ?: descendants.firstNotNullOfOrNull { it.properties.collectionInfo },
+        collectionItemInfo = own.collectionItemInfo
+            ?: descendants.firstNotNullOfOrNull { it.properties.collectionItemInfo },
+        error = own.error ?: descendants.firstNotNullOfOrNull { it.properties.error },
+        maxTextLength = own.maxTextLength ?: descendants.firstNotNullOfOrNull { it.properties.maxTextLength },
         horizontalScrollAxisRange = own.horizontalScrollAxisRange
             ?: descendants.firstNotNullOfOrNull { it.properties.horizontalScrollAxisRange },
         verticalScrollAxisRange = own.verticalScrollAxisRange

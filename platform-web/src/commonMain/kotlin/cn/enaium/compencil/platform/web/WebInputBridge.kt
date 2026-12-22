@@ -257,17 +257,43 @@ internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val
                 SemanticsRole.ListItem -> "listitem"
                 SemanticsRole.Toolbar -> "toolbar"
                 SemanticsRole.Text -> "paragraph"
+                SemanticsRole.Grid -> "grid"
+                SemanticsRole.Table -> "table"
+                SemanticsRole.Row -> "row"
+                SemanticsRole.Cell -> "cell"
+                SemanticsRole.ColumnHeader -> "columnheader"
+                SemanticsRole.RadioGroup -> "radiogroup"
+                SemanticsRole.ToggleButton -> "button"
+                SemanticsRole.ImageButton -> "button"
+                SemanticsRole.Icon -> "img"
+                SemanticsRole.Drawer -> "complementary"
+                SemanticsRole.ModalDialog -> "dialog"
+                SemanticsRole.PopUp -> "menu"
                 else -> p.role?.name?.lowercase()
             }
             element.attribute("role", role)
             element.attribute("aria-label", p.label ?: p.contentDescription)
-            element.attribute("aria-description", p.stateDescription)
+            element.attribute("aria-description", p.stateDescription ?: p.error)
             element.attribute("aria-disabled", p.disabled?.toString())
+            element.attribute("aria-invalid", p.error?.let { "true" })
+            element.attribute("aria-rowcount", p.collectionInfo?.rowCount?.takeIf { it >= 0 }?.toString())
+            element.attribute("aria-colcount", p.collectionInfo?.columnCount?.takeIf { it >= 0 }?.toString())
+            element.attribute("aria-rowindex", p.collectionItemInfo?.rowIndex?.takeIf { it >= 0 }?.toString())
+            element.attribute("aria-rowspan", p.collectionItemInfo?.rowSpan?.takeIf { it >= 0 }?.toString())
+            element.attribute("aria-colindex", p.collectionItemInfo?.columnIndex?.takeIf { it >= 0 }?.toString())
+            element.attribute("aria-colspan", p.collectionItemInfo?.columnSpan?.takeIf { it >= 0 }?.toString())
+            element.attribute("aria-pressed", p.toggleableState?.toString().takeIf { p.role == SemanticsRole.ToggleButton })
             val checked = p.checked ?: p.toggleableState ?: p.selected.takeIf { p.role == SemanticsRole.RadioButton }
             element.attribute("aria-selected", p.selected?.toString().takeIf { p.role != SemanticsRole.RadioButton })
             element.attribute("aria-checked", checked?.toString())
-            element.attribute("aria-modal", if (p.role == SemanticsRole.Dialog) "true" else null)
-            if (element is HTMLTextAreaElement) element.disabled = p.disabled == true
+            element.attribute(
+                "aria-modal",
+                if (p.role == SemanticsRole.Dialog || p.role == SemanticsRole.ModalDialog) "true" else null,
+            )
+            if (element is HTMLTextAreaElement) {
+                element.disabled = p.disabled == true
+                p.maxTextLength?.let { element.maxLength = it }
+            }
             // Plain text has no ARIA naming role. Expose a text node for browse mode.
             if (p.role == null && node.children.isEmpty() && element.textContent != p.label.orEmpty()) element.textContent = p.label.orEmpty()
             node.editor?.let { editor?.sync(it) }
