@@ -555,8 +555,11 @@ internal class OpenGlRenderer private constructor(
                 gpuCheck(context != 0uL,"OpenGL context creation")
                 resources.releaseWith { SDL.glDestroyContext(context) }
                 gpuCheck(SDL.glMakeCurrent(window.id,context),"OpenGL make current")
-                // The SDL host already paces frames. A display-link wait can block event dispatch on occluded Cocoa windows.
-                SDL.glSetSwapInterval(0)
+                // A display-link wait on macOS Cocoa can block event dispatch while the window is occluded.
+                // Every other OpenGL/GLES host presents on VSync; the SDL loop skips its own sleep when present blocks.
+                val videoDriver = SDL.getCurrentVideoDriver()
+                val vsync = videoDriver != null && videoDriver != "cocoa" && videoDriver != "dummy"
+                SDL.glSetSwapInterval(if (vsync) 1 else 0)
                 val gl = loadGl()
                 val prefix = if (es) "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n" else "#version 330 core\n"
                 fun compile(vertex: String, fragment: String, label: String): Int {

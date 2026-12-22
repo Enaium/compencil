@@ -80,7 +80,9 @@ internal class SdlDeviceWindow private constructor(
                 OpenGlRenderer.configure(es)
                 OpenGlRenderer.open(window, es)
             } finally { SDL.glResetAttributes() }
-            SdlRendererPreference.Software -> CpuWindowRenderer(SDL.createRenderer(window, "software", 0))
+            SdlRendererPreference.Software -> CpuWindowRenderer(
+                SDL.createRenderer(window, "software", SDLRendererFlags.PRESENTVSYNC),
+            )
             SdlRendererPreference.Auto -> error("Expected a concrete renderer")
         }
         try {
