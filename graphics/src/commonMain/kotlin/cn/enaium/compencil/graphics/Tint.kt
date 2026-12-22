@@ -32,7 +32,12 @@ import cn.enaium.compencil.geometry.Color
  * (bitmap images, procedural shader brushes, backdrop blurs, filtered sublayers,
  * or color glyph masks). Callers should then use the CPU filter path.
  */
+private var cachedTintSource: DisplayList? = null
+private var cachedTintColor: Color? = null
+private var cachedTintResult: DisplayList? = null
+
 fun DisplayList.tintSrcIn(tint: Color): DisplayList? {
+    if (cachedTintSource === this && cachedTintColor == tint) return cachedTintResult
     val out = ArrayList<DrawCommand>(commands.size)
     fun tintColor(source: Color): Color = tint.withAlpha(source.alpha)
     fun tintBrush(brush: Brush): Brush? = when (brush) {
@@ -69,8 +74,17 @@ fun DisplayList.tintSrcIn(tint: Color): DisplayList? {
             is DrawCommand.PushAlpha, DrawCommand.PopClip, DrawCommand.PopTransform,
             DrawCommand.PopAlpha,
             -> command
-        } ?: return null
+        } ?: run {
+            cachedTintSource = this
+            cachedTintColor = tint
+            cachedTintResult = null
+            return null
+        }
         out.add(next)
     }
-    return DisplayList(out)
+    val result = DisplayList(out)
+    cachedTintSource = this
+    cachedTintColor = tint
+    cachedTintResult = result
+    return result
 }

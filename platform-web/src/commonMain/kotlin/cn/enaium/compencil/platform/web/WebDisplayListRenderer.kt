@@ -38,6 +38,7 @@ import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
+import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.filtered
@@ -67,6 +68,18 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     private var nextId = 1
     private class Texture(val id: Int, val snapshot: IntArray, var frame: Long)
     private val textures = mutableMapOf<ImageBitmap, Texture>()
+    private class PathFlattenKey(val path: Path, val tolerance: Float)
+    private class FilteredLayerKey(
+        val content: DisplayList,
+        val filter: ImageFilter,
+        val left: Int,
+        val top: Int,
+        val width: Int,
+        val height: Int,
+        val matrix: Matrix,
+    )
+    private val pathFlattenCache = LinkedHashMap<PathFlattenKey, List<FloatArray>>()
+    private val filteredLayerCache = LinkedHashMap<FilteredLayerKey, ImageBitmap>()
     private var context: CanvasRenderingContext2D? = null
     private var software: SoftwareRenderer? = null
     private var imageData: ImageData? = null
@@ -75,6 +88,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     fun render(list: DisplayList) {
         if (generation != gpu.generation) {
             textures.clear()
+            pathFlattenCache.clear()
+            filteredLayerCache.clear()
             nextId = 1
             generation = gpu.generation
         }
@@ -131,6 +146,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     fun close() {
         gpu.close()
         textures.clear()
+        pathFlattenCache.clear()
+        filteredLayerCache.clear()
     }
 
     private fun encode(
@@ -167,7 +184,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     gpu.clip(r.left, r.top, r.width, r.height, c.topLeft, c.topRight, c.bottomRight, c.bottomLeft)
                 }
                 is DrawCommand.PushClipPath -> {
-                    val contours = command.path.flatten(flattenTolerance(matrix))
+                    val contours = flattenPath(command.path, flattenTolerance(matrix))
                     var minX = Float.POSITIVE_INFINITY
                     var minY = Float.POSITIVE_INFINITY
                     var maxX = Float.NEGATIVE_INFINITY
@@ -293,7 +310,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                         }
                     } else {
                         gpu.beginPath()
-                        for (contour in command.path.flatten(flattenTolerance(matrix))) {
+                        for (contour in flattenPath(command.path, flattenTolerance(matrix))) {
                             var i = 0
                             while (i < contour.size) {
                                 gpu.point(contour[i], contour[i + 1], i == 0)
@@ -379,9 +396,19 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             // ProgressiveBlur) are isolated on the CPU: the layer is
             // rasterized by the reference renderer, filtered, uploaded, and
             // composited on the GPU so the rest of the frame stays on GPU.
-            val raster = SoftwareRenderer(width, height)
-            raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
-            val filtered = ImageBitmap(width, height, raster.pixels).filtered(filter, 1f)
+            val key = FilteredLayerKey(command.content, filter, left, top, width, height, matrix)
+            val cachedFiltered = filteredLayerCache.remove(key)
+            val filtered = if (cachedFiltered != null) {
+                filteredLayerCache[key] = cachedFiltered
+                cachedFiltered
+            } else {
+                val raster = SoftwareRenderer(width, height)
+                raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
+                val rendered = ImageBitmap(width, height, raster.pixels).filtered(filter, 1f)
+                if (filteredLayerCache.size >= 8) filteredLayerCache.remove(filteredLayerCache.keys.first())
+                filteredLayerCache[key] = rendered
+                rendered
+            }
             val id = texture(filtered)
             transform(Matrix.Identity)
             gpu.solid(Color.White.toArgb(), alpha)
@@ -430,17 +457,33 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     }
 
     private fun Rect.transformedBounds(matrix: Matrix): Rect {
-        val points = listOf(
-            matrix.map(Offset(left, top)),
-            matrix.map(Offset(right, top)),
-            matrix.map(Offset(right, bottom)),
-            matrix.map(Offset(left, bottom)),
+        val x0 = matrix.a * left + matrix.c * top + matrix.tx
+        val y0 = matrix.b * left + matrix.d * top + matrix.ty
+        val x1 = matrix.a * right + matrix.c * top + matrix.tx
+        val y1 = matrix.b * right + matrix.d * top + matrix.ty
+        val x2 = matrix.a * right + matrix.c * bottom + matrix.tx
+        val y2 = matrix.b * right + matrix.d * bottom + matrix.ty
+        val x3 = matrix.a * left + matrix.c * bottom + matrix.tx
+        val y3 = matrix.b * left + matrix.d * bottom + matrix.ty
+        return Rect(
+            minOf(x0, x1, x2, x3),
+            minOf(y0, y1, y2, y3),
+            maxOf(x0, x1, x2, x3),
+            maxOf(y0, y1, y2, y3),
         )
-        val minX = points.minOf { it.x }
-        val minY = points.minOf { it.y }
-        val maxX = points.maxOf { it.x }
-        val maxY = points.maxOf { it.y }
-        return Rect(minX, minY, maxX, maxY)
+    }
+
+    private fun flattenPath(path: Path, tolerance: Float): List<FloatArray> {
+        val key = PathFlattenKey(path, tolerance)
+        val cached = pathFlattenCache.remove(key)
+        if (cached != null) {
+            pathFlattenCache[key] = cached
+            return cached
+        }
+        val contours = path.flatten(tolerance)
+        if (pathFlattenCache.size >= 64) pathFlattenCache.remove(pathFlattenCache.keys.first())
+        pathFlattenCache[key] = contours
+        return contours
     }
 
     private fun rect(r: Rect, corners: CornerRadius = CornerRadius.Zero, border: Float = 0f) {
@@ -506,10 +549,14 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         val rgba = Uint8Array(image.pixels.size * 4)
         writeRgba(image.pixels, rgba)
         if (!gpu.upload(id, image.width, image.height, rgba)) return id
-        val item = cached ?: Texture(id, IntArray(image.pixels.size), frame).also { textures[image] = it }
-        image.pixels.copyInto(item.snapshot)
-        item.frame = frame
-        return id
+        val item = if (cached != null) {
+            image.pixels.copyInto(cached.snapshot)
+            cached.frame = frame
+            cached
+        } else {
+            Texture(id, image.pixels.copyOf(), frame).also { textures[image] = it }
+        }
+        return item.id
     }
 }
 

@@ -604,9 +604,12 @@ internal class DeviceFrame(
                     table.matrix(inverse)
                     table.word(if (c.fillType == PathFillType.EvenOdd) 1 else 0)
                     val scale = maxOf(abs(transform.a) + abs(transform.c), abs(transform.b) + abs(transform.d))
-                    val contours = c.path.flatten(0.25f / scale).filter { it.size >= 6 }
-                    table.word(contours.sumOf { it.size / 2 })
+                    val contours = c.path.flatten(0.25f / scale)
+                    var vertexPairs = 0
+                    for (contour in contours) if (contour.size >= 6) vertexPairs += contour.size / 2
+                    table.word(vertexPairs)
                     for (contour in contours) {
+                        if (contour.size < 6) continue
                         var previous = contour.size - 2
                         var index = 0
                         while (index < contour.size) {
@@ -1061,10 +1064,13 @@ internal class DeviceFrame(
         }
         shape(PATH, path.bounds(), brush, opacity) {
             val scale = maxOf(abs(transform.a)+abs(transform.c),abs(transform.b)+abs(transform.d))
-            val contours = path.flatten(0.25f/scale).filter { it.size >= 6 }
-            table.word(contours.sumOf { it.size / 2 })
+            val contours = path.flatten(0.25f/scale)
+            var vertexPairs = 0
+            for (contour in contours) if (contour.size >= 6) vertexPairs += contour.size / 2
+            table.word(vertexPairs)
             table.word(if (rule == PathFillType.EvenOdd) 1 else 0)
             for (contour in contours) {
+                if (contour.size < 6) continue
                 var previous = contour.size-2
                 for (i in contour.indices step 2) {
                     table.point(contour[previous], contour[previous + 1])
