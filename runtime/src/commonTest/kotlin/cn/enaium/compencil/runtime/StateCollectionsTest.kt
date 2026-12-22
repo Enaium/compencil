@@ -77,6 +77,31 @@ class StateCollectionsTest {
     }
 
     @Test
+    fun setSupportsMutableOperationsAndConversion() {
+        val set = mutableStateSetOf<String>()
+        assertTrue(set.isEmpty())
+        assertTrue(set.add("a"))
+        assertFalse(set.add("a"))
+        assertTrue(set.addAll(listOf("b", "c")))
+        assertEquals(setOf("a", "b", "c"), set)
+        assertTrue(set.contains("b"))
+        assertTrue(set.containsAll(listOf("a", "c")))
+        assertTrue(set.remove("b"))
+        assertFalse(set.remove("missing"))
+        assertEquals(setOf("a", "c"), set)
+
+        val iterator = set.iterator()
+        iterator.next()
+        iterator.remove()
+        assertEquals(1, set.size)
+        assertEquals("c", set.single())
+
+        assertEquals(setOf(1, 2), listOf(1, 2, 1).toMutableStateSet())
+        set.clear()
+        assertTrue(set.isEmpty())
+    }
+
+    @Test
     fun mapSupportsMutableOperationsAndViews() {
         val map = mutableStateMapOf<String, Int>()
         assertTrue(map.isEmpty())

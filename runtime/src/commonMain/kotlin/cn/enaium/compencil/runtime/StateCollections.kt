@@ -361,6 +361,85 @@ class SnapshotStateMap<K, V> internal constructor(
     override fun toString(): String = state.value.toString()
 }
 
+/**
+ * A snapshot-observed mutable set backed by an immutable set copy.
+ */
+class SnapshotStateSet<T> internal constructor(
+    initial: Set<T>,
+) : AbstractMutableSet<T>(), State<Set<T>> {
+
+    private val state: MutableState<Set<T>> = mutableStateOf(LinkedHashSet(initial))
+
+    override val value: Set<T> get() = state.value
+
+    override val size: Int get() = state.value.size
+
+    override fun contains(element: T): Boolean = state.value.contains(element)
+
+    override fun add(element: T): Boolean {
+        val previous = state.value
+        if (previous.contains(element)) return false
+        val copy = LinkedHashSet<T>(previous.size + 1)
+        copy.addAll(previous)
+        copy.add(element)
+        state.value = copy
+        return true
+    }
+
+    override fun remove(element: T): Boolean {
+        val previous = state.value
+        if (!previous.contains(element)) return false
+        val copy = LinkedHashSet<T>(previous.size.coerceAtLeast(2) - 1)
+        for (item in previous) if (item != element) copy.add(item)
+        state.value = copy
+        return true
+    }
+
+    override fun clear() {
+        if (state.value.isEmpty()) return
+        state.value = emptySet()
+    }
+
+    override fun iterator(): MutableIterator<T> {
+        val items = state.value.toList()
+        var index = 0
+        var lastIndex = -1
+        return object : MutableIterator<T> {
+            override fun hasNext(): Boolean = index < items.size
+
+            override fun next(): T {
+                if (index >= items.size) throw NoSuchElementException()
+                lastIndex = index
+                return items[index++]
+            }
+
+            override fun remove() {
+                if (lastIndex < 0) throw IllegalStateException()
+                val item = items[lastIndex]
+                lastIndex = -1
+                this@SnapshotStateSet.remove(item)
+            }
+        }
+    }
+
+    override fun equals(other: Any?): Boolean = other is Set<*> && state.value == other
+
+    override fun hashCode(): Int = state.value.hashCode()
+
+    override fun toString(): String = state.value.toString()
+}
+
+/** Creates an empty snapshot-observed mutable set. */
+fun <T> mutableStateSetOf(): SnapshotStateSet<T> = SnapshotStateSet(emptySet())
+
+/** Creates a snapshot-observed mutable set initialized with [elements]. */
+fun <T> mutableStateSetOf(vararg elements: T): SnapshotStateSet<T> =
+    SnapshotStateSet(LinkedHashSet(elements.toList()))
+
+/** Copies this collection into a snapshot-observed mutable set. */
+fun <T> Collection<T>.toMutableStateSet(): SnapshotStateSet<T> =
+    SnapshotStateSet(LinkedHashSet(this))
+
 /** Creates an empty snapshot-observed mutable list. */
 fun <T> mutableStateListOf(): SnapshotStateList<T> = SnapshotStateList(emptyList())
 

@@ -414,6 +414,22 @@ public final class cn/enaium/compencil/runtime/SnapshotStateMap : kotlin/collect
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/runtime/SnapshotStateSet : kotlin/collections/AbstractMutableSet, cn/enaium/compencil/runtime/State {
+	public fun add (Ljava/lang/Object;)Z
+	public fun clear ()V
+	public fun contains (Ljava/lang/Object;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getSize ()I
+	public synthetic fun getValue ()Ljava/lang/Object;
+	public fun getValue ()Ljava/util/Set;
+	public synthetic fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+	public fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/util/Set;
+	public fun hashCode ()I
+	public fun iterator ()Ljava/util/Iterator;
+	public fun remove (Ljava/lang/Object;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface annotation class cn/enaium/compencil/runtime/Stable : java/lang/annotation/Annotation {
 }
 
@@ -434,7 +450,10 @@ public final class cn/enaium/compencil/runtime/StateCollectionsKt {
 	public static final fun mutableStateListOf ([Ljava/lang/Object;)Lcn/enaium/compencil/runtime/SnapshotStateList;
 	public static final fun mutableStateMapOf ()Lcn/enaium/compencil/runtime/SnapshotStateMap;
 	public static final fun mutableStateMapOf ([Lkotlin/Pair;)Lcn/enaium/compencil/runtime/SnapshotStateMap;
+	public static final fun mutableStateSetOf ()Lcn/enaium/compencil/runtime/SnapshotStateSet;
+	public static final fun mutableStateSetOf ([Ljava/lang/Object;)Lcn/enaium/compencil/runtime/SnapshotStateSet;
 	public static final fun toMutableStateList (Ljava/util/Collection;)Lcn/enaium/compencil/runtime/SnapshotStateList;
 	public static final fun toMutableStateMap (Ljava/util/Map;)Lcn/enaium/compencil/runtime/SnapshotStateMap;
+	public static final fun toMutableStateSet (Ljava/util/Collection;)Lcn/enaium/compencil/runtime/SnapshotStateSet;
 }
 
