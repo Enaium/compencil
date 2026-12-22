@@ -122,6 +122,15 @@ class ScrollState(initial: Int = 0) {
         applyScrollValue(position)
     }
 
+    /** Smoothly scrolls by [delta] pixels and returns the consumed pixel delta. */
+    suspend fun animateScrollBy(delta: Float): Float {
+        if (!delta.isFinite() || maxValue <= 0) return 0f
+        val start = value + fraction.toDouble()
+        val target = (start + delta).coerceIn(0.0, maxValue.toDouble()).toInt()
+        animateScrollTo(target)
+        return (value - start).toFloat()
+    }
+
     /** Smoothly scrolls to [value], clamped to the measured scroll range. */
     suspend fun animateScrollTo(value: Int) {
         val target = value.coerceIn(0, maxValue)

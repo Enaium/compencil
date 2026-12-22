@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 
 /** Information about one visible lazy-list item. */
 data class LazyListItemInfo(
@@ -332,6 +333,32 @@ class LazyListState(
         val request = pendingRequest ?: return
         pendingRequest = null
         scrollToItem(request.first, request.second)
+    }
+
+    /** Smoothly scrolls by [delta] pixels and returns the consumed pixel delta. */
+    suspend fun animateScrollBy(delta: Float): Float {
+        if (!delta.isFinite() || count == 0) return 0f
+        stopFling()
+        val generation = animationGeneration
+        if (awaitingAnchorMeasurement) {
+            normalize()
+            awaitingAnchorMeasurement = false
+        }
+        val start = current()
+        val target = (start + delta.toDouble()).roundToLong().coerceIn(0L, maximum())
+        if (start == target) return 0f
+        hasScrolled = true
+        pinEnd = false
+        backward = target < start
+        animateScrollPixels(
+            start = start,
+            durationNanos = scrollAnimationDurationNanos(target - start),
+            interrupted = { drag.isActive || animationGeneration != generation },
+            target = { target },
+            apply = { moveTo(it) },
+        )
+        if (!drag.isActive && animationGeneration == generation) moveTo(target)
+        return (current() - start).toFloat()
     }
 
     /** Smoothly scrolls to the item at [index] and aligns its start with [scrollOffset]. */

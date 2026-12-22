@@ -31,6 +31,7 @@ import cn.enaium.compencil.runtime.*
 import cn.enaium.compencil.ui.*
 import cn.enaium.compencil.ui.key
 import kotlin.math.max
+import kotlin.math.roundToLong
 
 /** Item DSL exposed by staggered grids. */
 interface LazyStaggeredGridScope : LazyItemsScope
@@ -254,6 +255,35 @@ class LazyStaggeredGridState(
     }
 
     fun scrollBy(delta: Float) { scrollByConsuming(delta) }
+
+    suspend fun animateScrollBy(delta: Float): Float {
+        if (!delta.isFinite() || count == 0) return 0f
+        stopFling()
+        val generation = animationGeneration
+        fun maxScroll(): Long = (packer.total() - viewportMain).coerceAtLeast(0).toLong()
+        val start = scrollOffset.toLong()
+        val target = (start + delta.toDouble()).roundToLong().coerceIn(0L, maxScroll())
+        if (start == target) return 0f
+        animateScrollPixels(
+            start = start,
+            durationNanos = scrollAnimationDurationNanos(target - start),
+            interrupted = { drag.isActive || animationGeneration != generation },
+            target = { target },
+            apply = { pixel ->
+                val value = pixel.coerceIn(0L, maxScroll()).toInt()
+                scrollOffset = value
+                updateVisible(value)
+                version++
+            },
+        )
+        if (!drag.isActive && animationGeneration == generation) {
+            val value = target.toInt()
+            scrollOffset = value
+            updateVisible(value)
+            version++
+        }
+        return (scrollOffset - start).toFloat()
+    }
 
     internal fun scrollByConsuming(delta: Float): Float {
         stopFling()

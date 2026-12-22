@@ -24,6 +24,7 @@ package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.*
 import cn.enaium.compencil.ui.Box
@@ -80,26 +81,32 @@ class PagerState(
     /** Whether a drag or fling is currently in progress. */
     val isScrollInProgress: Boolean get() = lazyState.isScrollInProgress
 
+    /** Smoothly scrolls by [delta] pixels and returns the consumed pixel delta. */
+    suspend fun animateScrollBy(delta: Float): Float = lazyState.animateScrollBy(delta)
+
     /** Smoothly scrolls to [page]. */
-    suspend fun animateScrollToPage(page: Int) {
+    suspend fun animateScrollToPage(page: Int, pageOffsetFraction: Float = 0f) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         targetPage = target
-        lazyState.animateScrollToItem(target)
+        lazyState.animateScrollToItem(target, pageOffsetPx(pageOffsetFraction))
     }
 
     /** Scrolls to [page] without animation. */
-    suspend fun scrollToPage(page: Int) {
+    suspend fun scrollToPage(page: Int, pageOffsetFraction: Float = 0f) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         targetPage = target
-        lazyState.scrollToItem(target)
+        lazyState.scrollToItem(target, pageOffsetPx(pageOffsetFraction))
     }
 
     /** Requests a scroll to [page] during the next measure pass. */
-    fun requestScrollToPage(page: Int) {
+    fun requestScrollToPage(page: Int, pageOffsetFraction: Float = 0f) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         targetPage = target
-        lazyState.requestScrollToItem(target)
+        lazyState.requestScrollToItem(target, pageOffsetPx(pageOffsetFraction))
     }
+
+    private fun pageOffsetPx(fraction: Float): Int =
+        (fraction.coerceIn(0f, 1f) * pageStridePx).roundToIntCompat()
 }
 
 /** Remembers a [PagerState] while keeping its page-count provider current. */
@@ -108,10 +115,17 @@ fun rememberPagerState(
     initialPage: Int = 0,
     pageCount: () -> Int,
 ): PagerState {
-    val state = remember(initialPage) { PagerState(initialPage, pageCount) }
+    val state = rememberSaveable(initialPage, saver = PagerStateSaver) {
+        PagerState(initialPage, pageCount)
+    }
     state.pageCountProvider = pageCount
     return state
 }
+
+private val PagerStateSaver = Saver<PagerState, Int>(
+    save = { it.currentPage },
+    restore = { PagerState(it) { 0 } },
+)
 
 /** A horizontally paged lazy container. */
 @Composable
@@ -119,8 +133,11 @@ fun HorizontalPager(
     state: PagerState,
     modifier: Modifier = Modifier,
     pageSpacing: Dp = Dp.Zero,
+    contentPadding: Insets = Insets.Zero,
+    beyondViewportPageCount: Int = 0,
     userScrollEnabled: Boolean = true,
     verticalAlignment: Alignment = Alignment.CenterStart,
+    key: ((page: Int) -> Any?)? = null,
     content: @Composable (page: Int) -> Unit,
 ) {
     Pager(
@@ -128,8 +145,11 @@ fun HorizontalPager(
         modifier = modifier,
         horizontal = true,
         pageSpacing = pageSpacing,
+        contentPadding = contentPadding,
+        beyondViewportPageCount = beyondViewportPageCount,
         userScrollEnabled = userScrollEnabled,
         alignment = verticalAlignment,
+        key = key,
         content = content,
     )
 }
@@ -140,8 +160,11 @@ fun VerticalPager(
     state: PagerState,
     modifier: Modifier = Modifier,
     pageSpacing: Dp = Dp.Zero,
+    contentPadding: Insets = Insets.Zero,
+    beyondViewportPageCount: Int = 0,
     userScrollEnabled: Boolean = true,
     horizontalAlignment: Alignment = Alignment.TopStart,
+    key: ((page: Int) -> Any?)? = null,
     content: @Composable (page: Int) -> Unit,
 ) {
     Pager(
@@ -149,8 +172,11 @@ fun VerticalPager(
         modifier = modifier,
         horizontal = false,
         pageSpacing = pageSpacing,
+        contentPadding = contentPadding,
+        beyondViewportPageCount = beyondViewportPageCount,
         userScrollEnabled = userScrollEnabled,
         alignment = horizontalAlignment,
+        key = key,
         content = content,
     )
 }
@@ -161,8 +187,11 @@ private fun Pager(
     modifier: Modifier,
     horizontal: Boolean,
     pageSpacing: Dp,
+    contentPadding: Insets,
+    beyondViewportPageCount: Int,
     userScrollEnabled: Boolean,
     alignment: Alignment,
+    key: ((page: Int) -> Any?)?,
     content: @Composable (page: Int) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
@@ -174,6 +203,15 @@ private fun Pager(
         state.pageSpacingPx = spacingPx
         val count = state.pageCount
         val lazy = state.lazyState
+        val beyond = beyondViewportPageCount.coerceAtLeast(0).toFloat()
+        val cacheWindow = if (beyond > 0f) {
+            LazyLayoutCacheWindow(
+                ahead = if (horizontal) maxWidth * beyond else maxHeight * beyond,
+                behind = if (horizontal) maxWidth * beyond else maxHeight * beyond,
+            )
+        } else {
+            DefaultLazyCacheWindow
+        }
         val latestContent = rememberUpdatedState(content)
         LaunchedEffect(state, count, pageSizePx) {
             var wasScrolling = false
@@ -199,11 +237,13 @@ private fun Pager(
             LazyRow(
                 modifier = Modifier.fillMaxSize(),
                 state = lazy,
+                contentPadding = contentPadding,
                 verticalAlignment = alignment,
                 horizontalArrangement = HorizontalArrangement.spacedBy(pageSpacing),
                 userScrollEnabled = userScrollEnabled,
+                cacheWindow = cacheWindow,
             ) {
-                items(count, key = { it }) { page ->
+                items(count, key = key) { page ->
                     Box(Modifier.width(pageMainSize).fillMaxHeight()) {
                         latestContent.value(page)
                     }
@@ -213,11 +253,13 @@ private fun Pager(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazy,
+                contentPadding = contentPadding,
                 horizontalAlignment = alignment,
                 verticalArrangement = VerticalArrangement.spacedBy(pageSpacing),
                 userScrollEnabled = userScrollEnabled,
+                cacheWindow = cacheWindow,
             ) {
-                items(count, key = { it }) { page ->
+                items(count, key = key) { page ->
                     Box(Modifier.height(pageMainSize).fillMaxWidth()) {
                         latestContent.value(page)
                     }

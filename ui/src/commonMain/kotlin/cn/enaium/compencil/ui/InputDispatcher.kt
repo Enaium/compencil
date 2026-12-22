@@ -754,8 +754,26 @@ internal class InputDispatcher(
     }
 
     private fun scrollPath(path: List<UiNode>, delta: Float, horizontal: Boolean): Boolean {
+        fun axis(value: Float): Offset = if (horizontal) Offset(value, 0f) else Offset(0f, value)
+        fun Offset.axisValue(): Float = if (horizontal) x else y
+
+        val connections = path.flatMap { node ->
+            node.modifier.elements().filterIsInstance<NestedScrollElement>().map { it.connection }
+        }
         var remaining = delta
+        var preConsumed = 0f
+        for (connection in connections) {
+            val consumed = connection.onPreScroll(axis(remaining), NestedScrollSource.Wheel).axisValue()
+            if (consumed != 0f) {
+                remaining -= consumed
+                preConsumed += consumed
+            }
+            if (remaining == 0f) break
+        }
+        if (remaining == 0f) return true
+
         var matched = false
+        var scrollConsumed = 0f
         for (node in path) {
             val elements = node.modifier.elements()
             for (i in elements.indices.reversed()) {
@@ -765,11 +783,21 @@ internal class InputDispatcher(
                 val reverse = horizontal && element.horizontalReverse
                 val amount = if (reverse) -remaining else remaining
                 val consumed = element.scrollByConsuming(amount)
-                remaining -= if (reverse) -consumed else consumed
-                if (remaining == 0f) return true
+                val logicalConsumed = if (reverse) -consumed else consumed
+                remaining -= logicalConsumed
+                scrollConsumed += logicalConsumed
+                if (remaining == 0f) break
+            }
+            if (remaining == 0f) break
+        }
+        if (connections.isNotEmpty()) {
+            val available = axis(remaining)
+            val consumed = axis(scrollConsumed)
+            for (connection in connections.asReversed()) {
+                connection.onPostScroll(consumed, available, NestedScrollSource.Wheel)
             }
         }
-        return matched
+        return matched || preConsumed != 0f
     }
 
     private fun snapshotPointerBounds(path: List<UiNode>): Map<UiNode, List<Rect>> {

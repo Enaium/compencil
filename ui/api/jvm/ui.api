@@ -1835,6 +1835,33 @@ public final class cn/enaium/compencil/ui/MutableInteractionSource {
 	public final fun isPressed ()Lcn/enaium/compencil/runtime/State;
 }
 
+public abstract interface class cn/enaium/compencil/ui/NestedScrollConnection {
+	public fun onPostFling (Lcn/enaium/compencil/ui/Velocity;Lcn/enaium/compencil/ui/Velocity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun onPostScroll (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/NestedScrollSource;)Lcn/enaium/compencil/geometry/Offset;
+	public fun onPreFling (Lcn/enaium/compencil/ui/Velocity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun onPreScroll (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/NestedScrollSource;)Lcn/enaium/compencil/geometry/Offset;
+}
+
+public final class cn/enaium/compencil/ui/NestedScrollConnection$DefaultImpls {
+	public static fun onPostFling (Lcn/enaium/compencil/ui/NestedScrollConnection;Lcn/enaium/compencil/ui/Velocity;Lcn/enaium/compencil/ui/Velocity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun onPostScroll (Lcn/enaium/compencil/ui/NestedScrollConnection;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/NestedScrollSource;)Lcn/enaium/compencil/geometry/Offset;
+	public static fun onPreFling (Lcn/enaium/compencil/ui/NestedScrollConnection;Lcn/enaium/compencil/ui/Velocity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun onPreScroll (Lcn/enaium/compencil/ui/NestedScrollConnection;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/NestedScrollSource;)Lcn/enaium/compencil/geometry/Offset;
+}
+
+public final class cn/enaium/compencil/ui/NestedScrollKt {
+	public static final fun nestedScroll (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/NestedScrollConnection;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/ui/NestedScrollSource : java/lang/Enum {
+	public static final field Drag Lcn/enaium/compencil/ui/NestedScrollSource;
+	public static final field Fling Lcn/enaium/compencil/ui/NestedScrollSource;
+	public static final field Wheel Lcn/enaium/compencil/ui/NestedScrollSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/NestedScrollSource;
+	public static fun values ()[Lcn/enaium/compencil/ui/NestedScrollSource;
+}
+
 public final class cn/enaium/compencil/ui/NodesKt {
 	public static final fun rememberInteractionSource ()Lcn/enaium/compencil/ui/MutableInteractionSource;
 }
@@ -3051,6 +3078,26 @@ public final class cn/enaium/compencil/ui/VectorPainter : cn/enaium/compencil/ui
 
 public final class cn/enaium/compencil/ui/VectorPainterKt {
 	public static final fun rememberVectorPainter (Lcn/enaium/compencil/graphics/ImageVector;)Lcn/enaium/compencil/ui/VectorPainter;
+}
+
+public final class cn/enaium/compencil/ui/Velocity {
+	public static final field Companion Lcn/enaium/compencil/ui/Velocity$Companion;
+	public fun <init> ()V
+	public fun <init> (FF)V
+	public synthetic fun <init> (FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/ui/Velocity;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/Velocity;FFILjava/lang/Object;)Lcn/enaium/compencil/ui/Velocity;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()F
+	public final fun getY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/ui/Velocity$Companion {
+	public final fun getZero ()Lcn/enaium/compencil/ui/Velocity;
 }
 
 public abstract interface class cn/enaium/compencil/ui/VerticalArrangement {

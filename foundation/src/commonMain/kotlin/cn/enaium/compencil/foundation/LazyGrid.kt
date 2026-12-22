@@ -244,6 +244,8 @@ class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset
     }
 
     fun scrollBy(delta: Float) = lineState.scrollBy(delta)
+
+    suspend fun animateScrollBy(delta: Float): Float = lineState.animateScrollBy(delta)
     fun stopFling() = lineState.stopFling()
 }
 
