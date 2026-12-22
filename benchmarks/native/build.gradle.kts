@@ -36,6 +36,10 @@ kotlin {
             entryPoint = "cn.enaium.compencil.benchmarks.components.main"
             baseName = "compencil-components-native"
         }
+        target.binaries.executable("graphicsModifiers") {
+            entryPoint = "cn.enaium.compencil.benchmarks.graphicsmodifiers.main"
+            baseName = "compencil-graphics-modifiers-native"
+        }
     }
 
     sourceSets {

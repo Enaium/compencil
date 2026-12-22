@@ -48,8 +48,8 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
 | `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
-| `benchmarks:compencil` | JVM layout, real-window, back-dispatch, and bouncing-square benchmarks |
-| `benchmarks:native` | Kotlin/Native window and bouncing-square benchmarks |
+| `benchmarks:compencil` | JVM layout, graphics-modifier, real-window, back-dispatch, and bouncing-square benchmarks |
+| `benchmarks:native` | Kotlin/Native window, graphics-modifier, and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
 The Navigation utility publishes `cn.enaium.compencil:navigation-runtime` and
@@ -124,6 +124,8 @@ npm run preview    # serve the production build
   -Pwarmup=20 -Psamples=100                         # Navigation composition benchmark
 ./gradlew :utilities:koin:koin-benchmark:benchmark \
   -Pwarmup=20 -Psamples=100                         # Koin resolution and composition benchmark
+./gradlew :benchmarks:compencil:graphicsModifiers \
+  -Pwarmup=120 -Psamples=600 -Pcount=64             # Animated graphics modifiers (-Pheadless=true for offscreen)
 ```
 
 Release verifier:

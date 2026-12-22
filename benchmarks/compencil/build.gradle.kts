@@ -90,3 +90,23 @@ tasks.register<JavaExec>("bouncingComponents") {
     jvmArgs("-Xms768m", "-Xmx768m", "-XX:+UseSerialGC")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
+
+tasks.register<JavaExec>("graphicsModifiers") {
+    group = "application"
+    description = "Benchmarks animated UI nodes exercising graphics modifiers."
+    dependsOn(windowFrames.classesTaskName)
+    classpath = windowFrames.runtimeClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.graphicsmodifiers.GraphicsModifiersKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").getOrElse("120"),
+            providers.gradleProperty("samples").getOrElse("600"),
+            providers.gradleProperty("headless").orNull?.takeIf { it.toBoolean() }?.let { "headless" },
+            providers.gradleProperty("count").orNull,
+            providers.gradleProperty("backend").orNull?.let { "--backend=$it" },
+            providers.gradleProperty("unfocused").orNull?.let { "--unfocused=$it" },
+        ),
+    )
+    jvmArgs("-Xms768m", "-Xmx768m", "-XX:+UseSerialGC")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
