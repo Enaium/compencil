@@ -169,6 +169,9 @@ public final class cn/enaium/compencil/foundation/LazyGridState {
 	public final fun getFirstVisibleItemScrollOffset ()I
 	public final fun getLayoutInfo ()Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;
 	public final fun getRows ()I
+	public final fun isScrollInProgress ()Z
+	public final fun requestScrollToItem (II)V
+	public static synthetic fun requestScrollToItem$default (Lcn/enaium/compencil/foundation/LazyGridState;IIILjava/lang/Object;)V
 	public final fun scrollBy (F)V
 	public final fun scrollToItem (II)V
 	public static synthetic fun scrollToItem$default (Lcn/enaium/compencil/foundation/LazyGridState;IIILjava/lang/Object;)V
@@ -272,6 +275,8 @@ public final class cn/enaium/compencil/foundation/LazyListState {
 	public final fun getViewportHeight ()I
 	public final fun getViewportWidth ()I
 	public final fun isScrollInProgress ()Z
+	public final fun requestScrollToItem (II)V
+	public static synthetic fun requestScrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IIILjava/lang/Object;)V
 	public final fun scrollBy (F)V
 	public final fun scrollToItem (II)V
 	public static synthetic fun scrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IIILjava/lang/Object;)V
@@ -340,6 +345,9 @@ public final class cn/enaium/compencil/foundation/LazyStaggeredGridState {
 	public final fun getFirstVisibleItemScrollOffset ()I
 	public final fun getLanes ()I
 	public final fun getLayoutInfo ()Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
+	public final fun isScrollInProgress ()Z
+	public final fun requestScrollToItem (II)V
+	public static synthetic fun requestScrollToItem$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridState;IIILjava/lang/Object;)V
 	public final fun scrollBy (F)V
 	public final fun scrollToItem (II)V
 	public static synthetic fun scrollToItem$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridState;IIILjava/lang/Object;)V
@@ -362,6 +370,7 @@ public final class cn/enaium/compencil/foundation/ScrollState {
 	public final fun getCanScrollForward ()Z
 	public final fun getMaxValue ()I
 	public final fun getValue ()I
+	public final fun isScrollInProgress ()Z
 	public final fun scrollBy (F)V
 	public final fun scrollTo (I)V
 	public final fun setValue (I)V

@@ -82,6 +82,9 @@ class ScrollState(initial: Int = 0) {
 
     val canScrollBackward: Boolean get() = value > 0
 
+    /** Whether a drag or fling is currently controlling this scroll position. */
+    val isScrollInProgress: Boolean get() = drag.isActive
+
     internal val drag = ScrollDrag(::consume)
     internal var horizontalReverse = false
     private var fraction = 0f

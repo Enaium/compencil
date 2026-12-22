@@ -191,6 +191,8 @@ class LazyStaggeredGridState(
 
     val canScrollForward: Boolean get() = packer.total() - viewportMain > scrollOffset
     val canScrollBackward: Boolean get() = scrollOffset > 0
+    val isScrollInProgress: Boolean get() = drag.isActive
+    private var pendingRequest: Pair<Int, Int>? = null
 
     fun stopFling() = drag.stop()
 
@@ -199,6 +201,17 @@ class LazyStaggeredGridState(
         stopFling()
         pendingScrollTo = item to scrollOffset.coerceAtLeast(0)
         version++
+    }
+
+    /** Requests a staggered grid item scroll during the next measure pass. */
+    fun requestScrollToItem(index: Int, scrollOffset: Int = 0) {
+        pendingRequest = index to scrollOffset.coerceAtLeast(0)
+    }
+
+    internal fun applyPendingScrollRequest() {
+        val request = pendingRequest ?: return
+        pendingRequest = null
+        pendingScrollTo = request
     }
 
     /** Smoothly scrolls to the staggered grid item at [index]. */
@@ -442,6 +455,7 @@ private class StaggeredPolicy(
         state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + gap).coerceAtLeast(1)
         updateCacheWindow(density)
         state.packer.configure(items.count, lanes, state.estimate, gap)
+        state.applyPendingScrollRequest()
         state.applyPendingScroll()
         val range = state.window()
         windowStart = range.first

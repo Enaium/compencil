@@ -68,6 +68,29 @@ class LazyAnimateScrollTest {
     }
 
     @Test
+    fun requestScrollToItemAppliesOnNextMeasureAndClears() {
+        val state = LazyListState()
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val request = mutableStateOf(false)
+            ui.setContent {
+                if (request.value) state.requestScrollToItem(10)
+                LazyColumn(Modifier.size(100.dp, 100.dp), state = state) {
+                    items(50) { Box(Modifier.size(100.dp, 20.dp)) {} }
+                }
+            }
+            repeat(2) { ui.render(100, 100) }
+            assertEquals(0, state.firstVisibleItemIndex)
+            request.value = true
+            ui.render(100, 100)
+            assertEquals(10, state.firstVisibleItemIndex)
+            ui.render(100, 100)
+            assertEquals(10, state.firstVisibleItemIndex)
+            assertEquals(0, state.firstVisibleItemScrollOffset)
+        }
+    }
+
+    @Test
     fun scrollStateAnimateScrollToReachesTarget() {
         val state = ScrollState()
         UiComposition().use { ui ->

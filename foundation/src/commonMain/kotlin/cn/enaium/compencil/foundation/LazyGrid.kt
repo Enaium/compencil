@@ -193,6 +193,8 @@ class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset
     val firstVisibleItemScrollOffset: Int get() = lineState.firstVisibleItemScrollOffset
     val canScrollForward: Boolean get() = lineState.canScrollForward
     val canScrollBackward: Boolean get() = lineState.canScrollBackward
+    val isScrollInProgress: Boolean get() = lineState.isScrollInProgress
+    private var pendingRequest: Pair<Int, Int>? = null
     var layoutInfo by mutableStateOf(LazyGridLayoutInfo())
         internal set
     val columns: Int get() = layoutInfo.columns
@@ -230,6 +232,17 @@ class LazyGridState(firstVisibleItemIndex: Int = 0, firstVisibleItemScrollOffset
         lineState.count = current.estimatedCount
         lineState.animateScrollToItem(line, scrollOffset)
     }
+    /** Requests a grid item scroll during the next measure pass. */
+    fun requestScrollToItem(index: Int, scrollOffset: Int = 0) {
+        pendingRequest = index to scrollOffset.coerceAtLeast(0)
+    }
+
+    internal fun applyPendingScrollRequest() {
+        val request = pendingRequest ?: return
+        pendingRequest = null
+        scrollToItem(request.first, request.second)
+    }
+
     fun scrollBy(delta: Float) = lineState.scrollBy(delta)
     fun stopFling() = lineState.stopFling()
 }

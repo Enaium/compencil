@@ -157,6 +157,7 @@ class LazyListState(
     private var pinEnd = false
     private var fraction = 0f
     private var forward by mutableStateOf(false)
+    private var pendingRequest: Pair<Int, Int>? = null
     val canScrollForward: Boolean get() = forward
     val canScrollBackward: Boolean get() = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0
 
@@ -313,6 +314,20 @@ class LazyListState(
         backward = index < firstVisibleItemIndex
         awaitingAnchorMeasurement = true
         placeAt(if (count > 0) index.coerceAtMost(count - 1) else index, scrollOffset)
+    }
+
+    /**
+     * Requests a scroll to [index] during the next measure pass. Use this from
+     * composition; prefer [scrollToItem] or [animateScrollToItem] in coroutines.
+     */
+    fun requestScrollToItem(index: Int, scrollOffset: Int = 0) {
+        pendingRequest = index to scrollOffset.coerceAtLeast(0)
+    }
+
+    internal fun applyPendingScrollRequest() {
+        val request = pendingRequest ?: return
+        pendingRequest = null
+        scrollToItem(request.first, request.second)
     }
 
     /** Smoothly scrolls to the item at [index] and aligns its start with [scrollOffset]. */
@@ -757,6 +772,7 @@ private fun LazySubcomposeList(
         state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + mainGap).coerceAtLeast(1)
         state.count = count
         state.drag.reverseHorizontal = horizontal && rtl
+        state.applyPendingScrollRequest()
         val boundedViewport = if (mainMax == Constraints.Infinity) {
             state.viewport.coerceAtLeast(0)
         } else {
@@ -1128,6 +1144,7 @@ private class LazyPolicy(
         val previousItem = grid?.firstVisibleItemIndex
         val regroup = lines.refresh()
         grid?.attach(lines, if (regroup) previousItem else null)
+        grid?.applyPendingScrollRequest()
         val newCount = lines.estimatedCount
         if (firstPass || previousLanes != newLanes) {
             if (firstPass) restoreAnchor()
