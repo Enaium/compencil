@@ -425,6 +425,13 @@ interface LazyListScope {
         content: @Composable LazyItemScope.() -> Unit,
     )
 
+    /** Adds a header that remains pinned at the viewport start while its section is visible. */
+    fun stickyHeader(
+        key: Any? = null,
+        contentType: Any? = null,
+        content: @Composable LazyItemScope.() -> Unit,
+    ) = item(key, contentType, content)
+
     fun items(
         count: Int,
         key: ((index: Int) -> Any?)? = null,
@@ -600,14 +607,26 @@ internal class LazyInterval(
     val contentType: ((Int) -> Any?)?,
     val span: (LazyGridItemSpanScope.(Int) -> GridItemSpan)?,
     val content: @Composable LazyItemScope.(Int) -> Unit,
+    val sticky: Boolean = false,
 )
 
 internal class LazyIntervals : LazyGridScope {
     private val intervals = ArrayList<LazyInterval>()
+    private val stickyIndices = ArrayList<Int>()
     var count = 0
         private set
     var hasSpans = false
         private set
+
+    fun stickyAtOrBefore(index: Int): Int? {
+        var result: Int? = null
+        for (sticky in stickyIndices) {
+            if (sticky <= index) result = sticky else break
+        }
+        return result
+    }
+
+    fun nextStickyAfter(index: Int): Int? = stickyIndices.firstOrNull { it > index }
 
     fun at(index: Int): LazyInterval {
         var lo = 0
@@ -635,6 +654,26 @@ internal class LazyIntervals : LazyGridScope {
 
     override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) =
         add(1, key?.let { { _ -> it } }, contentType?.let { { _ -> it } }, null) { content() }
+
+    override fun stickyHeader(
+        key: Any?,
+        contentType: Any?,
+        content: @Composable LazyItemScope.() -> Unit,
+    ) {
+        intervals.add(
+            LazyInterval(
+                start = count,
+                end = count + 1,
+                key = key?.let { { _ -> it } },
+                contentType = contentType?.let { { _ -> it } },
+                span = null,
+                content = { content() },
+                sticky = true,
+            ),
+        )
+        stickyIndices.add(count)
+        count++
+    }
 
     override fun items(count: Int, key: ((Int) -> Any?)?, contentType: ((Int) -> Any?)?,
                        itemContent: @Composable LazyItemScope.(Int) -> Unit) =
@@ -925,6 +964,29 @@ private fun LazySubcomposeList(
             if (stable || iterations++ >= 2) break
         }
         val itemRtl = horizontal && layoutDirection.isRtl
+        val stickyIndex = items.stickyAtOrBefore(finalFirst)
+        val stickyPlaceable: Placeable? = when {
+            stickyIndex == null || (horizontal && itemRtl) -> null
+            stickyIndex == finalFirst -> finalPlaceables.firstOrNull()
+            else -> {
+                val interval = items.at(stickyIndex)
+                val local = stickyIndex - interval.start
+                val keyValue = interval.key?.invoke(local)
+                val itemKey = listOf(keyValue != null, keyValue ?: stickyIndex)
+                val contentType = interval.contentType?.invoke(local)
+                subcompose(itemKey) {
+                    key(itemKey, contentType) {
+                        Column {
+                            holder.SaveableStateProvider(itemKey) {
+                                LazyItemContent(interval, itemScope, local)
+                            }
+                        }
+                    }
+                }.firstOrNull()?.measure(childConstraints)
+            }
+        }
+        val stickySize = stickyPlaceable?.let { if (horizontal) it.width else it.height } ?: 0
+        val nextStickyIndex = if (stickyIndex != null) items.nextStickyAfter(stickyIndex) else null
         val used = (finalSizes.sumOf { it.toLong() } +
             (finalSizes.size - 1).coerceAtLeast(0).toLong() * mainGap)
             .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
@@ -982,6 +1044,15 @@ private fun LazySubcomposeList(
                 }
                 return@layout
             }
+            fun stickyOffset(): Int {
+                val next = nextStickyIndex ?: return 0
+                val nextRelative = next - finalFirst
+                if (nextRelative !in finalSizes.indices) return 0
+                var nextTop = -finalFirstOffset
+                for (i in 0 until nextRelative) nextTop += finalSizes[i] + mainGap
+                return minOf(0, nextTop - stickySize)
+            }
+            val pinned = stickyOffset()
             var topPos = -finalFirstOffset
             for (i in finalPlaceables.indices) {
                 val placeable = finalPlaceables[i]
@@ -992,14 +1063,27 @@ private fun LazySubcomposeList(
                         if (horizontal) IntSize(placeable.width, finalCross) else IntSize(finalCross, placeable.height),
                         layoutDirection,
                     )
+                    val pinnedItem = i == 0 && stickyIndex == finalFirst
                     if (horizontal) {
-                        val mainPos = if (itemRtl) finalMain - topPos - placeable.width else topPos
+                        val mainPos = if (pinnedItem) pinned else if (itemRtl) finalMain - topPos - placeable.width else topPos
                         placeable.place(originX + left + mainPos, originY + top + aligned.y)
                     } else {
-                        placeable.place(originX + left + aligned.x, originY + top + topPos)
+                        placeable.place(originX + left + aligned.x, originY + top + if (pinnedItem) pinned else topPos)
                     }
                 }
                 topPos += itemMain + mainGap
+            }
+            if (stickyPlaceable != null && stickyIndex != finalFirst) {
+                val aligned = alignment.align(
+                    IntSize(stickyPlaceable.width, stickyPlaceable.height),
+                    if (horizontal) IntSize(stickyPlaceable.width, finalCross) else IntSize(finalCross, stickyPlaceable.height),
+                    layoutDirection,
+                )
+                if (horizontal) {
+                    stickyPlaceable.place(originX + left + pinned, originY + top + aligned.y)
+                } else {
+                    stickyPlaceable.place(originX + left + aligned.x, originY + top + pinned)
+                }
             }
         }
     }

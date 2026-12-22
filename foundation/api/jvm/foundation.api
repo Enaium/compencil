@@ -154,6 +154,7 @@ public final class cn/enaium/compencil/foundation/LazyGridScope$DefaultImpls {
 	public static synthetic fun item$default (Lcn/enaium/compencil/foundation/LazyGridScope;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyGridScope;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyGridScope;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static fun stickyHeader (Lcn/enaium/compencil/foundation/LazyGridScope;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
 }
 
 public final class cn/enaium/compencil/foundation/LazyGridState {
@@ -253,12 +254,16 @@ public abstract interface class cn/enaium/compencil/foundation/LazyListScope {
 	public abstract fun items (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyListScope;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyListScope;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public fun stickyHeader (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun stickyHeader$default (Lcn/enaium/compencil/foundation/LazyListScope;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/foundation/LazyListScope$DefaultImpls {
 	public static synthetic fun item$default (Lcn/enaium/compencil/foundation/LazyListScope;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyListScope;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyListScope;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static fun stickyHeader (Lcn/enaium/compencil/foundation/LazyListScope;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun stickyHeader$default (Lcn/enaium/compencil/foundation/LazyListScope;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/foundation/LazyListState {

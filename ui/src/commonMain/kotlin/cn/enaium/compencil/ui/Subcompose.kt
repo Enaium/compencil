@@ -103,6 +103,9 @@ internal class SubcomposeNode internal constructor(
         val currentPass = measureScope.pass
         val existing = slots[slotId]
         if (existing != null && existing.lastPass == currentPass) return existing.measurables
+        if (existing != null && children.remove(existing.holder)) {
+            children.add(existing.holder)
+        }
         val slot = existing ?: Slot(SubcomposeSlotNode(composition)).also { created ->
             created.holder.parent = this
             children.add(created.holder)
