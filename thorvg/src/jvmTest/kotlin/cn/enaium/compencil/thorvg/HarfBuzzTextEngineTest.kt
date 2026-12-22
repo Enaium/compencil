@@ -253,6 +253,23 @@ class HarfBuzzTextEngineTest {
     }
 
     @Test
+    fun keepsClosingCjkPunctuationAtLineEnd() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            val layout = engine.layout(request("中文。排版").copy(maxWidth = 52))
+            assertTrue(layout.lines.size >= 2, "CJK punctuation line did not wrap: ${layout.lines.map { it.text }}")
+            assertTrue(
+                layout.lines.drop(1).none { it.text.startsWith("。") },
+                "line started with closing punctuation: ${layout.lines.map { it.text }}",
+            )
+        }
+    }
+
+    @Test
     fun keepsGraphemeClustersTogetherAcrossFallbackFaces() {
         val latin = fixture(
             "/System/Library/Fonts/Supplemental/Arial.ttf",

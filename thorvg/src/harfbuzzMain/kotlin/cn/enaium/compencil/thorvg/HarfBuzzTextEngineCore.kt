@@ -791,10 +791,28 @@ class HarfBuzzTextEngine(
         val previousIndex = previousScalar(text, position)
         val previous = codePointAt(text, previousIndex)
         val next = codePointAt(text, position)
+        if (isNoBreakBefore(next) || isNoBreakAfter(previous)) return false
+        if (previous == 0x200B || previous == 0x00AD) return true
+        if (next == 0x200B || next == 0x2060 || previous == 0x2060) return false
+        if (previous in 0x00A0..0x00A0 || next in 0x00A0..0x00A0) return false
+        if (previous == 0x202F || next == 0x202F) return false
         if (previous == ' '.code || previous == '\t'.code) return true
         if (previous == '-'.code || previous == '/'.code) return true
         if (isCjk(previous) || isCjk(next)) return true
         return false
+    }
+
+    private fun isNoBreakBefore(cp: Int): Boolean = when (cp) {
+        ')'.code, ']'.code, '}'.code, ','.code, '.'.code, '!'.code, '?'.code, ':'.code, ';'.code,
+        '%'.code, 0x00B0, 0x3001, 0x3002, 0xFF0C, 0xFF0E, 0xFF01, 0xFF1F, 0xFF1A, 0xFF1B,
+        0xFF09, 0x3011, 0x300B, 0x300D, 0x300F, 0x3009, 0x3015, 0xFF3D, 0xFF5D -> true
+        else -> false
+    }
+
+    private fun isNoBreakAfter(cp: Int): Boolean = when (cp) {
+        '('.code, '['.code, '{'.code, 0xFF08, 0x3010, 0x300A, 0x300C, 0x300E, 0x3008, 0x3014,
+        0xFF3B, 0xFF5B -> true
+        else -> false
     }
 
     private fun isCjk(cp: Int): Boolean = cp in 0x2E80..0x2FFF || cp in 0x3040..0x30FF ||
@@ -892,7 +910,28 @@ class HarfBuzzTextEngine(
         if (runFace != null) {
             runs.add(TextRun(runFace, text.substring(runStart, runEnd), runRtl, runStart))
         }
-        if (baseRtl) runs.reverse()
+        if (runs.size > 1) {
+            fun levelOf(run: TextRun): Int = if (baseRtl) {
+                if (run.rtl) 1 else 2
+            } else {
+                if (run.rtl) 1 else 0
+            }
+            val minOdd = runs.map(::levelOf).filter { it % 2 == 1 }.minOrNull() ?: return runs
+            val maxLevel = runs.maxOf(::levelOf)
+            for (level in maxLevel downTo minOdd) {
+                var start = 0
+                while (start < runs.size) {
+                    if (levelOf(runs[start]) >= level) {
+                        var end = start + 1
+                        while (end < runs.size && levelOf(runs[end]) >= level) end++
+                        if (end - start > 1) runs.subList(start, end).reverse()
+                        start = end
+                    } else {
+                        start++
+                    }
+                }
+            }
+        }
         return runs
     }
 
