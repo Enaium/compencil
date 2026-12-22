@@ -177,7 +177,11 @@ internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val
     private var lastScaleY = Double.NaN
     private val keyDown: (Event) -> Unit = { handleKey(it as KeyboardEvent, true) }
     private val keyUp: (Event) -> Unit = { handleKey(it as KeyboardEvent, false) }
-    private val windowBlur: (Event) -> Unit = { ui.clearFocus() }
+    private val windowBlur: (Event) -> Unit = {
+        ui.windowFocused = false
+        ui.clearFocus()
+    }
+    private val windowFocus: (Event) -> Unit = { ui.windowFocused = true }
 
     init {
         canvas.tabIndex = 0
@@ -189,6 +193,8 @@ internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val
             target.addEventListener("keyup", keyUp)
         }
         window.addEventListener("blur", windowBlur)
+        window.addEventListener("focus", windowFocus)
+        ui.windowFocused = document.hasFocus()
     }
 
     private inner class Entry(var node: SemanticsNode) {
@@ -342,6 +348,7 @@ internal class WebInputBridge(private val canvas: HTMLCanvasElement, private val
             target.removeEventListener("keyup", keyUp)
         }
         window.removeEventListener("blur", windowBlur)
+        window.removeEventListener("focus", windowFocus)
         entries.values.forEach { it.close() }
         canvas.attribute("tabindex", originalTabIndex)
         layer.parentNode?.removeChild(layer)

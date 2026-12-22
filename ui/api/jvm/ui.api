@@ -2014,8 +2014,8 @@ public final class cn/enaium/compencil/ui/PointerIcon$Companion {
 }
 
 public final class cn/enaium/compencil/ui/PointerInputChange {
-	public fun <init> (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;ZLcn/enaium/compencil/ui/PointerEventType;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/Offset;JLkotlinx/coroutines/CoroutineScope;IZLcn/enaium/compencil/ui/PointerType;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/PointerButton;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;ZLcn/enaium/compencil/ui/PointerEventType;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/Offset;JLkotlinx/coroutines/CoroutineScope;IZLcn/enaium/compencil/ui/PointerType;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/PointerButton;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;ZLcn/enaium/compencil/ui/PointerEventType;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/Offset;JLkotlinx/coroutines/CoroutineScope;IZLcn/enaium/compencil/ui/PointerType;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/PointerButton;FZ)V
+	public synthetic fun <init> (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;ZLcn/enaium/compencil/ui/PointerEventType;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/Offset;JLkotlinx/coroutines/CoroutineScope;IZLcn/enaium/compencil/ui/PointerType;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/PointerButton;FZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun consume ()V
 	public final fun getButton ()Lcn/enaium/compencil/ui/PointerButton;
 	public final fun getChangedToDown ()Z
@@ -2028,12 +2028,14 @@ public final class cn/enaium/compencil/ui/PointerInputChange {
 	public final fun getPointerType ()Lcn/enaium/compencil/ui/PointerType;
 	public final fun getPosition ()Lcn/enaium/compencil/geometry/Offset;
 	public final fun getPressed ()Z
+	public final fun getPressure ()F
 	public final fun getPreviousPosition ()Lcn/enaium/compencil/geometry/Offset;
 	public final fun getPreviousPressed ()Z
 	public final fun getSize ()Lcn/enaium/compencil/geometry/IntSize;
 	public final fun getType ()Lcn/enaium/compencil/ui/PointerEventType;
 	public final fun getUptimeMillis ()J
 	public final fun isConsumed ()Z
+	public final fun isPrimary ()Z
 }
 
 public final class cn/enaium/compencil/ui/PointerInputElement : cn/enaium/compencil/ui/ModifierElement {
@@ -2961,6 +2963,7 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun getTextInputCaretBounds ()Lcn/enaium/compencil/geometry/Rect;
 	public final fun getTextInputState ()Lcn/enaium/compencil/ui/TextInputState;
 	public final fun getViewModelStoreOwner ()Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;
+	public final fun getWindowFocused ()Z
 	public final fun getWindowInsets ()Lcn/enaium/compencil/ui/WindowInsets;
 	public final fun keyEvent (Lcn/enaium/compencil/ui/KeyEvent;)Z
 	public final fun pointerEvent (Lcn/enaium/compencil/ui/PointerEvent;)V
@@ -2976,6 +2979,7 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun setLayoutDirection (Lcn/enaium/compencil/geometry/LayoutDirection;)V
 	public final fun setSystemAppearance (Lcn/enaium/compencil/theme/SystemAppearance;)V
 	public final fun setTextEngine (Lcn/enaium/compencil/graphics/text/TextEngine;)V
+	public final fun setWindowFocused (Z)V
 	public final fun setWindowInsets (Lcn/enaium/compencil/ui/WindowInsets;)V
 	public final fun textInput (Ljava/lang/String;)Z
 }

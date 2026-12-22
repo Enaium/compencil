@@ -31,6 +31,7 @@ import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PointerIcon
+import cn.enaium.compencil.ui.PointerType
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.theme.SystemAppearance
 import kotlinx.browser.document
@@ -135,10 +136,14 @@ class WebApplicationHost(
         val resize: (org.w3c.dom.events.Event) -> Unit = { resizeToWindow() }
         window.addEventListener("resize", resize)
         var releaseOutside: ((org.w3c.dom.events.Event) -> Unit)? = null
+        var pointerEnter: ((org.w3c.dom.events.Event) -> Unit)? = null
+        var pointerLeave: ((org.w3c.dom.events.Event) -> Unit)? = null
 
         fun close() {
             window.removeEventListener("resize", resize)
             window.removeEventListener("popstate", backListener)
+            pointerEnter?.let { canvas.removeEventListener("pointerenter", it) }
+            pointerLeave?.let { canvas.removeEventListener("pointerleave", it) }
             releaseOutside?.let {
                 window.removeEventListener("pointerup", it)
                 window.removeEventListener("pointercancel", it)
@@ -160,30 +165,32 @@ class WebApplicationHost(
             )
         }
 
-        fun releasePointer(event: DomPointerEvent) {
-            val button = if (event.button.toInt() == 2) PointerButton.Secondary else PointerButton.Primary
-            ui.pointerEvent(
-                PointerEvent(
-                    PointerEventType.Release,
-                    localPoint(event),
-                    button = button,
-                ),
-            )
-            inputBridge.sync()
+        fun DomPointerEvent.pointerId(): Int = this.pointerId.toInt()
+
+        fun DomPointerEvent.pointerButton(): PointerButton = when (button.toInt()) {
+            2 -> PointerButton.Secondary
+            1 -> PointerButton.Middle
+            else -> PointerButton.Primary
         }
 
-        canvas.onpointerdown = { event: DomPointerEvent ->
-            val button = if (event.button.toInt() == 2) PointerButton.Secondary else PointerButton.Primary
-            ui.pointerEvent(
-                PointerEvent(
-                    PointerEventType.Press,
-                    localPoint(event),
-                    button = button,
-                ),
-            )
-            inputBridge.sync()
-            event.preventDefault()
+        fun DomPointerEvent.pointerType(): PointerType = when (pointerType) {
+            "touch" -> PointerType.Touch
+            "pen" -> PointerType.Stylus
+            "mouse" -> PointerType.Mouse
+            else -> PointerType.Unknown
         }
+
+        fun pointerEvent(type: PointerEventType, event: DomPointerEvent, pressed: Boolean = false): PointerEvent =
+            PointerEvent(
+                type,
+                localPoint(event),
+                button = event.pointerButton(),
+                pointerId = event.pointerId(),
+                pressure = if (pressed) event.pressure else 0f,
+                pointerType = event.pointerType(),
+                isPrimary = event.isPrimary,
+            )
+
         fun syncCursor() {
             canvas.style.cursor = when (ui.pointerIcon) {
                 PointerIcon.Hand -> "pointer"
@@ -192,13 +199,24 @@ class WebApplicationHost(
                 else -> ""
             }
         }
+
+        fun releasePointer(event: DomPointerEvent) {
+            ui.pointerEvent(pointerEvent(PointerEventType.Release, event))
+            inputBridge.sync()
+        }
+
+        fun pointerHover(type: PointerEventType, event: DomPointerEvent) {
+            ui.pointerEvent(pointerEvent(type, event))
+            syncCursor()
+        }
+
+        canvas.onpointerdown = { event: DomPointerEvent ->
+            ui.pointerEvent(pointerEvent(PointerEventType.Press, event, pressed = true))
+            inputBridge.sync()
+            event.preventDefault()
+        }
         canvas.onpointermove = { event: DomPointerEvent ->
-            ui.pointerEvent(
-                PointerEvent(
-                    PointerEventType.Move,
-                    localPoint(event),
-                ),
-            )
+            ui.pointerEvent(pointerEvent(PointerEventType.Move, event, pressed = event.buttons.toInt() != 0))
             syncCursor()
         }
         canvas.onpointerup = { event: DomPointerEvent ->
@@ -218,6 +236,14 @@ class WebApplicationHost(
         }
         window.addEventListener("pointerup", releaseOutside!!)
         window.addEventListener("pointercancel", releaseOutside!!)
+        pointerEnter = { raw ->
+            (raw as? DomPointerEvent)?.let { event -> pointerHover(PointerEventType.Enter, event) }
+        }
+        pointerLeave = { raw ->
+            (raw as? DomPointerEvent)?.let { event -> pointerHover(PointerEventType.Exit, event) }
+        }
+        canvas.addEventListener("pointerenter", pointerEnter!!)
+        canvas.addEventListener("pointerleave", pointerLeave!!)
         canvas.onwheel = { event: WheelEvent ->
             val mode = event.deltaMode
             val scale = ui.density.density * if (mode == WheelEvent.DOM_DELTA_LINE) 16f else 1f

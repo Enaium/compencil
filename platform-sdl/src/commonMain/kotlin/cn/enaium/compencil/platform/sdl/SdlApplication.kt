@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.lifecycle.LifecycleOwner
 import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
@@ -35,6 +36,7 @@ import cn.enaium.compencil.ui.BackResult
 import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.PointerType
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.ui.WindowInsets
@@ -289,6 +291,9 @@ class SdlApplication(
     override fun run(config: WindowConfig, content: @Composable () -> Unit) {
         exitRequested = false
         SDL.setMainReady()
+        // TouchFinger events are mapped directly below; disabling SDL's
+        // synthetic touch-to-mouse stream prevents duplicate pointer events.
+        SDL.setHint("SDL_TOUCH_MOUSE_EVENTS", "0")
         check(SDL.init(SDLInitFlags.VIDEO)) { "SDL_Init failed: ${SDL.error()}" }
         activeInstance = this
         pendingWindowInsets?.let {
@@ -374,6 +379,7 @@ class SdlApplication(
             fun frameRate(focused: Boolean): Float =
                 frameRateFor(focused, window.currentRefreshRate(), unfocusedRefreshRate)
             var focused = window.flags and focusedMask != 0uL
+            ui.windowFocused = focused
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
             var firstFramePending = true
@@ -403,6 +409,23 @@ class SdlApplication(
                             ) {
                                 return
                             }
+                            when (event.type) {
+                                SDLWindowEventType.MOUSE_ENTER -> ui.pointerEvent(
+                                    PointerEvent(
+                                        PointerEventType.Enter,
+                                        scaleMouse(window, lastMouseX, lastMouseY),
+                                        pointerType = PointerType.Mouse,
+                                    ),
+                                )
+                                SDLWindowEventType.MOUSE_LEAVE -> ui.pointerEvent(
+                                    PointerEvent(
+                                        PointerEventType.Exit,
+                                        scaleMouse(window, lastMouseX, lastMouseY),
+                                        pointerType = PointerType.Mouse,
+                                    ),
+                                )
+                                else -> Unit
+                            }
                             if (event.invalidatesWindow(windowId)) ui.requestFrame()
                         }
                         is SDLEvent.Key -> ui.keyEvent(event.toUiKey())
@@ -428,6 +451,27 @@ class SdlApplication(
                             val position = scaleMouse(window, event.x, event.y)
                             ui.pointerEvent(PointerEvent(type, position, button = button))
                             if (event.down && button == PointerButton.Primary) primaryPress = position
+                        }
+                        is SDLEvent.TouchFinger -> {
+                            val type = when (event.type) {
+                                0x700 -> PointerEventType.Press
+                                0x702 -> PointerEventType.Move
+                                0x701, 0x703 -> PointerEventType.Release
+                                else -> null
+                            }
+                            if (type != null) {
+                                val pixels = window.sizeInPixels
+                                val pointerId = (event.touchId.toLong() * 31L + event.fingerId.toLong()).toInt()
+                                ui.pointerEvent(
+                                    PointerEvent(
+                                        type,
+                                        Offset(event.x * pixels.x, event.y * pixels.y),
+                                        pointerId = pointerId,
+                                        pressure = if (type == PointerEventType.Release) 0f else event.pressure,
+                                        pointerType = PointerType.Touch,
+                                    ),
+                                )
+                            }
                         }
                         is SDLEvent.MouseWheel -> {
                             val now = clock.elapsedNow().inWholeNanoseconds
@@ -471,6 +515,11 @@ class SdlApplication(
                 val pauseMask = SDLWindowFlags.MINIMIZED or SDLWindowFlags.HIDDEN or SDLWindowFlags.OCCLUDED
                 if (window.flags and pauseMask != 0uL && !firstFramePending) {
                     lastFrame = null
+                    val nowFocused = window.flags and focusedMask != 0uL
+                    if (nowFocused != focused) {
+                        focused = nowFocused
+                        ui.windowFocused = focused
+                    }
                     if (!paused) {
                         paused = true
                         schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
@@ -482,11 +531,13 @@ class SdlApplication(
                     paused = false
                     ui.requestFrame()
                     focused = window.flags and focusedMask != 0uL
+                    ui.windowFocused = focused
                     schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                 } else {
                     val nowFocused = window.flags and focusedMask != 0uL
                     if (nowFocused != focused) {
                         focused = nowFocused
+                        ui.windowFocused = focused
                         schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                     }
                 }

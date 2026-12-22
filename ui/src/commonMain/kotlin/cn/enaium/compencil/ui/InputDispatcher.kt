@@ -296,6 +296,7 @@ internal class InputDispatcher(
     }
 
     private val hoveredNodes = LinkedHashSet<UiNode>()
+    private var hoveredPath: List<UiNode> = emptyList()
 
     fun pointerEvent(event: PointerEvent) {
         when (event.type) {
@@ -303,7 +304,8 @@ internal class InputDispatcher(
             PointerEventType.Move -> handleMove(event)
             PointerEventType.Release -> handleRelease(event)
             PointerEventType.Scroll -> handleScroll(event)
-            PointerEventType.Enter, PointerEventType.Exit -> Unit
+            PointerEventType.Enter -> handleEnter(event)
+            PointerEventType.Exit -> handleExit(event)
         }
         pointers.getOrPut(event.pointerId) { PointerTrack() }.lastPosition = event.position
     }
@@ -590,6 +592,29 @@ internal class InputDispatcher(
         if (target.enabled && inScope(node)) target.onLongClick?.invoke()
     }
 
+    private fun handleEnter(event: PointerEvent) {
+        val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
+        updateHover(event.position)
+        dispatchPointerInput(hitPath(event.position), event, pressed = false, track)
+    }
+
+    private fun handleExit(event: PointerEvent) {
+        val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
+        val path = hoveredPath
+        clearHover()
+        if (path.isNotEmpty()) dispatchPointerInput(path, event, pressed = false, track)
+    }
+
+    private fun clearHover() {
+        hoveredPointerIcon = null
+        for (node in hoveredNodes) {
+            node.modifier.elements().filterIsInstance<HoverableElement>()
+                .firstOrNull()?.interactionSource?.setHovered(false)
+        }
+        hoveredNodes.clear()
+        hoveredPath = emptyList()
+    }
+
     private fun handleMove(event: PointerEvent) {
         val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
         if (track.capturedPath.isNotEmpty()) {
@@ -799,6 +824,8 @@ internal class InputDispatcher(
                             pointerType = event.pointerType,
                             localPreviousPosition = previous - bounds.topLeft,
                             button = event.button,
+                            pressure = event.pressure,
+                            isPrimary = event.isPrimary,
                         )
                         handler.handler(change)
                         if (change.consumed) return node
@@ -823,6 +850,8 @@ internal class InputDispatcher(
                             pointerType = event.pointerType,
                             localPreviousPosition = previous - bounds.topLeft,
                             button = event.button,
+                            pressure = event.pressure,
+                            isPrimary = event.isPrimary,
                         )
                         runtime.send(
                             PointerInputEvent(
@@ -929,6 +958,7 @@ internal class InputDispatcher(
 
     private fun updateHover(position: Offset) {
         val path = hitPath(position)
+        hoveredPath = path
         var icon: PointerIcon? = null
         for (node in path) {
             val element = node.modifierElements.lastOrNull { it is PointerHoverIconElement }

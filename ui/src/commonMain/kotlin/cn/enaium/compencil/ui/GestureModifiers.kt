@@ -179,6 +179,7 @@ internal class PointerInputRuntime(
             previousPressed = true,
             id = pointerId,
             uptimeMillis = 0L,
+            pressure = 0f,
         )
         val event = PointerInputEvent(
             changes = listOf(change),

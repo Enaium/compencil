@@ -28,6 +28,7 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.compositionLocalOf
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
 
 /** A category of window inset that can be selected or excluded. */
@@ -290,7 +291,7 @@ data class WindowInfo(
 )
 
 /** The current host window information. */
-val LocalWindowInfo = staticCompositionLocalOf { WindowInfo() }
+val LocalWindowInfo = compositionLocalOf { WindowInfo() }
 
 private object WindowInsetsConsumption {
 

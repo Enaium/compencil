@@ -85,6 +85,8 @@ class PointerInputChange(
     val pointerType: PointerType = PointerType.Mouse,
     val localPreviousPosition: Offset = localPosition,
     val button: PointerButton = PointerButton.Primary,
+    val pressure: Float = 1f,
+    val isPrimary: Boolean = true,
 ) {
 
     var consumed: Boolean = false

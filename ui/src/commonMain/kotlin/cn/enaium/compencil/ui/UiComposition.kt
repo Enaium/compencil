@@ -241,6 +241,8 @@ class UiComposition(
 
     private var frameInvalidated = true
     private var layoutDirty = true
+    /** Whether the host window currently owns input focus. */
+    var windowFocused by mutableStateOf(true)
     private var laidOutWidth = -1
     private var laidOutHeight = -1
     internal var snapshotGeneration = 0L
@@ -337,7 +339,7 @@ class UiComposition(
                     LocalWindowInsets provides windowInsetsState.value,
                     LocalWindowSize provides windowSizeState.value,
                     LocalWindowInfo provides WindowInfo(
-                        isWindowFocused = true,
+                        isWindowFocused = windowFocused,
                         containerSize = windowSizeState.value,
                         isImeVisible = windowInsetsState.value.ime.bottom > 0f,
                     ),
