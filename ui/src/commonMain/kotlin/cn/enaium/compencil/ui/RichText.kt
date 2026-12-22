@@ -254,10 +254,16 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
 
     override fun selectableContent(): AnnotatedString = text
 
-    override fun selectionOffsetAt(rootPosition: Offset, clamped: Boolean): Int? {
+    override fun selectionOffsetAt(rootPosition: Offset, clamped: Boolean): Int? =
+        offsetAtLocalPosition(Offset(rootPosition.x - contentX, rootPosition.y - contentY), clamped)
+
+    internal fun textOffsetAt(localPosition: Offset): Int? =
+        offsetAtLocalPosition(localPosition, clamped = true)
+
+    private fun offsetAtLocalPosition(position: Offset, clamped: Boolean): Int? {
         val layout = rendered ?: return null
-        val localX = rootPosition.x - contentX
-        val localY = rootPosition.y - contentY
+        val localX = position.x
+        val localY = position.y
         if (!clamped) {
             if (localX < 0f || localX > layout.width.toFloat()) return null
             if (localY < 0f || localY > layout.height.toFloat()) return null

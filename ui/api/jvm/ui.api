@@ -386,6 +386,11 @@ public final class cn/enaium/compencil/ui/ClickableElement : cn/enaium/compencil
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
+public final class cn/enaium/compencil/ui/ClickableTextKt {
+	public static final fun ClickableText (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun ClickableText$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
 public final class cn/enaium/compencil/ui/ClipElement : cn/enaium/compencil/ui/ModifierElement {
 	public fun <init> (Lcn/enaium/compencil/graphics/Shape;)V
 	public fun equals (Ljava/lang/Object;)Z
@@ -1907,6 +1912,14 @@ public abstract class cn/enaium/compencil/ui/Painter {
 	public fun applyColorFilter (Lcn/enaium/compencil/graphics/ColorFilter;)Z
 	public abstract fun draw (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
 	public fun intrinsicSize (Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/geometry/Size;
+}
+
+public final class cn/enaium/compencil/ui/PasswordVisualTransformation : cn/enaium/compencil/ui/VisualTransformation {
+	public fun <init> ()V
+	public fun <init> (C)V
+	public synthetic fun <init> (CILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun filter (Lcn/enaium/compencil/graphics/text/AnnotatedString;)Lcn/enaium/compencil/ui/TransformedText;
+	public final fun getMask ()C
 }
 
 public abstract interface class cn/enaium/compencil/ui/Placeable {

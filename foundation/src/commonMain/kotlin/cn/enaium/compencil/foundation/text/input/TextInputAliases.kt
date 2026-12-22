@@ -35,8 +35,12 @@ typealias InputTransformation = cn.enaium.compencil.ui.InputTransformation
 typealias OutputTransformation = cn.enaium.compencil.ui.OutputTransformation
 typealias TextFieldLineLimits = cn.enaium.compencil.ui.TextFieldLineLimits
 typealias KeyboardActionHandler = cn.enaium.compencil.ui.KeyboardActionHandler
-typealias KeyboardOptions = cn.enaium.compencil.ui.KeyboardOptions
-typealias ImeAction = cn.enaium.compencil.ui.ImeAction
+ typealias KeyboardOptions = cn.enaium.compencil.ui.KeyboardOptions
+ typealias ImeAction = cn.enaium.compencil.ui.ImeAction
+typealias VisualTransformation = cn.enaium.compencil.ui.VisualTransformation
+typealias PasswordVisualTransformation = cn.enaium.compencil.ui.PasswordVisualTransformation
+typealias TransformedText = cn.enaium.compencil.ui.TransformedText
+typealias OffsetMapping = cn.enaium.compencil.ui.OffsetMapping
 
 fun TextFieldState.setTextAndPlaceCursorAtEndCompat(text: String) = setTextAndPlaceCursorAtEnd(text)
 

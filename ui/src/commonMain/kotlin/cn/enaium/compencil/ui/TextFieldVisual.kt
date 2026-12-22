@@ -91,6 +91,36 @@ fun interface VisualTransformation {
     }
 }
 
+/** Replaces every code point with [mask] while preserving source offsets. */
+class PasswordVisualTransformation(
+    val mask: Char = '\u2022',
+) : VisualTransformation {
+
+    override fun filter(text: AnnotatedString): TransformedText {
+        val source = text.text
+        val starts = ArrayList<Int>(source.length + 1)
+        var index = 0
+        while (index < source.length) {
+            starts.add(index)
+            index = source.nextBoundary(index)
+        }
+        starts.add(source.length)
+        val transformed = AnnotatedString(mask.toString().repeat(starts.size - 1))
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                val clamped = offset.coerceIn(0, source.length)
+                var result = 0
+                while (result + 1 < starts.size && starts[result + 1] <= clamped) result++
+                return result
+            }
+
+            override fun transformedToOriginal(offset: Int): Int =
+                starts[offset.coerceIn(0, starts.lastIndex)]
+        }
+        return TransformedText(transformed, mapping)
+    }
+}
+
 /** Keyboard type hint forwarded to platform ime implementations. */
 enum class KeyboardType {
     Text,
