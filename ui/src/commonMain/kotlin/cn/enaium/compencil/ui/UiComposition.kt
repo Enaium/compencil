@@ -229,6 +229,7 @@ class UiComposition(
     private val rootScope = recomposer.createScope().also { it.emissionTracker = UiScope.Emissions }
 
     private val displayListBuilder = DisplayListBuilder()
+    private var cachedDisplayList: DisplayList? = null
 
     internal val inputDispatcher = InputDispatcher(this)
 
@@ -420,11 +421,15 @@ class UiComposition(
         } else {
             inputDispatcher.finishLayout()
         }
+        if (!layoutRan && !frameInvalidated) {
+            cachedDisplayList?.let { return it }
+        }
         displayListBuilder.clear()
         val viewport = rootNode.bounds
         rootNode.children.forEach { child -> drawNode(child, displayListBuilder, viewport) }
         if (overlayRoot.children.isNotEmpty()) drawNode(overlayRoot, displayListBuilder, viewport)
         val list = displayListBuilder.build()
+        cachedDisplayList = list
         frameInvalidated = false
         return list
     }
@@ -593,6 +598,7 @@ class UiComposition(
     override fun close() {
         if (closed) return
         closed = true
+        cachedDisplayList = null
         (backDispatcher as? BackDispatcherImpl)?.clear()
         frameObserver.close()
         clearFocus()
