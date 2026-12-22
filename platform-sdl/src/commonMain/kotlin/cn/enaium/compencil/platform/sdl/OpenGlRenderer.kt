@@ -444,26 +444,49 @@ internal class OpenGlRenderer private constructor(
             gl.drawArraysInstanced(0x0005, 0, 4, 1)
         }
 
-        // Copy the current color attachment into a texture FBO, run the blur
-        // program in ping-pong passes, and composite the result back on the GPU.
+        // Copy only the blurred region into a texture FBO, run ping-pong blur
+        // passes over that region, and composite the result back on the GPU.
         fun drawBackdrop(command: cn.enaium.compencil.graphics.DrawCommand.DrawBackdropBlur) {
-            val bounds = command.bounds.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
+            val surface = Rect(0f, 0f, width.toFloat(), height.toFloat())
+            val bounds = command.bounds.intersect(surface)
             if (bounds.isEmpty) return
+            val passes = maxOf(1, kotlin.math.ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceAtMost(6))
+            val padding = (passes + 2).toFloat()
+            val region = Rect(
+                (bounds.left - padding).coerceAtLeast(0f),
+                (bounds.top - padding).coerceAtLeast(0f),
+                (bounds.right + padding).coerceAtMost(surface.right),
+                (bounds.bottom + padding).coerceAtMost(surface.bottom),
+            )
             ensureBackdropTargets()
             val a = checkNotNull(backdropTextureA)
             val b = checkNotNull(backdropTextureB)
+            val left = kotlin.math.floor(region.left).toInt().coerceIn(0, width)
+            val top = kotlin.math.floor(region.top).toInt().coerceIn(0, height)
+            val right = kotlin.math.ceil(region.right).toInt().coerceIn(left, width)
+            val bottom = kotlin.math.ceil(region.bottom).toInt().coerceIn(top, height)
+            if (left >= right || top >= bottom) return
+            val glBottom = height - bottom
+            val glTop = height - top
             gl.bindFramebuffer(READ_FRAMEBUFFER, framebuffer)
             gl.bindFramebuffer(DRAW_FRAMEBUFFER, backdropFramebufferA)
-            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, COLOR_BUFFER_BIT, NEAREST)
+            gl.blitFramebuffer(left, glBottom, right, glTop, left, glBottom, right, glTop, COLOR_BUFFER_BIT, NEAREST)
             var source = a
             var destination = b
             var destinationFramebuffer = backdropFramebufferB
-            val passes = maxOf(1, kotlin.math.ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceAtMost(6))
             repeat(passes) {
                 gl.bindFramebuffer(FRAMEBUFFER, destinationFramebuffer)
                 gl.viewport(0, 0, width, height)
                 gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
-                setBackdropQuad(Rect(0f, 0f, width.toFloat(), height.toFloat()), Rect(0f, 0f, 1f, 1f))
+                setBackdropQuad(
+                    region,
+                    Rect(
+                        region.left / width,
+                        (height - region.top) / height,
+                        region.right / width,
+                        (height - region.bottom) / height,
+                    ),
+                )
                 drawBackdropQuad(source, blurProgram, blurDataLocation, blurSamplerLocation)
                 val previous = source
                 source = destination
@@ -476,7 +499,12 @@ internal class OpenGlRenderer private constructor(
             gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
             setBackdropQuad(
                 bounds,
-                Rect(bounds.left / width, bounds.top / height, bounds.right / width, bounds.bottom / height),
+                Rect(
+                    bounds.left / width,
+                    (height - bounds.top) / height,
+                    bounds.right / width,
+                    (height - bounds.bottom) / height,
+                ),
             )
             drawBackdropQuad(source, imageProgram, imageDataLocation, imageSamplerLocation)
             gl.blendFuncSeparate(0x0302, 0x0303, 1, 0x0303)

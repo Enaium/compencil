@@ -283,6 +283,29 @@ fun main(args: Array<String>) {
                     (partialRgba[at + 2].toInt() and 255)
             }
             check(partialRgb(24, 16) == 0x0000ff) { "backdrop leaked outside its bounds: ${partialRgb(24, 16)}" }
+            val orientationList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 16f), Brush.Solid(Color(0xFFFF0000UL)))
+                drawRect(Rect(0f, 16f, 32f, 32f), Brush.Solid(Color(0xFF0000FFUL)))
+                drawBackdropBlur(Rect(8f, 8f, 24f, 24f), 2f, 2f)
+            }.build()
+            surface.drawFrame(orientationList, 32, 32)
+            val orientationRgba = surface.renderer.readPixels().rgba
+            fun orientationRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((orientationRgba[at].toInt() and 255) shl 16) or
+                    ((orientationRgba[at + 1].toInt() and 255) shl 8) or
+                    (orientationRgba[at + 2].toInt() and 255)
+            }
+            val topBackdrop = orientationRgb(16, 10)
+            val bottomBackdrop = orientationRgb(16, 22)
+            check((topBackdrop shr 16) > 200 && (topBackdrop and 255) < 50) {
+                "localized backdrop blur flipped vertically at top: $topBackdrop"
+            }
+            check((bottomBackdrop and 255) > 200 && (bottomBackdrop shr 16) < 50) {
+                "localized backdrop blur flipped vertically at bottom: $bottomBackdrop"
+            }
+            assertEquals(0xFF0000, orientationRgb(2, 2), "localized backdrop blurred outside bounds")
+            assertEquals(0x0000FF, orientationRgb(2, 30), "localized backdrop blurred outside bounds")
             val layeredList = DisplayListBuilder().apply {
                 drawRect(Rect(0f, 0f, 16f, 32f), Brush.Solid(Color.Red))
                 drawRect(Rect(16f, 0f, 32f, 32f), Brush.Solid(Color.Blue))
