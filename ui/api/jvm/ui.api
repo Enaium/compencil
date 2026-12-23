@@ -1044,6 +1044,20 @@ public final class cn/enaium/compencil/ui/Fr : cn/enaium/compencil/ui/GridTrackS
 	public final synthetic fun unbox-impl ()F
 }
 
+public final class cn/enaium/compencil/ui/GestureHelpersKt {
+	public static final fun awaitDragOrCancellation (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ILcn/enaium/compencil/ui/PointerEventPass;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun awaitDragOrCancellation$default (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ILcn/enaium/compencil/ui/PointerEventPass;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun awaitEachGesture (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun awaitFirstDown (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ZLcn/enaium/compencil/ui/PointerEventPass;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun awaitFirstDown$default (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ZLcn/enaium/compencil/ui/PointerEventPass;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun drag (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ILkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun forEachGesture (Lcn/enaium/compencil/ui/PointerInputScope;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun horizontalDrag (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ILkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun verticalDrag (Lcn/enaium/compencil/ui/AwaitPointerEventScope;ILkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun waitForUpOrCancellation (Lcn/enaium/compencil/ui/AwaitPointerEventScope;Lcn/enaium/compencil/ui/PointerEventPass;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun waitForUpOrCancellation$default (Lcn/enaium/compencil/ui/AwaitPointerEventScope;Lcn/enaium/compencil/ui/PointerEventPass;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class cn/enaium/compencil/ui/GestureModifiersKt {
 	public static final fun combinedClickable (Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun combinedClickable$default (Lcn/enaium/compencil/ui/Modifier;ZLjava/lang/String;Lcn/enaium/compencil/ui/SemanticsRole;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/ui/Indication;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;

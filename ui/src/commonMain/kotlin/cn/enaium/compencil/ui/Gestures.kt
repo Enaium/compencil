@@ -92,13 +92,13 @@ private fun Offset.distanceTo(other: Offset): Float {
     return sqrt(dx * dx + dy * dy)
 }
 
-private fun PointerInputChange.isDownEvent(): Boolean =
+internal fun PointerInputChange.isDownEvent(): Boolean =
     type == PointerEventType.Press || changedToDown
 
-private fun PointerInputChange.isUpEvent(): Boolean =
+internal fun PointerInputChange.isUpEvent(): Boolean =
     type == PointerEventType.Release || (!pressed && (changedToUp || type == PointerEventType.Move))
 
-private fun PointerInputEvent.cancels(pointerId: Int): Boolean =
+internal fun PointerInputEvent.cancels(pointerId: Int): Boolean =
     isCancelled && (changes.isEmpty() || changes.any { it.id == pointerId })
 
 /**
