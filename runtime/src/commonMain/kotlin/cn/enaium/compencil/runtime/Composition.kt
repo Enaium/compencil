@@ -668,6 +668,7 @@ class RecomposeScope internal constructor(
     internal var allowChildRestarts = false
     internal var parentPosition: List<Any?> = emptyList()
     internal var restartParent: RecomposeScope? = null
+    internal var order: Long = 0L
     private var readBuffer: HashSet<Any>? = null
     private var writtenBuffer: HashSet<Any>? = null
     private var previousWriteObserver: ((Any) -> Unit)? = null
@@ -806,6 +807,8 @@ class RecomposeScope internal constructor(
 
 }
 
+private val ScopeOrder = Comparator<RecomposeScope> { left, right -> left.order.compareTo(right.order) }
+
 /**
  * Coordinates invalidations, recomposition, and frame delivery.
  *
@@ -832,6 +835,8 @@ class Recomposer(
 
     private val invalidScopes = LinkedHashSet<RecomposeScope>()
 
+    private var nextScopeOrder: Long = 0L
+
     private val afterComposition = ArrayList<() -> Unit>()
 
     private val writeObserver = Snapshot.addWriteObserver { state ->
@@ -849,7 +854,10 @@ class Recomposer(
     /** Creates a restart scope owned by this recomposer. */
     fun createScope(content: @Composable () -> Unit = {}): RecomposeScope {
         val scope = RecomposeScope(this, content)
-        lock.withLock { activeScopes.add(scope) }
+        lock.withLock {
+            scope.order = nextScopeOrder++
+            activeScopes.add(scope)
+        }
         return scope
     }
 
@@ -974,14 +982,18 @@ class Recomposer(
                 // effects registered for this wave keep their pass identity.
                 val wave = lock.withLock {
                     if (invalidScopes.isEmpty()) {
-                        emptyList()
+                        ArrayList()
                     } else {
-                        invalidScopes.toList().also {
+                        ArrayList(invalidScopes).also {
                             invalidScopes.clear()
                             it.forEach { scope -> scope.scheduled = false }
                         }
                     }
                 }
+                // Parents are created before descendants. Running a parent first
+                // updates lambda parameters captured in child scopes before an
+                // independently invalidated child recomposes from its old slots.
+                if (wave.size > 1) wave.sortWith(ScopeOrder)
                 val ranScope = wave.isNotEmpty()
                 for (scope in wave) {
                     if (!scope.disposed) {
