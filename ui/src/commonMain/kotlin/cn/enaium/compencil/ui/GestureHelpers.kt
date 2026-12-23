@@ -66,7 +66,8 @@ suspend fun AwaitPointerEventScope.awaitFirstDown(
 suspend fun AwaitPointerEventScope.waitForUpOrCancellation(
     pass: PointerEventPass = PointerEventPass.Main,
 ): PointerInputChange? {
-    val pointerId = currentEvent?.changes?.firstOrNull { it.pressed }?.id
+    val pointerId = currentEvent?.changes?.firstOrNull { it.isDownEvent() }?.id
+        ?: currentEvent?.changes?.firstOrNull { it.pressed }?.id
     while (true) {
         val event = awaitPointerEvent(pass)
         val change = if (pointerId != null) {

@@ -163,6 +163,8 @@ internal class PointerInputRuntime(
 
     var size: IntSize = IntSize.Zero
 
+    var viewConfiguration: ViewConfiguration = element.viewConfiguration
+
     fun start(scope: CoroutineScope) {
         val initial = element
         job = scope.launch {
@@ -220,7 +222,7 @@ private class PointerInputScopeImpl(
     override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: runtime.node.size
 
     override val viewConfiguration: ViewConfiguration
-        get() = runtime.element.viewConfiguration.forDensity(density)
+        get() = runtime.viewConfiguration.forDensity(density)
 
     override suspend fun <R> awaitPointerEventScope(block: suspend AwaitPointerEventScope.() -> R): R =
         AwaitPointerEventScopeImpl(runtime, size).block()
@@ -238,7 +240,7 @@ private class AwaitPointerEventScopeImpl(
     override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: initialSize
 
     override val viewConfiguration: ViewConfiguration
-        get() = runtime.element.viewConfiguration.forDensity(density)
+        get() = runtime.viewConfiguration.forDensity(density)
 
     override var currentEvent: PointerInputEvent? = null
         private set

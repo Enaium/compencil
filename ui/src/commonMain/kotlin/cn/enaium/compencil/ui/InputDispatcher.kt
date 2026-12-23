@@ -926,7 +926,10 @@ internal class InputDispatcher(
         val reconciled = pointerRuntimes[node]?.firstOrNull { it.element === element }
             ?: pointerRuntimes[node]?.firstOrNull { it.element.sameKeys(element) }
         if (reconciled != null) {
-            if (reconciled.element !== element) reconciled.element.transferStateTo(element)
+            if (reconciled.element !== element) {
+                reconciled.element.transferStateTo(element)
+                reconciled.viewConfiguration = element.viewConfiguration
+            }
             return reconciled
         }
         val runtime = PointerInputRuntime(node, element)
@@ -963,7 +966,10 @@ internal class InputDispatcher(
             val element = elements[0]
             val runtime = existing[0]
             if (runtime.element.sameKeys(element)) {
-                if (runtime.element !== element) runtime.element.transferStateTo(element)
+                if (runtime.element !== element) {
+                    runtime.element.transferStateTo(element)
+                    runtime.viewConfiguration = element.viewConfiguration
+                }
                 val bounds = node.boundsAt(element)
                 runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
                 return
@@ -988,7 +994,10 @@ internal class InputDispatcher(
             }
             if (index >= 0) {
                 val runtime = available.removeAt(index)
-                if (runtime.element !== element) runtime.element.transferStateTo(element)
+                if (runtime.element !== element) {
+                    runtime.element.transferStateTo(element)
+                    runtime.viewConfiguration = element.viewConfiguration
+                }
                 val bounds = node.boundsAt(element)
                 runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
                 next.add(runtime)
