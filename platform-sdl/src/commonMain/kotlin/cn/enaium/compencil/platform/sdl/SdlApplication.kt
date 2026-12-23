@@ -390,6 +390,7 @@ class SdlApplication(
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
             var firstFramePending = true
+            var resumeFrames = 0
             var renderedOutputWidth = -1
             var renderedOutputHeight = -1
             var appearanceCountdown = 0
@@ -542,7 +543,13 @@ class SdlApplication(
                 if (rendererReset && !exitRequested) {
                     lastFrame = null
                     ui.requestFrame()
-                    if (backgroundRender) {
+                    if (surface.renderer is SdlGpuRenderer) {
+                        // Android emits SDL_EVENT_RENDER_DEVICE_RESET while restoring
+                        // its EGL context even for SDL_GPU windows. SDL_GPU recreates
+                        // its own surface/swapchain on acquire or present surface loss,
+                        // so keep the GPU device and just drive frames until it catches up.
+                        resumeFrames = maxOf(resumeFrames, 30)
+                    } else if (backgroundRender) {
                         pendingRecovery = true
                     } else {
                         surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
@@ -571,6 +578,11 @@ class SdlApplication(
                 if (paused) {
                     paused = false
                     ui.requestFrame()
+                    // Android destroys and recreates the native window surface while an
+                    // Activity is backgrounded. SDL_GPU only notices surface loss on a
+                    // submit/acquire, so keep presenting a short burst after resume until
+                    // its surface and swapchain have been recreated.
+                    resumeFrames = maxOf(resumeFrames, 30)
                     focused = window.flags and focusedMask != 0uL
                     ui.windowFocused = focused
                     schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
@@ -607,6 +619,7 @@ class SdlApplication(
                 inputBridge.sync()
                 if (accessibility?.consumeSyncRequest() == true) ui.requestFrame()
                 renderError?.let { throw it }
+                if (resumeFrames > 0) ui.requestFrame()
                 if (ui.hasFrameWork) {
                     val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
                     ui.sendFrame(frameClockNanos)
@@ -617,20 +630,29 @@ class SdlApplication(
                     if (renderFrames != null) {
                         renderFrames.trySend(RenderFrame(displayList, output.x, output.y))
                     } else {
-                        surface.drawFrame(displayList, output.x, output.y, direct = true)
-                        lastFrame = surface.renderer
-                    }
-                    if (firstFramePending) {
-                        firstFramePending = false
-                        // The window is shown transparent until its first frame
-                        // is presented, so no black surface flashes during startup.
-                        // Give the submitted presentable one refresh interval so the
-                        // window becomes visible with the rendered frame already on screen.
-                        val refreshRate = window.currentRefreshRate()
-                        SDL.delay(if (refreshRate > 1f) (1000f / refreshRate).toInt() + 6 else 22)
-                        surface.reveal()
+                        val presented = surface.drawFrame(displayList, output.x, output.y, direct = true)
+                        if (presented) {
+                            lastFrame = surface.renderer
+                            if (firstFramePending) {
+                                firstFramePending = false
+                                // The window is shown transparent until its first frame
+                                // is presented, so no black surface flashes during startup.
+                                // Give the submitted presentable one refresh interval so the
+                                // window becomes visible with the rendered frame already on screen.
+                                val refreshRate = window.currentRefreshRate()
+                                SDL.delay(if (refreshRate > 1f) (1000f / refreshRate).toInt() + 6 else 22)
+                                surface.reveal()
+                            }
+                        } else {
+                            // Swapchain/surface unavailable: keep the pending UI frame and retry.
+                            ui.requestFrame()
+                        }
                     }
                     activeRendererName = surface.rendererName
+                    if (resumeFrames > 0) {
+                        resumeFrames--
+                        ui.requestFrame()
+                    }
                 }
 
                 if (!exitRequested) {
