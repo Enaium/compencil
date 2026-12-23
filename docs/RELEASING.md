@@ -199,16 +199,19 @@ repository. The module tasks are created by
 
 Before uploading:
 
-1. Run the full verifier locally on the release candidate commit:
-   `./gradlew jvmTest :compiler-contract:test apiCheck :platform-web:wasmJsBrowserTest :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest`
-2. Confirm a signed Maven Local publication and separate consumer resolution pass.
-3. Build both Android galleries and both web distributions.
-4. If the release includes utilities, publish and verify the affected
-   utility family manually; the core verifier intentionally excludes them.
-5. Update `docs/RELEASE_QUALIFICATION.md` with the release result.
-6. Confirm the compiler artifact is published from its standalone build. The
-   Gradle plugin is intentionally outside CI and is published separately after
-   the compiler artifact.
+1. Push the release-candidate commit to `main` and dispatch **Test**
+   (`gh workflow run test.yml`); wait for both jobs to pass.
+2. Dispatch **Publish** (`gh workflow run publish.yml`) and confirm both
+   `publishToMavenCentral` invocations report automatic Central release.
+3. Verify the new artifacts are available in Maven Central and resolve in a
+   clean consumer build. Confirm the compiler artifact is published from its
+   standalone build.
+4. If the release includes utilities, publish and verify the affected utility
+   family manually; the core workflows intentionally exclude them.
+5. Update `docs/RELEASE_QUALIFICATION.md` with the workflow run, deployment,
+   and verification result, then create the GitHub release tag/prerelease.
+6. The Gradle plugin is intentionally outside the Maven Central workflows and
+   is published separately after the compiler artifact.
 
 ## API compatibility
 
