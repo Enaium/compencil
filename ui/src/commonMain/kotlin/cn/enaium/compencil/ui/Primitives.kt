@@ -64,7 +64,7 @@ fun Box(
 ) {
     val node = currentUiScope.obtainLayout("Box", boxPolicy(contentAlignment))
     node.modifier = modifier
-    node.composeChildren(content)
+    node.composeInlineChildren(content)
 }
 
 @NonRestartableComposable
@@ -77,7 +77,7 @@ fun Row(
 ) {
     val node = currentUiScope.obtainLayout("Row", rowPolicy(horizontalArrangement, verticalAlignment))
     node.modifier = modifier
-    node.composeChildren(content)
+    node.composeInlineChildren(content)
 }
 
 @NonRestartableComposable
@@ -90,7 +90,7 @@ fun Column(
 ) {
     val node = currentUiScope.obtainLayout("Column", columnPolicy(verticalArrangement, horizontalAlignment))
     node.modifier = modifier
-    node.composeChildren(content)
+    node.composeInlineChildren(content)
 }
 
 @NonRestartableComposable
@@ -113,7 +113,8 @@ fun Text(
 ) {
     val engine = LocalTextEngine.current
     val resolvedColor = color ?: LocalContentColor.current
-    val resolvedStyle = style.copy(maxLines = maxLines, overflow = overflow)
+    val resolvedStyle = if (maxLines == style.maxLines && overflow == style.overflow) style
+        else style.copy(maxLines = maxLines, overflow = overflow)
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtainText()
     node.update(text, resolvedStyle, resolvedColor, engine)
@@ -462,6 +463,12 @@ private fun BasicTextFieldCore(
 private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
     val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
     val count = measurables.size
+    if (count == 0) {
+        return@MeasurePolicy scope.layout(
+            constraints.constrainWidth(constraints.minWidth),
+            constraints.constrainHeight(constraints.minHeight),
+        )
+    }
     val placeables = ArrayList<Placeable>(count)
     var width = constraints.minWidth
     var height = constraints.minHeight
@@ -477,7 +484,7 @@ private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = Measur
         for (index in placeables.indices) {
             val placeable = placeables[index]
             val child = (measurables[index] as? ChildMeasurable)?.node
-            val alignment = child?.modifier?.alignmentValue ?: contentAlignment
+            val alignment = child?.alignmentValue ?: contentAlignment
             val offset = alignment.align(
                 IntSize(placeable.width, placeable.height),
                 IntSize(width, height),
@@ -492,10 +499,21 @@ private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart)
 
 private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy {
     if (contentAlignment == Alignment.TopStart) return DefaultBoxPolicy
-    val cache = currentUiScope.composition.boxPolicyCache
-    cache[contentAlignment]?.let { return it }
+    val composition = currentUiScope.composition
+    val last = composition.lastBoxPolicy
+    if (last != null && contentAlignment == composition.lastBoxAlignment) return last
+    val cache = composition.boxPolicyCache
+    cache[contentAlignment]?.let {
+        composition.lastBoxAlignment = contentAlignment
+        composition.lastBoxPolicy = it
+        return it
+    }
     if (cache.size >= 64) cache.clear()
-    return createBoxPolicy(contentAlignment).also { cache[contentAlignment] = it }
+    return createBoxPolicy(contentAlignment).also {
+        cache[contentAlignment] = it
+        composition.lastBoxAlignment = contentAlignment
+        composition.lastBoxPolicy = it
+    }
 }
 
 private fun createRowPolicy(
@@ -513,7 +531,7 @@ private fun createRowPolicy(
     if (count == 1) {
         val measurable = measurables[0]
         val node = (measurable as? ChildMeasurable)?.node
-        val weight = node?.modifier?.weightValue
+        val weight = node?.weightElement
         val width: Int
         val placeable: Placeable
         if (weight != null) {
@@ -525,7 +543,7 @@ private fun createRowPolicy(
             width = constraints.constrainWidth(placeable.width)
         }
         val height = constraints.constrainHeight(placeable.height)
-        val alignment = node?.modifier?.alignmentValue ?: verticalAlignment
+        val alignment = node?.alignmentValue ?: verticalAlignment
         val arrangementX = arrangement.arrange(
             width,
             intArrayOf(placeable.width),
@@ -546,7 +564,7 @@ private fun createRowPolicy(
     var weightedCount = 0
     var totalWeight = 0f
     for (index in 0 until count) {
-        val weight = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue
+        val weight = (measurables[index] as? ChildMeasurable)?.node?.weightElement
         if (weight != null) {
             weightedCount++
             totalWeight += weight.weight
@@ -566,7 +584,7 @@ private fun createRowPolicy(
     } else {
         val weights = FloatArray(count)
         for (index in 0 until count) {
-            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue?.weight ?: -1f
+            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.weightElement?.weight ?: -1f
         }
         val measured = arrayOfNulls<Placeable>(count)
         var usedWidth = gaps
@@ -600,7 +618,7 @@ private fun createRowPolicy(
     scope.layout(width, height) { originX, originY ->
         for (index in 0 until count) {
             val placeable = placeables[index]
-            val alignment = (measurables[index] as? ChildMeasurable)?.node?.modifier?.alignmentValue
+            val alignment = (measurables[index] as? ChildMeasurable)?.node?.alignmentValue
                 ?: verticalAlignment
             val offsetY = alignment.align(
                 IntSize(placeable.width, placeable.height),
@@ -621,11 +639,26 @@ private fun rowPolicy(
     if (arrangement === HorizontalArrangement.Start && verticalAlignment == CenterVertically) {
         return DefaultRowPolicy
     }
-    val cache = currentUiScope.composition.rowPolicyCache
+    val composition = currentUiScope.composition
+    val last = composition.lastRowPolicy
+    if (last != null && verticalAlignment == composition.lastRowAlignment &&
+        (arrangement === composition.lastRowArrangement || arrangement == composition.lastRowArrangement)
+    ) return last
+    val cache = composition.rowPolicyCache
     val key = arrangement to verticalAlignment
-    cache[key]?.let { return it }
+    cache[key]?.let {
+        composition.lastRowArrangement = arrangement
+        composition.lastRowAlignment = verticalAlignment
+        composition.lastRowPolicy = it
+        return it
+    }
     if (cache.size >= 64) cache.clear()
-    return createRowPolicy(arrangement, verticalAlignment).also { cache[key] = it }
+    return createRowPolicy(arrangement, verticalAlignment).also {
+        cache[key] = it
+        composition.lastRowArrangement = arrangement
+        composition.lastRowAlignment = verticalAlignment
+        composition.lastRowPolicy = it
+    }
 }
 
 private fun createColumnPolicy(
@@ -643,7 +676,7 @@ private fun createColumnPolicy(
     if (count == 1) {
         val measurable = measurables[0]
         val node = (measurable as? ChildMeasurable)?.node
-        val weight = node?.modifier?.weightValue
+        val weight = node?.weightElement
         val height: Int
         val placeable: Placeable
         if (weight != null) {
@@ -655,7 +688,7 @@ private fun createColumnPolicy(
             height = constraints.constrainHeight(placeable.height)
         }
         val width = constraints.constrainWidth(placeable.width)
-        val alignment = node?.modifier?.alignmentValue ?: horizontalAlignment
+        val alignment = node?.alignmentValue ?: horizontalAlignment
         val arrangementY = arrangement.arrange(
             height,
             intArrayOf(placeable.height),
@@ -676,7 +709,7 @@ private fun createColumnPolicy(
     var weightedCount = 0
     var totalWeight = 0f
     for (index in 0 until count) {
-        val weight = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue
+        val weight = (measurables[index] as? ChildMeasurable)?.node?.weightElement
         if (weight != null) {
             weightedCount++
             totalWeight += weight.weight
@@ -696,7 +729,7 @@ private fun createColumnPolicy(
     } else {
         val weights = FloatArray(count)
         for (index in 0 until count) {
-            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.modifier?.weightValue?.weight ?: -1f
+            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.weightElement?.weight ?: -1f
         }
         val measured = arrayOfNulls<Placeable>(count)
         var usedHeight = gaps
@@ -730,7 +763,7 @@ private fun createColumnPolicy(
     scope.layout(width, height) { originX, originY ->
         for (index in 0 until count) {
             val placeable = placeables[index]
-            val alignment = (measurables[index] as? ChildMeasurable)?.node?.modifier?.alignmentValue
+            val alignment = (measurables[index] as? ChildMeasurable)?.node?.alignmentValue
                 ?: horizontalAlignment
             val offsetX = alignment.align(
                 IntSize(placeable.width, placeable.height),
@@ -751,11 +784,26 @@ private fun columnPolicy(
     if (arrangement === VerticalArrangement.Top && horizontalAlignment == Alignment.CenterStart) {
         return DefaultColumnPolicy
     }
-    val cache = currentUiScope.composition.columnPolicyCache
+    val composition = currentUiScope.composition
+    val last = composition.lastColumnPolicy
+    if (last != null && horizontalAlignment == composition.lastColumnAlignment &&
+        (arrangement === composition.lastColumnArrangement || arrangement == composition.lastColumnArrangement)
+    ) return last
+    val cache = composition.columnPolicyCache
     val key = arrangement to horizontalAlignment
-    cache[key]?.let { return it }
+    cache[key]?.let {
+        composition.lastColumnArrangement = arrangement
+        composition.lastColumnAlignment = horizontalAlignment
+        composition.lastColumnPolicy = it
+        return it
+    }
     if (cache.size >= 64) cache.clear()
-    return createColumnPolicy(arrangement, horizontalAlignment).also { cache[key] = it }
+    return createColumnPolicy(arrangement, horizontalAlignment).also {
+        cache[key] = it
+        composition.lastColumnArrangement = arrangement
+        composition.lastColumnAlignment = horizontalAlignment
+        composition.lastColumnPolicy = it
+    }
 }
 
 private val SpacerPolicy: MeasurePolicy = MeasurePolicy { scope, _, constraints ->

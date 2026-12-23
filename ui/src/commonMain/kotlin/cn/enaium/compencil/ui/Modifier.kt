@@ -99,7 +99,7 @@ class ChainModifier internal constructor(
     }
 }
 
-private fun collectModifierElements(modifier: Modifier, out: MutableList<ModifierElement>) {
+internal fun collectModifierElements(modifier: Modifier, out: MutableList<ModifierElement>) {
     when (modifier) {
         Modifier -> Unit
         is ChainModifier -> {

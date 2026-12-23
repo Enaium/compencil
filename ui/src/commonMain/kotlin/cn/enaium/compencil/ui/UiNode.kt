@@ -23,11 +23,14 @@
 package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.Outline
+import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionEmissionTracker
@@ -41,11 +44,45 @@ import cn.enaium.compencil.runtime.key as compositionKey
 import kotlin.math.roundToInt
 
 /**
- * Executes layout container content inline in the enclosing recomposition scope
- * when true. Compose's Row/Column/Box are inline primitives; this opt-in
- * applies the same granularity to retained subtrees that are self-contained.
+ * Whether [Box], [Row] and [Column] execute their content inline in the
+ * enclosing recomposition scope, matching Compose's inline layout primitives.
  */
-val LocalInlineLayoutContent = staticCompositionLocalOf { false }
+val LocalInlineLayoutContent = staticCompositionLocalOf { true }
+
+private fun matchModifierElements(
+    modifier: Modifier,
+    expected: List<ModifierElement>,
+    index: Int,
+): Int = when (modifier) {
+    Modifier -> index
+    is ChainModifier -> {
+        val afterLeft = matchModifierElements(modifier.left, expected, index)
+        if (afterLeft < 0) afterLeft else matchModifierElements(modifier.right, expected, afterLeft)
+    }
+    is ModifierElement -> {
+        if (index >= expected.size) {
+            -1
+        } else {
+            val previous = expected[index]
+            if (previous === modifier || previous == modifier) index + 1 else -1
+        }
+    }
+    else -> -2
+}
+
+private fun modifierMatches(modifier: Modifier, expected: List<ModifierElement>): Boolean {
+    val matched = matchModifierElements(modifier, expected, 0)
+    if (matched >= 0) return matched == expected.size
+    if (matched != -2) return false
+    val elements = modifier.elements()
+    if (elements.size != expected.size) return false
+    for (index in elements.indices) {
+        val next = elements[index]
+        val previous = expected[index]
+        if (previous !== next && previous != next) return false
+    }
+    return true
+}
 
 /** Base type of every retained UI node. */
 open class UiNode internal constructor(
@@ -85,13 +122,33 @@ open class UiNode internal constructor(
     var modifier: Modifier = Modifier
         set(value) {
             if (field === value) return
-            field = value
             val previousElements = modifierElements
+            if (modifierMatches(value, previousElements)) {
+                field = value
+                return
+            }
+            field = value
             val nextElements = when (value) {
                 Modifier -> emptyList()
                 is ChainModifier -> value.elements
                 is ModifierElement -> listOf(value)
                 else -> value.elements()
+            }
+            if (previousElements === nextElements) return
+            if (previousElements.size == nextElements.size) {
+                var equal = true
+                for (index in previousElements.indices) {
+                    val previous = previousElements[index]
+                    val next = nextElements[index]
+                    if (previous !== next && previous != next) {
+                        equal = false
+                        break
+                    }
+                }
+                if (equal) {
+                    modifierElements = nextElements
+                    return
+                }
             }
             var layoutChanged = !sameLayoutModifiers(previousElements, nextElements)
             modifierElements = nextElements
@@ -106,6 +163,8 @@ open class UiNode internal constructor(
             var draws = false
             var nextOnPlaced = false
             var nextOnSizeChanged = false
+            var nextWeight: WeightElement? = null
+            var nextAlignment: Alignment? = null
             var pointerList: ArrayList<SuspendPointerInputElement>? = null
             var focusList: ArrayList<OnFocusChangedElement>? = null
             var hoverList: ArrayList<HoverableElement>? = null
@@ -123,6 +182,8 @@ open class UiNode internal constructor(
                         nextOnPlaced = true
                         nextOnSizeChanged = true
                     }
+                    is WeightElement -> nextWeight = element
+                    is AlignElement -> nextAlignment = element.alignment
                     is SuspendPointerInputElement -> {
                         val list = pointerList ?: ArrayList<SuspendPointerInputElement>(2).also { pointerList = it }
                         list.add(element)
@@ -153,6 +214,8 @@ open class UiNode internal constructor(
                 attachedBringIntoViewRequesters = nextBringIntoViewRequesters
             }
             isModal = modal
+            weightElement = nextWeight
+            alignmentValue = nextAlignment
             if (wasModal != modal) layoutChanged = true
             hasDrawModifiers = draws
             pointerInputElements = pointerList
@@ -174,7 +237,7 @@ open class UiNode internal constructor(
             if (layoutChanged) invalidateMeasure()
         }
 
-    private var isModal = false
+    internal var isModal = false
 
     /**
      * Marks an unchanged cached subtree as placed for this layout pass without
@@ -340,9 +403,15 @@ open class UiNode internal constructor(
             invalidateMeasure()
         }
 
-    open val density: Density get() = composition.density
+    open val density: Density get() = composition.displayDensity
 
-    open val layoutDirection: LayoutDirection get() = composition.layoutDirection
+    open val layoutDirection: LayoutDirection get() = composition.displayLayoutDirection
+
+    internal var outlineCache: Array<CachedOutline?>? = null
+    internal var weightElement: WeightElement? = null
+        private set
+    internal var alignmentValue: Alignment? = null
+        private set
 
     val bounds: Rect
         get() = Rect(absoluteX.toFloat(), absoluteY.toFloat(), (absoluteX + width).toFloat(), (absoluteY + height).toFloat())
@@ -578,7 +647,7 @@ open class UiNode internal constructor(
         for (index in measurables.indices) {
             val measurable = measurables[index]
             val size = if (min) measurable.minIntrinsicWidth(height) else measurable.maxIntrinsicWidth(height)
-            val weight = children.getOrNull(index)?.modifier?.weightValue?.weight ?: 0f
+            val weight = children.getOrNull(index)?.weightElement?.weight ?: 0f
             if (weight > 0f) {
                 weighted = true
                 totalWeight += weight
@@ -605,7 +674,7 @@ open class UiNode internal constructor(
         for (index in measurables.indices) {
             val measurable = measurables[index]
             val size = if (min) measurable.minIntrinsicHeight(width) else measurable.maxIntrinsicHeight(width)
-            val weight = children.getOrNull(index)?.modifier?.weightValue?.weight ?: 0f
+            val weight = children.getOrNull(index)?.weightElement?.weight ?: 0f
             if (weight > 0f) {
                 weighted = true
                 totalWeight += weight
@@ -745,6 +814,14 @@ open class UiNode internal constructor(
         composeChildrenWithLocals(content, currentCompositionLocalContext)
     }
 
+    internal fun composeInlineChildren(content: @Composable () -> Unit) {
+        if (LocalInlineLayoutContent.current) {
+            composeChildrenWithLocals(content, currentCompositionLocalContext, inline = true)
+        } else {
+            composeChildren(content)
+        }
+    }
+
     private var scopedContent: (@Composable () -> Unit)? = null
     private var scopedLocals: CompositionLocalContext? = null
     private var scopedWrapper: (@Composable () -> Unit)? = null
@@ -752,8 +829,9 @@ open class UiNode internal constructor(
     internal fun composeChildrenWithLocals(
         content: @Composable () -> Unit,
         locals: CompositionLocalContext,
+        inline: Boolean = false,
     ) {
-        if (isComposingInline() && LocalInlineLayoutContent.current) {
+        if (inline && isComposingInline()) {
             // Compose parity: layout containers are inline primitives whose
             // content runs in the caller's recomposition scope. State reads in
             // the content invalidate that caller, just like Compose's inline
@@ -921,7 +999,7 @@ private class LayerPlaceable(
             node.absoluteY = y
             node.width = width
             node.height = height
-            if (node.modifierElements.any { it is ModalElement }) node.composition.inputDispatcher.placeModal(node)
+            if (node.isModal) node.composition.inputDispatcher.placeModal(node)
         } else {
             node.placeInner(afterModifier, x, y, width, height)
         }
@@ -1005,6 +1083,15 @@ class UiScope internal constructor(
         hasNextKey = false
     }
 
+    private inline fun <reified T : UiNode> existingUnkeyed(tag: String): T? {
+        if (hasNextKey || index >= node.children.size) return null
+        val existing = node.children[index]
+        if (existing.tag != tag || existing.key != null || existing !is T) return null
+        index++
+        existing.emissionVersion = ++composition.emissionCounter
+        return existing
+    }
+
     fun <T : UiNode> obtain(tag: String, factory: () -> T): T {
         val requestedKey = if (hasNextKey) nextKey else null
         hasNextKey = false
@@ -1074,19 +1161,28 @@ class UiScope internal constructor(
     }
 
     fun obtainLayout(tag: String, policy: MeasurePolicy?): LayoutNode {
+        val existing = existingUnkeyed<LayoutNode>(tag)
+        if (existing != null) {
+            existing.measurePolicy = policy
+            return existing
+        }
         val node = obtain(tag) { LayoutNode(tag, composition, policy) }
         node.measurePolicy = policy
         return node
     }
 
-    fun obtainText(): TextNode = obtain("Text") { TextNode(composition) }
+    fun obtainText(): TextNode =
+        existingUnkeyed<TextNode>("Text") ?: obtain("Text") { TextNode(composition) }
 
-    fun obtainCanvas(): CanvasNode = obtain("Canvas") { CanvasNode(composition) }
+    fun obtainCanvas(): CanvasNode =
+        existingUnkeyed<CanvasNode>("Canvas") ?: obtain("Canvas") { CanvasNode(composition) }
 
-    fun obtainImage(): ImageNode = obtain("Image") { ImageNode(composition) }
+    fun obtainImage(): ImageNode =
+        existingUnkeyed<ImageNode>("Image") ?: obtain("Image") { ImageNode(composition) }
 
     fun obtainBasicTextField(): BasicTextFieldNode =
-        obtain("BasicTextField") { BasicTextFieldNode(composition) }
+        existingUnkeyed<BasicTextFieldNode>("BasicTextField")
+            ?: obtain("BasicTextField") { BasicTextFieldNode(composition) }
 
     internal fun finish() {
         var removedAny = false
@@ -1194,3 +1290,12 @@ internal fun UiScope.composeNodeChildren(node: UiNode, content: @Composable () -
 internal fun UiScope.disposeIfNeeded(node: UiNode) {
     if (node.parent == null && !node.isRoot) node.dispose()
 }
+
+internal class CachedOutline(
+    val shape: Shape,
+    val width: Float,
+    val height: Float,
+    val density: Density,
+    val direction: LayoutDirection,
+    val outline: Outline,
+)

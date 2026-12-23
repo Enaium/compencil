@@ -189,11 +189,11 @@ internal class DeviceFrame(
     private val pathMasks: PathMaskCache? = null,
     private val enableFastGradients: Boolean = false,
 ) {
-    val draws = ArrayList<DeviceDraw>()
+    val draws = ArrayList<DeviceDraw>(list.commands.size.coerceAtLeast(8))
     private var transform = Matrix.Identity
-    private val transforms = ArrayList<Matrix>()
+    private var transforms: ArrayList<Matrix>? = null
     private var alpha = 1f
-    private val alphas = ArrayList<Float>()
+    private var alphas: ArrayList<Float>? = null
     private var clip = 0
     private var visible = Rect(0f, 0f, width.toFloat(), height.toFloat())
     private class ClipState(
@@ -204,14 +204,14 @@ internal class DeviceFrame(
         val fastRadii: CornerRadius?,
         val pathActive: Boolean,
     )
-    private val clips = ArrayList<ClipState>()
+    private var clips: ArrayList<ClipState>? = null
     // Fast shaders support one rounded clip; nested axis-aligned clips are
     // already enforced by the draw bounds intersected with [visible].
     private var fastClipRect: Rect? = null
     private var fastClipRadii: CornerRadius? = null
     private var fastClipOk = true
     private var pathClipActive = false
-    private val brushes = HashMap<Brush, Int>()
+    private var brushes: HashMap<Brush, Int>? = null
 
     init {
         table.clear()
@@ -555,17 +555,24 @@ internal class DeviceFrame(
     private fun encode(c: DrawCommand) {
         when (c) {
             is DrawCommand.PushTransform -> {
-                transforms.add(transform)
+                (transforms ?: ArrayList<Matrix>(4).also { transforms = it }).add(transform)
                 transform *= c.matrix
             }
-            DrawCommand.PopTransform -> if (transforms.isNotEmpty()) transform = transforms.removeAt(transforms.lastIndex)
+            DrawCommand.PopTransform -> {
+                val stack = transforms
+                if (stack != null && stack.isNotEmpty()) transform = stack.removeAt(stack.lastIndex)
+            }
             is DrawCommand.PushAlpha -> {
-                alphas.add(alpha)
+                (alphas ?: ArrayList<Float>(4).also { alphas = it }).add(alpha)
                 alpha *= c.alpha
             }
-            DrawCommand.PopAlpha -> if (alphas.isNotEmpty()) alpha = alphas.removeAt(alphas.lastIndex)
+            DrawCommand.PopAlpha -> {
+                val stack = alphas
+                if (stack != null && stack.isNotEmpty()) alpha = stack.removeAt(stack.lastIndex)
+            }
             is DrawCommand.PushClip -> {
-                clips.add(ClipState(clip, visible, fastClipOk, fastClipRect, fastClipRadii, pathClipActive))
+                (clips ?: ArrayList<ClipState>(4).also { clips = it })
+                    .add(ClipState(clip, visible, fastClipOk, fastClipRect, fastClipRadii, pathClipActive))
                 visible = visible.intersect(bounds(c.rect))
                 val inverse = transform.inverted()
                 if (inverse == null) visible = Rect.Empty else {
@@ -598,7 +605,8 @@ internal class DeviceFrame(
                 }
             }
             is DrawCommand.PushClipPath -> {
-                clips.add(ClipState(clip, visible, fastClipOk, fastClipRect, fastClipRadii, pathClipActive))
+                (clips ?: ArrayList<ClipState>(4).also { clips = it })
+                    .add(ClipState(clip, visible, fastClipOk, fastClipRect, fastClipRadii, pathClipActive))
                 visible = visible.intersect(bounds(c.path.bounds()))
                 val inverse = transform.inverted()
                 if (inverse == null) {
@@ -632,14 +640,17 @@ internal class DeviceFrame(
                 fastClipRect = null
                 fastClipRadii = null
             }
-            DrawCommand.PopClip -> if (clips.isNotEmpty()) {
-                val previous = clips.removeAt(clips.lastIndex)
-                clip = previous.record
-                visible = previous.visible
-                fastClipOk = previous.fastOk
-                fastClipRect = previous.fastRect
-                fastClipRadii = previous.fastRadii
-                pathClipActive = previous.pathActive
+            DrawCommand.PopClip -> {
+                val stack = clips
+                if (stack != null && stack.isNotEmpty()) {
+                    val previous = stack.removeAt(stack.lastIndex)
+                    clip = previous.record
+                    visible = previous.visible
+                    fastClipOk = previous.fastOk
+                    fastClipRect = previous.fastRect
+                    fastClipRadii = previous.fastRadii
+                    pathClipActive = previous.pathActive
+                }
             }
             is DrawCommand.DrawRect -> shape(RECT, c.rect, c.brush, c.alpha) {}
             is DrawCommand.DrawRoundRect -> rounded(c.rect,c.cornerRadius,c.brush,c.alpha)
@@ -692,11 +703,29 @@ internal class DeviceFrame(
                 }
             }
             is DrawCommand.DrawText -> {
-                val mask = c.layout.mask
                 val brush = Brush.Solid(c.color)
-                val maskBounds = Rect.fromLTWH(c.origin.x, c.origin.y, mask.width.toFloat(), mask.height.toFloat())
-                shape(TEXT_MASK, maskBounds, brush, c.alpha, mask, true) {
-                    table.rect(Rect(0f, 0f, 1f, 1f))
+                val glyphs = c.layout.glyphs
+                if (glyphs != null && c.layout.colorMask == null) {
+                    for (index in 0 until glyphs.size) {
+                        val image = glyphs.imageAt(index)
+                        val left = glyphs.leftAt(index)
+                        val top = glyphs.topAt(index)
+                        val bounds = Rect.fromLTWH(
+                            c.origin.x + left,
+                            c.origin.y + top,
+                            image.width.toFloat(),
+                            image.height.toFloat(),
+                        )
+                        shape(TEXT_MASK, bounds, brush, c.alpha, image, true) {
+                            table.rect(Rect(0f, 0f, 1f, 1f))
+                        }
+                    }
+                } else {
+                    val mask = c.layout.mask
+                    val maskBounds = Rect.fromLTWH(c.origin.x, c.origin.y, mask.width.toFloat(), mask.height.toFloat())
+                    shape(TEXT_MASK, maskBounds, brush, c.alpha, mask, true) {
+                        table.rect(Rect(0f, 0f, 1f, 1f))
+                    }
                 }
                 for (line in c.layout.lines) {
                     val y = c.origin.y + line.baseline + when (c.layout.decoration) {
@@ -808,7 +837,8 @@ internal class DeviceFrame(
                                 ceil(maxOf(blurFilter.sigmaX, blurFilter.sigmaY)).toInt().coerceIn(1, 6)
                             } else 0
                             val white = Brush.Solid(Color.White)
-                            val paint = brushes.getOrPut(white) { writeBrush(white) }
+                            val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
+                                .getOrPut(white) { writeBrush(white) }
                             draws.add(DeviceDraw(table.size, device, null, false,
                                 layer = DeviceLayer(content, renderRect, textureWidth, textureHeight, blurFilter, passes)))
                             table.word(LAYER_IMAGE)
@@ -1038,7 +1068,8 @@ internal class DeviceFrame(
         val device = deviceBounds(rect)
         if (device.isEmpty) return
         val inverse = transform.inverted() ?: return
-        val paint = brushes.getOrPut(brush) { writeBrush(brush) }
+        val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
+            .getOrPut(brush) { writeBrush(brush) }
         draws.add(DeviceDraw(table.size, device, image, linear))
         table.word(kind)
         table.word(clip)

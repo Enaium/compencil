@@ -2146,6 +2146,14 @@ public final class cn/enaium/compencil/graphics/text/TextEngine$DefaultImpls {
 	public static fun measureAdvance (Lcn/enaium/compencil/graphics/text/TextEngine;Lcn/enaium/compencil/graphics/text/TextMeasureRequest;)F
 }
 
+public final class cn/enaium/compencil/graphics/text/TextGlyphRun {
+	public fun <init> ([Lcn/enaium/compencil/graphics/ImageBitmap;[I[II)V
+	public final fun getSize ()I
+	public final fun imageAt (I)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public final fun leftAt (I)I
+	public final fun topAt (I)I
+}
+
 public final class cn/enaium/compencil/graphics/text/TextKt {
 	public static final fun getSp (D)F
 	public static final fun getSp (F)F
@@ -2154,11 +2162,12 @@ public final class cn/enaium/compencil/graphics/text/TextKt {
 
 public final class cn/enaium/compencil/graphics/text/TextLayout {
 	public static final field Companion Lcn/enaium/compencil/graphics/text/TextLayout$Companion;
-	public fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;)V
-	public synthetic fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/graphics/text/TextGlyphRun;)V
+	public synthetic fun <init> (IILjava/util/List;Lcn/enaium/compencil/graphics/ImageBitmap;ILcn/enaium/compencil/graphics/text/TextDecoration;ILcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/graphics/text/TextGlyphRun;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBaseline ()I
 	public final fun getColorMask ()Lcn/enaium/compencil/graphics/ImageBitmap;
 	public final fun getDecoration ()Lcn/enaium/compencil/graphics/text/TextDecoration;
+	public final fun getGlyphs ()Lcn/enaium/compencil/graphics/text/TextGlyphRun;
 	public final fun getHeight ()I
 	public final fun getLineHeight ()I
 	public final fun getLines ()Ljava/util/List;
@@ -2171,8 +2180,8 @@ public final class cn/enaium/compencil/graphics/text/TextLayout {
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLayout$Companion {
-	public final fun lazy (IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/graphics/text/TextLayout;
-	public static synthetic fun lazy$default (Lcn/enaium/compencil/graphics/text/TextLayout$Companion;IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/text/TextLayout;
+	public final fun lazy (IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/text/TextGlyphRun;)Lcn/enaium/compencil/graphics/text/TextLayout;
+	public static synthetic fun lazy$default (Lcn/enaium/compencil/graphics/text/TextLayout$Companion;IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/text/TextGlyphRun;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/text/TextLayout;
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLine {

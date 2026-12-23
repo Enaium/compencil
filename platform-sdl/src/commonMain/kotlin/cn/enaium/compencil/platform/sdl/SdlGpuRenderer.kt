@@ -124,16 +124,25 @@ private class ImageAtlas(
 ) : AutoCloseable {
     val regions = HashMap<ImageBitmap, AtlasRegion>()
     val skipped = HashSet<ImageBitmap>()
+    private val pending = ArrayList<AtlasRegion>()
+    private val validation = HashMap<ImageBitmap, Boolean>()
     private var contentBottom = 0
-    private var dirtyTop = 0
-    private var dirtyBottom = 0
-    private var dirtyLeft = 0
-    private var dirtyRight = 0
+
+    fun beginFrame() {
+        validation.clear()
+    }
 
     fun contains(image: ImageBitmap): Boolean {
+        val cached = validation[image]
+        if (cached != null) return cached
         val region = regions[image]
-        if (region != null) return region.snapshot.contentEquals(image.pixels)
-        return skipped.contains(image)
+        val result = if (region != null) {
+            region.snapshot.contentEquals(image.pixels)
+        } else {
+            skipped.contains(image)
+        }
+        validation[image] = result
+        return result
     }
 
     fun missing(images: List<ImageBitmap>): List<ImageBitmap> =
@@ -190,75 +199,63 @@ private class ImageAtlas(
             x += image.width + padding
             if (image.height > rowHeight) rowHeight = image.height
         }
-        for ((image, region) in added) regions[image] = region
-        for (image in skippedNow) skipped.add(image)
-        if (added.isNotEmpty()) {
-            var bottom = previousBottom
-            var left = width
-            var right = 0
-            var top = height
-            for ((_, region) in added) {
-                if (region.y + region.height > bottom) bottom = region.y + region.height
-                if (region.x < left) left = region.x
-                val regionRight = region.x + region.width
-                if (regionRight > right) right = regionRight
-                if (region.y - 1 < top) top = region.y - 1
-            }
-            contentBottom = bottom
-            // Upload the one-pixel replicate border around each new region.
-            // Adjacent regions share the reserved two-pixel gutter, so each
-            // side keeps its own edge color without overlapping its neighbour.
-            dirtyTop = (if (previousBottom > 0) minOf(top, previousBottom) else top).coerceAtLeast(0)
-            dirtyBottom = (bottom + 1 + padding).coerceAtMost(height)
-            dirtyLeft = (left - 1).coerceAtLeast(0)
-            dirtyRight = (right + 1).coerceAtMost(width)
-            if (dirtyRight <= dirtyLeft) dirtyRight = width
+        for ((image, region) in added) {
+            regions[image] = region
+            validation[image] = true
+            pending.add(region)
+            val bottom = region.y + region.height
+            if (bottom > contentBottom) contentBottom = bottom
+        }
+        for (image in skippedNow) {
+            skipped.add(image)
+            validation[image] = false
         }
         return true
     }
 
     fun takeUpload(): AtlasUpload? {
-        if (dirtyBottom <= dirtyTop) return null
-        val top = dirtyTop
-        val bottom = dirtyBottom
-        val left = dirtyLeft
-        val right = dirtyRight
-        dirtyTop = bottom
-        dirtyBottom = bottom
-        if (right <= left) return null
+        if (pending.isEmpty()) return null
+        var top = height
+        var bottom = 0
+        var left = width
+        var right = 0
+        for (region in pending) {
+            if (region.y - 1 < top) top = region.y - 1
+            if (region.y + region.height + 1 > bottom) bottom = region.y + region.height + 1
+            if (region.x - 1 < left) left = region.x - 1
+            if (region.x + region.width + 1 > right) right = region.x + region.width + 1
+        }
+        top = top.coerceAtLeast(0)
+        bottom = bottom.coerceAtMost(height)
+        left = left.coerceAtLeast(0)
+        right = right.coerceAtMost(width)
+        val regions = pending.toTypedArray()
+        pending.clear()
+        if (right <= left || bottom <= top) return null
         val bandWidth = right - left
         val heightRows = bottom - top
         if (mask) {
             val band = ByteArray(bandWidth * heightRows)
-            for (region in regions.values) {
-                writeRegion(region, top, bottom, left, right) { x, y, argb ->
-                    band[(y - top) * bandWidth + (x - left)] = (argb ushr 24).toByte()
-                }
+            for (region in regions) {
+                writeMaskRegion(region, top, bottom, left, right, band, bandWidth)
             }
             return AtlasUpload(left, top, bandWidth, heightRows, band)
         }
         val band = ByteArray(bandWidth * heightRows * 4)
-        val stride = bandWidth * 4
-        for (region in regions.values) {
-            writeRegion(region, top, bottom, left, right) { x, y, argb ->
-                val dst = (y - top) * stride + (x - left) * 4
-                band[dst] = (argb ushr 16).toByte()
-                band[dst + 1] = (argb ushr 8).toByte()
-                band[dst + 2] = argb.toByte()
-                band[dst + 3] = (argb ushr 24).toByte()
-            }
+        for (region in regions) {
+            writeColorRegion(region, top, bottom, left, right, band, bandWidth)
         }
         return AtlasUpload(left, top, bandWidth, heightRows, band)
     }
 
-    /** Writes a region plus a one-pixel replicated border clipped to the upload band. */
-    private inline fun writeRegion(
+    private fun writeMaskRegion(
         region: AtlasRegion,
         top: Int,
         bottom: Int,
         left: Int,
         right: Int,
-        write: (x: Int, y: Int, argb: Int) -> Unit,
+        band: ByteArray,
+        bandWidth: Int,
     ) {
         val x0 = maxOf(region.x - 1, left)
         val x1 = minOf(region.x + region.width + 1, right)
@@ -269,9 +266,42 @@ private class ImageAtlas(
         for (y in y0 until y1) {
             val sy = (y - region.y).coerceIn(0, region.height - 1)
             val row = sy * region.width
+            val bandRow = (y - top) * bandWidth
             for (x in x0 until x1) {
                 val sx = (x - region.x).coerceIn(0, region.width - 1)
-                write(x, y, source[row + sx])
+                band[bandRow + (x - left)] = (source[row + sx] ushr 24).toByte()
+            }
+        }
+    }
+
+    private fun writeColorRegion(
+        region: AtlasRegion,
+        top: Int,
+        bottom: Int,
+        left: Int,
+        right: Int,
+        band: ByteArray,
+        bandWidth: Int,
+    ) {
+        val x0 = maxOf(region.x - 1, left)
+        val x1 = minOf(region.x + region.width + 1, right)
+        val y0 = maxOf(region.y - 1, top)
+        val y1 = minOf(region.y + region.height + 1, bottom)
+        if (x0 >= x1 || y0 >= y1) return
+        val source = region.image.pixels
+        val stride = bandWidth * 4
+        for (y in y0 until y1) {
+            val sy = (y - region.y).coerceIn(0, region.height - 1)
+            val row = sy * region.width
+            val bandRow = (y - top) * stride
+            for (x in x0 until x1) {
+                val sx = (x - region.x).coerceIn(0, region.width - 1)
+                val argb = source[row + sx]
+                val dst = bandRow + (x - left) * 4
+                band[dst] = (argb ushr 16).toByte()
+                band[dst + 1] = (argb ushr 8).toByte()
+                band[dst + 2] = argb.toByte()
+                band[dst + 3] = (argb ushr 24).toByte()
             }
         }
     }
@@ -370,11 +400,13 @@ internal class SdlGpuRenderer private constructor(
     private class FrameContext(val slot: Int) {
         var nextInvocation = 1
         var nextLayer = 0
+        var commandBuffer: SDLGPUCommandBuffer? = null
     }
 
     private val slotResources = Array(4) { SlotResources() }
     private val layerTextureSets = ArrayList<LayerTextureSet>()
     private val pathMasks = PathMaskCache()
+    private val parameterTablePool = ArrayList<ParameterTable>(4)
     private var layerQuadBuffer: SDLGPUBuffer? = null
     private var backdropA: SDLGPUTexture? = null
     private var backdropB: SDLGPUTexture? = null
@@ -575,6 +607,7 @@ internal class SdlGpuRenderer private constructor(
         passes: Int,
         width: Int,
         height: Int,
+        cmd: SDLGPUCommandBuffer,
     ): SDLGPUTexture {
         val a = checkNotNull(set.a) { "Missing layer texture" }
         if (passes <= 0) return a
@@ -583,36 +616,28 @@ internal class SdlGpuRenderer private constructor(
         writeBackdropQuad(quad, 0, Rect(0f, 0f, width.toFloat(), height.toFloat()),
             Rect(0f, 0f, 1f, 1f))
         val buffer = ensureLayerQuadBuffer()
-        val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
-        var submitted = false
-        try {
-            gpuCheck(cmd.uploadToBuffer(buffer, quad), "SDL_GPU layer blur vertex upload")
-            var source = a
-            var destination = b
-            repeat(passes) {
-                val pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(
-                    destination, SDLColor(0, 0, 0, 0),
-                ))).gpu("SDL_GPU layer blur pass")
-                try {
-                    writeViewport(layerViewport, width, height)
-                    cmd.pushVertexUniformData(0, layerViewport)
-                    pass.bindGraphicsPipeline(layerBlurPipeline)
-                    pass.bindVertexBuffers(buffer to 0)
-                    pass.bindGraphicsTextureSamplers(0, source to linear)
-                    pass.drawPrimitives(4)
-                } finally {
-                    pass.end()
-                }
-                val previous = source
-                source = destination
-                destination = previous
+        gpuCheck(cmd.uploadToBuffer(buffer, quad), "SDL_GPU layer blur vertex upload")
+        var source = a
+        var destination = b
+        repeat(passes) {
+            val pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(
+                destination, SDLColor(0, 0, 0, 0),
+            ))).gpu("SDL_GPU layer blur pass")
+            try {
+                writeViewport(layerViewport, width, height)
+                cmd.pushVertexUniformData(0, layerViewport)
+                pass.bindGraphicsPipeline(layerBlurPipeline)
+                pass.bindVertexBuffers(buffer to 0)
+                pass.bindGraphicsTextureSamplers(0, source to linear)
+                pass.drawPrimitives(4)
+            } finally {
+                pass.end()
             }
-            submitted = true
-            if (!device.submit(cmd)) deviceFailure("SDL_GPU render submission")
-            return source
-        } finally {
-            if (!submitted) cmd.close()
+            val previous = source
+            source = destination
+            destination = previous
         }
+        return source
     }
 
     private fun upload(width: Int, height: Int, bytes: ByteArray, frame: DeviceResources): SDLGPUTexture {
@@ -631,20 +656,31 @@ internal class SdlGpuRenderer private constructor(
      * and one sampler bind per batch keeps page changes within a frame budget.
      */
     private fun prepareAtlas(frame: DeviceFrame, forMasks: Boolean): ImageAtlas? {
-        val images = ArrayList<ImageBitmap>()
-        val seen = HashSet<ImageBitmap>()
-        for (draw in frame.draws) {
-            val fast = draw.imageFast ?: continue
-            if (fast.blur || fast.mask != forMasks) continue
-            val image = fast.image
-            if (seen.add(image)) images.add(image)
-        }
-        if (images.isEmpty()) return null
         val current = if (forMasks) frameMaskAtlas else frameAtlas
         if (current != null) {
-            val missingImages = current.missing(images)
-            if (missingImages.isEmpty()) return current
-            val ordered = missingImages.sortedWith(
+            current.beginFrame()
+            var hasEligible = false
+            var allPresent = true
+            for (draw in frame.draws) {
+                val fast = draw.imageFast ?: continue
+                if (fast.blur || fast.mask != forMasks) continue
+                hasEligible = true
+                if (!current.contains(fast.image)) {
+                    allPresent = false
+                    break
+                }
+            }
+            if (!hasEligible) return null
+            if (allPresent) return current
+            val missing = ArrayList<ImageBitmap>()
+            val missingSeen = HashSet<ImageBitmap>()
+            for (draw in frame.draws) {
+                val fast = draw.imageFast ?: continue
+                if (fast.blur || fast.mask != forMasks) continue
+                val image = fast.image
+                if (!current.contains(image) && missingSeen.add(image)) missing.add(image)
+            }
+            val ordered = missing.sortedWith(
                 compareByDescending<ImageBitmap> { it.height }.thenByDescending { it.width },
             )
             if (current.extend(ordered, allowSkipOverflow = false)) {
@@ -654,6 +690,15 @@ internal class SdlGpuRenderer private constructor(
             if (forMasks) frameMaskAtlas = null else frameAtlas = null
             retire(current::close)
         }
+        val images = ArrayList<ImageBitmap>()
+        val seen = HashSet<ImageBitmap>()
+        for (draw in frame.draws) {
+            val fast = draw.imageFast ?: continue
+            if (fast.blur || fast.mask != forMasks) continue
+            val image = fast.image
+            if (seen.add(image)) images.add(image)
+        }
+        if (images.isEmpty()) return null
         val next = buildAtlas(images, forMasks)
         if (forMasks) frameMaskAtlas = next else frameAtlas = next
         return next
@@ -861,10 +906,18 @@ internal class SdlGpuRenderer private constructor(
             val slot = frameSlot
             frameSlot = (frameSlot + 1) % slotResources.size
             sourceTextures.beginFrame()
+            val context = FrameContext(slot)
+            context.commandBuffer = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
             try {
-                renderFrame(displayList, target, width, height, DefaultClearColor, FrameContext(slot), 0)
+                try {
+                    renderFrame(displayList, target, width, height, DefaultClearColor, context, 0)
+                } finally {
+                    sourceTextures.endFrame()
+                }
             } finally {
-                sourceTextures.endFrame()
+                val cmd = context.commandBuffer
+                context.commandBuffer = null
+                if (cmd != null) runCatching { cmd.close() }
             }
             attachRetirements(retirements, previousLast)
             hasRendered = true
@@ -890,13 +943,15 @@ internal class SdlGpuRenderer private constructor(
         invocation: Int,
     ) {
         if (frameWidth <= 0 || frameHeight <= 0) return
-        warmTextMasks(displayList.textLayouts())
+        warmTextMasks(displayList.textLayouts(requireMaskForGlyphs = false))
         val slot = context.slot
-        val table = ParameterTable()
+        val table = if (parameterTablePool.isNotEmpty()) parameterTablePool.removeAt(parameterTablePool.lastIndex)
+            else ParameterTable()
+        try {
         val frame = DeviceFrame(displayList, frameWidth, frameHeight, table,
             enableFastBorders = true, enableGpuBlur = true, enableGpuLayers = true,
             pathMasks = pathMasks, enableFastGradients = true)
-        val renderedLayers = HashMap<DeviceLayer, SDLGPUTexture>()
+        var renderedLayers: HashMap<DeviceLayer, SDLGPUTexture>? = null
         for (draw in frame.draws) {
             val layer = draw.layer ?: continue
             val set = layerTextures(context.nextLayer++, layer.textureWidth, layer.textureHeight,
@@ -905,9 +960,12 @@ internal class SdlGpuRenderer private constructor(
             renderFrame(layer.content, source, layer.textureWidth, layer.textureHeight,
                 SDLColor(0, 0, 0, 0), context, context.nextInvocation++)
             val result = if (layer.filter != null && layer.blurPasses > 0) {
-                blurLayerTextures(set, layer.blurPasses, layer.textureWidth, layer.textureHeight)
+                blurLayerTextures(
+                    set, layer.blurPasses, layer.textureWidth, layer.textureHeight,
+                    checkNotNull(context.commandBuffer) { "Missing frame command buffer" },
+                )
             } else source
-            renderedLayers[layer] = result
+            (renderedLayers ?: HashMap<DeviceLayer, SDLGPUTexture>().also { renderedLayers = it })[layer] = result
         }
         val colorAtlas = if (invocation == 0) prepareAtlas(frame, false) else null
         val maskAtlas = if (invocation == 0) prepareAtlas(frame, true) else null
@@ -926,7 +984,7 @@ internal class SdlGpuRenderer private constructor(
         // Build all vertex data first, then upload it through the same command
         // buffer. SDLGPUBuffer.setData creates and submits its own command
         // buffer, so using it per batch serializes the UI thread against the GPU.
-        val batches = ArrayList<GpuBatch>(32)
+        val batches = ArrayList<GpuBatch>(64)
         // Reusing these arrays across frames is intentional: growing them must copy the
         // batches already encoded for this frame, otherwise earlier draws become zeroed.
         var fastUsed = 0
@@ -1005,7 +1063,7 @@ internal class SdlGpuRenderer private constructor(
             },
             layer = { index ->
                 val deviceLayer = checkNotNull(frame.draws[index].layer) { "Missing GPU layer" }
-                val texture = checkNotNull(renderedLayers[deviceLayer]) { "Missing rendered GPU layer" }
+                val texture = checkNotNull(renderedLayers?.get(deviceLayer)) { "Missing rendered GPU layer" }
                 batches.add(GpuBatch(LAYER, 0, 1, first = index, layerTexture = texture))
             },
             fastImageGroup = { image, isMask ->
@@ -1044,9 +1102,7 @@ internal class SdlGpuRenderer private constructor(
             sourceTexture(image)
         }
 
-        val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
-        var submitted = false
-        try {
+        val cmd = checkNotNull(context.commandBuffer) { "Missing frame command buffer" }
             if (fastBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, invocation, 0, fastBytes.size), fastBytes), "SDL_GPU fast vertex upload")
             if (roundBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, invocation, 1, roundBytes.size), roundBytes), "SDL_GPU rounded vertex upload")
             if (gradientBytes != null) gpuCheck(cmd.uploadToBuffer(vertexBuffer(slot, invocation, 4, gradientBytes.size), gradientBytes), "SDL_GPU gradient vertex upload")
@@ -1164,17 +1220,15 @@ internal class SdlGpuRenderer private constructor(
             } finally {
                 pass?.end()
             }
-            // SDL takes ownership when submit is called, including submission failures.
-            submitted = true
             if (invocation == 0) {
+                // SDL takes ownership when submit is called, including submission failures.
+                context.commandBuffer = null
                 val fence = device.submitAndAcquireFence(cmd) ?: deviceFailure("SDL_GPU render submission")
                 pendingFrames.addLast(FrameSubmission(fence))
                 while (pendingFrames.size > 3) waitOldestFrame()
-            } else {
-                if (!device.submit(cmd)) deviceFailure("SDL_GPU render submission")
             }
         } finally {
-            if (!submitted) cmd.close()
+            if (parameterTablePool.size < 8) parameterTablePool.add(table)
         }
     }
 

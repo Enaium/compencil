@@ -36,13 +36,14 @@ internal expect fun prepareTextMaskWarmup()
 internal expect fun warmTextMasks(layouts: List<TextLayout>)
 
 /** Collects the distinct text layouts drawn at the top level of a display list. */
-internal fun DisplayList.textLayouts(): List<TextLayout> {
+internal fun DisplayList.textLayouts(requireMaskForGlyphs: Boolean = true): List<TextLayout> {
     val commands = commands
     var result: ArrayList<TextLayout>? = null
     var seen: HashSet<TextLayout>? = null
     for (command in commands) {
         if (command !is DrawCommand.DrawText) continue
         val layout = command.layout
+        if (!requireMaskForGlyphs && layout.glyphs != null) continue
         if (!layout.needsMaskWarmup) continue
         val unique = seen ?: HashSet<TextLayout>().also { seen = it }
         if (!unique.add(layout)) continue

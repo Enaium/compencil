@@ -29,12 +29,14 @@ import cn.enaium.compencil.navigation.scene.SceneStrategy
 import cn.enaium.compencil.navigation.scene.SinglePaneSceneStrategy
 import cn.enaium.compencil.navigation.scene.rememberSceneState
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.key
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberCoroutineScope
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.LocalInlineLayoutContent
 import cn.enaium.compencil.ui.Modifier
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -189,15 +191,17 @@ private fun <T : Any> RenderNavDisplay(
         }
     }
 
-    Box(modifier = modifier, contentAlignment = contentAlignment) {
-        val currentScene = sceneState.currentScene
-        key(currentScene.key, currentScene::class) {
-            currentScene.content()
-        }
-        for (index in overlays.value.indices.reversed()) {
-            val overlay = overlays.value[index]
-            key(overlay.key, overlay::class) {
-                overlay.content()
+    CompositionLocalProvider(LocalInlineLayoutContent provides false) {
+        Box(modifier = modifier, contentAlignment = contentAlignment) {
+            val currentScene = sceneState.currentScene
+            key(currentScene.key, currentScene::class) {
+                currentScene.content()
+            }
+            for (index in overlays.value.indices.reversed()) {
+                val overlay = overlays.value[index]
+                key(overlay.key, overlay::class) {
+                    overlay.content()
+                }
             }
         }
     }

@@ -86,7 +86,7 @@ fun BoxWithConstraints(
         layout(width, height) { originX, originY ->
             for (index in placeables.indices) {
                 val placeable = placeables[index]
-                val childAlignment = (measurables[index] as? NodeMeasurable)?.node?.modifier?.alignmentValue
+                val childAlignment = (measurables[index] as? NodeMeasurable)?.node?.alignmentValue
                     ?: contentAlignment
                 val offset = childAlignment.align(
                     IntSize(placeable.width, placeable.height),

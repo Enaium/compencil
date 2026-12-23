@@ -154,7 +154,11 @@ class UiComposition(
 
     private val densityState = mutableStateOf(Density.Default)
 
+    private var currentDensity = Density.Default
+
     private val directionState = mutableStateOf(LayoutDirection.Ltr)
+
+    private var currentLayoutDirection = LayoutDirection.Ltr
 
     private val textEngineState = mutableStateOf<TextEngine>(BitmapTextEngine)
 
@@ -180,9 +184,14 @@ class UiComposition(
             }
         }
 
+    internal val displayDensity: Density get() = currentDensity
+
+    internal val displayLayoutDirection: LayoutDirection get() = currentLayoutDirection
+
     var density: Density
         get() = densityState.value
         set(value) {
+            currentDensity = value
             densityState.value = value
             invalidateLayoutTree()
         }
@@ -190,6 +199,7 @@ class UiComposition(
     var layoutDirection: LayoutDirection
         get() = directionState.value
         set(value) {
+            currentLayoutDirection = value
             directionState.value = value
             invalidateLayoutTree()
         }
@@ -223,8 +233,8 @@ class UiComposition(
     internal val rootNode: LayoutNode = LayoutNode("Root", this, RootMeasurePolicy(), isRoot = true)
 
     internal val measureScope: MeasureScope = object : MeasureScope {
-        override val density: Density get() = this@UiComposition.density
-        override val layoutDirection: LayoutDirection get() = this@UiComposition.layoutDirection
+        override val density: Density get() = currentDensity
+        override val layoutDirection: LayoutDirection get() = currentLayoutDirection
         override fun layout(width: Int, height: Int, placement: Placement): MeasureResult =
             MeasureResult(width, height, placement)
     }
@@ -258,11 +268,19 @@ class UiComposition(
     internal val boxPolicyCache = HashMap<Alignment, MeasurePolicy>()
     internal val rowPolicyCache = HashMap<Pair<HorizontalArrangement, Alignment>, MeasurePolicy>()
     internal val columnPolicyCache = HashMap<Pair<VerticalArrangement, Alignment>, MeasurePolicy>()
+    internal var lastBoxAlignment: Alignment? = null
+    internal var lastBoxPolicy: MeasurePolicy? = null
+    internal var lastRowArrangement: HorizontalArrangement? = null
+    internal var lastRowAlignment: Alignment? = null
+    internal var lastRowPolicy: MeasurePolicy? = null
+    internal var lastColumnArrangement: VerticalArrangement? = null
+    internal var lastColumnAlignment: Alignment? = null
+    internal var lastColumnPolicy: MeasurePolicy? = null
 
     internal fun onPlacedPresenceChanged(present: Boolean) {
         onPlacedNodeCount = (onPlacedNodeCount + if (present) 1 else -1).coerceAtLeast(0)
     }
-    private var activeLayoutReads: MutableSet<Any>? = null
+    private var layoutReadSet: HashSet<Any>? = null
     private var layoutObservedStates: Set<Any> = emptySet()
     internal var layoutReadSuppression: Int = 0
     private val frameObserver = Snapshot.observe(writeObserver = { state ->
@@ -275,7 +293,7 @@ class UiComposition(
             val list = owners!!
             for (index in list.indices) list[index].invalidateMeasure()
         }
-        val active = activeLayoutReads
+        val active = layoutReadSet
         if (!owned && ((active != null && state in active) || state in layoutObservedStates)) {
             layoutDirty = true
             rootNode.invalidateMeasure()
@@ -397,11 +415,11 @@ class UiComposition(
         val constraints = Constraints.fixed(width, height)
         val layoutRan = layoutDirty || laidOutWidth != width || laidOutHeight != height
         if (layoutRan) {
-            val measuredReads = HashSet<Any>()
-            activeLayoutReads = measuredReads
+            layoutReadSet = null
             val layoutReadHandle = Snapshot.observe(readObserver = { state ->
                 if (layoutReadSuppression == 0) {
-                    measuredReads.add(state)
+                    val reads = layoutReadSet ?: HashSet<Any>(8).also { layoutReadSet = it }
+                    reads.add(state)
                     activeMeasuringNode?.recordLayoutDependency(state)
                 }
             })
@@ -423,8 +441,9 @@ class UiComposition(
                 if (onPlacedNodeCount > 0) dispatchOnPlaced(rootNode)
             } finally {
                 layoutReadHandle.close()
-                activeLayoutReads = null
-                layoutObservedStates = measuredReads
+                val measuredReads = layoutReadSet
+                layoutObservedStates = measuredReads ?: emptySet()
+                layoutReadSet = null
             }
         } else {
             inputDispatcher.finishLayout()

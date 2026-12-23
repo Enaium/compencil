@@ -1,9 +1,12 @@
 """Compare a multi-scenario Compencil UI benchmark suite against equivalent GPUI scenes.
 
-Each scenario is run as a separate process in both frameworks. Per-frame timing is
-manual/offscreen: Compencil updates state, builds its display list and submits the
-SDL_GPU frame through SdlOffscreenWindow; GPUI updates scene state and runs its
-manual window draw (element render, layout, prepaint, paint and GPU submission).
+Each scenario is run as a separate process in both frameworks. Per-frame timing
+is manual/offscreen: Compencil records state update, recomposition, display-list
+build and a separate SDL_GPU draw/submission phase through SdlOffscreenWindow;
+GPUI records state update and manual Window::draw (element render, layout,
+prepaint, paint and scene construction). Window::draw does not call present(), so
+GPUI GPU submission/rasterization is not measured; the suite compares Compencil's
+front-end against GPUI's scene build and reports Compencil GPU draw separately.
 No presentation/vsync is included. One readback after all measured frames forces
 GPU completion.
 """
@@ -97,6 +100,9 @@ def parse(stdout, scenario, samples):
     if "draw_ns" in series and len(series["draw_ns"]) == samples:
         result["draw"] = stats(series["draw_ns"])
         result["draw_ns"] = series["draw_ns"]
+        frontend = [frame - draw for frame, draw in zip(series["frame_ns"], series["draw_ns"])]
+        result["frontend"] = stats(frontend)
+        result["frontend_ns"] = frontend
     return result
 
 
@@ -232,41 +238,57 @@ def main():
             gpui["count"], gpui["width"], gpui["height"]
         ):
             raise RuntimeError(f"Scenario geometry mismatch for {scenario}: {compencil} vs {gpui}")
-        ratio = compencil["frame"]["median_ns"] / gpui["frame"]["median_ns"]
+        # GPUI's manual Window::draw builds the scene but does not call present(),
+        # so its GPU submission is not part of that timing. Compare the equivalent
+        # front-end stage and report Compencil's GPU draw separately.
+        comp_front = compencil.get("frontend", compencil["frame"])
+        front_ratio = comp_front["median_ns"] / gpui["frame"]["median_ns"]
+        total_ratio = compencil["frame"]["median_ns"] / gpui["frame"]["median_ns"]
         results[scenario] = {
             "compencil": compencil,
             "gpui": gpui,
             "comparison": {
-                "median_ratio_compencil_over_gpui": ratio,
-                "median_delta_percent": (ratio - 1.0) * 100.0,
-                "compencil_faster": ratio < 1.0,
+                "frontend_median_ratio_compencil_over_gpui": front_ratio,
+                "frontend_delta_percent": (front_ratio - 1.0) * 100.0,
+                "compencil_frontend_faster": front_ratio < 1.0,
+                "compencil_gpu_draw_median_ns": (
+                    compencil["draw"]["median_ns"] if "draw" in compencil else None
+                ),
+                "compencil_total_over_gpui_scene_ratio": total_ratio,
             },
         }
         print(
-            f"{scenario:8s}  scenario  comp={ms(compencil['frame']['median_ns'])} "
-            f"gpui={ms(gpui['frame']['median_ns'])}  ratio={ratio:.2f}x"
-        , file=sys.stderr)
+            f"{scenario:8s}  scenario  comp_front={ms(comp_front['median_ns'])} "
+            f"gpui_scene={ms(gpui['frame']['median_ns'])}  front_ratio={front_ratio:.2f}x "
+            f"comp_gpu={ms(compencil['draw']['median_ns']) if 'draw' in compencil else 'n/a'}",
+            file=sys.stderr,
+        )
 
     report = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "metric": (
-            "Wall-clock nanoseconds for one manual/offscreen frame: state update + front-end scene/display-list "
-            "construction + GPU command submission. No presentation/vsync; final readback forces completion."
+            "Front-end comparison: Compencil frame minus SDL_GPU draw (state update + sendFrame/recomposition + "
+            "UiComposition.render display-list build) versus GPUI manual Window::draw (state update + element "
+            "render/layout/paint + scene construction). Compencil GPU draw is reported separately; GPUI present/GPU "
+            "submission is not measured by this manual draw path. No presentation/vsync; final readback forces completion."
         ),
         "scope": {
-            "compencil": (
-                "State update + sendFrame/recomposition + UiComposition.render display-list build + "
-                f"SDL_GPU {args.backend} drawOffscreen submission."
+            "compencil_frontend": (
+                "State update + sendFrame/recomposition + UiComposition.render display-list build."
+            ),
+            "compencil_gpu_draw": (
+                f"DeviceFrame conversion, vertex/parameter packing, atlas updates and SDL_GPU {args.backend} offscreen "
+                "submission. Included in Compencil total, reported separately for comparison."
             ),
             "gpui": (
-                "State update + manual Window::draw (view render, element layout, prepaint, paint, "
-                "scene construction and Metal command submission)."
+                "State update + manual Window::draw (view render, Taffy layout, prepaint, paint and scene construction). "
+                "GPUI present()/Metal rasterization is not invoked by Window::draw."
             ),
             "excluded": (
-                "Presentation/vsync, scanout/photon latency, input latency, and per-frame GPU completion. "
-                "One readback after all samples waits for submitted GPU work."
+                "Presentation/vsync, scanout/photon latency, input latency, GPUI GPU submission/rasterization, and "
+                "per-frame GPU completion. One readback after all samples waits for submitted GPU work."
             ),
-            "display_scale": "Both frameworks use the window/framebuffer scale factor; Compencil renders to its 2x framebuffer on Retina.",
+            "display_scale": "Both frameworks use the window/framebuffer scale factor; Compencil renders to its 2x framebuffer on Retina; GPUI readback framebuffer is also 2560x1600.",
         },
         "scenarios": {
             "layout": "160 dashboard cards (10x16): rounded backgrounds, borders, header bars, chip rows; phase changes header width and color parity.",
@@ -303,14 +325,16 @@ def main():
         args.output.write_text(text)
 
     print()
-    print(f"{'scenario':10s} {'comp median':>13s} {'gpui median':>13s} {'ratio':>8s} {'comp p95':>13s} {'gpui p95':>13s}")
+    print(f"{'scenario':10s} {'comp front':>12s} {'gpui scene':>12s} {'front ratio':>11s} {'comp gpu':>11s} {'comp total':>11s} {'comp p95':>11s}")
     for scenario in scenarios:
         c = results[scenario]["compencil"]
         g = results[scenario]["gpui"]
-        ratio = results[scenario]["comparison"]["median_ratio_compencil_over_gpui"]
+        front = c.get("frontend", c["frame"])
+        ratio = results[scenario]["comparison"]["frontend_median_ratio_compencil_over_gpui"]
+        gpu = ms(c["draw"]["median_ns"]) if "draw" in c else "n/a"
         print(
-            f"{scenario:10s} {ms(c['frame']['median_ns']):>13s} {ms(g['frame']['median_ns']):>13s} "
-            f"{ratio:7.2f}x {ms(c['frame']['p95_ns']):>13s} {ms(g['frame']['p95_ns']):>13s}"
+            f"{scenario:10s} {ms(front['median_ns']):>12s} {ms(g['frame']['median_ns']):>12s} "
+            f"{ratio:10.2f}x {gpu:>11s} {ms(c['frame']['median_ns']):>11s} {ms(c['frame']['p95_ns']):>11s}"
         )
 
 

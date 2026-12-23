@@ -31,9 +31,12 @@ class CompositionLocalContext internal constructor(
 ) {
 
     internal fun <T> read(local: CompositionLocal<T>): T? {
-        if (!values.containsKey(local)) return null
-        @Suppress("UNCHECKED_CAST")
-        return values[local] as T
+        val value = values[local]
+        if (value != null || values.containsKey(local)) {
+            @Suppress("UNCHECKED_CAST")
+            return value as T
+        }
+        return null
     }
 
     internal fun withProvided(vararg provided: ProvidedValue<*>): CompositionLocalContext {
@@ -73,9 +76,10 @@ abstract class CompositionLocal<T> internal constructor(
     val current: T
         get() {
             val context = ActiveComposition.locals
-            if (context.values.containsKey(this)) {
+            val value = context.values[this]
+            if (value != null || context.values.containsKey(this)) {
                 @Suppress("UNCHECKED_CAST")
-                return context.read(this) as T
+                return value as T
             }
             return defaultFactory()
         }

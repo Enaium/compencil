@@ -25,17 +25,24 @@ content in both frameworks:
 
 ### Measurement contract
 
-- One measured sample is one **manual/offscreen frame** on the UI thread:
-  - Compencil: state update, `sendFrame`/recomposition, `UiComposition.render`
-    display-list build, and SDL_GPU (`Metal` by default) `drawOffscreen`
-    submission to a 2560×1600 framebuffer on the Retina development machine.
-  - GPUI: state update and manual `Window::draw` (view render, Taffy layout,
-    prepaint, paint, scene construction and Metal command submission) at the
-    same 2560×1600 backbuffer.
-- Presentation, vsync, scanout/photon latency, input latency and per-frame GPU
-  completion are excluded. One readback after all samples waits for submitted
-  GPU work. The timing measures CPU/front-end and submission cost, not GPU
-  shader execution time.
+- Compencil records three phases on the UI thread:
+  - `update`: state write, `sendFrame`, and recomposition.
+  - `build`: `UiComposition.render` measure/layout and display-list build; the
+    runner reports `update + build` as **Compencil front-end** (`frame - draw`).
+  - `draw`: `DeviceFrame` conversion, vertex/parameter packing, atlas updates
+    and SDL_GPU (`Metal` by default) `drawOffscreen` submission to a 2560×1600
+    framebuffer.
+- GPUI records state update and a manual `Window::draw` (view render, Taffy
+  layout, prepaint, paint and scene construction). **`Window::draw` does not
+  call `present()`**, so its Metal submission/rasterization is not part of that
+  timing. The primary ratio therefore compares **Compencil front-end** against
+  **GPUI scene build**; Compencil's SDL_GPU draw and total are reported
+  separately. Both read back a 2560×1600 framebuffer after the measured loop.
+- Presentation, vsync, scanout/photon latency, input latency, GPUI GPU
+  submission/rasterization and per-frame GPU completion are excluded. One
+  readback after all samples waits for submitted GPU work. The timing measures
+  CPU/front-end work and, on the Compencil side separately, command submission,
+  not GPU shader execution time.
 - The runner prints median/p95/p99 and writes per-sample arrays to JSON. The
   current Apple M5 report is in `benchmarks/apple-m5-scenarios.json`.
 

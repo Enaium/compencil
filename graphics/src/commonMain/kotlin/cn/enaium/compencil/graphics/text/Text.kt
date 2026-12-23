@@ -187,9 +187,26 @@ data class TextLine(
 )
 
 /**
+ * Compact per-glyph masks for GPU text rendering. Parallel arrays avoid one
+ * object allocation per glyph when labels are reshaped every frame.
+ */
+class TextGlyphRun(
+    private val images: Array<ImageBitmap>,
+    private val lefts: IntArray,
+    private val tops: IntArray,
+    val size: Int,
+) {
+    fun imageAt(index: Int): ImageBitmap = images[index]
+    fun leftAt(index: Int): Int = lefts[index]
+    fun topAt(index: Int): Int = tops[index]
+}
+
+/**
  * A rasterized text run. [mask] contains white pixels whose alpha encodes the
  * tinted glyph coverage; [colorMask] optionally carries RGBA color glyphs such
- * as emoji that must not be tinted by the text color.
+ * as emoji that must not be tinted by the text color. [glyphs] lets GPU
+ * renderers draw cached per-glyph masks instead of uploading a new full-text
+ * mask whenever a label changes.
  */
 class TextLayout(
     val width: Int,
@@ -201,6 +218,8 @@ class TextLayout(
     val maxLineWidth: Int,
     /** Optional RGBA glyphs, such as color emoji, drawn without text tint. */
     colorMask: ImageBitmap? = null,
+    /** Optional per-glyph alpha masks for GPU rendering. */
+    val glyphs: TextGlyphRun? = null,
 ) {
 
     @Volatile
@@ -262,6 +281,7 @@ class TextLayout(
             maxLineWidth: Int,
             mask: () -> ImageBitmap,
             colorMask: (() -> ImageBitmap)? = null,
+            glyphs: TextGlyphRun? = null,
         ): TextLayout {
             val layout = TextLayout(
                 width = width,
@@ -271,6 +291,7 @@ class TextLayout(
                 lineHeight = lineHeight,
                 decoration = decoration,
                 maxLineWidth = maxLineWidth,
+                glyphs = glyphs,
             )
             layout.resolvedMask = null
             layout.maskLoader = mask

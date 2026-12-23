@@ -709,8 +709,8 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
     for (index in start until elements.size) {
         when (val element = elements[index]) {
             is LayoutModifier -> bounds = node.innerBounds(index) ?: return
-            is BackgroundElement -> if (!bounds.isEmpty) drawBackground(node, builder, element, bounds)
-            is ShadowElement -> if (!bounds.isEmpty) drawShadow(node, builder, element, bounds)
+            is BackgroundElement -> if (!bounds.isEmpty) drawBackground(node, builder, element, bounds, index)
+            is ShadowElement -> if (!bounds.isEmpty) drawShadow(node, builder, element, bounds, index)
             is DrawBehindElement -> {
                 val scope = DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft)
                 element.onDraw.invoke(scope)
@@ -769,7 +769,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     drawModifiers(node, builder, index + 1, bounds, clip)
                     return
                 }
-                val outline = (element as? ClipElement)?.let { outlineOf(node, it.shape, bounds) }
+                val outline = (element as? ClipElement)?.let { outlineOf(node, index, it.shape, bounds) }
                 val area = outline?.bounds?.translate(bounds.left, bounds.top) ?: bounds
                 val intersection = area.intersect(clip)
                 if (intersection.isEmpty) return
@@ -928,7 +928,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     if (layerAlpha < 1f) builder.pushAlpha(layerAlpha)
                     if (!transform.isIdentity) builder.pushTransform(transform)
                     if (scope.clip) {
-                        val outline = outlineOf(node, scope.shape, bounds)
+                        val outline = outlineOf(node, index, scope.shape, bounds)
                         pushOutlineClip(builder, outline, bounds)
                     }
                     try {
@@ -941,7 +941,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     return
                 }
                 if (shadowPx > 0f) {
-                    val outline = outlineOf(node, scope.shape, bounds)
+                    val outline = outlineOf(node, index, scope.shape, bounds)
                     val ambient = scope.ambientShadowColor
                     val spot = scope.spotShadowColor
                     if (ambient == spot) {
@@ -952,7 +952,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     }
                 }
                 val inner = DisplayListBuilder()
-                val outline = if (scope.clip) outlineOf(node, scope.shape, bounds) else null
+                val outline = if (scope.clip) outlineOf(node, index, scope.shape, bounds) else null
                 if (outline != null) pushOutlineClip(inner, outline, bounds)
                 drawModifiers(node, inner, index + 1, bounds, if (scope.clip) baseBounds else clip)
                 if (outline != null) inner.popClip()
@@ -980,7 +980,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
             is BorderElement -> {
                 drawModifiers(node, builder, index + 1, bounds, clip)
                 if (!bounds.isEmpty) {
-                    val outline = outlineOf(node, element.shape, bounds)
+                    val outline = outlineOf(node, index, element.shape, bounds)
                     val width = with(node.density) { element.width.toPx() }
                     val brush = element.brush
                     if (brush != null) {
@@ -1063,7 +1063,7 @@ private fun drawBlurLayer(
     filter: ImageFilter,
     alpha: Float,
 ) {
-    val outline = edge.shape?.let { outlineOf(node, it, bounds) }
+    val outline = edge.shape?.let { outlineOf(node, index, it, bounds) }
     val area = outline?.bounds?.translate(bounds.left, bounds.top) ?: bounds
     val layerBounds = area.intersect(clip)
     if (layerBounds.isEmpty) return
@@ -1197,8 +1197,31 @@ private fun outlinePath(outline: Outline): Path = when (outline) {
     is Outline.Arbitrary -> outline.path.copy()
 }
 
-private fun outlineOf(node: UiNode, shape: Shape, bounds: Rect): Outline =
-    shape.createOutline(bounds.size, node.layoutDirection, node.density)
+private fun outlineOf(node: UiNode, index: Int, shape: Shape, bounds: Rect): Outline {
+    val density = node.density
+    val direction = node.layoutDirection
+    var cache = node.outlineCache
+    if (cache == null) {
+        cache = arrayOfNulls(node.modifierElements.size.coerceAtLeast(index + 1))
+        node.outlineCache = cache
+    } else if (index >= cache.size) {
+        cache = cache.copyOf(maxOf(index + 1, cache.size * 2))
+        node.outlineCache = cache
+    }
+    val width = bounds.width
+    val height = bounds.height
+    val cached = cache[index]
+    if (cached != null &&
+        cached.width == width && cached.height == height &&
+        cached.density == density && cached.direction == direction &&
+        (cached.shape === shape || cached.shape == shape)
+    ) {
+        return cached.outline
+    }
+    val outline = shape.createOutline(Size(width, height), direction, density)
+    cache[index] = CachedOutline(shape, width, height, density, direction, outline)
+    return outline
+}
 
 private fun Outline?.cornerRadius(): GfxCornerRadius = (this as? Outline.RoundedRectangle)?.cornerRadius ?: GfxCornerRadius.Zero
 
@@ -1261,19 +1284,20 @@ private fun drawShadowOutline(
     builder.drawShadow(shadowRect, outline.cornerRadius(), color, blur)
 }
 
-private fun drawBackground(node: UiNode, builder: DisplayListBuilder, element: BackgroundElement, bounds: Rect) {
-    val brush = element.brush.transformed(Matrix.translation(bounds.left, bounds.top))
-    when (val outline = outlineOf(node, element.shape, bounds)) {
+private fun drawBackground(node: UiNode, builder: DisplayListBuilder, element: BackgroundElement, bounds: Rect, index: Int) {
+    val brush = if (element.brush is Brush.Solid) element.brush
+        else element.brush.transformed(Matrix.translation(bounds.left, bounds.top))
+    when (val outline = outlineOf(node, index, element.shape, bounds)) {
         is Outline.Rectangle -> builder.drawRect(outline.rect.translate(bounds.left, bounds.top), brush)
         is Outline.RoundedRectangle -> builder.drawRoundRect(outline.rect.translate(bounds.left, bounds.top), outline.cornerRadius, brush)
         is Outline.Arbitrary -> builder.drawPath(outline.path.transformed(Matrix.translation(bounds.left, bounds.top)), brush)
     }
 }
 
-private fun drawShadow(node: UiNode, builder: DisplayListBuilder, element: ShadowElement, bounds: Rect) {
+private fun drawShadow(node: UiNode, builder: DisplayListBuilder, element: ShadowElement, bounds: Rect, index: Int) {
     val blur = with(node.density) { element.elevation.toPx() }
     if (blur <= 0f) return
-    val outline = outlineOf(node, element.shape, bounds)
+    val outline = outlineOf(node, index, element.shape, bounds)
     if (element.ambientColor == element.spotColor) {
         drawShadowOutline(node, builder, outline, bounds, element.spotColor, blur)
     } else {

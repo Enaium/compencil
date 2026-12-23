@@ -307,11 +307,13 @@ Both workloads stayed at 60 Hz. These are callback intervals, not scanout or
 photon latency. Full JVM/Vulkan/Metal artifacts and historical runs are under
 `benchmarks/`.
 
-`python3 benchmarks/scenarios.py` runs the multi-scenario GPU/UI suite
+`python3 benchmarks/scenarios.py` runs the multi-scenario suite
 (`layout`, `effects`, `text`, `shapes`, `lazy`) against equivalent GPUI 0.3.0
-scenes and writes per-sample JSON plus median/p95/p99 comparisons. See
-`benchmarks/README.md` for the measurement contract and scenario definitions.
-The current Apple M5 report is `benchmarks/apple-m5-scenarios.json`.
+scenes and writes per-sample JSON plus median/p95/p99 comparisons. It compares
+Compencil's front-end stage with GPUI's manual `Window::draw` scene build and
+reports Compencil's SDL_GPU draw separately because GPUI's manual draw does not
+present. See `benchmarks/README.md` for the measurement contract and scenario
+definitions. The current Apple M5 report is `benchmarks/apple-m5-scenarios.json`.
 
 ## Window and GPU scheduling
 
