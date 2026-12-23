@@ -85,6 +85,45 @@ class SdlInputBridgeTest {
     }
 
     @Test
+    fun sdlHostDeliversTouchFingersAsPointerInput() {
+        val app = SdlApplication(SdlRendererPreference.Software)
+        var clicks = 0
+        var ownedEvent: SDLEventRaw? = null
+        var pushed = true
+        try {
+            app.run(WindowConfig("Touch", 64, 40)) {
+                val raw = remember { requireNotNull(SDL.pollEventRaw()).also { ownedEvent = it } }
+                Box(Modifier.fillMaxSize().clickable { clicks++ }) {}
+                LaunchedEffect(Unit) {
+                    try {
+                        withFrameNanos { }
+                        fun pushTouch(type: Int) {
+                            SdlJni.eventClear(raw.ptr, 128)
+                            SdlJni.eventSetInt(raw.ptr, 0, type)
+                            SdlJni.eventSetLong(raw.ptr, 16, 1L)
+                            SdlJni.eventSetLong(raw.ptr, 24, 2L)
+                            SdlJni.eventSetFloat(raw.ptr, 32, 0.5f)
+                            SdlJni.eventSetFloat(raw.ptr, 36, 0.5f)
+                            SdlJni.eventSetFloat(raw.ptr, 48, 1f)
+                            pushed = pushed && SDL.pushEvent(raw)
+                        }
+                        pushTouch(SDLEventType.FINGER_DOWN)
+                        withFrameNanos { }
+                        pushTouch(SDLEventType.FINGER_UP)
+                        withFrameNanos { }
+                    } finally {
+                        app.requestExit()
+                    }
+                }
+            }
+        } finally {
+            ownedEvent?.close()
+        }
+        assertTrue(pushed, SDL.error())
+        assertEquals(1, clicks)
+    }
+
+    @Test
     fun rawPollingPreservesPinnedNonTextEvents() {
         SDL.setHint("SDL_VIDEODRIVER", "dummy")
         assertTrue(SDL.init(SDLInitFlags.VIDEO), SDL.error())
@@ -116,6 +155,7 @@ class SdlInputBridgeTest {
                             is SDLEvent.MouseMotion -> reference.copy(timestamp = t)
                             is SDLEvent.MouseButton -> reference.copy(timestamp = t)
                             is SDLEvent.MouseWheel -> reference.copy(timestamp = t)
+                            is SDLEvent.TouchFinger -> reference.copy(timestamp = t)
                             else -> reference
                         }
                         assertEquals(expected, decoded)
@@ -137,6 +177,29 @@ class SdlInputBridgeTest {
                         SdlJni.eventSetByte(p, 26, 2); SdlJni.eventSetFloat(p, 28, 4f); SdlJni.eventSetFloat(p, 32, 11f)
                     }
                     compare(SDLEventType.MOUSE_WHEEL) { SdlJni.eventSetFloat(p, 24, -5f); SdlJni.eventSetFloat(p, 28, 2f); SdlJni.eventSetInt(p, 32, 1) }
+                    for (type in listOf(SDLEventType.FINGER_DOWN, SDLEventType.FINGER_UP, SDLEventType.FINGER_MOTION)) compare(type) {
+                        SdlJni.eventSetLong(p, 16, 0x1122_3344_5566_7788L)
+                        SdlJni.eventSetLong(p, 24, 42L)
+                        SdlJni.eventSetFloat(p, 32, 0.25f)
+                        SdlJni.eventSetFloat(p, 36, 0.75f)
+                        SdlJni.eventSetFloat(p, 40, 0.01f)
+                        SdlJni.eventSetFloat(p, 44, -0.02f)
+                        SdlJni.eventSetFloat(p, 48, 0.6f)
+                        SdlJni.eventSetInt(p, 52, window.id)
+                    }
+                    SdlJni.eventClear(p, 128)
+                    SdlJni.eventSetInt(p, 0, SDL_EVENT_FINGER_CANCELED)
+                    SdlJni.eventSetLong(p, 16, 7L)
+                    SdlJni.eventSetLong(p, 24, 8L)
+                    SdlJni.eventSetFloat(p, 32, 0.5f)
+                    SdlJni.eventSetFloat(p, 36, 0.5f)
+                    assertTrue(SDL.pushEvent(raw), SDL.error())
+                    val canceled = assertNotNull(pollSdlInput { _, _ -> error("Unexpected editing event") })
+                    assertTrue(canceled is SDLEvent.TouchFinger)
+                    assertEquals(SDL_EVENT_FINGER_CANCELED, canceled.type)
+                    assertEquals(7UL, canceled.touchId)
+                    assertEquals(8UL, canceled.fingerId)
+                    while (pollSdlInput { _, _ -> error("Unexpected editing event") } != null) { /* Drain. */ }
                     compare(SDLEventType.RENDER_DEVICE_RESET)
                     compare(SDLEventType.QUIT)
                 }

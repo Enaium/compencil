@@ -50,6 +50,9 @@ internal expect fun observeSystemEditor(window: SDLWindow, onPreedit: (TextEditE
 /** Returns the binding's host event and delivers preedit while its dequeued UTF-8 storage is valid. */
 internal expect fun pollSdlInput(onPreedit: (Int, TextEditEvent) -> Unit): SDLEvent?
 
+/** SDL3 `SDL_EVENT_FINGER_CANCELED`; the sdl-kmp common enum omits it. */
+internal const val SDL_EVENT_FINGER_CANCELED = 0x703
+
 internal fun inputArea(editor: Rect, caret: Rect, sx: Double, sy: Double, availableHeight: Double? = null): SdlInputArea {
     val x = floor(editor.left * sx).toInt()
     val right = ceil(editor.right * sx).toInt().coerceAtLeast(x + 1)

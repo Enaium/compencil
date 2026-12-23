@@ -59,6 +59,18 @@ internal actual fun pollSdlInput(onPreedit: (Int, TextEditEvent) -> Unit): SDLEv
             timestamp, SdlJni.eventInt(event, 16), SdlJni.eventFloat(event, 24),
             SdlJni.eventFloat(event, 28), SdlJni.eventInt(event, 32),
         )
+        SDLEventType.FINGER_DOWN, SDLEventType.FINGER_UP, SDLEventType.FINGER_MOTION,
+        SDL_EVENT_FINGER_CANCELED -> SDLEvent.TouchFinger(
+            timestamp = timestamp,
+            touchId = SdlJni.eventLong(event, 16).toULong(),
+            fingerId = SdlJni.eventLong(event, 24).toULong(),
+            type = type,
+            x = SdlJni.eventFloat(event, 32),
+            y = SdlJni.eventFloat(event, 36),
+            dx = SdlJni.eventFloat(event, 40),
+            dy = SdlJni.eventFloat(event, 44),
+            pressure = SdlJni.eventFloat(event, 48),
+        )
         SDLEventType.TEXT_INPUT, SDLEventType.TEXT_EDITING -> {
             val text = SdlJni.eventTextUtf8(event)?.decodeToString().orEmpty()
             val windowId = SdlJni.eventInt(event, 16)
