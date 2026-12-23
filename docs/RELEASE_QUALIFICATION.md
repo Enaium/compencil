@@ -1,4 +1,55 @@
-# Compencil 0.1.1 Release Qualification
+# Compencil Release Qualification
+
+## 0.1.5 Developer Preview Status
+
+**Status:** CONDITIONAL PASS for a developer-preview (`0.1.5`) release.
+**Not approved:** production-ready / Compose-parity claim.
+**Date:** 2026-12-23.
+**Reference target:** Jetpack Compose public behavior where the API exists;
+Compose is a behavioral reference, not an ABI source.
+
+This addendum records the cumulative 0.1.2–0.1.5 developer-preview state. The
+0.1.1 qualification record below is retained as historical evidence and must
+not be read as a complete 0.1.5 audit.
+
+### 0.1.5 verification evidence
+
+- Graphics/renderer block: `:graphics:jvmTest`, `:renderer:jvmTest`,
+  `:platform-sdl:jvmTest`, and graphics/renderer `apiCheck` passed.
+- Gesture/platform service block: full `:ui:jvmTest`, `:platform-sdl:jvmTest`,
+  `:platform-web:wasmJsBrowserTest`, and UI/platform API checks passed.
+- Web/SDL compile checks passed for JavaScript, WasmJS, JVM, and the touched
+  native hosts; targeted tests cover CutCornerShape, ImageFilter offset/chain,
+  ShaderBrush cache hits, gesture helpers, URI/haptic/view-configuration locals,
+  Web accessibility attributes, Android accessibility, and Android backdrop GPU
+  blur.
+- The compiler contract, runtime snapshot tests, and API checks are run again
+  during the final 0.1.5 review; see the release notes for the current changes.
+
+### 0.1.5 remaining gates and gaps
+
+- Snapshot multi-writer stress/merge behavior is still not production-qualified.
+- Per-draw and `graphicsLayer` `BlendMode` are not wired through DrawScope/GPU
+  backends; SDL GPU layers support only equal-axis blur ≤2.5 px and
+  `ColorFilter.Tint(SrcIn)` on the GPU path. `ColorMatrix`, large/anisotropic
+  blur, `ProgressiveBlur`, and `ImageFilter.Offset/Chain` use isolated CPU
+  layer fallbacks.
+- Resource APIs (`stringResource`, `painterResource`, `LocalResources`),
+  inline rich-text content, automatic link activation, `anchoredDraggable`,
+  `dragAndDrop`, and scrollbar APIs remain outside this preview.
+- Accessibility bridges exist for Android JVM, macOS, iOS/tvOS, and Web DOM;
+  JVM desktop, Linux, Windows, Android Native, and SDL Wasm hosts do not yet
+  expose native accessibility trees.
+- Core Web hosts do not install a default `ImageDecoder`; applications must
+  provide one. Lazy prefetch remains a bounded cache-window policy without a
+  separate scheduler or nested-scroll prefetch strategy.
+- Color-font painting and the extended Material/Fluent conformance matrix,
+  long-soak/GPU memory qualification, and hardware coverage on all desktop and
+  mobile targets remain open.
+
+---
+
+## 0.1.1 Release Qualification (historical)
 
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.1`) release.
 **Not approved:** production-ready / Compose-parity claim.

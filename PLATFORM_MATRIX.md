@@ -24,7 +24,7 @@ other machines.
 | `js` | Yes | Yes | Yes | Yes | The production gallery used WebGPU in Chromium. Pointer and text input updated the controls. |
 | `wasmJs` | Yes | Yes | Yes | Yes | The packaged Wasm gallery used WebGPU in Chromium and shared the DOM input and accessibility bridges. |
 | `wasmWasi` | Yes | Yes | Headless | CPU | Node executed the state restoration and software-renderer tests. |
-| `android` | Yes | Yes | Yes | Untested | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. On a physical Android device, Back closed a component detail through the window dispatcher, and a second Back returned to the launcher. GPU presentation remains unverified. |
+| `android` | Yes | Yes | Yes | Partial | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. On a physical Android device, Back closed a component detail through the window dispatcher, a second Back returned to the launcher, the accessibility virtual-node tests passed, and the GPU backdrop-blur device test passed. The full backend probe matrix has not been repeated on that device. |
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Yes (arm64) | Yes (arm64) | Untested | All six samples launched on a physical API 36 arm64 device at 1220×2712 and 480 dpi. Min SDK is 26 because `libmain.so` links `libaaudio.so`. System-font rendering, live font-scale changes, IME inset delivery and focused-field scrolling, system Back, sample interactions, and process-death restoration of a `rememberSaveable` text field in the Fluent gallery were exercised. CJK and color-emoji fallbacks are configured but were not visually exercised. Other Android Native ABIs compile but were not run. The SDL_GPU backend selected by Auto was not instrumented. |
 | `linuxX64` | Yes | Untested | Untested | Untested | The SDL gallery links on the cross-compilation host. |
 | `linuxArm64` | Yes | Untested | Untested | Untested | The SDL gallery links as an AArch64 ELF executable. Runtime and presentation require a Linux host. |
@@ -66,11 +66,14 @@ composition effects. Real hardware failure was outside this test.
 
 ## Accessibility
 
-DOM controls expose stable names, roles, checked state, focus and actions in
-both browser targets. Native macOS uses AppKit and native iOS/tvOS use UIKit.
-AppKit automation and an iOS simulator exercised actual native elements. VoiceOver
-interaction, physical Apple mobile hardware, JVM desktop accessibility, Windows
-UI Automation, Linux AT-SPI, and Android TalkBack remain unverified or unimplemented.
+DOM controls expose stable names, roles, checked state, collection attributes,
+errors, focus and actions in both browser targets. Android JVM exposes virtual
+`AccessibilityNodeProvider` nodes, including collection and text-editing
+actions. Native macOS uses AppKit and native iOS/tvOS use UIKit. AppKit
+automation and an iOS simulator exercised actual native elements. JVM desktop,
+Linux, Windows (UI Automation), Android Native, and the SDL Wasm accessibility
+bridges are not implemented; VoiceOver/TalkBack interaction, physical Apple
+mobile hardware, and Linux AT-SPI remain unverified.
 
 ## Verification commands
 
@@ -114,8 +117,13 @@ UI Automation, Linux AT-SPI, and Android TalkBack remain unverified or unimpleme
   physical pixels as the logical window size. Its Activity also forwards system
   bar, IME, and cutout insets to the composition.
 - **High DPI**. The SDL host maps logical pointer coordinates into framebuffer
-  pixels. The web host resizes its backing buffer to the CSS viewport and DPR.
-  Chromium checks exercised desktop size and a 420×700 viewport at DPR 2.
+  pixels. The web host resizes its backing buffer to the CSS viewport and DPR,
+  capped at 2×. Chromium checks exercised desktop size and a 420×700 viewport at
+  DPR 2.
+- **Image decoding**. SDL hosts install the ThorVG decoder for SVG/PNG/JPEG/
+  WebP/Lottie sources. The core Web host does not install a default
+  `ImageDecoder`; browser applications must register one (Coil provides its own
+  browser decoder) before decoding `ImageSource` values through core APIs.
 - SDL and the browser deliver horizontal and vertical wheel input in framebuffer
   pixels. Each component bubbles along its own scroll axis. A standalone
   horizontal list also accepts a vertical mouse wheel.
