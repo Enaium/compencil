@@ -23,8 +23,24 @@ not be read as a complete 0.1.5 audit.
   ShaderBrush cache hits, gesture helpers, URI/haptic/view-configuration locals,
   Web accessibility attributes, Android accessibility, and Android backdrop GPU
   blur.
-- The compiler contract, runtime snapshot tests, and API checks are run again
-  during the final 0.1.5 review; see the release notes for the current changes.
+- Final verification after the recomposition-order fix: `./gradlew jvmTest
+  apiCheck` passed, including the new `MaterialTextFieldCursorTest` coverage
+  for value/state fields, IME compose/commit, and mid-string editing.
+- Multi-scenario benchmark: `python3 benchmarks/scenarios.py --output
+  benchmarks/apple-m5-scenarios.json` passed on Apple M5 (Kotlin/Native 2.4.21,
+  Metal, GPUI 0.3.0, 60 warmup / 180 samples). Compencil front-end / GPUI scene
+  medians were layout 0.61x, effects 0.47x, text 0.82x, shapes 0.26x, and lazy
+  0.64x. Compencil SDL_GPU draw is reported separately; GPUI manual draw does
+  not call `present()`, so its GPU submission/rasterization is outside the
+  comparison.
+- Utility artifacts: Coil was bumped to `0.1.1` after its compiled API surface
+  changed against the 0.1.5 core. Navigation remains `0.1.2`; Koin and Paging
+  remain `0.1.0` and their library sources did not change after the initial
+  utility release.
+- Documentation: English and Chinese VitePress guides cover rich text/font
+  resources, selection, animated images/vectors, shapes/shaders/filters,
+  gesture helpers, platform services, keyboard shortcuts/clipboard, nested
+  scroll, pager/sticky-header APIs, animation specs, and snapshot collections.
 
 ### 0.1.5 remaining gates and gaps
 

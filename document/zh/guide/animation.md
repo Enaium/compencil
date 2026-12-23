@@ -68,6 +68,34 @@ val offset by transition.animateDp { selected ->
 
 多个属性需要共享帧时钟并同时结束时，使用 `updateTransition`。
 
+## 关键帧、重复与无限过渡
+
+`keyframes` 使用归一化进度构建分段曲线，再由 `animate*AsState` 将曲线映射到起始值和目标值之间：
+
+```kotlin
+val offset by animateDpAsState(
+    targetValue = if (expanded) 40.dp else 0.dp,
+    animationSpec = keyframes {
+        durationMillis = 400
+        0f at 0
+        0.8f at 240
+        1f at 400
+    },
+)
+```
+
+`repeatable` 用于有限次循环；连续效果使用 `rememberInfiniteTransition` 配合 `infiniteRepeatable`：
+
+```kotlin
+val pulse = rememberInfiniteTransition()
+val pulseAlpha by pulse.animateFloat(
+    initialValue = 0.4f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+)
+Box(Modifier.size(48.dp).graphicsLayer { alpha = pulseAlpha })
+```
+
 ## Animatable
 
 需要命令式控制时，使用 `AnimatableFloat` 并从协程启动动画：
@@ -86,3 +114,7 @@ Button(onClick = {
 在布局或绘制中读取 `scale.value`。如果 alpha、位移或裁剪可以表达同样的效果，避免动画化会触发完整组合的属性。
 过渡动画需要绘制到布局边界外时，使用 `graphicsLayer { alpha, translation, scaleX, scaleY }` 更新合成属性；
 `Modifier.alpha` 按设计会裁剪到组件边界。
+
+`animateOffsetAsState`、`animateSizeAsState`、`animateRectAsState`、`animateIntOffsetAsState` 和 `animateIntSizeAsState` 可以直接动画几何值，`animateIntAsState` 用于整数动画。内容尺寸变化时，`Modifier.animateContentSize()` 会动画化测量边界并把内容裁剪到动画范围内。
+
+`animatedImageVector` 与 `rememberAnimatedVectorPainter` 可以动画化矢量分组和路径属性，例如透明度、位移、缩放、旋转和裁剪范围。矢量与动态图片的组合方式参见[文本、图片与图标](/zh/guide/text-graphics)。

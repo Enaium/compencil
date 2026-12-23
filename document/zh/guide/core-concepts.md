@@ -70,6 +70,24 @@ val filtered = remember(items) {
 }
 ```
 
+## 快照集合与观察者
+
+可变快照集合和标量状态一样参与重组：
+
+```kotlin
+val selected = remember { mutableStateSetOf<String>() }
+val rows = remember { mutableStateListOf("第一项", "第二项") }
+val labels = remember { mutableStateMapOf("a" to "Alpha") }
+
+Button(onClick = { selected.add("opt") }) {
+    Text("添加选项")
+}
+```
+
+`mutableStateListOf`、`mutableStateMapOf` 和 `mutableStateSetOf` 都提供 `toMutableState*` 转换函数，`rememberSaveable` 也能在宿主重建时保存这些集合。
+
+底层代码可以通过 `Snapshot.observe(readObserver, writeObserver)` 观察状态读写，通过 `Snapshot.registerApplyObserver { changed, snapshot -> ... }` 观察已提交的快照变化。两者都返回 `ObserverHandle`，调用 `close()` 可移除观察者。全局写入会在 `Snapshot.sendApplyNotifications()` 后派发，而应用可变快照会直接用该快照通知观察者。
+
 ## 副作用与协程
 
 组合用于描述 UI，副作用应放在副作用 API 中：

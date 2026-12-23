@@ -46,6 +46,23 @@ content in both frameworks:
 - The runner prints median/p95/p99 and writes per-sample arrays to JSON. The
   current Apple M5 report is in `benchmarks/apple-m5-scenarios.json`.
 
+### Latest Apple M5 run
+
+Kotlin/Native 2.4.21 on Apple M5 with Metal, GPUI 0.3.0, 60 warmup samples and
+180 measured samples:
+
+| Scenario | Compencil front-end | GPUI scene | Front ratio | Compencil SDL_GPU draw | Compencil total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `layout` | 0.433 ms | 0.710 ms | 0.61x | 0.342 ms | 0.821 ms |
+| `effects` | 0.296 ms | 0.632 ms | 0.47x | 0.909 ms | 1.178 ms |
+| `text` | 0.439 ms | 0.535 ms | 0.82x | 0.507 ms | 0.949 ms |
+| `shapes` | 0.171 ms | 0.653 ms | 0.26x | 0.865 ms | 1.036 ms |
+| `lazy` | 0.039 ms | 0.061 ms | 0.64x | 0.316 ms | 0.356 ms |
+
+The front ratio is Compencil front-end divided by GPUI scene time; lower is
+faster for Compencil. The GPUI manual draw path does not present, so its GPU
+submission/rasterization is not in these numbers.
+
 The existing focused benchmarks remain available: `compare.py` (layout only),
 `window_frames.py` (real-window callback cadence), `bouncing_squares.py`
 (5k/10k moving rectangles in a real window), and the `benchmarks:compencil`

@@ -32,6 +32,47 @@ Text(
 
 使用 `maxLines` 和 `overflow` 限制标签。文本整形、字体回退和中文覆盖范围取决于宿主文本引擎；桌面宿主使用系统字体链或配置的真实字体引擎。
 
+### 富文本与自定义字体
+
+`Text` 和 `BasicText` 也接受 `AnnotatedString`，用于按范围设置样式：
+
+```kotlin
+val label = buildAnnotatedString {
+    append("合计：")
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color(0xFF6750A4))) {
+        append("42")
+    }
+}
+Text(label)
+```
+
+`SpanStyle` 涵盖颜色、背景、字号、字重、字形、字间距、行高、装饰和字体族。`withParagraphStyle` 设置段落对齐与行高，`withLink` 和 `withAnnotation` 附加 URL 或 TTS 元数据。
+
+打包字体可以通过 `FontResources` 延迟引用：
+
+```kotlin
+FontResources.install { resource -> loadPackagedBytes(resource) }
+val bodyFont = FontFamily(Font.resource("fonts/Inter-Regular.ttf"))
+Text("Hello", style = TextStyle(fontFamily = bodyFont))
+```
+
+`Font` 也可以直接携带字节（`Font(identity, data = bytes)`）或引用文本引擎中注册的字形。资源缺失时会回退到引擎的正常字体链。
+
+## 选区
+
+使用 `SelectionContainer` 包裹可选文本：
+
+```kotlin
+SelectionContainer {
+    Column {
+        Text("第一个可选段落")
+        Text("第二个可选段落")
+    }
+}
+```
+
+拖拽可选择范围，双击选择单词，拖动手柄可调整范围。文本内容的选区工具栏提供复制和全选；可编辑输入框还提供剪切与粘贴。Cmd/Ctrl+C 通过 `LocalClipboardManager` 复制，Escape 清除选区。
+
 ## 图标
 
 Material 和 Fluent 图标都是 `ImageVector`。使用 `Icon` 渲染带 tint 的操作图标：
@@ -61,6 +102,18 @@ Image(
 
 `Image` 支持 `ContentScale.Fit`、`Crop`、`FillBounds`、`Inside`、`FillWidth`、`FillHeight` 和 `None`。对齐参数控制缩放结果在边界内的位置。
 
+需要逐帧播放的编码图片可以使用 `AnimatedImage` 与受支持的 `ImageDecoder`：
+
+```kotlin
+AnimatedImage(
+    source = ImageSource.lottie(lottieData),
+    contentDescription = "加载动画",
+    modifier = Modifier.size(96.dp),
+)
+```
+
+`AnimatedImage` 从 decoder 读取动画元数据，并随组合帧时钟推进帧。传入 `frame` 可固定某一帧，`iterations` 可限制循环次数。Lottie 资源依赖 SDL 宿主安装的 ThorVG decoder。
+
 绘制源不是位图时使用 `Painter`：
 
 ```kotlin
@@ -75,7 +128,36 @@ Image(
 
 `ImageVector` 保存视口、分组、路径、填充、描边和裁剪值。Builder 和解析后的 SVG 资源会生成相同的不可变表示，因此图标可以随密度缩放而不会重新采样。
 
-SVG 和 Lottie 资源使用 Compencil 集成的 ThorVG。图标、图表和需要随密度缩放的插画优先使用矢量资源。
+SVG 和 Lottie 资源使用 Compencil 集成的 ThorVG。图标、图表和需要随密度缩放的插画优先使用矢量资源。矢量动画可以通过 `AnimatedImageVector` 构建，并通过 `rememberAnimatedVectorPainter` 或 `Image` 渲染。
+
+## 形状、着色器与滤镜
+
+表面需要切角而不是圆角时使用 `CutCornerShape`；使用 `ImageFilter.offset`/`ImageFilter.chain` 组合光栅或图层滤镜：
+
+```kotlin
+val panelShape = CutCornerShape(12.dp)
+val filter = ImageFilter.chain(
+    outer = ImageFilter.color(ColorFilter.tint(Color.Blue)),
+    inner = ImageFilter.blur(4f),
+)
+Box(Modifier.size(200.dp, 48.dp).background(Color(0xFFE8DEF8), panelShape))
+Box(Modifier.size(96.dp).graphicsLayer(filter = filter))
+```
+
+过程式着色器实现 `Shader`（或使用内置渐变着色器类型），并可以包装为画刷：
+
+```kotlin
+val brush = ShaderBrush(
+    LinearGradientShader(
+        from = Offset.Zero,
+        to = Offset(200f, 0f),
+        colors = listOf(Color.Red, Color.Blue),
+    ),
+)
+Box(Modifier.size(200.dp, 48.dp).background(brush, CutCornerShape(12.dp)))
+```
+
+GPU 后端会将受支持的纯色、渐变和带 tint 的着色器画刷保留在加速路径上。后端无法在 GPU 阶段求值的图层滤镜会隔离为 CPU 图层回退。
 
 ## 语义
 

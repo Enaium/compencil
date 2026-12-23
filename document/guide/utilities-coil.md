@@ -69,6 +69,11 @@ The singleton overload of `AsyncImage` uses `SingletonImageLoader` and
 `LocalPlatformContext`. Pass `imageLoader = loader` when an application needs an
 explicit loader.
 
+Custom fetchers can set `diskCacheKey` on a `SourceFetchResult` or
+`ImageFetchResult`. `NetworkFetcher` and the image loader carry that key into
+`SuccessResult`, keeping disk-cache metadata consistent for network and custom
+fetchers.
+
 ## Render an image
 
 ```kotlin
