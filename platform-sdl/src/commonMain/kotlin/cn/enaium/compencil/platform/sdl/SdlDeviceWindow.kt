@@ -125,19 +125,33 @@ internal class SdlDeviceWindow private constructor(
         renderer.render(list)
     }
 
-    fun drawFrame(list: DisplayList, width: Int, height: Int, direct: Boolean = false) {
+    /**
+     * Draws a frame and returns true when it reached the window swapchain.
+     * False means the surface is temporarily unavailable (for example while
+     * Android recreates the Activity surface) and the caller should retry.
+     */
+    fun drawFrame(list: DisplayList, width: Int, height: Int, direct: Boolean = false): Boolean {
         while (true) {
             try {
                 renderer.resize(width, height)
                 val targetRenderer = renderer
-                if (direct && targetRenderer is SdlGpuRenderer &&
-                    targetRenderer.renderToWindow(list, width, height)
-                ) return
+                if (direct && targetRenderer is SdlGpuRenderer) {
+                    when (targetRenderer.renderToWindow(list, width, height)) {
+                        SdlGpuWindowFrame.Presented -> return true
+                        SdlGpuWindowFrame.Unavailable -> return false
+                        SdlGpuWindowFrame.Fallback -> {
+                            val warmFirstFrame = !targetRenderer.hasRendered
+                            targetRenderer.render(list)
+                            if (warmFirstFrame) targetRenderer.render(list)
+                            return targetRenderer.presentToWindow()
+                        }
+                    }
+                }
                 val warmFirstFrame = targetRenderer is SdlGpuRenderer && !targetRenderer.hasRendered
                 targetRenderer.render(list)
                 if (warmFirstFrame) targetRenderer.render(list)
                 renderer.present()
-                return
+                return true
             } catch (loss: SdlDeviceLost) {
                 recover(loss)
             }

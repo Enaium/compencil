@@ -324,6 +324,18 @@ private val ByteToFloat = FloatArray(256) { it / 255f }
 private val DefaultClearColor = SDLColor(255, 255, 255, 255)
 private const val COMPACT_RECT_PITCH = 20
 
+/** Outcome of drawing directly to an SDL window swapchain. */
+internal enum class SdlGpuWindowFrame {
+    /** The frame was submitted to the swapchain. */
+    Presented,
+
+    /** The surface/swapchain is being recreated; retry on the next frame. */
+    Unavailable,
+
+    /** The display list needs the offscreen target + [SdlGpuRenderer.presentToWindow] path. */
+    Fallback,
+}
+
 private inline fun writeFloat(bytes: ByteArray, offset: Int, value: Float) {
     val bits = value.toBits()
     bytes[offset * 4] = bits.toByte()
@@ -929,17 +941,21 @@ internal class SdlGpuRenderer private constructor(
 
     /**
      * Renders and presents in one command buffer directly to the window
-     * swapchain when supported. Returns false when the renderer should use
-     * the offscreen target + [present] fallback instead.
+     * swapchain when supported.
+     *
+     * SDL reports a temporarily unavailable swapchain (for example while an
+     * Android Activity surface is being recreated after resume) by returning
+     * no texture, not as a device loss. Those frames are cancelled and retried
+     * on the next loop iteration so SDL_GPU can recreate its surface itself.
      */
-    internal fun renderToWindow(displayList: DisplayList, frameWidth: Int, frameHeight: Int): Boolean {
+    internal fun renderToWindow(displayList: DisplayList, frameWidth: Int, frameHeight: Int): SdlGpuWindowFrame {
         check(!closed)
-        val win = window ?: return false
-        if (frameWidth <= 0 || frameHeight <= 0) return false
+        val win = window ?: return SdlGpuWindowFrame.Fallback
+        if (frameWidth <= 0 || frameHeight <= 0) return SdlGpuWindowFrame.Fallback
         // Vulkan/Metal swapchain textures are valid render targets but are not
         // guaranteed to be copy sources. Keep backdrop capture on the offscreen
         // target path.
-        if (containsBackdrop(displayList)) return false
+        if (containsBackdrop(displayList)) return SdlGpuWindowFrame.Fallback
         flushCompletedFrames()
         val previousLast = pendingFrames.lastOrNull()
         val retirements = ArrayList<() -> Unit>()
@@ -954,15 +970,17 @@ internal class SdlGpuRenderer private constructor(
                     runCatching { cmd.close() }
                     owned = false
                     throw error
-                } ?: run {
-                    runCatching { cmd.close() }
-                    owned = false
-                    deviceFailure("SDL_GPU swapchain acquisition")
                 }
-                val swapTexture = swap.texture ?: run {
+                if (swap == null) {
                     runCatching { cmd.close() }
                     owned = false
-                    deviceFailure("SDL_GPU swapchain texture")
+                    return SdlGpuWindowFrame.Unavailable
+                }
+                val swapTexture = swap.texture
+                if (swapTexture == null) {
+                    runCatching { cmd.close() }
+                    owned = false
+                    return SdlGpuWindowFrame.Unavailable
                 }
                 val compact = displayList.solidRects != null
                 val solid = if (compact) encodeCompactSolidRects(displayList.solidRects!!) else encodeSolidRects(displayList)
@@ -995,7 +1013,7 @@ internal class SdlGpuRenderer private constructor(
                 attachRetirements(retirements, previousLast)
                 hasRendered = true
                 frameRetirements = null
-                return true
+                return SdlGpuWindowFrame.Presented
             } finally {
                 if (owned) runCatching { cmd.close() }
             }
@@ -1572,22 +1590,36 @@ internal class SdlGpuRenderer private constructor(
     }
 
     override fun present() {
-        val window = window ?: return
-        val source = target ?: return
+        presentToWindow()
+    }
+
+    /** Blits the offscreen target to the window swapchain; false means it is temporarily unavailable. */
+    internal fun presentToWindow(): Boolean {
+        val window = window ?: return false
+        val source = target ?: return false
         flushCompletedFrames()
         val cmd = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU present command acquisition")
-        val swap = try { device.acquireSwapchainTexture(cmd, window) ?: deviceFailure("SDL_GPU swapchain acquisition") }
+        val swap = try { device.acquireSwapchainTexture(cmd, window) }
             catch (error: Throwable) { cmd.close(); throw error }
+        if (swap == null) {
+            runCatching { cmd.close() }
+            return false
+        }
+        val texture = swap.texture
+        if (texture == null) {
+            runCatching { cmd.close() }
+            return false
+        }
         // SDL takes ownership when submit is called, including submission failures.
         var submitted = false
         try {
-            val texture = swap.texture
-            if (texture != null) gpuCheck(cmd.blit(SDLGPUBlitInfo(
+            gpuCheck(cmd.blit(SDLGPUBlitInfo(
                 SDLGPUBlitRegion(source, width = width, height = height),
                 SDLGPUBlitRegion(texture, width = swap.srcRect.width, height = swap.srcRect.height),
             )), "SDL_GPU swapchain blit")
             submitted = true
             if (!device.submit(cmd)) deviceFailure("SDL_GPU present submission")
+            return true
         } catch (error: Throwable) {
             if (!submitted) cmd.close()
             throw error
