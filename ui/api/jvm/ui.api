@@ -1270,6 +1270,28 @@ public final class cn/enaium/compencil/ui/GridTrackSize$Companion {
 public abstract interface class cn/enaium/compencil/ui/GridTrackSpec {
 }
 
+public abstract interface class cn/enaium/compencil/ui/HapticFeedback {
+	public abstract fun performHapticFeedback (Lcn/enaium/compencil/ui/HapticFeedbackType;)V
+}
+
+public final class cn/enaium/compencil/ui/HapticFeedbackType : java/lang/Enum {
+	public static final field Confirm Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field ContextClick Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field GestureEnd Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field GestureThresholdActivate Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field KeyboardTap Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field LongPress Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field Reject Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field SegmentTick Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field TextHandleMove Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field ToggleOff Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field ToggleOn Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static final field VirtualKey Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/ui/HapticFeedbackType;
+	public static fun values ()[Lcn/enaium/compencil/ui/HapticFeedbackType;
+}
+
 public abstract interface class cn/enaium/compencil/ui/HorizontalArrangement {
 	public static final field Companion Lcn/enaium/compencil/ui/HorizontalArrangement$Companion;
 	public fun arrange (I[ILcn/enaium/compencil/geometry/LayoutDirection;)[I
@@ -1913,6 +1935,16 @@ public final class cn/enaium/compencil/ui/NestedScrollSource : java/lang/Enum {
 	public static fun values ()[Lcn/enaium/compencil/ui/NestedScrollSource;
 }
 
+public final class cn/enaium/compencil/ui/NoOpHapticFeedback : cn/enaium/compencil/ui/HapticFeedback {
+	public static final field INSTANCE Lcn/enaium/compencil/ui/NoOpHapticFeedback;
+	public fun performHapticFeedback (Lcn/enaium/compencil/ui/HapticFeedbackType;)V
+}
+
+public final class cn/enaium/compencil/ui/NoOpUriHandler : cn/enaium/compencil/ui/UriHandler {
+	public static final field INSTANCE Lcn/enaium/compencil/ui/NoOpUriHandler;
+	public fun openUri (Ljava/lang/String;)V
+}
+
 public final class cn/enaium/compencil/ui/NodesKt {
 	public static final fun rememberInteractionSource ()Lcn/enaium/compencil/ui/MutableInteractionSource;
 }
@@ -2008,6 +2040,12 @@ public abstract interface class cn/enaium/compencil/ui/Placeable {
 
 public abstract interface class cn/enaium/compencil/ui/Placement {
 	public abstract fun place (II)V
+}
+
+public final class cn/enaium/compencil/ui/PlatformServicesKt {
+	public static final fun getLocalHapticFeedback ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalUriHandler ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalViewConfiguration ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
 public final class cn/enaium/compencil/ui/PointerButton : java/lang/Enum {
@@ -2794,9 +2832,11 @@ public final class cn/enaium/compencil/ui/SubcomposeMeasureScope$DefaultImpls {
 }
 
 public class cn/enaium/compencil/ui/SuspendPointerInputElement : cn/enaium/compencil/ui/ModifierElement {
-	public fun <init> ([Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V
+	public fun <init> ([Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lcn/enaium/compencil/ui/ViewConfiguration;)V
+	public synthetic fun <init> ([Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lcn/enaium/compencil/ui/ViewConfiguration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBlock ()Lkotlin/jvm/functions/Function2;
 	public final fun getKeys ()[Ljava/lang/Object;
+	public final fun getViewConfiguration ()Lcn/enaium/compencil/ui/ViewConfiguration;
 	public fun isInteractive ()Z
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
@@ -3042,8 +3082,8 @@ public final class cn/enaium/compencil/ui/TransformedText {
 
 public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui/BackDispatcherOwner, java/lang/AutoCloseable {
 	public fun <init> ()V
-	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/ui/ClipboardManager;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/ui/ClipboardManager;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/ui/ClipboardManager;Lcn/enaium/compencil/ui/UriHandler;Lcn/enaium/compencil/ui/HapticFeedback;Lcn/enaium/compencil/ui/ViewConfiguration;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/ui/ClipboardManager;Lcn/enaium/compencil/ui/UriHandler;Lcn/enaium/compencil/ui/HapticFeedback;Lcn/enaium/compencil/ui/ViewConfiguration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clearFocus ()V
 	public fun close ()V
 	public final fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;)Z
@@ -3056,6 +3096,7 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun getFocusManager ()Lcn/enaium/compencil/ui/FocusManager;
 	public final fun getFocusedNode ()Lcn/enaium/compencil/ui/UiNode;
 	public final fun getFocusedSemanticsId ()Ljava/lang/Long;
+	public final fun getHapticFeedback ()Lcn/enaium/compencil/ui/HapticFeedback;
 	public final fun getHasFrameWork ()Z
 	public final fun getLayoutDirection ()Lcn/enaium/compencil/geometry/LayoutDirection;
 	public final fun getLifecycleOwner ()Lcn/enaium/compencil/lifecycle/LifecycleOwner;
@@ -3070,6 +3111,8 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun getTextInputBounds ()Lcn/enaium/compencil/geometry/Rect;
 	public final fun getTextInputCaretBounds ()Lcn/enaium/compencil/geometry/Rect;
 	public final fun getTextInputState ()Lcn/enaium/compencil/ui/TextInputState;
+	public final fun getUriHandler ()Lcn/enaium/compencil/ui/UriHandler;
+	public final fun getViewConfiguration ()Lcn/enaium/compencil/ui/ViewConfiguration;
 	public final fun getViewModelStoreOwner ()Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;
 	public final fun getWindowFocused ()Z
 	public final fun getWindowInsets ()Lcn/enaium/compencil/ui/WindowInsets;
@@ -3146,6 +3189,10 @@ public final class cn/enaium/compencil/ui/UndoState {
 	public final fun getCanUndo ()Z
 	public final fun redo ()V
 	public final fun undo ()V
+}
+
+public abstract interface class cn/enaium/compencil/ui/UriHandler {
+	public abstract fun openUri (Ljava/lang/String;)V
 }
 
 public final class cn/enaium/compencil/ui/VectorPainter : cn/enaium/compencil/ui/Painter {

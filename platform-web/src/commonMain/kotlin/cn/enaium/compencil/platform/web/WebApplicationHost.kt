@@ -70,7 +70,11 @@ class WebApplicationHost(
         document.body?.appendChild(surface)
 
         val renderer = WebDisplayListRenderer(canvas, backend)
-        val ui = UiComposition(initialSavedState = initialSavedState, clipboardManager = WebClipboardManager())
+        val ui = UiComposition(
+            initialSavedState = initialSavedState,
+            clipboardManager = WebClipboardManager(),
+            uriHandler = BrowserUriHandler(),
+        )
         activeUi = ui
         ui.textEngine = CanvasTextEngine.platformDefault()
         val inputBridge = WebInputBridge(canvas, ui)
@@ -279,5 +283,15 @@ class WebApplicationHost(
             window.requestAnimationFrame { next -> render(next) }
         }
         window.requestAnimationFrame { time -> render(time) }
+    }
+}
+
+private class BrowserUriHandler : cn.enaium.compencil.ui.UriHandler {
+    override fun openUri(uri: String) {
+        try {
+            window.open(uri, "_blank")
+        } catch (_: Throwable) {
+            // Popup blockers and non-browser hosts may reject window.open.
+        }
     }
 }

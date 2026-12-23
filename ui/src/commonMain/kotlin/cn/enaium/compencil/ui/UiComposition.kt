@@ -80,6 +80,9 @@ class UiComposition(
     externalSavedStateRegistryOwner: SavedStateRegistryOwner? = null,
     initialSavedState: SavedState? = null,
     private val clipboardManager: ClipboardManager = MemoryClipboardManager,
+    val uriHandler: UriHandler = NoOpUriHandler,
+    val hapticFeedback: HapticFeedback = NoOpHapticFeedback,
+    val viewConfiguration: ViewConfiguration = ViewConfiguration.Default,
 ) : AutoCloseable, BackDispatcherOwner {
 
     private val ownedViewModelStoreOwner: ViewModelStoreOwnerImpl? =
@@ -345,6 +348,9 @@ class UiComposition(
                     ),
                     LocalFocusManager provides focusManager,
                     LocalClipboardManager provides clipboardManager,
+                    LocalUriHandler provides uriHandler,
+                    LocalHapticFeedback provides hapticFeedback,
+                    LocalViewConfiguration provides viewConfiguration,
                     LocalSystemAppearance provides systemAppearanceState.value,
                     LocalBackDispatcher provides backDispatcher,
                     LocalLifecycleOwner provides lifecycleOwner,

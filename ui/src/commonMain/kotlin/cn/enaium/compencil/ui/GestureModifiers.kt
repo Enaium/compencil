@@ -57,11 +57,17 @@ interface ViewConfiguration {
     }
 }
 
-private class DensityViewConfiguration(private val densityScale: Float) : ViewConfiguration {
-    override val touchSlop: Float get() = ViewConfiguration.Default.touchSlop * densityScale
-    override val longPressTimeoutMillis: Long get() = ViewConfiguration.Default.longPressTimeoutMillis
-    override val doubleTapTimeoutMillis: Long get() = ViewConfiguration.Default.doubleTapTimeoutMillis
+private class DensityViewConfiguration(
+    private val base: ViewConfiguration,
+    private val densityScale: Float,
+) : ViewConfiguration {
+    override val touchSlop: Float get() = base.touchSlop * densityScale
+    override val longPressTimeoutMillis: Long get() = base.longPressTimeoutMillis
+    override val doubleTapTimeoutMillis: Long get() = base.doubleTapTimeoutMillis
 }
+
+internal fun ViewConfiguration.forDensity(density: Float): ViewConfiguration =
+    if (this === ViewConfiguration.Default && density != 1f) DensityViewConfiguration(this, density) else this
 
 /** A multi-pointer event delivered to coroutine-based pointer input handlers. */
 data class PointerInputEvent(
@@ -114,6 +120,7 @@ interface AwaitPointerEventScope : Density {
 open class SuspendPointerInputElement(
     val keys: Array<out Any?>,
     val block: suspend PointerInputScope.() -> Unit,
+    val viewConfiguration: ViewConfiguration = ViewConfiguration.Default,
 ) : ModifierElement {
 
     override val isInteractive: Boolean get() = true
@@ -134,7 +141,8 @@ internal class DraggablePointerInputElement(
     keys: Array<out Any?>,
     val callbacks: DraggableCallbacks,
     block: suspend PointerInputScope.() -> Unit,
-) : SuspendPointerInputElement(keys, block) {
+    viewConfiguration: ViewConfiguration,
+) : SuspendPointerInputElement(keys, block, viewConfiguration) {
 
     override fun transferStateTo(next: SuspendPointerInputElement) {
         if (next !is DraggablePointerInputElement) return
@@ -211,7 +219,8 @@ private class PointerInputScopeImpl(
 
     override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: runtime.node.size
 
-    override val viewConfiguration: ViewConfiguration = DensityViewConfiguration(density)
+    override val viewConfiguration: ViewConfiguration
+        get() = runtime.element.viewConfiguration.forDensity(density)
 
     override suspend fun <R> awaitPointerEventScope(block: suspend AwaitPointerEventScope.() -> R): R =
         AwaitPointerEventScopeImpl(runtime, size).block()
@@ -228,7 +237,8 @@ private class AwaitPointerEventScopeImpl(
 
     override val size: IntSize get() = runtime.size.takeIf { it != IntSize.Zero } ?: initialSize
 
-    override val viewConfiguration: ViewConfiguration = DensityViewConfiguration(density)
+    override val viewConfiguration: ViewConfiguration
+        get() = runtime.element.viewConfiguration.forDensity(density)
 
     override var currentEvent: PointerInputEvent? = null
         private set
@@ -258,7 +268,7 @@ fun Modifier.pointerInput(
     val allKeys = arrayOfNulls<Any?>(keys.size + 1)
     allKeys[0] = key1
     for (index in keys.indices) allKeys[index + 1] = keys[index]
-    return then(SuspendPointerInputElement(allKeys, block))
+    return then(SuspendPointerInputElement(allKeys, block, LocalViewConfiguration.current))
 }
 
 /** A clickable element that also recognizes long and double clicks. */
@@ -348,11 +358,13 @@ fun Modifier.transformable(
     return then(
         SuspendPointerInputElement(
             keys = arrayOf(state, lockRotationOnZoomPan, enabled),
-        ) {
-            detectTransformGestures(panZoomLock = lockRotationOnZoomPan) { _, pan, zoom, rotation ->
-                state.transformBy(zoom, pan, rotation)
-            }
-        },
+            viewConfiguration = LocalViewConfiguration.current,
+            block = {
+                detectTransformGestures(panZoomLock = lockRotationOnZoomPan) { _, pan, zoom, rotation ->
+                    state.transformBy(zoom, pan, rotation)
+                }
+            },
+        ),
     )
 }
 
@@ -458,6 +470,7 @@ fun Modifier.draggable(
         DraggablePointerInputElement(
             keys = arrayOf(state, orientation, enabled, reverseDirection),
             callbacks = callbacks,
+            viewConfiguration = LocalViewConfiguration.current,
             block = {
                 detectDragGestures(
                     orientationLock = orientation,
