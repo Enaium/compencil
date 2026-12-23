@@ -44,6 +44,7 @@ import cn.enaium.compencil.theme.SystemAppearance
 import cn.enaium.compencil.thorvg.installThorVgImageDecoder
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
+import cn.enaium.sdl.SDLEventType
 import cn.enaium.sdl.SDLInitFlags
 import cn.enaium.sdl.SDLMouseButton
 import cn.enaium.sdl.SDLWindow
@@ -372,6 +373,7 @@ class SdlApplication(
             } else null
             var lastMouseX = 0f
             var lastMouseY = 0f
+            val activeTouches = HashMap<Int, Offset>()
             val inputBridge = resources.own(SdlInputBridge(window, ui))
             val accessibility = createSdlAccessibilityBridge(window)?.let {
                 it.setActionDispatcher { action -> accessibilityActions.trySend(action) }
@@ -469,18 +471,25 @@ class SdlApplication(
                         }
                         is SDLEvent.TouchFinger -> {
                             val type = when (event.type) {
-                                0x700 -> PointerEventType.Press
-                                0x702 -> PointerEventType.Move
-                                0x701, 0x703 -> PointerEventType.Release
+                                SDLEventType.FINGER_DOWN -> PointerEventType.Press
+                                SDLEventType.FINGER_MOTION -> PointerEventType.Move
+                                SDLEventType.FINGER_UP, SDL_EVENT_FINGER_CANCELED -> PointerEventType.Release
                                 else -> null
                             }
                             if (type != null) {
                                 val pixels = window.sizeInPixels
                                 val pointerId = (event.touchId.toLong() * 31L + event.fingerId.toLong()).toInt()
+                                val position = Offset(event.x * pixels.x, event.y * pixels.y)
+                                if (type == PointerEventType.Release) {
+                                    activeTouches.remove(pointerId)
+                                } else {
+                                    activeTouches[pointerId] = position
+                                }
+                                if (type == PointerEventType.Press) primaryPress = position
                                 ui.pointerEvent(
                                     PointerEvent(
                                         type,
-                                        Offset(event.x * pixels.x, event.y * pixels.y),
+                                        position,
                                         pointerId = pointerId,
                                         pressure = if (type == PointerEventType.Release) 0f else event.pressure,
                                         pointerType = PointerType.Touch,
@@ -507,6 +516,23 @@ class SdlApplication(
                                     scrollDeltaX = event.x * pixelsPerStep,
                                 ),
                             )
+                        }
+                        is SDLEvent.Unknown -> if (event.type == SDL_EVENT_FINGER_CANCELED) {
+                            // Some sdl-kmp targets omit FINGER_CANCELED from their
+                            // typed event switch; release every active touch so a
+                            // system-interrupted gesture cannot leave a pointer down.
+                            for ((pointerId, position) in activeTouches) {
+                                ui.pointerEvent(
+                                    PointerEvent(
+                                        PointerEventType.Release,
+                                        position,
+                                        pointerId = pointerId,
+                                        pressure = 0f,
+                                        pointerType = PointerType.Touch,
+                                    ),
+                                )
+                            }
+                            activeTouches.clear()
                         }
                         else -> Unit
                     }
