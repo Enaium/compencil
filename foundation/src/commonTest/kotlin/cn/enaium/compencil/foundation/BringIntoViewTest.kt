@@ -24,6 +24,7 @@ package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.BringIntoViewRequester
 import cn.enaium.compencil.ui.Column
@@ -54,6 +55,29 @@ class BringIntoViewTest {
             assertEquals(0, scroll.value)
             requester.bringIntoView()
             assertEquals(140, scroll.value)
+            ui.render(100, 100)
+            assertEquals(140, scroll.value)
+        }
+    }
+
+    @Test
+    fun requesterScrollsAfterInitialPlacement() {
+        UiComposition().use { ui ->
+            val scroll = ScrollState()
+            val requester = BringIntoViewRequester()
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(scroll)) {
+                    Column {
+                        Box(Modifier.size(100.dp, 200.dp)) {}
+                        Box(
+                            Modifier.size(100.dp, 40.dp).bringIntoViewRequester(requester),
+                        ) {
+                            LaunchedEffect(Unit) { requester.bringIntoView() }
+                        }
+                    }
+                }
+            }
+            ui.render(100, 100)
             ui.render(100, 100)
             assertEquals(140, scroll.value)
         }

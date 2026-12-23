@@ -59,6 +59,7 @@ import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
+import cn.enaium.compencil.ui.onFocusChanged
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.semantics
@@ -311,15 +312,31 @@ private fun TimeField(
     modifier: Modifier,
     onCommit: (Int) -> Unit,
 ) {
-    val text = remember(value) { mutableStateOf(value) }
+    val text = remember { mutableStateOf(value) }
+    val focused = remember { mutableStateOf(false) }
+    val committed = remember { mutableStateOf<Int?>(null) }
+    val committedValue = value.filter { it.isDigit() }.toIntOrNull()
+    if (!focused.value) {
+        if (text.value != value) text.value = value
+        committed.value = null
+    } else {
+        val lastCommitted = committed.value
+        if (lastCommitted != null && committedValue != lastCommitted && text.value != value) {
+            text.value = value
+            committed.value = null
+        }
+    }
     OutlinedTextField(
         value = text.value,
         onValueChange = { input ->
             val digits = input.filter { it.isDigit() }.take(2)
             text.value = digits
-            digits.toIntOrNull()?.let(onCommit)
+            digits.toIntOrNull()?.let { parsed ->
+                committed.value = parsed
+                onCommit(parsed)
+            }
         },
-        modifier = modifier,
+        modifier = modifier.onFocusChanged { focused.value = it.hasFocus },
         label = label,
         singleLine = true,
     )

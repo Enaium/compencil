@@ -32,6 +32,7 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.Modifier
@@ -70,6 +71,8 @@ class SwipeToDismissBoxState(
 
     fun dismiss(direction: SwipeToDismissBoxValue) {
         if (direction == SwipeToDismissBoxValue.Settled) {
+            currentValue = SwipeToDismissBoxValue.Settled
+            targetValue = SwipeToDismissBoxValue.Settled
             settle(0f)
             return
         }
@@ -98,8 +101,11 @@ class SwipeToDismissBoxState(
 fun rememberSwipeToDismissBoxState(
     initialValue: SwipeToDismissBoxValue = SwipeToDismissBoxValue.Settled,
     confirmValueChange: (SwipeToDismissBoxValue) -> Boolean = { true },
-): SwipeToDismissBoxState = remember(initialValue, confirmValueChange) {
-    SwipeToDismissBoxState(initialValue, confirmValueChange)
+): SwipeToDismissBoxState {
+    val latestConfirmValueChange = rememberUpdatedState(confirmValueChange)
+    return remember(initialValue) {
+        SwipeToDismissBoxState(initialValue) { direction -> latestConfirmValueChange.value(direction) }
+    }
 }
 
 /**
@@ -155,6 +161,8 @@ fun SwipeToDismissBox(
                             else -> SwipeToDismissBoxValue.Settled
                         }
                         if (value == SwipeToDismissBoxValue.Settled) {
+                            state.currentValue = SwipeToDismissBoxValue.Settled
+                            state.targetValue = SwipeToDismissBoxValue.Settled
                             state.animationTarget = 0f
                         } else if (state.confirmValueChange(value)) {
                             state.currentValue = value

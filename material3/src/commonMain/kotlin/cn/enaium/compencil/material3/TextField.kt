@@ -38,6 +38,7 @@ import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BasicTextField
 import cn.enaium.compencil.ui.Box
@@ -56,6 +57,8 @@ import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.TextFieldState
+import cn.enaium.compencil.ui.TextFieldValue
+import cn.enaium.compencil.ui.TextRange
 import cn.enaium.compencil.ui.VisualTransformation
 import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.background
@@ -182,6 +185,7 @@ fun TextField(
         supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
         maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+        state = state,
     )
 }
 
@@ -220,6 +224,7 @@ fun OutlinedTextField(
         supportingText = supportingText, colors = colors, visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
         maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
+        state = state,
     )
 }
 
@@ -329,6 +334,7 @@ fun TextField(
     keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
     maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
     labelContent = label, placeholderContent = placeholder,
+    state = state,
 )
 
 /** State-based outlined text field with a composable label and placeholder. */
@@ -365,6 +371,7 @@ fun OutlinedTextField(
     keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
     maxLines = maxLines, minLines = minLines, shape = shape, interactionSource = interactionSource,
     labelContent = label, placeholderContent = placeholder,
+    state = state,
 )
 
 @Composable
@@ -395,6 +402,7 @@ private fun MaterialField(
     interactionSource: MutableInteractionSource?,
     labelContent: (@Composable () -> Unit)? = null,
     placeholderContent: (@Composable () -> Unit)? = null,
+    state: TextFieldState? = null,
 ) {
     val typography = MaterialTheme.typography
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -517,23 +525,42 @@ private fun MaterialField(
                             }
                             val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }
                                 .padding(top = 16.dp, bottom = 16.dp).clipToBounds()
-                            BasicTextField(
-                                value = value,
-                                onValueChange = onValueChange,
-                                modifier = editor,
-                                enabled = enabled,
-                                textStyle = textStyle,
-                                singleLine = effectiveSingleLine,
-                                interactionSource = source,
-                                cursorColor = cursorColor,
-                                textColor = textColor,
-                                readOnly = readOnly,
-                                visualTransformation = visualTransformation,
-                                keyboardOptions = keyboardOptions,
-                                keyboardActions = keyboardActions,
-                                minLines = minLines,
-                                maxLines = maxLines,
-                            )
+                            if (state != null) {
+                                StateTextField(
+                                    state = state,
+                                    modifier = editor,
+                                    enabled = enabled,
+                                    textStyle = textStyle,
+                                    singleLine = effectiveSingleLine,
+                                    interactionSource = source,
+                                    cursorColor = cursorColor,
+                                    textColor = textColor,
+                                    readOnly = readOnly,
+                                    visualTransformation = visualTransformation,
+                                    keyboardOptions = keyboardOptions,
+                                    keyboardActions = keyboardActions,
+                                    minLines = minLines,
+                                    maxLines = maxLines,
+                                )
+                            } else {
+                                BasicTextField(
+                                    value = value,
+                                    onValueChange = onValueChange,
+                                    modifier = editor,
+                                    enabled = enabled,
+                                    textStyle = textStyle,
+                                    singleLine = effectiveSingleLine,
+                                    interactionSource = source,
+                                    cursorColor = cursorColor,
+                                    textColor = textColor,
+                                    readOnly = readOnly,
+                                    visualTransformation = visualTransformation,
+                                    keyboardOptions = keyboardOptions,
+                                    keyboardActions = keyboardActions,
+                                    minLines = minLines,
+                                    maxLines = maxLines,
+                                )
+                            }
                         }
                         if (suffix != null) {
                             Box(Modifier.padding(start = 4.dp)) {
@@ -574,6 +601,7 @@ private fun MaterialField(
                         maxLines = maxLines,
                         labelContent = labelContent,
                         placeholderContent = placeholderContent,
+                        state = state,
                     )
                 }
             }
@@ -634,6 +662,77 @@ private fun MaterialField(
 }
 
 @Composable
+private fun StateTextField(
+    state: TextFieldState,
+    modifier: Modifier,
+    enabled: Boolean,
+    textStyle: TextStyle,
+    singleLine: Boolean,
+    interactionSource: MutableInteractionSource,
+    cursorColor: Color,
+    textColor: Color,
+    readOnly: Boolean,
+    visualTransformation: VisualTransformation,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    minLines: Int,
+    maxLines: Int,
+) {
+    val composition = remember(state) { mutableStateOf(state.composition) }
+    val text = state.text
+    val value = TextFieldValue(
+        text = text,
+        selection = TextRange(
+            state.selection.start.coerceIn(0, text.length),
+            state.selection.end.coerceIn(0, text.length),
+        ),
+        composition = composition.value?.let { range ->
+            TextRange(
+                range.start.coerceIn(0, text.length),
+                range.end.coerceIn(0, text.length),
+            )
+        },
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = { updated ->
+            val next = updated.text
+            val nextSelection = TextRange(
+                updated.selection.start.coerceIn(0, next.length),
+                updated.selection.end.coerceIn(0, next.length),
+            )
+            composition.value = updated.composition?.let { range ->
+                TextRange(
+                    range.start.coerceIn(0, next.length),
+                    range.end.coerceIn(0, next.length),
+                )
+            }
+            if (next != state.text) {
+                state.edit {
+                    replace(0, length, next)
+                    selection = nextSelection
+                }
+            } else if (nextSelection != state.selection) {
+                state.edit { selection = nextSelection }
+            }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = textStyle,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+        cursorColor = cursorColor,
+        textColor = textColor,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        minLines = minLines,
+        maxLines = maxLines,
+    )
+}
+
+@Composable
 private fun FilledFieldContent(
     value: String,
     displayValue: String,
@@ -662,6 +761,7 @@ private fun FilledFieldContent(
     maxLines: Int,
     labelContent: (@Composable () -> Unit)?,
     placeholderContent: (@Composable () -> Unit)?,
+    state: TextFieldState? = null,
 ) {
     val progress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, progress)
@@ -717,23 +817,42 @@ private fun FilledFieldContent(
                     }
                 }
                 val editor = Modifier.fillMaxWidth().semantics { this.label = label ?: placeholder }.clipToBounds()
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = editor,
-                    enabled = enabled,
-                    textStyle = textStyle,
-                    singleLine = singleLine,
-                    interactionSource = source,
-                    cursorColor = cursorColor,
-                    textColor = textColor,
-                    readOnly = readOnly,
-                    visualTransformation = visualTransformation,
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    minLines = minLines,
-                    maxLines = maxLines,
-                )
+                if (state != null) {
+                    StateTextField(
+                        state = state,
+                        modifier = editor,
+                        enabled = enabled,
+                        textStyle = textStyle,
+                        singleLine = singleLine,
+                        interactionSource = source,
+                        cursorColor = cursorColor,
+                        textColor = textColor,
+                        readOnly = readOnly,
+                        visualTransformation = visualTransformation,
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                    )
+                } else {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = editor,
+                        enabled = enabled,
+                        textStyle = textStyle,
+                        singleLine = singleLine,
+                        interactionSource = source,
+                        cursorColor = cursorColor,
+                        textColor = textColor,
+                        readOnly = readOnly,
+                        visualTransformation = visualTransformation,
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                    )
+                }
             }
             if (suffix != null) {
                 Box(Modifier.padding(start = 4.dp)) {

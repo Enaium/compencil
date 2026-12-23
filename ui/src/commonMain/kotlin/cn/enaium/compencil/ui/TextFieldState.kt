@@ -25,6 +25,7 @@ package cn.enaium.compencil.ui
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -235,6 +236,10 @@ class TextFieldState(
     var composition by mutableStateOf<TextRange?>(null)
         private set
 
+    internal fun updateComposition(range: TextRange?) {
+        composition = range
+    }
+
     val undoState: UndoState = UndoState(this)
 
     fun edit(block: TextFieldBuffer.() -> Unit) {
@@ -332,6 +337,30 @@ fun BasicTextField(
     onTextLayout: ((cn.enaium.compencil.graphics.text.TextLayout) -> Unit)? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    if (outputTransformation == null && keyboardActionHandler == null) {
+        val limits = lineLimits
+        SyncedStateTextField(
+            state = state,
+            modifier = when (limits) {
+                is TextFieldLineLimits.MultiLine -> modifier.heightIn(limits.minHeight, limits.maxHeight)
+                TextFieldLineLimits.SingleLine -> modifier
+            },
+            enabled = enabled,
+            textStyle = textStyle,
+            singleLine = limits.isSingleLine,
+            inputTransformation = inputTransformation,
+            interactionSource = interactionSource,
+            cursorColor = cursorColor,
+            textColor = textColor,
+            placeholder = placeholder,
+            readOnly = readOnly,
+            visualTransformation = visualTransformation,
+            onTextLayout = onTextLayout,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+        )
+        return
+    }
     val outputBuffer = if (outputTransformation == null) null else {
         val buffer = TextFieldBuffer(state.text, state.selection)
         with(outputTransformation) { buffer.transformOutput() }
@@ -408,6 +437,93 @@ fun BasicTextField(
     )
 }
 
+
+@Composable
+private fun SyncedStateTextField(
+    state: TextFieldState,
+    modifier: Modifier,
+    enabled: Boolean,
+    textStyle: TextStyle,
+    singleLine: Boolean,
+    inputTransformation: InputTransformation?,
+    interactionSource: MutableInteractionSource?,
+    cursorColor: Color?,
+    textColor: Color?,
+    placeholder: String?,
+    readOnly: Boolean,
+    visualTransformation: VisualTransformation,
+    onTextLayout: ((TextLayout) -> Unit)?,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+) {
+    val text = state.text
+    val value = TextFieldValue(
+        text = text,
+        selection = TextRange(
+            state.selection.start.coerceIn(0, text.length),
+            state.selection.end.coerceIn(0, text.length),
+        ),
+        composition = state.composition?.let { range ->
+            TextRange(
+                range.start.coerceIn(0, text.length),
+                range.end.coerceIn(0, text.length),
+            )
+        },
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = { updated ->
+            val nextText = updated.text
+            val nextSelection = TextRange(
+                updated.selection.start.coerceIn(0, nextText.length),
+                updated.selection.end.coerceIn(0, nextText.length),
+            )
+            val nextComposition = updated.composition?.let { range ->
+                TextRange(
+                    range.start.coerceIn(0, nextText.length),
+                    range.end.coerceIn(0, nextText.length),
+                )
+            }
+            if (nextText != state.text) {
+                val buffer = TextFieldBuffer(nextText, nextSelection, state.text)
+                if (inputTransformation != null) with(inputTransformation) { buffer.transformInput() }
+                state.edit {
+                    replace(0, length, buffer.asCharSequence().toString())
+                    selection = TextRange(
+                        buffer.selection.start.coerceIn(0, length),
+                        buffer.selection.end.coerceIn(0, length),
+                    )
+                }
+                val length = state.text.length
+                state.updateComposition(
+                    nextComposition?.let { range ->
+                        TextRange(range.start.coerceIn(0, length), range.end.coerceIn(0, length))
+                    },
+                )
+            } else {
+                if (nextSelection != state.selection) {
+                    state.edit { selection = nextSelection }
+                }
+                state.updateComposition(nextComposition)
+            }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = textStyle,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+        cursorColor = cursorColor,
+        textColor = textColor,
+        placeholder = placeholder,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        onTextLayout = onTextLayout,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        minLines = 1,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+    )
+}
 
 private data class EditSpan(val start: Int, val insertedLength: Int)
 

@@ -69,8 +69,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     private var nextId = 1
     private class Texture(val id: Int, val snapshot: IntArray, var frame: Long)
     private val textures = mutableMapOf<ImageBitmap, Texture>()
-    private class PathFlattenKey(val path: Path, val tolerance: Float)
-    private class FilteredLayerKey(
+    private data class PathFlattenKey(val path: Path, val tolerance: Float)
+    private data class FilteredLayerKey(
         val content: DisplayList,
         val filter: ImageFilter,
         val left: Int,

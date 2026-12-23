@@ -47,6 +47,28 @@ class TextFieldStateTest {
     }
 
     @Test
+    fun stateBasicTextFieldSyncsArrowSelectionAndMidStringEditing() {
+        val state = TextFieldState("a")
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(
+                    state = state,
+                    modifier = Modifier.size(120.dp, 30.dp),
+                )
+            }
+            ui.render(120, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.keyEvent(KeyEvent(Key.ArrowLeft, true))
+            ui.render(120, 30)
+            assertEquals(TextRange(0), state.selection)
+            ui.textInput("b")
+            ui.render(120, 30)
+            assertEquals("ba", state.text)
+            assertEquals(TextRange(1), state.selection)
+        }
+    }
+
+    @Test
     fun keyboardActionHandlerRunsOnEnterForSingleLineFields() {
         val state = TextFieldState()
         var actions = 0

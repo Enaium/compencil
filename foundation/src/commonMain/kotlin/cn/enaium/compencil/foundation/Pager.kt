@@ -196,7 +196,9 @@ private fun Pager(
 ) {
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
-        val pageMainSize = if (horizontal) maxWidth else maxHeight
+        // Lazy layout sizes pages against the content area left after padding.
+        val mainPadding = if (horizontal) contentPadding.horizontal else contentPadding.vertical
+        val pageMainSize = ((if (horizontal) maxWidth else maxHeight) - mainPadding).coerceAtLeast(Dp.Zero)
         val pageSizePx = with(density) { pageMainSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
         val spacingPx = with(density) { pageSpacing.toPx() }.roundToIntCompat().coerceAtLeast(0)
         state.pageSizePx = pageSizePx
@@ -206,8 +208,8 @@ private fun Pager(
         val beyond = beyondViewportPageCount.coerceAtLeast(0).toFloat()
         val cacheWindow = if (beyond > 0f) {
             LazyLayoutCacheWindow(
-                ahead = if (horizontal) maxWidth * beyond else maxHeight * beyond,
-                behind = if (horizontal) maxWidth * beyond else maxHeight * beyond,
+                ahead = pageMainSize * beyond,
+                behind = pageMainSize * beyond,
             )
         } else {
             DefaultLazyCacheWindow

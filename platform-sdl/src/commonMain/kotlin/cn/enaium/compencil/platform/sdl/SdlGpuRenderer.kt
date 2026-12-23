@@ -388,6 +388,8 @@ internal class SdlGpuRenderer private constructor(
     private var frameSlot = 0
     internal var hasRendered = false
         private set
+    private var lastWindowDisplayList: DisplayList? = null
+    private var offscreenValid = false
     private var frameAtlas: ImageAtlas? = null
     private var frameMaskAtlas: ImageAtlas? = null
     private class FrameSubmission(val fence: SDLGPUFence) {
@@ -503,6 +505,8 @@ internal class SdlGpuRenderer private constructor(
         target = next
         this.width = width
         this.height = height
+        lastWindowDisplayList = null
+        offscreenValid = false
     }
 
     private fun writeViewport(bytes: ByteArray, viewportWidth: Int, viewportHeight: Int) {
@@ -1012,6 +1016,8 @@ internal class SdlGpuRenderer private constructor(
                 }
                 attachRetirements(retirements, previousLast)
                 hasRendered = true
+                lastWindowDisplayList = displayList
+                offscreenValid = false
                 frameRetirements = null
                 return SdlGpuWindowFrame.Presented
             } finally {
@@ -1039,6 +1045,8 @@ internal class SdlGpuRenderer private constructor(
         try {
             if (renderSolidRects(displayList)) {
                 attachRetirements(retirements, previousLast)
+                lastWindowDisplayList = null
+                offscreenValid = true
                 return
             }
             val slot = frameSlot
@@ -1059,6 +1067,8 @@ internal class SdlGpuRenderer private constructor(
             }
             attachRetirements(retirements, previousLast)
             hasRendered = true
+            lastWindowDisplayList = null
+            offscreenValid = true
         } catch (error: Throwable) {
             frameRetirements = null
             if (retirements.isNotEmpty()) {
@@ -1577,6 +1587,12 @@ internal class SdlGpuRenderer private constructor(
     }
 
     override fun readPixels(): SdlFramePixels {
+        if (!offscreenValid) {
+            lastWindowDisplayList?.let { pending ->
+                lastWindowDisplayList = null
+                render(pending)
+            }
+        }
         val bytes = target.gpu("SDL_GPU color target").download(width, height).gpu("SDL_GPU readback")
         if (targetFormat == SDLGPUTextureFormat.B8G8R8A8_UNORM) {
             for (index in 0 until width * height) {
