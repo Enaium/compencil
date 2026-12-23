@@ -25,12 +25,30 @@ Library versions and the Gradle plugin version are declared separately in
 - A PGP signing key for a production release
 - Maven Central Portal credentials for the final upload
 
-## Manual release
+## Release workflows
 
-GitHub Actions only deploys the documentation site. Release verification and
-publication are run locally.
+- **Docs** (`.github/workflows/docs.yml`) builds the VitePress guide and deploys
+  it to `gh-pages` on `main` changes under `document/`.
+- **Test** (`.github/workflows/test.yml`) is manually dispatched with
+  `gh workflow run test.yml`. It runs a Linux `verify` job (`jvmTest`,
+  `:compiler-contract:test`, `apiCheck`, Android sample debug builds, JS/Wasm
+  browser distributions, and targeted WASI checks) and a macOS `publish-local`
+  job (native sample compile/link checks, signed Maven Local publication of the
+  core libraries and `compencil-compiler`, and separate BOM consumer
+  resolution). Utilities are excluded with
+  `ORG_GRADLE_PROJECT_compencilUtilities=false`.
+- **Publish** (`.github/workflows/publish.yml`) is manually dispatched with
+  `gh workflow run publish.yml`. It uploads and automatically releases the core
+  libraries and `compencil-compiler` to Maven Central. It intentionally does
+  not publish utilities, the Gradle plugin, samples, or benchmarks.
 
-Run the release verifier locally:
+Both workflows require the repository secrets `MAVEN_CENTRAL_USERNAME`,
+`MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` (base64 ASCII-armored private key),
+`SIGNING_KEY_ID`, and `SIGNING_PASSWORD`. Trigger a workflow only after the
+release-candidate commit is pushed to `main`, and verify the run reaches
+success before publishing. Never print signing keys or portal tokens in logs.
+
+The equivalent local release verifier is:
 
 ```bash
 ./gradlew jvmTest :compiler-contract:test apiCheck \
@@ -38,13 +56,12 @@ Run the release verifier locally:
   :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
 ```
 
-For a signed Maven Local check, run the core publication locally and verify the
-`.asc` files and a separate consumer resolution. Publish to Central only after
-the local checks pass. Central publication uploads a deployment with automatic
-release enabled; Gradle Plugin Portal publication remains a separate manual
-process. Configure credentials and signing variables locally as described in
-[Publish to Maven Central](#publish-to-maven-central), and never commit or print
-signing keys or tokens.
+For a local signed check, run the core publication and verify `.asc` files and
+a separate consumer resolution. Central publication uploads a deployment with
+automatic release enabled; Gradle Plugin Portal publication remains a separate
+manual process. Configure credentials and signing variables locally as
+described in [Publish to Maven Central](#publish-to-maven-central), and never
+commit or print signing keys or tokens.
 
 ## Build the staging repository
 
@@ -71,10 +88,10 @@ property, the utility modules are included in the same staging repository.
 ## Publish utility libraries
 
 Utility modules are independently versioned and are not part of the core
-release verifier or publication commands. They use the same
-`com.vanniktech.maven.publish` configuration as core modules, including POM
-metadata, sources, signing, the
-`staging` repository, and `publishToMavenCentral` tasks.
+release verifier, Test/Publish workflows, or core publication commands. They
+use the same `com.vanniktech.maven.publish` configuration as core modules,
+including POM metadata, sources, signing, the `staging` repository, and
+`publishToMavenCentral` tasks.
 
 The utility publications are:
 
@@ -157,9 +174,13 @@ publishing the Gradle plugin.
 
 ## Publish to Maven Central
 
-Maven Central does not accept an unsigned deployment. The plugin publishes
-signed artifacts through the Sonatype Central Portal. Configure credentials and
-the in-memory key, then publish:
+Maven Central does not accept an unsigned deployment. The preferred release
+path is the manual **Publish** workflow (`gh workflow run publish.yml` on
+`main`) after the **Test** workflow passes. The workflow uploads the core
+library modules and the standalone `compencil-compiler` artifact through the
+Sonatype Central Portal with automatic release enabled.
+
+For a local fallback, configure credentials and the in-memory key, then publish:
 
 ```bash
 export ORG_GRADLE_PROJECT_mavenCentralUsername="<portal-token-user>"

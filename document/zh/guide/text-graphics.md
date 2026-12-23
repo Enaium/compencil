@@ -102,6 +102,13 @@ Image(
 
 `Image` 支持 `ContentScale.Fit`、`Crop`、`FillBounds`、`Inside`、`FillWidth`、`FillHeight` 和 `None`。对齐参数控制缩放结果在边界内的位置。
 
+位图填充完成后不会再改变时调用 `seal()`。渲染器随后可以复用已上传的图集快照，
+无需每帧比较像素内容；不支持修改已封印位图的 `pixels` 数组。
+
+```kotlin
+val portrait = ImageBitmap(width, height, pixels).seal()
+```
+
 需要逐帧播放的编码图片可以使用 `AnimatedImage` 与受支持的 `ImageDecoder`：
 
 ```kotlin

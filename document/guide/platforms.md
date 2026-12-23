@@ -45,6 +45,9 @@ window back dispatcher; browser history integration is a host concern.
 Use `SdlApplicationActivity` as the activity base and provide the window
 configuration and composable content. The activity forwards size, insets, IME,
 and system back events. The IME owns its dismissal before the UI back chain runs.
+On background/foreground transitions the host keeps the composition alive and
+preserves the selected GPU renderer while SDL recreates the window surface; the
+first resumed frame waits for that surface before presenting.
 
 ## iOS and native platforms
 

@@ -72,6 +72,24 @@ OutlinedTextField(
 
 Lazy 布局中的可编辑行应使用稳定 key 和 `rememberSaveable`。
 
+需要控制光标、选区、组合文本和撤销状态时，用 `rememberTextFieldState()` 保存
+`TextFieldState`，并使用 `TextField` 或 `OutlinedTextField` 的状态重载：
+
+```kotlin
+val state = rememberTextFieldState()
+
+OutlinedTextField(
+    state = state,
+    label = "姓名",
+    singleLine = true,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+`state.text`、`state.selection`、`state.composition` 和 `state.undoState`
+驱动编辑器；直接编辑使用 `state.edit { ... }`，常用操作可使用
+`state.setTextAndPlaceCursorAtEnd`、`setTextAndSelectAll` 或 `clearText`。
+
 ## 对话框与浮层
 
 对话框 API 属于各自的设计系统。浮层会连同调用处的组合局部值、模态状态、遮罩和本地清理逻辑一起组合到窗口级浮层中，不需要单独安装 `PopupHost`。Material 提供 `Dialog`、`AlertDialog`、菜单、面板和拾取器；Fluent 提供 `Dialog`、菜单、浮出控件和拾取器。

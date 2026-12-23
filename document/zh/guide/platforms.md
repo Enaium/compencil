@@ -36,7 +36,7 @@ fun main() {
 
 ## Android
 
-使用 `SdlApplicationActivity` 作为 Activity 基类，并提供窗口配置和组合内容。Activity 转发尺寸、插入区域、输入法和系统返回事件。输入法在 UI 返回链之前处理自己的关闭。
+使用 `SdlApplicationActivity` 作为 Activity 基类，并提供窗口配置和组合内容。Activity 转发尺寸、插入区域、输入法和系统返回事件。输入法在 UI 返回链之前处理自己的关闭。应用进入后台再回到前台时，宿主保留组合状态和已选择的 GPU 渲染器，由 SDL 重建窗口表面；恢复后的第一帧会等待新表面后再呈现。
 
 ## iOS 与原生平台
 
