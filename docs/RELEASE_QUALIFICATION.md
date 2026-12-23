@@ -4,7 +4,7 @@
 
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.5`) release.
 **Not approved:** production-ready / Compose-parity claim.
-**Date:** 2026-12-23.
+**Date:** 2026-12-24.
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
 
@@ -37,6 +37,18 @@ not be read as a complete 0.1.5 audit.
   median frame cadence; repeated background/foreground transitions restored the
   galleries with touch input working and kept the GPU renderer path after the
   Android surface-resume fix.
+- Release automation: GitHub Actions `Test` run
+  [51392847367](https://github.com/Enaium/compencil/actions/runs/51392847367)
+  passed both `Verify JVM, compiler, Android, and browser` and
+  `Sign and publish to Maven Local` on `3086cc7042`. The manual `Publish` run
+  [51403942329](https://github.com/Enaium/compencil/actions/runs/51403942329)
+  uploaded and automatically released the core bundle (deployment
+  `e7e31f2c-3e5e-4258-85a6-b4a5136e1372`) and `compencil-compiler` bundle
+  (deployment `86c13562-e25d-4f2c-986b-483ff8d2ea68`) through the Sonatype
+  Central Portal. All 18 core publication coordinates (including
+  `compencil-bom`) plus `compencil-compiler` at `0.1.5`, with sample
+  `.module.asc`/`.pom.asc` signatures, were verified as HTTP 200 on
+  `repo1.maven.org`; `runtime` metadata reports `<release>0.1.5</release>`.
 - Multi-scenario benchmark: `python3 benchmarks/scenarios.py --output
   benchmarks/apple-m5-scenarios.json` passed on Apple M5 (Kotlin/Native 2.4.21,
   Metal, GPUI 0.3.0, 60 warmup / 180 samples). Compencil front-end / GPUI scene

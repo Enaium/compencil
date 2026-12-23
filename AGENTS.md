@@ -229,7 +229,8 @@ GitHub Actions runs three manual/automatic workflows:
 - `.github/workflows/test.yml` (`Test`, manual `workflow_dispatch`) has a
   Linux `verify` job for `jvmTest`, `:compiler-contract:test`, `apiCheck`,
   Android sample debug builds, JS/Wasm browser distributions, and targeted WASI
-  checks. Its macOS `publish-local` job compiles iOS/Linux/Windows sample
+  checks. Its macOS `publish-local` job (currently on `macos-15-intel` while
+  hosted arm64 capacity is constrained) compiles iOS/Linux/Windows sample
   targets, links macOS distributions, signs and publishes the core libraries
   and standalone compiler to Maven Local, and resolves a separate BOM consumer.
   Utilities are excluded with `ORG_GRADLE_PROJECT_compencilUtilities=false`.
