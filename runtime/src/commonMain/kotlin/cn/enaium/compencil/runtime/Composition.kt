@@ -471,16 +471,20 @@ class Composer internal constructor(
     /** Whether this host can retain the output of a skipped compiler group. */
     val canRestartCalls: Boolean get() = scope.allowChildRestarts || scope.emissionTracker != null
 
-    /** Compiler entry point for a restartable Unit body whose parameters can be compared. */
+    /**
+     * Compiler entry point for a restartable Unit body whose parameters are
+     * stable. Kept as the sole overload named `restartCall` so compiler
+     * plugins released before input-policy support keep resolving it.
+     */
     fun restartCall(function: String, inputs: Array<out Any?>, body: (Composer) -> Unit) =
-        restartCall(function, inputs, true, body)
+        restartCallWithInputMatching(function, inputs, true, body)
 
     /**
      * Compiler entry point for a Unit body. Unstable parameter types pass
      * [skipWhenInputsUnchanged] as false so the body still owns a restart scope
      * but reruns whenever its parent recomposes.
      */
-    fun restartCall(
+    fun restartCallWithInputMatching(
         function: String,
         inputs: Array<out Any?>,
         skipWhenInputsUnchanged: Boolean,

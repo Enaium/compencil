@@ -131,10 +131,16 @@ private class GroupCalls(
 ) : IrElementTransformerVoidWithContext() {
     private val composerType = composer.defaultType
     private val canRestart = composer.properties.single { it.name.asString() == "canRestartCalls" }.getter!!.symbol
-    private val restart = composer.functions.first {
-        it.name.asString() == "restartCall" &&
+    private val inputMatchingRestart = composer.functions.firstOrNull {
+        it.name.asString() == "restartCallWithInputMatching" &&
             it.parameters.count { parameter -> parameter.kind == IrParameterKind.Regular } == 4
     }
+    private val restart = inputMatchingRestart
+        ?: composer.functions.firstOrNull {
+            it.name.asString() == "restartCall" &&
+                it.parameters.count { parameter -> parameter.kind == IrParameterKind.Regular } == 3
+        }
+        ?: error("Compencil runtime exposes no compatible restartCall compiler entry point")
     private val start = composer.functions.single { it.name.asString() == "startCallGroup" }.symbol
     private val movableStart = composer.functions.single { it.name.asString() == "startMovableCallGroup" }.symbol
     private val end = composer.functions.single { it.name.asString() == "endCallGroup" }.symbol
@@ -294,7 +300,7 @@ private class GroupCalls(
         if (declaration !is IrSimpleFunction || declaration.origin == IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA) return false
         if (declaration.hasAnnotation(readOnlyComposable) || declaration.hasAnnotation(nonRestartableComposable)) return false
         if (declaration.parent !is IrFile && declaration.parent !is IrClass) return false
-        return true
+        return inputMatchingRestart != null || declaration.parameters.all { it.type.isStable() }
     }
 
     private fun isReadOnly(declaration: IrFunction): Boolean =
@@ -410,8 +416,12 @@ private class GroupCalls(
                         arguments[0] = irGet(active)
                         arguments[1] = irString("${declaration.fqNameWhenAvailable}@${declaration.startOffset}")
                         arguments[2] = irVararg(context.irBuiltIns.anyNType, declaration.parameters.map { irGet(it) })
-                        arguments[3] = irBoolean(declaration.parameters.all { it.type.isStable() })
-                        arguments[4] = restartLambda(declaration, implementation)
+                        if (inputMatchingRestart != null) {
+                            arguments[3] = irBoolean(declaration.parameters.all { it.type.isStable() })
+                            arguments[4] = restartLambda(declaration, implementation)
+                        } else {
+                            arguments[3] = restartLambda(declaration, implementation)
+                        }
                     }
                     irIfThenElse(declaration.returnType, irCall(canRestart).apply { arguments[0] = irGet(active) }, call, direct)
                 } else direct)
