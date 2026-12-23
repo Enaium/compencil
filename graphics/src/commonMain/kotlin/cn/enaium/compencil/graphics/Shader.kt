@@ -44,12 +44,20 @@ fun interface Shader {
     fun colorAt(x: Float, y: Float): Color
 
     val isOpaque: Boolean get() = false
+
+    /**
+     * Whether this shader is immutable and safe to cache by its value for a
+     * fixed shape geometry. Arbitrary lambdas and stateful custom shaders must
+     * keep the default `false`.
+     */
+    val isCacheable: Boolean get() = false
 }
 
 /** A uniform-color shader. */
 data class SolidShader(val color: Color) : Shader {
     override fun colorAt(x: Float, y: Float): Color = color
     override val isOpaque: Boolean get() = color.isOpaque
+    override val isCacheable: Boolean get() = true
 }
 
 /** A linear gradient evaluated between [from] and [to]. */
@@ -70,6 +78,7 @@ data class LinearGradientShader(
     }
 
     override val isOpaque: Boolean get() = colors.isNotEmpty() && colors.all { it.isOpaque }
+    override val isCacheable: Boolean get() = true
 }
 
 /** A radial gradient evaluated around [center]. */
@@ -89,6 +98,7 @@ data class RadialGradientShader(
     }
 
     override val isOpaque: Boolean get() = colors.isNotEmpty() && colors.all { it.isOpaque }
+    override val isCacheable: Boolean get() = true
 }
 
 /** A sweep gradient rotating clockwise around [center]. */
@@ -108,6 +118,7 @@ data class SweepGradientShader(
     }
 
     override val isOpaque: Boolean get() = colors.isNotEmpty() && colors.all { it.isOpaque }
+    override val isCacheable: Boolean get() = true
 }
 
 /**
@@ -126,6 +137,8 @@ data class ImageShader(
 
     override val isOpaque: Boolean =
         tileModeX != TileMode.Decal && tileModeY != TileMode.Decal && image.pixels.all { (it ushr 24) == 0xFF }
+
+    override val isCacheable: Boolean get() = true
 
     override fun colorAt(x: Float, y: Float): Color {
         if (scale <= 0f) return Color.Transparent

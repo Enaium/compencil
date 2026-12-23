@@ -31,6 +31,8 @@ import cn.enaium.compencil.graphics.ShaderBrush
 import cn.enaium.compencil.graphics.SolidShader
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ShaderRenderTest {
@@ -49,6 +51,26 @@ class ShaderRenderTest {
         val right = Color.fromArgb(result.image.pixels[12 * result.image.width + 18])
         assertTrue(left.red > left.blue)
         assertTrue(right.blue > right.red)
+    }
+
+
+    @Test
+    fun immutableShaderShapesReuseTheCachedRasterization() {
+        val shader = SolidShader(Color.Red)
+        val rect = Rect(10f, 20f, 30f, 40f)
+        val key = ShaderShapeCacheKey(shader, "rect")
+        val first = rasterizeShaderShape(rect, key) { drawRect(rect, ShaderBrush(shader)) }
+        val second = rasterizeShaderShape(rect, key) { drawRect(rect, ShaderBrush(shader)) }
+        assertSame(first, second)
+        val moved = rasterizeShaderShape(Rect(20f, 20f, 40f, 40f), key) {
+            drawRect(Rect(20f, 20f, 40f, 40f), ShaderBrush(shader))
+        }
+        assertNotSame(first, moved)
+        val customShader = Shader { _, _ -> Color.Blue }
+        val customKey = ShaderShapeCacheKey(customShader, "rect")
+        val customFirst = rasterizeShaderShape(rect, customKey) { drawRect(rect, ShaderBrush(customShader)) }
+        val customSecond = rasterizeShaderShape(rect, customKey) { drawRect(rect, ShaderBrush(customShader)) }
+        assertNotSame(customFirst, customSecond)
     }
 
     @Test

@@ -27,6 +27,7 @@ import cn.enaium.compencil.graphics.*
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.renderer.ShaderShapeCacheKey
 import cn.enaium.compencil.renderer.rasterizeShaderShape
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -222,10 +223,15 @@ internal class DeviceFrame(
         bounds: Rect,
         brush: Brush.Shader,
         opacity: Float,
+        shapeKey: Any,
         draw: DisplayListBuilder.() -> Unit,
     ) {
         if (bounds.isEmpty) return
-        val rasterized = rasterizeShaderShape(bounds, draw)
+        val rasterized = rasterizeShaderShape(
+            bounds,
+            ShaderShapeCacheKey(brush.shader, Pair(brush, shapeKey)),
+            draw,
+        )
         shape(
             IMAGE,
             rasterized.destination,
@@ -880,7 +886,7 @@ internal class DeviceFrame(
                              blur: Boolean = false, params: () -> Unit) {
         if (rect.isEmpty || opacity * alpha <= 0f || visible.isEmpty) return
         if (brush is Brush.Shader) {
-            encodeShaderShape(rect, brush, opacity) {
+            encodeShaderShape(rect, brush, opacity, Triple(kind, rect, corners)) {
                 when (kind) {
                     RECT -> drawRect(rect, brush, 1f)
                     ROUNDED_RECT -> drawRoundRect(rect, corners, brush, 1f)
@@ -1048,7 +1054,7 @@ internal class DeviceFrame(
 
     private fun path(path: Path, rule: PathFillType, brush: Brush, opacity: Float) {
         if (brush is Brush.Shader) {
-            encodeShaderShape(path.bounds(), brush, opacity) {
+            encodeShaderShape(path.bounds(), brush, opacity, Pair(path, rule)) {
                 drawPath(path, brush, 1f, rule)
             }
             return

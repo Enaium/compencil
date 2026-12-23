@@ -395,8 +395,23 @@ public final class cn/enaium/compencil/graphics/CustomShader : cn/enaium/compenc
 	public fun colorAt-AGxZKv4 (FF)J
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/graphics/CutCornerShape : cn/enaium/compencil/graphics/Shape {
+	public fun <init> (Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;)V
+	public final fun copy (Lcn/enaium/compencil/graphics/CornerSize;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public final fun copy (Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/CutCornerShape;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;Lcn/enaium/compencil/graphics/CornerSize;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public fun createOutline (Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/LayoutDirection;Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/graphics/Outline;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottomEnd ()Lcn/enaium/compencil/graphics/CornerSize;
+	public final fun getBottomStart ()Lcn/enaium/compencil/graphics/CornerSize;
+	public final fun getTopEnd ()Lcn/enaium/compencil/graphics/CornerSize;
+	public final fun getTopStart ()Lcn/enaium/compencil/graphics/CornerSize;
+	public fun hashCode ()I
 }
 
 public final class cn/enaium/compencil/graphics/DisplayList {
@@ -849,6 +864,19 @@ public final class cn/enaium/compencil/graphics/ImageFilter$Blur : cn/enaium/com
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/graphics/ImageFilter$Chain : cn/enaium/compencil/graphics/ImageFilter {
+	public fun <init> (Lcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ImageFilter;)V
+	public final fun component1 ()Lcn/enaium/compencil/graphics/ImageFilter;
+	public final fun component2 ()Lcn/enaium/compencil/graphics/ImageFilter;
+	public final fun copy (Lcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ImageFilter;)Lcn/enaium/compencil/graphics/ImageFilter$Chain;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ImageFilter$Chain;Lcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ImageFilter;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageFilter$Chain;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInner ()Lcn/enaium/compencil/graphics/ImageFilter;
+	public final fun getOuter ()Lcn/enaium/compencil/graphics/ImageFilter;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/graphics/ImageFilter$Color : cn/enaium/compencil/graphics/ImageFilter {
 	public fun <init> (Lcn/enaium/compencil/graphics/ColorFilter;)V
 	public final fun component1 ()Lcn/enaium/compencil/graphics/ColorFilter;
@@ -865,7 +893,22 @@ public final class cn/enaium/compencil/graphics/ImageFilter$Companion {
 	public static synthetic fun blur$default (Lcn/enaium/compencil/graphics/ImageFilter$Companion;FFLcn/enaium/compencil/graphics/TileMode;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageFilter;
 	public final fun blurEffect-rmAxDzM (FFLcn/enaium/compencil/graphics/Shape;)Lcn/enaium/compencil/graphics/BlurEffect;
 	public static synthetic fun blurEffect-rmAxDzM$default (Lcn/enaium/compencil/graphics/ImageFilter$Companion;FFLcn/enaium/compencil/graphics/BlurredEdgeTreatment;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/BlurEffect;
+	public final fun chain (Lcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ImageFilter;)Lcn/enaium/compencil/graphics/ImageFilter;
 	public final fun color (Lcn/enaium/compencil/graphics/ColorFilter;)Lcn/enaium/compencil/graphics/ImageFilter;
+	public final fun offset (FF)Lcn/enaium/compencil/graphics/ImageFilter;
+}
+
+public final class cn/enaium/compencil/graphics/ImageFilter$Offset : cn/enaium/compencil/graphics/ImageFilter {
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/graphics/ImageFilter$Offset;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ImageFilter$Offset;FFILjava/lang/Object;)Lcn/enaium/compencil/graphics/ImageFilter$Offset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOffsetX ()F
+	public final fun getOffsetY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/graphics/ImageFilter$ProgressiveBlur : cn/enaium/compencil/graphics/ImageFilter {
@@ -911,6 +954,7 @@ public final class cn/enaium/compencil/graphics/ImageShader : cn/enaium/compenci
 	public final fun getTileModeX ()Lcn/enaium/compencil/graphics/TileMode;
 	public final fun getTileModeY ()Lcn/enaium/compencil/graphics/TileMode;
 	public fun hashCode ()I
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 	public fun toString ()Ljava/lang/String;
 }
@@ -995,6 +1039,7 @@ public final class cn/enaium/compencil/graphics/LinearGradientShader : cn/enaium
 	public final fun getTileMode ()Lcn/enaium/compencil/graphics/TileMode;
 	public final fun getTo ()Lcn/enaium/compencil/geometry/Offset;
 	public fun hashCode ()I
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 	public fun toString ()Ljava/lang/String;
 }
@@ -1486,6 +1531,7 @@ public final class cn/enaium/compencil/graphics/RadialGradientShader : cn/enaium
 	public final fun getRadius ()F
 	public final fun getTileMode ()Lcn/enaium/compencil/graphics/TileMode;
 	public fun hashCode ()I
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 	public fun toString ()Ljava/lang/String;
 }
@@ -1511,10 +1557,12 @@ public final class cn/enaium/compencil/graphics/RoundedCornerShape : cn/enaium/c
 
 public abstract interface class cn/enaium/compencil/graphics/Shader {
 	public abstract fun colorAt-AGxZKv4 (FF)J
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 }
 
 public final class cn/enaium/compencil/graphics/Shader$DefaultImpls {
+	public static fun isCacheable (Lcn/enaium/compencil/graphics/Shader;)Z
 	public static fun isOpaque (Lcn/enaium/compencil/graphics/Shader;)Z
 }
 
@@ -1536,6 +1584,16 @@ public final class cn/enaium/compencil/graphics/ShapeKt {
 	public static final fun CornerSize (F)Lcn/enaium/compencil/graphics/CornerSize;
 	public static final fun CornerSize (I)Lcn/enaium/compencil/graphics/CornerSize;
 	public static final fun CornerSize-mr8zSZs (F)Lcn/enaium/compencil/graphics/CornerSize;
+	public static final fun CutCornerShape (F)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static final fun CutCornerShape (FFFF)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static final fun CutCornerShape (I)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static final fun CutCornerShape (IIII)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static final fun CutCornerShape (Lcn/enaium/compencil/graphics/CornerSize;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static synthetic fun CutCornerShape$default (FFFFILjava/lang/Object;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static synthetic fun CutCornerShape$default (IIIIILjava/lang/Object;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static final fun CutCornerShape-Q4H6VU4 (FFFF)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static synthetic fun CutCornerShape-Q4H6VU4$default (FFFFILjava/lang/Object;)Lcn/enaium/compencil/graphics/CutCornerShape;
+	public static final fun CutCornerShape-mr8zSZs (F)Lcn/enaium/compencil/graphics/CutCornerShape;
 	public static final fun RoundedCornerShape (F)Lcn/enaium/compencil/graphics/RoundedCornerShape;
 	public static final fun RoundedCornerShape (FFFF)Lcn/enaium/compencil/graphics/RoundedCornerShape;
 	public static final fun RoundedCornerShape (I)Lcn/enaium/compencil/graphics/RoundedCornerShape;
@@ -1564,6 +1622,7 @@ public final class cn/enaium/compencil/graphics/SolidShader : cn/enaium/compenci
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColor-2rdLzZ0 ()J
 	public fun hashCode ()I
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 	public fun toString ()Ljava/lang/String;
 }
@@ -1636,6 +1695,7 @@ public final class cn/enaium/compencil/graphics/SweepGradientShader : cn/enaium/
 	public final fun getStartAngleDegrees ()F
 	public final fun getTileMode ()Lcn/enaium/compencil/graphics/TileMode;
 	public fun hashCode ()I
+	public fun isCacheable ()Z
 	public fun isOpaque ()Z
 	public fun toString ()Ljava/lang/String;
 }

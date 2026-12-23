@@ -200,6 +200,105 @@ fun RoundedCornerShape(
     CornerSize(bottomStartPercent),
 )
 
+/** A shape with independently cut corners. */
+class CutCornerShape(
+    val topStart: CornerSize,
+    val topEnd: CornerSize,
+    val bottomEnd: CornerSize,
+    val bottomStart: CornerSize,
+) : Shape {
+
+    fun copy(
+        topStart: CornerSize = this.topStart,
+        topEnd: CornerSize = this.topEnd,
+        bottomEnd: CornerSize = this.bottomEnd,
+        bottomStart: CornerSize = this.bottomStart,
+    ): CutCornerShape = CutCornerShape(topStart, topEnd, bottomEnd, bottomStart)
+
+    fun copy(all: CornerSize): CutCornerShape = copy(all, all, all, all)
+
+    override fun equals(other: Any?): Boolean =
+        other is CutCornerShape &&
+            topStart == other.topStart &&
+            topEnd == other.topEnd &&
+            bottomEnd == other.bottomEnd &&
+            bottomStart == other.bottomStart
+
+    override fun hashCode(): Int {
+        var result = topStart.hashCode()
+        result = 31 * result + topEnd.hashCode()
+        result = 31 * result + bottomEnd.hashCode()
+        result = 31 * result + bottomStart.hashCode()
+        return result
+    }
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val topLeft = (if (layoutDirection.isRtl) topEnd else topStart).toPx(size, density)
+        val topRight = (if (layoutDirection.isRtl) topStart else topEnd).toPx(size, density)
+        val bottomLeft = (if (layoutDirection.isRtl) bottomEnd else bottomStart).toPx(size, density)
+        val bottomRight = (if (layoutDirection.isRtl) bottomStart else bottomEnd).toPx(size, density)
+        val width = size.width
+        val height = size.height
+        val path = Path().apply {
+            moveTo(topLeft, 0f)
+            lineTo(width - topRight, 0f)
+            lineTo(width, topRight)
+            lineTo(width, height - bottomRight)
+            lineTo(width - bottomRight, height)
+            lineTo(bottomLeft, height)
+            lineTo(0f, height - bottomLeft)
+            lineTo(0f, topLeft)
+            close()
+        }
+        return Outline.Arbitrary(path)
+    }
+}
+
+fun CutCornerShape(corner: CornerSize): CutCornerShape =
+    CutCornerShape(corner, corner, corner, corner)
+
+fun CutCornerShape(size: Dp): CutCornerShape = CutCornerShape(CornerSize(size))
+
+fun CutCornerShape(size: Float): CutCornerShape = CutCornerShape(CornerSize(size))
+
+fun CutCornerShape(percent: Int): CutCornerShape = CutCornerShape(CornerSize(percent))
+
+fun CutCornerShape(
+    topStart: Dp = Dp.Zero,
+    topEnd: Dp = Dp.Zero,
+    bottomEnd: Dp = Dp.Zero,
+    bottomStart: Dp = Dp.Zero,
+): CutCornerShape = CutCornerShape(
+    CornerSize(topStart),
+    CornerSize(topEnd),
+    CornerSize(bottomEnd),
+    CornerSize(bottomStart),
+)
+
+fun CutCornerShape(
+    topStart: Float = 0f,
+    topEnd: Float = 0f,
+    bottomEnd: Float = 0f,
+    bottomStart: Float = 0f,
+): CutCornerShape = CutCornerShape(
+    CornerSize(topStart),
+    CornerSize(topEnd),
+    CornerSize(bottomEnd),
+    CornerSize(bottomStart),
+)
+
+fun CutCornerShape(
+    topStartPercent: Int = 0,
+    topEndPercent: Int = 0,
+    bottomEndPercent: Int = 0,
+    bottomStartPercent: Int = 0,
+): CutCornerShape = CutCornerShape(
+    CornerSize(topStartPercent),
+    CornerSize(topEndPercent),
+    CornerSize(bottomEndPercent),
+    CornerSize(bottomStartPercent),
+)
+
 /** A shape backed by an arbitrary path built for the final size. */
 class GenericShape(
     private val builder: (size: Size, layoutDirection: LayoutDirection, density: Density) -> Path,

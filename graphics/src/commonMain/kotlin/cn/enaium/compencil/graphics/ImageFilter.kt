@@ -23,6 +23,7 @@
 package cn.enaium.compencil.graphics
 
 import kotlin.math.ceil
+import kotlin.math.floor
 
 /** A raster image operation applied to an [ImageBitmap]. */
 sealed interface ImageFilter {
@@ -34,6 +35,12 @@ sealed interface ImageFilter {
     ) : ImageFilter
 
     data class Color(val colorFilter: cn.enaium.compencil.graphics.ColorFilter) : ImageFilter
+
+    /** Translates the filtered result by [offsetX] and [offsetY] pixels. */
+    data class Offset(val offsetX: Float, val offsetY: Float) : ImageFilter
+
+    /** Applies [inner] first, then feeds the result into [outer]. */
+    data class Chain(val outer: ImageFilter, val inner: ImageFilter) : ImageFilter
 
     /** A draw-phase blur whose radius varies according to [radiusSpec]. */
     data class ProgressiveBlur(
@@ -52,6 +59,10 @@ sealed interface ImageFilter {
         ): ImageFilter = Blur(sigmaX.coerceAtLeast(0f), sigmaY.coerceAtLeast(0f), tileMode)
 
         fun color(colorFilter: cn.enaium.compencil.graphics.ColorFilter): ImageFilter = Color(colorFilter)
+
+        fun offset(offsetX: Float, offsetY: Float): ImageFilter = Offset(offsetX, offsetY)
+
+        fun chain(outer: ImageFilter, inner: ImageFilter): ImageFilter = Chain(outer, inner)
 
         /** Creates a density-aware [BlurEffect]. */
         fun blurEffect(
@@ -72,11 +83,65 @@ fun ImageBitmap.filtered(filter: ImageFilter?, density: Float = 1f): ImageBitmap
             blurBitmap(filter.sigmaX, filter.sigmaY, filter.tileMode)
         }
     }
+    is ImageFilter.Offset -> offsetBitmap(filter.offsetX, filter.offsetY)
+    is ImageFilter.Chain -> filtered(filter.inner, density).filtered(filter.outer, density)
     is BlurEffect -> filtered(filter.toBlur(density))
     is ImageFilter.ProgressiveBlur -> progressiveBlurBitmap(filter)
 }
 
 private fun ImageBitmap.copy(): ImageBitmap = ImageBitmap(width, height, pixels.copyOf())
+
+private fun ImageBitmap.offsetBitmap(offsetX: Float, offsetY: Float): ImageBitmap {
+    if (!offsetX.isFinite() || !offsetY.isFinite()) return copy()
+    val roundedX = kotlin.math.round(offsetX).toInt()
+    val roundedY = kotlin.math.round(offsetY).toInt()
+    if (offsetX == roundedX.toFloat() && offsetY == roundedY.toFloat()) {
+        val output = IntArray(pixels.size)
+        for (y in 0 until height) {
+            val sourceY = y - roundedY
+            if (sourceY !in 0 until height) continue
+            for (x in 0 until width) {
+                val sourceX = x - roundedX
+                if (sourceX !in 0 until width) continue
+                output[y * width + x] = pixels[sourceY * width + sourceX]
+            }
+        }
+        return ImageBitmap(width, height, output)
+    }
+    val output = IntArray(pixels.size)
+    val left = floor(offsetX).toInt()
+    val top = floor(offsetY).toInt()
+    val fractionX = offsetX - left
+    val fractionY = offsetY - top
+    fun sample(x: Int, y: Int, shift: Int): Float {
+        if (x !in 0 until width || y !in 0 until height) return 0f
+        val argb = pixels[y * width + x]
+        val alpha = (argb ushr 24) and 0xFF
+        if (shift == 24) return alpha.toFloat()
+        return ((argb ushr shift) and 0xFF) * (alpha / 255f)
+    }
+    fun interpolate(x: Int, y: Int, shift: Int): Float {
+        fun row(sourceY: Int): Float {
+            val leftSample = sample(x - left - 1, sourceY, shift)
+            val rightSample = sample(x - left, sourceY, shift)
+            return leftSample * fractionX + rightSample * (1f - fractionX)
+        }
+        val topValue = row(y - top - 1)
+        val bottomValue = row(y - top)
+        return topValue * fractionY + bottomValue * (1f - fractionY)
+    }
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val alpha = interpolate(x, y, 24).toInt().coerceIn(0, 255)
+            if (alpha == 0) continue
+            val red = (interpolate(x, y, 16) * 255f / alpha).toInt().coerceIn(0, 255)
+            val green = (interpolate(x, y, 8) * 255f / alpha).toInt().coerceIn(0, 255)
+            val blue = (interpolate(x, y, 0) * 255f / alpha).toInt().coerceIn(0, 255)
+            output[y * width + x] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+        }
+    }
+    return ImageBitmap(width, height, output)
+}
 
 private fun ImageBitmap.blurBitmap(sigmaX: Float, sigmaY: Float, tileMode: TileMode): ImageBitmap {
     if (width <= 0 || height <= 0) return this

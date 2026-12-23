@@ -45,6 +45,7 @@ import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.tintSrcIn
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
+import cn.enaium.compencil.renderer.ShaderShapeCacheKey
 import cn.enaium.compencil.renderer.rasterizeShaderShape
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.set
@@ -243,7 +244,11 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 is DrawCommand.DrawRect -> {
                     val brush = command.brush
                     if (brush is Brush.Shader) {
-                        shaderShape(command.rect, command.alpha * opacity) { drawRect(command.rect, brush) }
+                        shaderShape(
+                            command.rect,
+                            command.alpha * opacity,
+                            ShaderShapeCacheKey(brush.shader, Triple("rect", command.rect, brush)),
+                        ) { drawRect(command.rect, brush) }
                     } else {
                         paint(brush, command.alpha * opacity)
                         rect(command.rect)
@@ -252,7 +257,11 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 is DrawCommand.DrawRoundRect -> {
                     val brush = command.brush
                     if (brush is Brush.Shader) {
-                        shaderShape(command.rect, command.alpha * opacity) {
+                        shaderShape(
+                            command.rect,
+                            command.alpha * opacity,
+                            ShaderShapeCacheKey(brush.shader, listOf("round", command.rect, command.cornerRadius, brush)),
+                        ) {
                             drawRoundRect(command.rect, command.cornerRadius, brush)
                         }
                     } else {
@@ -267,6 +276,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                         shaderShape(
                             Rect(command.center.x - r, command.center.y - r, command.center.x + r, command.center.y + r),
                             command.alpha * opacity,
+                            ShaderShapeCacheKey(brush.shader, listOf("circle", command.center, r, brush)),
                         ) { drawCircle(command.center, r, brush) }
                     } else {
                         paint(brush, command.alpha * opacity)
@@ -305,7 +315,14 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 is DrawCommand.DrawPath -> {
                     val brush = command.brush
                     if (brush is Brush.Shader) {
-                        shaderShape(command.path.bounds(), command.alpha * opacity) {
+                        shaderShape(
+                            command.path.bounds(),
+                            command.alpha * opacity,
+                            ShaderShapeCacheKey(
+                                brush.shader,
+                                listOf("path", command.path, command.fillType, brush),
+                            ),
+                        ) {
                             drawPath(command.path, brush, fillType = command.fillType)
                         }
                     } else {
@@ -405,7 +422,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 val raster = SoftwareRenderer(width, height)
                 raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
                 val rendered = ImageBitmap(width, height, raster.pixels).filtered(filter, 1f)
-                if (filteredLayerCache.size >= 4) filteredLayerCache.remove(filteredLayerCache.keys.first())
+                if (filteredLayerCache.size >= 16) filteredLayerCache.remove(filteredLayerCache.keys.first())
                 filteredLayerCache[key] = rendered
                 rendered
             }
@@ -496,10 +513,11 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     private fun shaderShape(
         bounds: Rect,
         alpha: Float,
+        cacheKey: ShaderShapeCacheKey,
         draw: DisplayListBuilder.() -> Unit,
     ) {
         if (bounds.isEmpty || alpha <= 0f) return
-        val rasterized = rasterizeShaderShape(bounds, draw)
+        val rasterized = rasterizeShaderShape(bounds, cacheKey, draw)
         val destination = rasterized.destination
         gpu.solid(Color.White.toArgb(), alpha)
         gpu.image(

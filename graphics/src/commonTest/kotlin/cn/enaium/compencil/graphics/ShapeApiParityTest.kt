@@ -30,6 +30,7 @@ import cn.enaium.compencil.geometry.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class ShapeApiParityTest {
 
@@ -98,4 +99,48 @@ class ShapeApiParityTest {
         ) as Outline.RoundedRectangle
         assertEquals(CornerRadius.all(20f), dpOutline.cornerRadius)
     }
+
+    @Test
+    fun cutCornerShapeFactoriesAndOutlineMatchCompose() {
+        val dp = CutCornerShape(8.dp)
+        assertEquals(CornerSize.Absolute(8.dp), dp.topStart)
+        assertEquals(CornerSize.Absolute(8.dp), dp.bottomStart)
+        assertEquals(CornerSize.Percent(50), CutCornerShape(50).topEnd)
+        assertEquals(CornerSize.Pixels(6f), CutCornerShape(6f).bottomEnd)
+        assertEquals(CornerSize.Absolute(3.dp), CutCornerShape(CornerSize.Absolute(3.dp)).topEnd)
+
+        val mixed = CutCornerShape(
+            topStart = 4.dp,
+            topEnd = 6.dp,
+            bottomEnd = 8.dp,
+            bottomStart = 10.dp,
+        )
+        assertEquals(CornerSize.Absolute(10.dp), mixed.bottomStart)
+        assertEquals(CutCornerShape(8.dp), CutCornerShape(CornerSize.Absolute(8.dp)))
+
+        val outline = CutCornerShape(5f).createOutline(
+            Size(40f, 20f),
+            LayoutDirection.Ltr,
+            Density.Default,
+        ) as Outline.Arbitrary
+        val nodes = outline.path.toAbsoluteNodes()
+        assertEquals(PathNode.MoveTo(5f, 0f), nodes[0])
+        assertEquals(PathNode.LineTo(35f, 0f), nodes[1])
+        assertEquals(PathNode.LineTo(40f, 5f), nodes[2])
+        assertEquals(PathNode.LineTo(40f, 15f), nodes[3])
+        assertEquals(PathNode.LineTo(35f, 20f), nodes[4])
+        assertEquals(PathNode.LineTo(5f, 20f), nodes[5])
+        assertEquals(PathNode.LineTo(0f, 15f), nodes[6])
+        assertEquals(PathNode.LineTo(0f, 5f), nodes[7])
+        assertIs<PathNode.Close>(nodes[8])
+        assertEquals(Size(40f, 20f), Size(outline.bounds.width, outline.bounds.height))
+
+        val rtl = CutCornerShape(topStart = 4f, topEnd = 12f, bottomEnd = 8f, bottomStart = 16f)
+            .createOutline(Size(30f, 30f), LayoutDirection.Rtl, Density.Default) as Outline.Arbitrary
+        val rtlNodes = rtl.path.toAbsoluteNodes()
+        assertEquals(PathNode.MoveTo(12f, 0f), rtlNodes[0])
+        assertEquals(PathNode.LineTo(26f, 0f), rtlNodes[1])
+        assertTrue(rtlNodes.first() is PathNode.MoveTo)
+    }
 }
+

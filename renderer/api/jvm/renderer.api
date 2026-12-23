@@ -18,8 +18,22 @@ public final class cn/enaium/compencil/renderer/Renderer$DefaultImpls {
 	public static fun close (Lcn/enaium/compencil/renderer/Renderer;)V
 }
 
+public final class cn/enaium/compencil/renderer/ShaderShapeCacheKey {
+	public fun <init> (Lcn/enaium/compencil/graphics/Shader;Ljava/lang/Object;)V
+	public final fun component1 ()Lcn/enaium/compencil/graphics/Shader;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun copy (Lcn/enaium/compencil/graphics/Shader;Ljava/lang/Object;)Lcn/enaium/compencil/renderer/ShaderShapeCacheKey;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/renderer/ShaderShapeCacheKey;Lcn/enaium/compencil/graphics/Shader;Ljava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/renderer/ShaderShapeCacheKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getShader ()Lcn/enaium/compencil/graphics/Shader;
+	public final fun getShape ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/renderer/ShaderShapeRasterizerKt {
-	public static final fun rasterizeShaderShape (Lcn/enaium/compencil/geometry/Rect;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/renderer/RasterizedShaderShape;
+	public static final fun rasterizeShaderShape (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/renderer/ShaderShapeCacheKey;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/renderer/RasterizedShaderShape;
+	public static synthetic fun rasterizeShaderShape$default (Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/renderer/ShaderShapeCacheKey;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/renderer/RasterizedShaderShape;
 }
 
 public final class cn/enaium/compencil/renderer/SoftwareRenderer : cn/enaium/compencil/renderer/Renderer {
