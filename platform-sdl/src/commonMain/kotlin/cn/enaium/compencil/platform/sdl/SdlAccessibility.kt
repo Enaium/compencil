@@ -26,6 +26,12 @@ import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.sdl.SDLWindow
 
 internal interface SdlAccessibilityBridge : AutoCloseable {
+    /** Whether the host currently has an accessibility consumer requesting the virtual tree. */
+    val requiresSync: Boolean get() = true
+
+    /** Returns true once after a previously inactive host requested its first tree. */
+    fun consumeSyncRequest(): Boolean = false
+
     fun sync(root: SemanticsNode?, pixelWidth: Int, pixelHeight: Int)
 
     /** Routes accessibility actions onto the composition's UI thread. */

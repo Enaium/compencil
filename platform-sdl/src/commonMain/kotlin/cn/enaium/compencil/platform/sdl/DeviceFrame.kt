@@ -191,6 +191,7 @@ internal class DeviceFrame(
 ) {
     val draws = ArrayList<DeviceDraw>(list.commands.size.coerceAtLeast(8))
     private var transform = Matrix.Identity
+    private var transformTranslationOnly = true
     private var transforms: ArrayList<Matrix>? = null
     private var alpha = 1f
     private var alphas: ArrayList<Float>? = null
@@ -557,10 +558,14 @@ internal class DeviceFrame(
             is DrawCommand.PushTransform -> {
                 (transforms ?: ArrayList<Matrix>(4).also { transforms = it }).add(transform)
                 transform *= c.matrix
+                transformTranslationOnly = transform.isTranslationOnly
             }
             DrawCommand.PopTransform -> {
                 val stack = transforms
-                if (stack != null && stack.isNotEmpty()) transform = stack.removeAt(stack.lastIndex)
+                if (stack != null && stack.isNotEmpty()) {
+                    transform = stack.removeAt(stack.lastIndex)
+                    transformTranslationOnly = transform.isTranslationOnly
+                }
             }
             is DrawCommand.PushAlpha -> {
                 (alphas ?: ArrayList<Float>(4).also { alphas = it }).add(alpha)
@@ -585,7 +590,7 @@ internal class DeviceFrame(
                     clip = next
                 }
                 val radii = c.cornerRadius.clampedTo(c.rect)
-                if (!pathClipActive && fastClipOk && transform.isTranslationOnly) {
+                if (!pathClipActive && fastClipOk && transformTranslationOnly) {
                     if (radii != CornerRadius.Zero) {
                         val candidate = c.rect.translate(transform.tx, transform.ty)
                         val existing = fastClipRect
@@ -679,15 +684,29 @@ internal class DeviceFrame(
                     val bottom = max(c.from.y, c.to.y)
                     shape(RECT, Rect(c.from.x - half, top, c.from.x + half, bottom), Brush.Solid(c.color), c.alpha) {}
                 } else {
-                    run {
-                        val normal = Offset(-direction.y, direction.x) * (half / length)
-                        val startLeft = c.from + normal
-                        val endLeft = c.to + normal
-                        val endRight = c.to - normal
-                        val startRight = c.from - normal
-                        val stroke = Path().moveTo(startLeft.x, startLeft.y).lineTo(endLeft.x, endLeft.y)
-                            .lineTo(endRight.x, endRight.y).lineTo(startRight.x, startRight.y).close()
-                        path(stroke, PathFillType.NonZero, Brush.Solid(c.color), c.alpha)
+                    val previous = transform
+                    transform *= Matrix.translation(c.from.x, c.from.y)
+                    try {
+                        val scale = sqrt(abs(transform.a * transform.d - transform.b * transform.c))
+                            .coerceAtLeast(0.5f)
+                        val mask = pathMasks?.lineMask(direction.x, direction.y, c.width, scale)
+                        if (mask != null) {
+                            shape(TEXT_MASK, mask.rect, Brush.Solid(c.color), c.alpha, image = mask.image, linear = true) {
+                                table.rect(Rect(0f, 0f, 1f, 1f))
+                            }
+                        } else {
+                            val localPath = pathMasks?.linePath(direction.x, direction.y, c.width) ?: run {
+                                val normal = Offset(-direction.y, direction.x) * (half / length)
+                                Path().moveTo(normal.x, normal.y)
+                                    .lineTo(direction.x + normal.x, direction.y + normal.y)
+                                    .lineTo(direction.x - normal.x, direction.y - normal.y)
+                                    .lineTo(-normal.x, -normal.y)
+                                    .close()
+                            }
+                            vectorPath(localPath, PathFillType.NonZero, Brush.Solid(c.color), c.alpha)
+                        }
+                    } finally {
+                        transform = previous
                     }
                 }
             }
@@ -706,18 +725,56 @@ internal class DeviceFrame(
                 val brush = Brush.Solid(c.color)
                 val glyphs = c.layout.glyphs
                 if (glyphs != null && c.layout.colorMask == null) {
-                    for (index in 0 until glyphs.size) {
-                        val image = glyphs.imageAt(index)
-                        val left = glyphs.leftAt(index)
-                        val top = glyphs.topAt(index)
-                        val bounds = Rect.fromLTWH(
-                            c.origin.x + left,
-                            c.origin.y + top,
-                            image.width.toFloat(),
-                            image.height.toFloat(),
-                        )
-                        shape(TEXT_MASK, bounds, brush, c.alpha, image, true) {
-                            table.rect(Rect(0f, 0f, 1f, 1f))
+                    val factor = c.alpha * alpha
+                    val packedAlpha = (c.color.alpha * factor).roundToInt().coerceIn(0, 255)
+                    val fast = packedAlpha > 0 && !visible.isEmpty && transformTranslationOnly &&
+                        !pathClipActive && (clip == 0 || fastClipOk)
+                    if (fast) {
+                        val packed = (packedAlpha shl 24) or (c.color.red shl 16) or
+                            (c.color.green shl 8) or c.color.blue
+                        val roundedClip = if (fastClipOk) fastClipRect else null
+                        val clipRadii = if (roundedClip != null) fastClipRadii ?: CornerRadius.Zero else CornerRadius.Zero
+                        val tx = transform.tx
+                        val ty = transform.ty
+                        val unit = Rect(0f, 0f, 1f, 1f)
+                        for (index in 0 until glyphs.size) {
+                            val image = glyphs.imageAt(index)
+                            val destination = Rect(
+                                c.origin.x + glyphs.leftAt(index) + tx,
+                                c.origin.y + glyphs.topAt(index) + ty,
+                                c.origin.x + glyphs.leftAt(index) + tx + image.width,
+                                c.origin.y + glyphs.topAt(index) + ty + image.height,
+                            )
+                            val clipped = destination.intersect(visible)
+                            if (!clipped.isEmpty) {
+                                draws.add(DeviceDraw(0, clipped, null, false, imageFast = FastImage(
+                                    bounds = clipped,
+                                    rect = destination,
+                                    uv = unit,
+                                    color = packed,
+                                    clip = roundedClip ?: EmptyClip,
+                                    clipRadii = clipRadii,
+                                    image = image,
+                                    linear = true,
+                                    blur = false,
+                                    mask = true,
+                                )))
+                            }
+                        }
+                    } else {
+                        for (index in 0 until glyphs.size) {
+                            val image = glyphs.imageAt(index)
+                            val left = glyphs.leftAt(index)
+                            val top = glyphs.topAt(index)
+                            val bounds = Rect.fromLTWH(
+                                c.origin.x + left,
+                                c.origin.y + top,
+                                image.width.toFloat(),
+                                image.height.toFloat(),
+                            )
+                            shape(TEXT_MASK, bounds, brush, c.alpha, image, true) {
+                                table.rect(Rect(0f, 0f, 1f, 1f))
+                            }
                         }
                     }
                 } else {
@@ -898,7 +955,7 @@ internal class DeviceFrame(
 
     private fun bounds(r: Rect): Rect {
         if (transform.isIdentity) return r
-        if (transform.isTranslationOnly) {
+        if (transformTranslationOnly) {
             return Rect(r.left + transform.tx, r.top + transform.ty, r.right + transform.tx, r.bottom + transform.ty)
         }
         val c = transform.map(r.center)
@@ -927,7 +984,7 @@ internal class DeviceFrame(
         }
         val factor = opacity * alpha
         val solid = brush as? Brush.Solid
-        val translationOnly = transform.isTranslationOnly
+        val translationOnly = transformTranslationOnly
         val fastClipAllowed = clip == 0 || fastClipOk
         val roundedClip = if (fastClipOk) fastClipRect else null
         val roundedClipRadii = fastClipRadii ?: CornerRadius.Zero
@@ -1099,6 +1156,10 @@ internal class DeviceFrame(
                 return
             }
         }
+        vectorPath(path, rule, brush, opacity)
+    }
+
+    private fun vectorPath(path: Path, rule: PathFillType, brush: Brush, opacity: Float) {
         shape(PATH, path.bounds(), brush, opacity) {
             val scale = maxOf(abs(transform.a)+abs(transform.c),abs(transform.b)+abs(transform.d))
             val contours = path.flatten(0.25f/scale)

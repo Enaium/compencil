@@ -223,10 +223,10 @@ class TextLayout(
 ) {
 
     @Volatile
-    private var resolvedMask: ImageBitmap? = mask
+    private var resolvedMask: ImageBitmap? = mask.seal()
 
     @Volatile
-    private var resolvedColorMask: ImageBitmap? = colorMask
+    private var resolvedColorMask: ImageBitmap? = colorMask?.seal()
 
     private var maskLoader: (() -> ImageBitmap)? = null
 
@@ -242,7 +242,7 @@ class TextLayout(
         get() {
             resolvedMask?.let { return it }
             val loader = maskLoader ?: return resolvedMask ?: error("Missing text mask")
-            val loaded = loader()
+            val loaded = loader().seal()
             resolvedMask = loaded
             maskLoader = null
             return loaded
@@ -253,7 +253,7 @@ class TextLayout(
         get() {
             resolvedColorMask?.let { return it }
             val loader = colorMaskLoader ?: return null
-            val loaded = loader()
+            val loaded = loader().seal()
             resolvedColorMask = loaded
             colorMaskLoader = null
             return loaded

@@ -24,6 +24,7 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayListBuilder
@@ -62,6 +63,10 @@ internal class PathMaskCache(
      */
     private data class IdentityKey(val path: Path, val fillType: PathFillType, val scale: Float)
 
+    private data class LineKey(val dx: Float, val dy: Float, val width: Float)
+
+    private data class LineMaskKey(val dx: Float, val dy: Float, val width: Float, val scale: Float)
+
     private data class GeometryKey(
         val fillType: PathFillType,
         val width: Int,
@@ -72,6 +77,95 @@ internal class PathMaskCache(
 
     private val identityEntries = LinkedHashMap<IdentityKey, PathMask?>()
     private val geometryEntries = LinkedHashMap<GeometryKey, PathMask?>()
+    private val linePaths = LinkedHashMap<LineKey, Path>()
+    private val lineMasks = LinkedHashMap<LineMaskKey, PathMask>()
+
+    /**
+     * Returns a cached stroke quad path in line-local coordinates. Diagonal
+     * lines are drawn under a translation transform so scroll movement does
+     * not create a new path mask every frame.
+     */
+    fun linePath(dx: Float, dy: Float, width: Float): Path {
+        val key = LineKey(dx, dy, width)
+        linePaths.remove(key)?.let {
+            linePaths[key] = it
+            return it
+        }
+        val length = sqrt(dx * dx + dy * dy)
+        val half = width * 0.5f
+        val result = if (length <= 0.0001f) {
+            Path()
+        } else {
+            val normal = Offset(-dy, dx) * (half / length)
+            Path().moveTo(normal.x, normal.y)
+                .lineTo(dx + normal.x, dy + normal.y)
+                .lineTo(dx - normal.x, dy - normal.y)
+                .lineTo(-normal.x, -normal.y)
+                .close()
+        }
+        while (linePaths.size >= 96) linePaths.remove(linePaths.keys.first())
+        linePaths[key] = result
+        return result
+    }
+
+    /**
+     * Builds an anti-aliased mask for a butt-capped stroke quad analytically.
+     * Diagonal lines therefore stay on the batched mask-image GPU pipeline
+     * without paying the general path rasterizer or a generic shader batch.
+     */
+    fun lineMask(dx: Float, dy: Float, width: Float, scale: Float): PathMask? {
+        val length = sqrt(dx * dx + dy * dy)
+        if (length <= 0.0001f || width <= 0f || scale <= 0f) return null
+        val key = LineMaskKey(dx, dy, width, scale)
+        lineMasks.remove(key)?.let {
+            lineMasks[key] = it
+            return it
+        }
+        val ux = dx / length
+        val uy = dy / length
+        val half = width * 0.5f
+        val nx = -uy * half
+        val ny = ux * half
+        val minX = minOf(minOf(nx, dx + nx), minOf(dx - nx, -nx))
+        val maxX = maxOf(maxOf(nx, dx + nx), maxOf(dx - nx, -nx))
+        val minY = minOf(minOf(ny, dy + ny), minOf(dy - ny, -ny))
+        val maxY = maxOf(maxOf(ny, dy + ny), maxOf(dy - ny, -ny))
+        val left = floor(minX * scale).toInt() - 1
+        val top = floor(minY * scale).toInt() - 1
+        val right = ceil(maxX * scale).toInt() + 1
+        val bottom = ceil(maxY * scale).toInt() + 1
+        val maskWidth = (right - left).coerceAtLeast(1)
+        val maskHeight = (bottom - top).coerceAtLeast(1)
+        if (maskWidth > maxDimension || maskHeight > maxDimension) return null
+        val rect = Rect(left / scale, top / scale, right / scale, bottom / scale)
+        val pixels = IntArray(maskWidth * maskHeight)
+        val lengthPx = length * scale
+        val halfPx = half * scale
+        val invScale = 1f / scale
+        var index = 0
+        for (y in 0 until maskHeight) {
+            val py = rect.top + (y + 0.5f) * invScale
+            for (x in 0 until maskWidth) {
+                val px = rect.left + (x + 0.5f) * invScale
+                val along = (px * ux + py * uy) * scale
+                val across = (px * -uy + py * ux) * scale
+                val acrossCoverage = (halfPx + 0.5f - abs(across)).coerceIn(0f, 1f)
+                if (acrossCoverage > 0f) {
+                    val alongCoverage = (minOf(along, lengthPx - along) + 0.5f).coerceIn(0f, 1f)
+                    val coverage = acrossCoverage * alongCoverage
+                    if (coverage > 0f) {
+                        val alpha = (coverage * 255f + 0.5f).toInt().coerceIn(0, 255)
+                        if (alpha > 0) pixels[index] = (alpha shl 24) or 0x00ffffff
+                    }
+                }
+                index++
+            }
+        }
+        val mask = PathMask(ImageBitmap(maskWidth, maskHeight, pixels).seal(), rect)
+        while (lineMasks.size >= maxEntries * 2) lineMasks.remove(lineMasks.keys.first())
+        lineMasks[key] = mask
+        return mask
+    }
 
     fun get(path: Path, fillType: PathFillType, transform: Matrix): PathMask? {
         if (path.isEmpty) return null
@@ -183,7 +277,7 @@ internal class PathMaskCache(
         if (list.isEmpty) return null
         val raster = SoftwareRenderer(width, height, Color.Transparent)
         raster.render(list)
-        return PathMask(ImageBitmap(width, height, raster.pixels), rect)
+        return PathMask(ImageBitmap(width, height, raster.pixels).seal(), rect)
     }
 
     private fun trim(entries: LinkedHashMap<*, PathMask?>) {

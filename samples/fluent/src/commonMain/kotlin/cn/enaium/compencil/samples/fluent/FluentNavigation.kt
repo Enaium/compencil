@@ -203,6 +203,8 @@ internal fun Modifier.docAction(name: String, role: SemanticsRole = SemanticsRol
 
 internal enum class Symbol { Grid, List, Right, Down, Moon, Sun }
 
+private val moonGlyphPaths = LinkedHashMap<Float, Path>()
+
 @Composable
 internal fun DocGlyph(symbol: Symbol, color: Color, extent: Dp = 18.dp) {
     Canvas(Modifier.size(extent)) {
@@ -218,10 +220,18 @@ internal fun DocGlyph(symbol: Symbol, color: Color, extent: Dp = 18.dp) {
             }
             Symbol.Right -> { line(7f, 4f, 13f, 10f); line(13f, 10f, 7f, 16f) }
             Symbol.Down -> { line(4f, 7f, 10f, 13f); line(10f, 13f, 16f, 7f) }
-            Symbol.Moon -> drawPath(Path().moveTo(13f * scale, 2f * scale)
-                .cubicTo(1f*scale, 0f, 0f, 19f*scale, 12f*scale, 18f*scale)
-                .quadTo(17f*scale, 18f*scale, 19f*scale, 13f*scale)
-                .cubicTo(10f*scale, 17f*scale, 6f*scale, 7f*scale, 13f*scale, 2f*scale).close(), color)
+            Symbol.Moon -> {
+                val path = moonGlyphPaths.remove(scale) ?: run {
+                    val created = Path().moveTo(13f * scale, 2f * scale)
+                        .cubicTo(1f*scale, 0f, 0f, 19f*scale, 12f*scale, 18f*scale)
+                        .quadTo(17f*scale, 18f*scale, 19f*scale, 13f*scale)
+                        .cubicTo(10f*scale, 17f*scale, 6f*scale, 7f*scale, 13f*scale, 2f*scale).close()
+                    while (moonGlyphPaths.size >= 8) moonGlyphPaths.remove(moonGlyphPaths.keys.first())
+                    created
+                }
+                moonGlyphPaths[scale] = path
+                drawPath(path, color)
+            }
             Symbol.Sun -> {
                 drawCircle(point(10f, 10f), 4f * scale, color)
                 line(10f, 1f, 10f, 4f); line(10f, 16f, 10f, 19f); line(1f, 10f, 4f, 10f); line(16f, 10f, 19f, 10f)
