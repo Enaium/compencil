@@ -77,6 +77,32 @@ val filtered = remember(items) {
 }
 ```
 
+## Snapshot collections and observers
+
+Mutable snapshot collections participate in recomposition just like scalar
+state:
+
+```kotlin
+val selected = remember { mutableStateSetOf<String>() }
+val rows = remember { mutableStateListOf("First", "Second") }
+val labels = remember { mutableStateMapOf("a" to "Alpha") }
+
+Button(onClick = { selected.add("opt") }) {
+    Text("Add option")
+}
+```
+
+`mutableStateListOf`, `mutableStateMapOf`, and `mutableStateSetOf` have
+`toMutableState*` conversion helpers, and `rememberSaveable` can save those
+collections across host recreation.
+
+Low-level code can observe state through `Snapshot.observe(readObserver,
+writeObserver)` and committed snapshot changes through
+`Snapshot.registerApplyObserver { changed, snapshot -> ... }`. Both return an
+`ObserverHandle` whose `close()` removes the observer. Global writes are
+delivered after `Snapshot.sendApplyNotifications()`, while applying a mutable
+snapshot notifies observers with that snapshot.
+
 ## Effects and coroutines
 
 Composition is for describing UI. Put side effects in effect APIs:

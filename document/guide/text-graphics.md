@@ -35,6 +35,55 @@ Use `maxLines` and `overflow` for bounded labels. Text shaping, font fallback,
 and CJK coverage depend on the host text engine; desktop hosts use the system
 font chain or a configured real-font engine.
 
+### Rich text and custom fonts
+
+`Text` and `BasicText` also accept an `AnnotatedString` for per-range styling:
+
+```kotlin
+val label = buildAnnotatedString {
+    append("Total: ")
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color(0xFF6750A4))) {
+        append("42")
+    }
+}
+Text(label)
+```
+
+`SpanStyle` covers color, background, size, weight, style, letter spacing, line
+height, decoration, and font family. `withParagraphStyle` applies paragraph
+alignment and line height, while `withLink` and `withAnnotation` attach URL or
+TTS metadata.
+
+Packaged fonts can be referenced lazily through `FontResources`:
+
+```kotlin
+FontResources.install { resource -> loadPackagedBytes(resource) }
+val bodyFont = FontFamily(Font.resource("fonts/Inter-Regular.ttf"))
+Text("Hello", style = TextStyle(fontFamily = bodyFont))
+```
+
+`Font` can also carry explicit bytes (`Font(identity, data = bytes)`) or name
+a face registered with the selected text engine. A missing resource falls back
+to the engine's normal font chain.
+
+## Selection
+
+Wrap selectable text in `SelectionContainer`:
+
+```kotlin
+SelectionContainer {
+    Column {
+        Text("First selectable paragraph")
+        Text("Second selectable paragraph")
+    }
+}
+```
+
+Drag selects a range, double-tap selects a word, and handles let the user refine
+the range. The selection toolbar provides Copy and Select all for text content;
+editable fields also expose Cut and Paste. Cmd/Ctrl+C copies through
+`LocalClipboardManager`, and Escape clears the selection.
+
 ## Icons
 
 Material and Fluent icon sets are `ImageVector` values. Use `Icon` for tinted
@@ -68,6 +117,22 @@ Image(
 `FillWidth`, `FillHeight`, and `None`. Alignment controls the position of the
 scaled result inside its bounds.
 
+For frame-animated encoded images, use `AnimatedImage` with a supported
+`ImageDecoder`:
+
+```kotlin
+AnimatedImage(
+    source = ImageSource.lottie(lottieData),
+    contentDescription = "Loading animation",
+    modifier = Modifier.size(96.dp),
+)
+```
+
+`AnimatedImage` reads animation metadata from the decoder and advances frames on
+the composition frame clock. Pass `frame` for a fixed frame or `iterations` for
+a finite loop count. Lottie sources work through the ThorVG decoder installed by
+SDL hosts.
+
 Use a `Painter` when the drawing source is not a bitmap:
 
 ```kotlin
@@ -86,7 +151,41 @@ icons scale without bitmap resampling.
 
 For SVG and Lottie assets, use the ThorVG integration packaged with Compencil.
 Prefer vector assets for icons, charts, and illustrations that need to scale
-with density.
+with density. Vector animations can be built with `AnimatedImageVector` and
+rendered through `rememberAnimatedVectorPainter` or `Image`.
+
+## Shapes, shaders, and filters
+
+Use `CutCornerShape` when a surface needs chamfered instead of rounded corners,
+and `ImageFilter.offset`/`ImageFilter.chain` to compose raster or layer filters:
+
+```kotlin
+val panelShape = CutCornerShape(12.dp)
+val filter = ImageFilter.chain(
+    outer = ImageFilter.color(ColorFilter.tint(Color.Blue)),
+    inner = ImageFilter.blur(4f),
+)
+Box(Modifier.size(200.dp, 48.dp).background(Color(0xFFE8DEF8), panelShape))
+Box(Modifier.size(96.dp).graphicsLayer(filter = filter))
+```
+
+Procedural shaders implement `Shader` (or use the built-in gradient shader
+types) and can be wrapped as a brush:
+
+```kotlin
+val brush = ShaderBrush(
+    LinearGradientShader(
+        from = Offset.Zero,
+        to = Offset(200f, 0f),
+        colors = listOf(Color.Red, Color.Blue),
+    ),
+)
+Box(Modifier.size(200.dp, 48.dp).background(brush, CutCornerShape(12.dp)))
+```
+
+GPU backends keep supported solid, gradient, and tinted shader brushes on their
+accelerated paths. Layer filters that a backend cannot evaluate in its GPU pass
+are isolated as CPU layer fallbacks.
 
 ## Semantics
 

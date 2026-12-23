@@ -27,6 +27,31 @@ Use `pointerInput` for gestures that need press, move, release, or scroll data.
 Semantics actions mirror clickable controls so keyboard and accessibility users
 can activate them.
 
+For coroutine-style gesture loops, Compencil provides pointer helpers in
+`cn.enaium.compencil.ui`:
+
+```kotlin
+Modifier.pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val completed = drag(down.id) { change ->
+            onDrag(change.position - change.previousPosition)
+        }
+        if (!completed) {
+            // The gesture was cancelled or another handler consumed it.
+        }
+    }
+}
+```
+
+`awaitEachGesture` and `forEachGesture` repeat a block for every gesture;
+`awaitFirstDown`, `waitForUpOrCancellation`, and `awaitDragOrCancellation`
+await individual gesture phases; and `drag`, `horizontalDrag`, and
+`verticalDrag` follow a pointer until release or cancellation. The higher-level
+`detectTapGestures`, `detectDragGestures`, `detectDragGesturesAfterLongPress`,
+`detectHorizontalDragGestures`, `detectVerticalDragGestures`, and
+`detectTransformGestures` helpers remain available.
+
 ## Interaction indication
 
 `clickable`, `combinedClickable`, `selectable`, and `toggleable` accept an
@@ -73,6 +98,16 @@ OutlinedTextField(
 Tab moves focus forward and Shift+Tab moves it backward. Enter and Space activate
 the focused control when it supports activation.
 
+Text fields handle the primary-modifier shortcuts for select all (`A`), copy
+(`C`), cut (`X`), paste (`V`), undo (`Z`), redo (`Y` or Shift+`Z`), plus
+word/line navigation with Alt, Ctrl, or Meta and Home/End. `SelectionContainer`
+supports drag selection, double-tap word selection, selection handles and
+toolbar actions, Cmd/Ctrl+`C`, Cmd/Ctrl+`A`, and Escape to clear.
+
+Clipboard access flows through `LocalClipboardManager`. SDL and web hosts
+install platform clipboard bridges; `UiComposition` defaults to the
+process-local `MemoryClipboardManager`, which is also useful in tests.
+
 ## IME and text input
 
 The platform host owns the software keyboard. The active text field exposes its
@@ -82,6 +117,31 @@ native SDL hosts use those values to place candidate UI and commit text.
 Text fields accept composition updates, selection changes, and committed text
 without losing the draft. Use `rememberSaveable` for drafts that should survive
 recreation.
+
+## Platform services
+
+`LocalUriHandler`, `LocalHapticFeedback`, and `LocalViewConfiguration` expose
+host services and gesture timing through composition locals:
+
+```kotlin
+val uriHandler = LocalUriHandler.current
+val haptic = LocalHapticFeedback.current
+
+Button(
+    onClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        uriHandler.openUri("https://compencil.enaium.cn")
+    },
+) {
+    Text("Open website")
+}
+```
+
+`UriHandler` opens external URIs, `HapticFeedback` performs typed haptic events,
+and `ViewConfiguration` supplies touch slop and gesture timeouts used by pointer
+input. Defaults are safe no-ops; web hosts install a `window.open` URI handler,
+and hosts or tests can override any service with
+`CompositionLocalProvider`.
 
 ## Back handling
 

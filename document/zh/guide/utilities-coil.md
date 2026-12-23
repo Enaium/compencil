@@ -65,6 +65,9 @@ class AppNetworkClient : NetworkClient {
 `AsyncImage` 的单例重载使用 `SingletonImageLoader` 和 `LocalPlatformContext`。
 应用需要自定义 loader 时传入 `imageLoader = loader`。
 
+自定义 fetcher 可以在 `SourceFetchResult` 或 `ImageFetchResult` 上设置 `diskCacheKey`。
+`NetworkFetcher` 和图片加载器会将该 key 传递到 `SuccessResult`，确保网络 fetcher 和自定义 fetcher 的磁盘缓存元数据一致。
+
 ## 渲染图片
 
 ```kotlin

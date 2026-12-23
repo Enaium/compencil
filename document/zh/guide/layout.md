@@ -130,6 +130,32 @@ Column(
 }
 ```
 
+### 嵌套滚动
+
+父容器可以通过 `Modifier.nestedScroll` 观察并消费子项的滚动增量：
+
+```kotlin
+val connection = object : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+        Offset.Zero
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = Offset.Zero
+}
+
+Column(
+    Modifier
+        .nestedScroll(connection)
+        .verticalScroll(rememberScrollState()),
+) {
+    // ...
+}
+```
+
+`NestedScrollConnection` 会在拖拽、抛滑和滚轮来源下收到滚动前/滚动后回调，以及滚动前后抛滑的挂起回调。返回非零偏移量会在子项滚动前或滚动后消费对应的可用增量。
+
 ## Lazy 布局
 
 大量数据使用虚拟化容器：
@@ -146,6 +172,25 @@ LazyColumn(
 ```
 
 `LazyRow`、`LazyVerticalGrid`、`LazyHorizontalGrid` 和交错网格使用相同模型。稳定 key 可以在插入和删除时保留子项状态。
+
+`LazyListState` 提供 `animateScrollToItem`、`animateScrollBy` 和 `requestScrollToItem`，用于协程驱动滚动和下一次测量时生效的滚动请求；`LazyGridState` 和交错网格状态也提供对应方法。在 lazy 列表中使用 `stickyHeader(key = ...)`，可以让分区标题在该分区可见期间固定在视口起点。
+
+## 分页
+
+`HorizontalPager` 和 `VerticalPager` 提供带吸附和可保存状态的分页懒加载滚动：
+
+```kotlin
+val pager = rememberPagerState(pageCount = { 4 })
+HorizontalPager(
+    state = pager,
+    modifier = Modifier.fillMaxSize(),
+    pageSpacing = 12.dp,
+) { page ->
+    OnboardingPage(page)
+}
+```
+
+通过 `pager.currentPage` 观察最近页面，在协程中使用 `animateScrollToPage` 或 `scrollToPage` 切换页面，或使用 `requestScrollToPage` 发起延迟请求。`beyondViewportPageCount` 会在分页过程中保留有限数量的相邻页面组合。
 
 ## 响应式界面
 

@@ -312,8 +312,11 @@ photon latency. Full JVM/Vulkan/Metal artifacts and historical runs are under
 scenes and writes per-sample JSON plus median/p95/p99 comparisons. It compares
 Compencil's front-end stage with GPUI's manual `Window::draw` scene build and
 reports Compencil's SDL_GPU draw separately because GPUI's manual draw does not
-present. See `benchmarks/README.md` for the measurement contract and scenario
-definitions. The current Apple M5 report is `benchmarks/apple-m5-scenarios.json`.
+present. On the latest Apple M5 run (60 warmup / 180 samples), Compencil's
+front-end medians were 0.61x, 0.47x, 0.82x, 0.26x, and 0.64x of GPUI scene time
+for `layout`, `effects`, `text`, `shapes`, and `lazy` respectively. See
+`benchmarks/README.md` for the measurement contract and scenario definitions;
+the current report is `benchmarks/apple-m5-scenarios.json`.
 
 ## Window and GPU scheduling
 

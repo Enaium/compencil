@@ -31,18 +31,34 @@ runtime behavior, and improves the Web/GPU rendering caches.
   `SnapshotStateSet`, snapshot apply observers, restart scopes for unstable
   composables, display-list reuse, and portable compiler/runtime compatibility
   for `restartCallWithInputMatching`.
-- **Performance**: path-flatten/filtered-layer caches on Web, direct matrix
-  bounds, tint-cache reuse, SDL path-encoding allocation reductions, and
-  localized OpenGL backdrop blur work. The 0.1.5 graphics changes keep the
-  existing benchmark artifacts as historical baselines; a fresh full benchmark
-  matrix is still a release gate.
+- **Performance and benchmarks**: added the multi-scenario Compencil vs GPUI
+  0.3.0 suite covering `layout`, `effects`, `text`, `shapes`, and `lazy`. On
+  Apple M5, Compencil front-end medians were 0.61x, 0.47x, 0.82x, 0.26x, and
+  0.64x of GPUI scene-build time respectively; SDL_GPU draw is reported
+  separately in `benchmarks/apple-m5-scenarios.json` because the GPUI manual
+  draw path does not present. GPU text now renders from cached per-glyph masks,
+  HarfBuzz adds ASCII shaping/coverage/metrics/glyph-cache fast paths with
+  bounded caches, and atlases upload incrementally. GPU layers and blur passes
+  share one command buffer, parameter tables are pooled, and frame-state
+  containers allocate lazily. UI layout benefits from removing per-node
+  density/dependency tracking, inline `Box`/`Row`/`Column` composition with a
+  scoped opt-out for `NavDisplay`, cached modifier flags/layout policies/shape
+  outlines, and cheaper composition-local and modifier-chain lookups.
+- **Fixes**: invalidated recomposition scopes now run in creation order so a
+  parent updates captured lambda parameters before a child recomposes. This
+  keeps Material value-based and state-based text field carets at the end (or
+  any mid-string position) across input, IME composition, and recomposition.
+  `NavDisplay` keeps its own recomposition scope while inline layout primitives
+  are enabled by default.
 
 ## Artifacts
 
 Core libraries and `cn.enaium.compencil:compencil-compiler` use `0.1.5`.
 Utilities remain independently versioned (`navigationUtilities = 0.1.2`,
-`koinUtilities = 0.1.0`, `coilUtilities = 0.1.0`, `pagingUtilities = 0.1.0`);
-the Gradle plugin remains `0.1.1`.
+`koinUtilities = 0.1.0`, `coilUtilities = 0.1.1`,
+`pagingUtilities = 0.1.0`); the Gradle plugin remains `0.1.1`. Coil's patch
+bump refreshes its compiled API surface against the 0.1.5 core. Koin and
+Paging have no library source changes since 0.1.0.
 
 ## Known limitations
 
@@ -50,5 +66,7 @@ This is still a developer preview. Per-draw/layer `BlendMode` and full GPU
 layer-filter parity, the resource/inline-text/gesture-surface gaps, desktop and
 Android Native accessibility bridges, core Web image decoding, Lazy prefetch
 scheduling, snapshot multi-writer stress, and hardware/soak qualification remain
-open. See [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md) for the current
-gates.
+open. The multi-scenario benchmark compares front-end scene construction and
+reports Compencil SDL_GPU submission separately; GPUI present/rasterization,
+vsync, and GPU completion remain outside the timing contract. See
+[`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md) for the current gates.

@@ -23,6 +23,24 @@ Box(
 
 需要按压、移动、释放或滚轮数据的手势使用 `pointerInput`。语义操作会映射到可点击控件，使键盘和无障碍用户也能触发。
 
+对于协程风格的手势循环，Compencil 在 `cn.enaium.compencil.ui` 中提供指针辅助函数：
+
+```kotlin
+Modifier.pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val completed = drag(down.id) { change ->
+            onDrag(change.position - change.previousPosition)
+        }
+        if (!completed) {
+            // 手势被取消或被其他处理器消费。
+        }
+    }
+}
+```
+
+`awaitEachGesture` 和 `forEachGesture` 会为每次手势重复执行代码块；`awaitFirstDown`、`waitForUpOrCancellation` 和 `awaitDragOrCancellation` 等待单个手势阶段；`drag`、`horizontalDrag` 和 `verticalDrag` 会跟随指针直到释放或取消。更高层的 `detectTapGestures`、`detectDragGestures`、`detectDragGesturesAfterLongPress`、`detectHorizontalDragGestures`、`detectVerticalDragGestures` 和 `detectTransformGestures` 也仍然可用。
+
 ## 交互反馈
 
 `clickable`、`combinedClickable`、`selectable` 和 `toggleable` 可接收可选的 `Indication`。传入 `DefaultIndication`
@@ -64,11 +82,35 @@ OutlinedTextField(
 
 Tab 向前移动焦点，Shift+Tab 向后移动。支持激活的焦点控件会响应 Enter 和 Space。
 
+输入框支持主修饰键快捷键：全选（`A`）、复制（`C`）、剪切（`X`）、粘贴（`V`）、撤销（`Z`）、重做（`Y` 或 Shift+`Z`），以及 Alt、Ctrl 或 Meta 配合的按词/按行跳转和 Home/End。`SelectionContainer` 支持拖拽选择、双击选词、选择手柄和工具栏操作、Cmd/Ctrl+`C`、Cmd/Ctrl+`A` 以及 Escape 清除选区。
+
+剪贴板通过 `LocalClipboardManager` 访问。SDL 和 Web 宿主会安装平台剪贴板桥接；`UiComposition` 默认使用进程内的 `MemoryClipboardManager`，也适合测试使用。
+
 ## 输入法与文本输入
 
 平台宿主负责软键盘。活动输入框会暴露文本、选区、组合范围和光标边界。Android、iOS、浏览器和原生 SDL 宿主使用这些值放置候选窗口并提交文本。
 
 输入框接收组合更新、选区变化和已提交文本，同时保留草稿。需要跨重建保存的草稿使用 `rememberSaveable`。
+
+## 平台服务
+
+`LocalUriHandler`、`LocalHapticFeedback` 和 `LocalViewConfiguration` 通过组合局部值暴露宿主服务和手势时序：
+
+```kotlin
+val uriHandler = LocalUriHandler.current
+val haptic = LocalHapticFeedback.current
+
+Button(
+    onClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        uriHandler.openUri("https://compencil.enaium.cn")
+    },
+) {
+    Text("打开网站")
+}
+```
+
+`UriHandler` 用于打开外部 URI，`HapticFeedback` 执行带类型的触觉反馈，`ViewConfiguration` 提供指针输入使用的触摸阈值和手势超时。默认实现是安全的空操作；Web 宿主会安装 `window.open` URI 处理器，宿主或测试可以通过 `CompositionLocalProvider` 覆盖任意服务。
 
 ## 返回键处理
 

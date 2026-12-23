@@ -139,6 +139,36 @@ Column(
 }
 ```
 
+### Nested scrolling
+
+A parent container can observe and consume scroll deltas from a child through
+`Modifier.nestedScroll`:
+
+```kotlin
+val connection = object : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+        Offset.Zero
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = Offset.Zero
+}
+
+Column(
+    Modifier
+        .nestedScroll(connection)
+        .verticalScroll(rememberScrollState()),
+) {
+    // ...
+}
+```
+
+`NestedScrollConnection` receives pre-scroll and post-scroll callbacks for
+drag, fling, and wheel sources, plus suspension callbacks for pre-fling and
+post-fling. Returning a non-zero offset consumes that part of the available
+delta before or after the child scrolls.
+
 ## Lazy layouts
 
 For large collections use virtualized containers:
@@ -156,6 +186,33 @@ LazyColumn(
 
 `LazyRow`, `LazyVerticalGrid`, `LazyHorizontalGrid`, and staggered grids follow
 the same model. Stable keys preserve item state across insertion and removal.
+
+`LazyListState` exposes `animateScrollToItem`, `animateScrollBy`, and
+`requestScrollToItem` for coroutine-driven and next-measure scroll requests.
+`LazyGridState` and the staggered-grid states provide matching helpers. Use
+`stickyHeader(key = ...)` inside a lazy list to pin a section header at the
+viewport start while its section is visible.
+
+## Pagers
+
+`HorizontalPager` and `VerticalPager` provide page-snapped lazy scrolling with
+saveable state:
+
+```kotlin
+val pager = rememberPagerState(pageCount = { 4 })
+HorizontalPager(
+    state = pager,
+    modifier = Modifier.fillMaxSize(),
+    pageSpacing = 12.dp,
+) { page ->
+    OnboardingPage(page)
+}
+```
+
+Use `pager.currentPage` to observe the nearest page, `animateScrollToPage` or
+`scrollToPage` to change it from a coroutine, and `requestScrollToPage` for a
+deferred request. `beyondViewportPageCount` keeps a bounded number of adjacent
+pages composed during paging.
 
 ## Responsive UI
 

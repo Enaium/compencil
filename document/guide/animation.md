@@ -75,6 +75,36 @@ val offset by transition.animateDp { selected ->
 Use `updateTransition` when several properties should share a frame clock and
 settle together.
 
+## Keyframes, repeat, and infinite transitions
+
+`keyframes` builds a piecewise curve from normalized progress values; the
+`animate*AsState` helper maps that curve from the starting value to the target:
+
+```kotlin
+val offset by animateDpAsState(
+    targetValue = if (expanded) 40.dp else 0.dp,
+    animationSpec = keyframes {
+        durationMillis = 400
+        0f at 0
+        0.8f at 240
+        1f at 400
+    },
+)
+```
+
+Use `repeatable` for a finite number of iterations and
+`rememberInfiniteTransition` with `infiniteRepeatable` for continuous effects:
+
+```kotlin
+val pulse = rememberInfiniteTransition()
+val pulseAlpha by pulse.animateFloat(
+    initialValue = 0.4f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+)
+Box(Modifier.size(48.dp).graphicsLayer { alpha = pulseAlpha })
+```
+
 ## Animatable
 
 For imperative control, use `AnimatableFloat` and launch animations from a
@@ -96,3 +126,14 @@ full composition when alpha, translation, or clip can express the same effect.
 For reveal and slide transitions, update `graphicsLayer { alpha, translation,
 scaleX, scaleY }` when content must paint outside its layout bounds;
 `Modifier.alpha` clips to bounds by design.
+
+`animateOffsetAsState`, `animateSizeAsState`, `animateRectAsState`,
+`animateIntOffsetAsState`, and `animateIntSizeAsState` animate geometry values
+directly; `animateIntAsState` animates integers. For layout-driven size changes,
+`Modifier.animateContentSize()` animates the measured bounds while clipping
+content to the animation.
+
+`animatedImageVector` + `rememberAnimatedVectorPainter` animate vector group
+and path properties such as alpha, translation, scale, rotation, and trim
+ranges. See [text, images, and icons](/guide/text-graphics) for vector and
+animated-image composition.
