@@ -37,10 +37,12 @@ application {
 
 val windowFrames = sourceSets.create("windowFrames")
 windowFrames.kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
+windowFrames.kotlin.exclude("cn/enaium/compencil/benchmarks/scenarios/BenchmarkTextEngine.kt")
 
 dependencies {
     add(windowFrames.implementationConfigurationName, projects.foundation)
     add(windowFrames.implementationConfigurationName, projects.platformSdl)
+    add(windowFrames.implementationConfigurationName, projects.thorvg)
 }
 
 tasks.register<Sync>("installWindowFrames") {
@@ -105,6 +107,24 @@ tasks.register<JavaExec>("graphicsModifiers") {
             providers.gradleProperty("count").orNull,
             providers.gradleProperty("backend").orNull?.let { "--backend=$it" },
             providers.gradleProperty("unfocused").orNull?.let { "--unfocused=$it" },
+        ),
+    )
+    jvmArgs("-Xms768m", "-Xmx768m", "-XX:+UseSerialGC")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
+tasks.register<JavaExec>("scenarios") {
+    group = "application"
+    description = "Runs multi-scenario UI workloads (layout, effects, text, shapes, lazy)."
+    dependsOn(windowFrames.classesTaskName)
+    classpath = windowFrames.runtimeClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.scenarios.ScenariosKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("scenario").getOrElse("layout"),
+            providers.gradleProperty("warmup").getOrElse("60"),
+            providers.gradleProperty("samples").getOrElse("180"),
+            providers.gradleProperty("backend").orNull?.let { "--backend=$it" },
         ),
     )
     jvmArgs("-Xms768m", "-Xmx768m", "-XX:+UseSerialGC")

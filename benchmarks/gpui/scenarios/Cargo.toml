@@ -1,0 +1,9 @@
+[package]
+name = "compencil-gpui-scenarios"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+gpui_platform_macos = { version = "=0.3.0", default-features = false, features = ["runtime_shaders", "test-support"] }

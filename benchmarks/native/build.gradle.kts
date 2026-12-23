@@ -40,6 +40,10 @@ kotlin {
             entryPoint = "cn.enaium.compencil.benchmarks.graphicsmodifiers.main"
             baseName = "compencil-graphics-modifiers-native"
         }
+        target.binaries.executable("scenarios") {
+            entryPoint = "cn.enaium.compencil.benchmarks.scenarios.main"
+            baseName = "compencil-scenarios-native"
+        }
     }
 
     sourceSets {
@@ -47,6 +51,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.foundation)
             implementation(projects.platformSdl)
+            implementation(projects.thorvg)
         }
     }
 }
