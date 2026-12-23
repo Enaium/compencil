@@ -102,6 +102,7 @@ open class UiNode internal constructor(
         private set
     internal var hasOnSizeChanged = false
         private set
+    internal var pendingBringIntoView = false
     internal var reportedSize: IntSize? = null
     internal var pointerInputElements: List<SuspendPointerInputElement>? = null
         private set

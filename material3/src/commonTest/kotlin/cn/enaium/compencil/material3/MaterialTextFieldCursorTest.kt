@@ -71,6 +71,52 @@ class MaterialTextFieldCursorTest {
     }
 
     @Test
+    fun stateBasedFieldKeepsCursorWhenEditingMidString() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val state = TextFieldState("a")
+            ui.setContent {
+                MaterialTheme {
+                    OutlinedTextField(state = state, modifier = Modifier.size(200.dp, 60.dp))
+                }
+            }
+            ui.render(300, 100)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.keyEvent(KeyEvent(Key.ArrowLeft, true))
+            ui.render(300, 100)
+            assertEquals(TextRange(0), state.selection)
+            ui.textInput("b")
+            ui.render(300, 100)
+            assertEquals("ba", state.text)
+            assertEquals(TextRange(1), state.selection)
+            assertEquals(TextRange(1), ui.textInputState?.selection)
+        }
+    }
+
+    @Test
+    fun stateBasedFieldReceivesImeCompositionAndCommit() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val state = TextFieldState()
+            ui.setContent {
+                MaterialTheme {
+                    OutlinedTextField(state = state, modifier = Modifier.size(200.dp, 60.dp))
+                }
+            }
+            ui.render(300, 100)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.editText(TextEditEvent.Compose("c"))
+            ui.render(300, 100)
+            assertEquals("c", state.text)
+            assertEquals(TextRange(1), state.selection)
+            ui.editText(TextEditEvent.Commit("c"))
+            ui.render(300, 100)
+            assertEquals("c", state.text)
+            assertEquals(TextRange(1), state.selection)
+        }
+    }
+
+    @Test
     fun stateBasedFieldKeepsCursorAtEndAcrossRecomposition() {
         UiComposition().use { ui ->
             ui.density = Density(1f, 1f)

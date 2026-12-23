@@ -336,6 +336,7 @@ class HarfBuzzTextEngine(
             val last = kept.last()
             kept[kept.lastIndex] = last.copy(
                 text = ellipsize(last.text, maxWidth, size, ordered, rtl, letterSpacing, style),
+                shaped = null,
             )
         }
         return kept

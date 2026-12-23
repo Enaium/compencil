@@ -47,7 +47,9 @@ fun DisplayList.tintSrcIn(tint: Color): DisplayList? {
         if (cached.source === this && cached.tint == tint) return cached.result
     }
     val out = ArrayList<DrawCommand>(commands.size)
-    fun tintColor(source: Color): Color = tint.withAlpha(source.alpha)
+    fun tintColor(source: Color): Color = tint.withAlpha(
+        ((tint.alpha * source.alpha + 127) / 255).coerceIn(0, 255),
+    )
     fun tintBrush(brush: Brush): Brush? = when (brush) {
         is Brush.Solid -> Brush.Solid(tintColor(brush.color))
         is Brush.Linear -> Brush.Linear(

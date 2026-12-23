@@ -23,6 +23,8 @@
 package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.ui.Key
+import cn.enaium.compencil.ui.KeyEvent
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.SemanticsNode
@@ -52,6 +54,24 @@ class TimePickerInteractionTest {
             assertEquals(0, state.hour)
             clickAt(0.92f, 0.5f) // 3 o'clock, now minute mode
             assertEquals(15, state.minute)
+        }
+    }
+
+    @Test
+    fun timeInputAcceptsTwoDigitMinuteEntry() {
+        UiComposition().use { ui ->
+            val state = TimePickerState(9, 0, false)
+            ui.setContent { MaterialTheme(lightColorScheme()) { TimeInput(state) } }
+            repeat(2) { ui.render(320, 180) }
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.render(320, 180)
+            ui.keyEvent(KeyEvent(Key.A, true, isCtrlPressed = true))
+            ui.textInput("3")
+            ui.render(320, 180)
+            ui.textInput("0")
+            ui.render(320, 180)
+            assertEquals(30, state.minute)
         }
     }
 

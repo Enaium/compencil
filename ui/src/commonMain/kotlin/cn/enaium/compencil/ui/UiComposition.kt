@@ -264,6 +264,7 @@ class UiComposition(
         private set
     internal var activeMeasuringNode: UiNode? = null
     private var onPlacedNodeCount = 0
+    private val pendingBringIntoViews = ArrayList<UiNode>()
     private val layoutStateOwners = HashMap<Any, ArrayList<UiNode>>()
     internal val boxPolicyCache = HashMap<Alignment, MeasurePolicy>()
     internal val rowPolicyCache = HashMap<Pair<HorizontalArrangement, Alignment>, MeasurePolicy>()
@@ -458,6 +459,14 @@ class UiComposition(
         val list = displayListBuilder.build()
         cachedDisplayList = list
         frameInvalidated = false
+        if (pendingBringIntoViews.isNotEmpty()) {
+            val pending = pendingBringIntoViews.toList()
+            pendingBringIntoViews.clear()
+            for (node in pending) {
+                node.pendingBringIntoView = false
+                if (node.placedFrame == layoutFrame) bringIntoView(node)
+            }
+        }
         return list
     }
 
@@ -500,10 +509,18 @@ class UiComposition(
      * reveal [node] inside their viewports.
      */
     internal fun bringIntoView(node: UiNode): Boolean {
-        if (closed || node.placedFrame != layoutFrame) return false
+        if (closed) return false
         var root: UiNode? = node
         while (root?.parent != null) root = root.parent
         if (root !== rootNode && root !== overlayRoot) return false
+        if (node.placedFrame != layoutFrame) {
+            if (!node.pendingBringIntoView) {
+                node.pendingBringIntoView = true
+                pendingBringIntoViews.add(node)
+            }
+            requestFrame()
+            return false
+        }
         var target = node.bounds
         var scrolled = false
         var ancestor = node.parent
