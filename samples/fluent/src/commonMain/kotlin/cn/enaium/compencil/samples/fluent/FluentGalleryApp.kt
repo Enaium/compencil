@@ -29,14 +29,20 @@ import cn.enaium.compencil.fluent2.lightFluentColorScheme
 import cn.enaium.compencil.foundation.LazyGridState
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.theme.ThemeMode
 import cn.enaium.compencil.theme.ThemeProvider
 import cn.enaium.compencil.theme.ThemeState
 import cn.enaium.compencil.theme.rememberThemeState
 import cn.enaium.compencil.ui.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal enum class CatalogWidth(val sidebar: Boolean, val columns: Int, val inset: Dp) {
     Phone(false, 1, 16.dp), Tablet(false, 2, 22.dp), Desktop(true, 2, 26.dp), Wide(true, 3, 32.dp), Large(true, 4, 40.dp);
@@ -106,25 +112,35 @@ fun FluentGalleryApp(initialDark: Boolean = false) {
         else -> CatalogWidth.Large
     }
     val scheme = remember(state.dark) { if (state.dark) darkFluentColorScheme() else lightFluentColorScheme() }
+    val thumbnails = remember { mutableStateOf<Map<FluentThumbnailKey, ImageBitmap>>(emptyMap()) }
+    LaunchedEffect(state.dark) {
+        val dark = state.dark
+        val generated = withContext(Dispatchers.Default) { renderFluentThumbnails(dark) }
+        // Resume through the frame clock so snapshot state is written on the UI thread.
+        withFrameNanos { }
+        thumbnails.value = generated
+    }
     BackHandler(enabled = state.menuOpen || state.entry != null || state.styles) {
         when {
             state.menuOpen -> state.menuOpen = false
             else -> state.backToResults()
         }
     }
-    ThemeProvider(state.theme) {
-        AnimatedFluentTheme(targetColorScheme = scheme) {
-            val insets = LocalWindowInsets.current
-            val safe = Modifier.padding(
-                start = with(density) { maxOf(insets.systemBars.left, insets.displayCutout.left).toDp() },
-                top = with(density) { maxOf(insets.systemBars.top, insets.displayCutout.top).toDp() },
-                end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
-                bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
-            )
-            Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
-                Box(Modifier.fillMaxSize().then(safe)) {
-                    GalleryWindow(state, width)
-                    if (!width.sidebar) CatalogDrawer(state)
+    CompositionLocalProvider(LocalFluentThumbnails provides thumbnails.value) {
+        ThemeProvider(state.theme) {
+            AnimatedFluentTheme(targetColorScheme = scheme) {
+                val insets = LocalWindowInsets.current
+                val safe = Modifier.padding(
+                    start = with(density) { maxOf(insets.systemBars.left, insets.displayCutout.left).toDp() },
+                    top = with(density) { maxOf(insets.systemBars.top, insets.displayCutout.top).toDp() },
+                    end = with(density) { maxOf(insets.systemBars.right, insets.displayCutout.right).toDp() },
+                    bottom = with(density) { maxOf(insets.systemBars.bottom, insets.displayCutout.bottom).toDp() },
+                )
+                Box(Modifier.fillMaxSize().background(scheme.neutralBackground1)) {
+                    Box(Modifier.fillMaxSize().then(safe)) {
+                        GalleryWindow(state, width)
+                        if (!width.sidebar) CatalogDrawer(state)
+                    }
                 }
             }
         }

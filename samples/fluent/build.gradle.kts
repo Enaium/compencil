@@ -129,6 +129,7 @@ kotlin {
             implementation(projects.fluent2)
             implementation(projects.animation)
             implementation(projects.themeCore)
+            implementation(projects.renderer)
         }
         jvmMain.get().kotlin.srcDir("src/desktopMain/kotlin")
         jvmMain.dependencies {

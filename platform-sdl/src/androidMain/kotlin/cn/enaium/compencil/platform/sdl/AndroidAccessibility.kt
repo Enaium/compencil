@@ -49,6 +49,10 @@ internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessib
 private class AndroidAccessibilityBridge(
     private val overlay: AndroidAccessibilityOverlay,
 ) : SdlAccessibilityBridge {
+    override val requiresSync: Boolean get() = overlay.requiresSync
+
+    override fun consumeSyncRequest(): Boolean = overlay.consumeSyncRequest()
+
     override fun sync(root: SemanticsNode?, pixelWidth: Int, pixelHeight: Int) {
         overlay.submit(root, pixelWidth, pixelHeight)
     }
@@ -112,6 +116,10 @@ internal class AndroidAccessibilityOverlay(
     private var nextFallbackId = 0x60000000
     @Volatile
     private var actionDispatcher: (() -> Unit) -> Unit = { it() }
+    @Volatile
+    private var active = false
+    @Volatile
+    private var syncRequested = false
 
     private val provider = object : AccessibilityNodeProvider() {
         override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? =
@@ -167,6 +175,20 @@ internal class AndroidAccessibilityOverlay(
         actionDispatcher = dispatcher
     }
 
+    internal val requiresSync: Boolean
+        get() = active || accessibilityManager?.isEnabled == true
+
+    internal fun consumeSyncRequest(): Boolean {
+        val requested = syncRequested
+        syncRequested = false
+        return requested
+    }
+
+    private fun activate() {
+        if (!active) active = true
+        syncRequested = true
+    }
+
     fun submit(root: SemanticsNode?, width: Int, height: Int) {
         if (released) return
         val fingerprint = fingerprint(root, width, height)
@@ -197,8 +219,10 @@ internal class AndroidAccessibilityOverlay(
         }
     }
 
-    internal fun nodeIdForLabel(label: String): Int? =
-        nodes.entries.firstOrNull { it.value.properties.label == label }?.key
+    internal fun nodeIdForLabel(label: String): Int? {
+        activate()
+        return nodes.entries.firstOrNull { it.value.properties.label == label }?.key
+    }
 
     fun release() {
         if (released) return
@@ -216,7 +240,10 @@ internal class AndroidAccessibilityOverlay(
         hoveredId = null
     }
 
-    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = provider
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider {
+        activate()
+        return provider
+    }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)

@@ -23,6 +23,7 @@
 package cn.enaium.compencil.graphics
 
 import cn.enaium.compencil.geometry.IntSize
+import kotlin.concurrent.Volatile
 
 /**
  * An RGBA image with non-premultiplied 8-bit channels packed as `0xAARRGGBB`.
@@ -50,6 +51,22 @@ class ImageBitmap(
     fun setPixel(x: Int, y: Int, argb: Int) {
         pixels[y * width + x] = argb
     }
+
+    @Volatile
+    private var sealed = false
+
+    /**
+     * Marks this bitmap as immutable after its pixels have been written.
+     * Renderers may then reuse uploaded snapshots without comparing pixels on
+     * every frame. Mutating a sealed bitmap's [pixels] array is unsupported.
+     */
+    fun seal(): ImageBitmap {
+        sealed = true
+        return this
+    }
+
+    /** Whether the pixel contents are declared immutable by [seal]. */
+    val isSealed: Boolean get() = sealed
 
     fun copy(): ImageBitmap = ImageBitmap(width, height, pixels.copyOf())
 

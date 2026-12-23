@@ -770,7 +770,9 @@ fun LazyRow(
 }
 
 private data class Window(val start: Int, val end: Int)
-private data class Cell(val index: Int, val line: Int, val lane: Int, val span: Int, val key: Any?)
+private data class Cell(val index: Int, val line: Int, val lane: Int, val span: Int, val key: Any?) {
+    val itemKey: List<Any?> = listOf(key != null, key ?: index)
+}
 
 private class LazyAnchorHolder {
     var index = -1
@@ -1140,29 +1142,20 @@ internal fun LazyLayout(
     val rtl = LocalLayoutDirection.current.isRtl
     val animationScope = rememberCoroutineScope()
     val itemScope = remember { LazyItemScope(animationScope) }
-    val policy = LazyPolicy(state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items, cells, grid, cacheWindow, itemScope)
-    val node = currentUiScope.obtainLayout(if (horizontal) "LazyRow" else "LazyColumn", policy)
+    val policy = LazyPolicy(
+        state, padding, horizontal, alignment, verticalArrangement, horizontalArrangement, items,
+        cells, grid, cacheWindow, itemScope,
+    )
+    DisposableEffect(policy) { onDispose { policy.dispose() } }
     val input = if (enabled) modifier.then(object : ScrollElement {
         override val isHorizontal = horizontal
         override val horizontalReverse = horizontal && rtl
         override fun scrollBy(delta: Float) = state.scrollBy(delta)
         override fun scrollByConsuming(delta: Float) = state.scrollByConsuming(delta)
     }).scrollDrag(state.drag, horizontal) else modifier
-    node.modifier = input.clipToBounds()
-    DisposableEffect(state, enabled) { onDispose { state.stopFling() } }
-    node.composeChildren {
-        for (cell in policy.windowCells()) {
-            val itemKey = listOf(cell.key != null, cell.key ?: cell.index)
-            val interval = items.at(cell.index)
-            val local = cell.index - interval.start
-            key(itemKey, interval.contentType?.invoke(local)) {
-                Column {
-                    holder.SaveableStateProvider(itemKey) {
-                        LazyItemContent(interval, itemScope, local)
-                    }
-                }
-            }
-        }
+    val clipped = input.clipToBounds()
+    SubcomposeLayout(clipped) gridMeasure@{ constraints ->
+        policy.measureGrid(this, constraints, holder)
     }
 }
 
@@ -1178,27 +1171,58 @@ private class LazyPolicy(
     val items: LazyIntervals, val gridCells: GridCells?, val grid: LazyGridState?,
     val cacheWindow: LazyLayoutCacheWindow,
     val itemScope: LazyItemScope,
-) : MeasurePolicy {
+) {
     private var firstPass = true
     private var lanes = 1
     private var crossGap = 0
     private var window = Window(0, 0)
     private var cells = ArrayList<Cell>()
     private var densityValue: Density? = null
+    private var gridLines: GridLines? = null
+    private var gridLinesLanes = -1
+    private var spanObserver: ObserverHandle? = null
+    private var cachedWindowViewport = -1
+    private var cachedWindowScrolling = false
+    private var cachedWindowDensity: Density? = null
+    private var cachedWindowResult: Pair<Int, Int> = 0 to 0
+
+    fun dispose() {
+        spanObserver?.close()
+        spanObserver = null
+        gridLines = null
+        gridLinesLanes = -1
+    }
+
+    private fun linesFor(lanes: Int): GridLines {
+        val existing = gridLines
+        if (existing != null && gridLinesLanes == lanes) return existing
+        spanObserver?.close()
+        val created = GridLines(items, lanes)
+        gridLines = created
+        gridLinesLanes = lanes
+        spanObserver = if (items.hasSpans) created.observeSpans() else null
+        return created
+    }
 
     private fun updateCacheWindow(): Pair<Int, Int> {
         val viewport = state.viewport.coerceAtLeast(1)
         val density = densityValue ?: return 0 to 0
-        return with(cacheWindow) {
+        val scrolling = with(cacheWindow) { isNonScrollCachingEnabled } ||
+            state.isScrolling || state.hasScrolled
+        if (viewport == cachedWindowViewport && scrolling == cachedWindowScrolling &&
+            density == cachedWindowDensity
+        ) return cachedWindowResult
+        val result = with(cacheWindow) {
             with(density) {
-                val ahead = if (isNonScrollCachingEnabled || state.isScrolling || state.hasScrolled) {
-                    calculateAheadWindow(viewport)
-                } else {
-                    0
-                }
+                val ahead = if (scrolling) calculateAheadWindow(viewport) else 0
                 ahead to calculateBehindWindow(viewport)
             }
         }
+        cachedWindowViewport = viewport
+        cachedWindowScrolling = scrolling
+        cachedWindowDensity = density
+        cachedWindowResult = result
+        return result
     }
 
     private fun window(): Window {
@@ -1231,75 +1255,14 @@ private class LazyPolicy(
         else grid.scrollToItem(found, state.firstVisibleItemScrollOffset)
     }
 
-    @Composable
-    fun windowCells(): List<Cell> {
-        state.version
-        val density = LocalDensity.current
+    fun measureGrid(
+        scope: SubcomposeMeasureScope,
+        constraints: Constraints,
+        holder: SaveableStateHolder,
+    ): MeasureResult {
+        val density = scope.density
         densityValue = density
-        val mainGap = with(density) { (if (horizontal) horizontalArrangement.spacing else verticalArrangement.spacing).toPx() }.roundToIntCompat()
-        crossGap = with(density) { (if (horizontal) verticalArrangement.spacing else horizontalArrangement.spacing).toPx() }.roundToIntCompat()
-        val cross = if (horizontal) state.viewportHeight else state.viewportWidth
-        val newLanes = when (gridCells) {
-            is GridCells.Fixed -> gridCells.count
-            is GridCells.Adaptive -> {
-                val min = with(density) { gridCells.minSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
-                ((cross.toLong() + crossGap) / (min.toLong() + crossGap).coerceAtLeast(1)).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
-            }
-            null -> 1
-        }
-        val previousLanes = lanes
-        lanes = newLanes
-        state.spacing = mainGap
-        state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + mainGap).coerceAtLeast(1)
-        val lines = remember(items, lanes) { GridLines(items, lanes) }
-        if (items.hasSpans) {
-            DisposableEffect(lines) {
-                val observer = lines.observeSpans()
-                onDispose { observer.close() }
-            }
-        }
-        val previousItem = grid?.firstVisibleItemIndex
-        val regroup = lines.refresh()
-        grid?.attach(lines, if (regroup) previousItem else null)
-        grid?.applyPendingScrollRequest()
-        val newCount = lines.estimatedCount
-        if (firstPass || previousLanes != newLanes) {
-            if (firstPass) restoreAnchor()
-            val reusable = previousLanes == newLanes && state.hasReusableSizes(newCount, mainGap)
-            if (!reusable) state.forgetSizes()
-            firstPass = false
-        }
-        state.count = newCount
-        state.prepareAnchor()
-        // Packing custom spans tightens the upper bound on the number of lines.
-        var desired = window()
-        while (true) {
-            lines.start(desired.end)
-            if (state.count == lines.estimatedCount) break
-            state.count = lines.estimatedCount
-            state.prepareAnchor()
-            val next = window()
-            if (next == desired) break
-            desired = next
-        }
-        window = desired
-        val result = ArrayList<Cell>()
-        for (line in desired.start until desired.end) {
-            var lane = 0
-            for (index in lines.start(line) until lines.start(line + 1)) {
-                val interval = items.at(index)
-                val span = if (items.hasSpans) lines.span(index) else 1
-                result.add(Cell(index, line, lane, span, interval.key?.invoke(index - interval.start)))
-                lane += span
-            }
-        }
-        cells = result
-        return result
-    }
-
-    override fun measure(scope: MeasureScope, measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        densityValue = scope.density
-        val insets = padding.toPx(scope.density)
+        val insets = padding.toPx(density)
         val left = insets.left.roundToIntCompat()
         val right = insets.right.roundToIntCompat()
         val top = insets.top.roundToIntCompat()
@@ -1321,33 +1284,109 @@ private class LazyPolicy(
         val crossMax = if (horizontal) constraints.maxHeight else constraints.maxWidth
         val crossMin = if (horizontal) constraints.minHeight else constraints.minWidth
         val crossBounded = crossMax != Constraints.Infinity
-        // In an unbounded cross axis (for example a LazyRow inside a vertically
-        // scrolling column) items must be measured with an unbounded cross-axis
-        // maximum. The list then wraps to the tallest/widest item instead of
-        // forcing every item to a zero-sized viewport.
         val crossContent = if (crossBounded) (crossMax - crossPadding).coerceAtLeast(0)
         else (crossMin - crossPadding).coerceAtLeast(0)
         val crossLimit = if (grid == null && !crossBounded) Constraints.Infinity else crossContent
+        val mainGap = with(density) {
+            (if (horizontal) horizontalArrangement.spacing else verticalArrangement.spacing).toPx()
+        }.roundToIntCompat()
+        crossGap = with(density) {
+            (if (horizontal) verticalArrangement.spacing else horizontalArrangement.spacing).toPx()
+        }.roundToIntCompat()
+        state.spacing = mainGap
+        state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + mainGap).coerceAtLeast(1)
+        val newLanes = when (gridCells) {
+            is GridCells.Fixed -> gridCells.count
+            is GridCells.Adaptive -> {
+                val min = with(density) { gridCells.minSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
+                ((crossContent.toLong() + crossGap) / (min.toLong() + crossGap).coerceAtLeast(1))
+                    .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+            }
+            null -> 1
+        }
+        val previousLanes = lanes
+        if (previousLanes != newLanes) cells = ArrayList()
+        lanes = newLanes
+        val lines = linesFor(newLanes)
+        val previousItem = grid?.firstVisibleItemIndex
+        val regroup = lines.refresh()
+        if (regroup) cells = ArrayList()
+        grid?.attach(lines, if (regroup) previousItem else null)
+        grid?.applyPendingScrollRequest()
+        val newCount = lines.estimatedCount
+        if (firstPass || previousLanes != newLanes) {
+            if (firstPass) restoreAnchor()
+            val reusable = previousLanes == newLanes && state.hasReusableSizes(newCount, mainGap)
+            if (!reusable) state.forgetSizes()
+            firstPass = false
+        }
+        state.count = newCount
+        state.prepareAnchor()
+        val boundedViewport = if (mainMax == Constraints.Infinity) {
+            state.viewport.coerceAtLeast(0)
+        } else {
+            (mainMax - mainPadding).coerceAtLeast(0)
+        }
+        state.viewport = boundedViewport
+        // Packing custom spans tightens the upper bound on the number of lines.
+        var desired = window()
+        while (true) {
+            lines.start(desired.end)
+            if (state.count == lines.estimatedCount) break
+            state.count = lines.estimatedCount
+            state.prepareAnchor()
+            val next = window()
+            if (next == desired) break
+            desired = next
+        }
+        if (desired != window || cells.isEmpty()) {
+            val result = ArrayList<Cell>(desired.end - desired.start)
+            for (line in desired.start until desired.end) {
+                var lane = 0
+                for (index in lines.start(line) until lines.start(line + 1)) {
+                    val interval = items.at(index)
+                    val span = if (items.hasSpans) lines.span(index) else 1
+                    result.add(Cell(index, line, lane, span, interval.key?.invoke(index - interval.start)))
+                    lane += span
+                }
+            }
+            cells = result
+            window = desired
+        }
+        val result = cells
         val distributable = (crossContent.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
         fun laneStart(lane: Int): Int = (distributable * lane / lanes + lane.toLong() * crossGap).toInt()
         val sizes = IntArray(window.end - window.start)
         var itemCross = 0
-        val placeables = measurables.mapIndexed { i, measurable ->
-            val cell = cells[i]
+        val placeables = ArrayList<Placeable?>(result.size)
+        for (cell in result) {
+            val interval = items.at(cell.index)
+            val local = cell.index - interval.start
+            val itemKey = cell.itemKey
+            val contentType = interval.contentType?.invoke(local)
+            val measurables = scope.subcompose(itemKey) {
+                key(itemKey, contentType) {
+                    Column {
+                        holder.SaveableStateProvider(itemKey) {
+                            LazyItemContent(interval, itemScope, local)
+                        }
+                    }
+                }
+            }
             val cellCross = (laneStart(cell.lane + cell.span) - laneStart(cell.lane) - crossGap).coerceAtLeast(0)
             val child = if (grid == null) {
                 if (horizontal) Constraints(0, Constraints.Infinity, 0, crossLimit)
                 else Constraints(0, crossLimit, 0, Constraints.Infinity)
             } else {
-                val min = cellCross
-                if (horizontal) Constraints(0, Constraints.Infinity, min, cellCross)
-                else Constraints(min, cellCross, 0, Constraints.Infinity)
+                if (horizontal) Constraints(0, Constraints.Infinity, cellCross, cellCross)
+                else Constraints(cellCross, cellCross, 0, Constraints.Infinity)
             }
-            val p = measurable.measure(child)
+            val p = checkNotNull(measurables.firstOrNull()) { "Lazy item content produced no measure target" }
+                .measure(child)
             val line = cell.line - window.start
             sizes[line] = maxOf(sizes[line], if (horizontal) p.width else p.height)
             itemCross = maxOf(itemCross, if (horizontal) p.height else p.width)
-            p
+            placeables.add(p)
         }
         val used = (sizes.sumOf { it.toLong() } + (sizes.size - 1).coerceAtLeast(0).toLong() * state.spacing)
             .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
@@ -1390,7 +1429,7 @@ private class LazyPolicy(
         return scope.layout(width, height) { x, y ->
             for (i in cells.indices) {
                 val cell = cells[i]
-                val p = placeables[i]
+                val p = checkNotNull(placeables[i])
                 val line = cell.line - window.start
                 val logicalMain = positions[line] + startOffset
                 val mainPos = if (rtl) main - logicalMain - sizes[line] else logicalMain

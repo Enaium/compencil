@@ -362,7 +362,7 @@ class SdlApplication(
                                 surface.recover(SdlDeviceLost("SDL reported a renderer reset"))
                                 activeRendererName = surface.rendererName
                             }
-                            surface.drawFrame(frame.displayList, frame.width, frame.height)
+                            surface.drawFrame(frame.displayList, frame.width, frame.height, direct = true)
                             lastFrame = surface.renderer
                         }
                     } catch (error: Throwable) {
@@ -605,16 +605,19 @@ class SdlApplication(
                 updateDensity(ui, window, output.x)
                 ui.windowInsets = windowInsets
                 inputBridge.sync()
+                if (accessibility?.consumeSyncRequest() == true) ui.requestFrame()
                 renderError?.let { throw it }
                 if (ui.hasFrameWork) {
                     val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
                     ui.sendFrame(frameClockNanos)
                     val displayList = ui.render(output.x, output.y)
-                    accessibility?.sync(ui.semanticsTree(), output.x, output.y)
+                    if (accessibility?.requiresSync == true) {
+                        accessibility.sync(ui.semanticsTree(), output.x, output.y)
+                    }
                     if (renderFrames != null) {
                         renderFrames.trySend(RenderFrame(displayList, output.x, output.y))
                     } else {
-                        surface.drawFrame(displayList, output.x, output.y)
+                        surface.drawFrame(displayList, output.x, output.y, direct = true)
                         lastFrame = surface.renderer
                     }
                     if (firstFramePending) {

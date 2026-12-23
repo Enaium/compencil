@@ -125,11 +125,14 @@ internal class SdlDeviceWindow private constructor(
         renderer.render(list)
     }
 
-    fun drawFrame(list: DisplayList, width: Int, height: Int) {
+    fun drawFrame(list: DisplayList, width: Int, height: Int, direct: Boolean = false) {
         while (true) {
             try {
                 renderer.resize(width, height)
                 val targetRenderer = renderer
+                if (direct && targetRenderer is SdlGpuRenderer &&
+                    targetRenderer.renderToWindow(list, width, height)
+                ) return
                 val warmFirstFrame = targetRenderer is SdlGpuRenderer && !targetRenderer.hasRendered
                 targetRenderer.render(list)
                 if (warmFirstFrame) targetRenderer.render(list)

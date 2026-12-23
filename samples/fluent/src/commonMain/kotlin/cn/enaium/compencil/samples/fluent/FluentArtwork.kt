@@ -23,11 +23,16 @@
 package cn.enaium.compencil.samples.fluent
 
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.Path
+import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.compositionLocalOf
 import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.DrawScope
 import cn.enaium.compencil.ui.Modifier
@@ -43,30 +48,116 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+private class FaceKey(
+    val scale: Float,
+    val left: Float,
+    val top: Float,
+    val vertices: IntArray,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is FaceKey && scale == other.scale && left == other.left && top == other.top &&
+            vertices.contentEquals(other.vertices)
+
+    override fun hashCode(): Int {
+        var result = scale.hashCode()
+        result = 31 * result + left.hashCode()
+        result = 31 * result + top.hashCode()
+        result = 31 * result + vertices.contentHashCode()
+        return result
+    }
+}
+
+private val facePaths = LinkedHashMap<FaceKey, Path>()
+
+private fun buildFacePath(vertices: IntArray, scale: Float, left: Float, top: Float): Path {
+    val created = Path().moveTo(left + vertices[0] * scale, top + vertices[1] * scale)
+    for (i in 2 until vertices.size step 2) {
+        created.lineTo(left + vertices[i] * scale, top + vertices[i + 1] * scale)
+    }
+    return created.close()
+}
+
+private fun facePath(key: FaceKey, vertices: IntArray, scale: Float, left: Float, top: Float): Path {
+    facePaths.remove(key)?.let {
+        facePaths[key] = it
+        return it
+    }
+    val created = buildFacePath(vertices, scale, left, top)
+    facePaths[key] = created
+    while (facePaths.size > 64) facePaths.remove(facePaths.keys.first())
+    return created
+}
+
+private interface ArtworkTarget {
+    val width: Float
+    val height: Float
+
+    fun roundRect(rect: Rect, radius: Float, color: Color)
+
+    fun circle(center: Offset, radius: Float, color: Color)
+
+    fun line(from: Offset, to: Offset, color: Color, width: Float)
+
+    fun path(path: Path, color: Color)
+}
+
+private class DrawScopeArtwork(private val scope: DrawScope) : ArtworkTarget {
+    override val width: Float get() = scope.size.width
+    override val height: Float get() = scope.size.height
+
+    override fun roundRect(rect: Rect, radius: Float, color: Color) = scope.drawRoundRect(rect, radius, color)
+
+    override fun circle(center: Offset, radius: Float, color: Color) = scope.drawCircle(center, radius, color)
+
+    override fun line(from: Offset, to: Offset, color: Color, width: Float) = scope.drawLine(from, to, color, width)
+
+    override fun path(path: Path, color: Color) = scope.drawPath(path, color)
+}
+
+private class RecordArtwork(
+    private val builder: DisplayListBuilder,
+    override val width: Float,
+    override val height: Float,
+) : ArtworkTarget {
+    override fun roundRect(rect: Rect, radius: Float, color: Color) =
+        builder.drawRoundRect(rect, CornerRadius.all(radius), Brush.Solid(color))
+
+    override fun circle(center: Offset, radius: Float, color: Color) =
+        builder.drawCircle(center, radius, Brush.Solid(color))
+
+    override fun line(from: Offset, to: Offset, color: Color, width: Float) =
+        builder.drawLine(from, to, color, width)
+
+    override fun path(path: Path, color: Color) = builder.drawPath(path, Brush.Solid(color))
+}
+
 /** Maps illustration coordinates into the canvas without changing the aspect ratio. */
-private class Artboard(private val canvas: DrawScope, width: Int, height: Int) {
-    private val scale = min(canvas.size.width / width, canvas.size.height / height)
-    private val left = (canvas.size.width - width * scale) / 2f
-    private val top = (canvas.size.height - height * scale) / 2f
+private class Artboard(
+    private val canvas: ArtworkTarget,
+    width: Int,
+    height: Int,
+    private val cachePaths: Boolean = true,
+) {
+    private val scale = min(canvas.width / width, canvas.height / height)
+    private val left = (canvas.width - width * scale) / 2f
+    private val top = (canvas.height - height * scale) / 2f
 
     fun rect(x: Int, y: Int, w: Int, h: Int) =
         Rect(left + x * scale, top + y * scale, left + (x + w) * scale, top + (y + h) * scale)
 
     fun box(x: Int, y: Int, w: Int, h: Int, radius: Int, color: Color) =
-        canvas.drawRoundRect(rect(x, y, w, h), radius * scale, color)
+        canvas.roundRect(rect(x, y, w, h), radius * scale, color)
 
     fun dot(x: Int, y: Int, radius: Int, color: Color) =
-        canvas.drawCircle(point(x, y), radius * scale, color)
+        canvas.circle(point(x, y), radius * scale, color)
 
     fun line(x: Int, y: Int, endX: Int, endY: Int, width: Int, color: Color) =
-        canvas.drawLine(point(x, y), point(endX, endY), color, width * scale)
+        canvas.line(point(x, y), point(endX, endY), color, width * scale)
 
     fun face(color: Color, vararg vertices: Int) {
-        val path = Path().moveTo(left + vertices[0] * scale, top + vertices[1] * scale)
-        for (i in 2 until vertices.size step 2) {
-            path.lineTo(left + vertices[i] * scale, top + vertices[i + 1] * scale)
-        }
-        canvas.drawPath(path.close(), color)
+        val path = if (cachePaths) facePath(FaceKey(scale, left, top, vertices), vertices, scale, left, top)
+        else buildFacePath(vertices, scale, left, top)
+        canvas.path(path, color)
     }
 
     fun check(x: Int, y: Int, color: Color) {
@@ -85,7 +176,7 @@ private class Artboard(private val canvas: DrawScope, width: Int, height: Int) {
 @Composable
 internal fun FluentEmblem(modifier: Modifier) {
     Canvas(modifier) {
-        with(Artboard(this, 36, 36)) {
+        with(Artboard(DrawScopeArtwork(this), 36, 36)) {
             face(Color(0xff4933a3u), 5, 24, 14, 17, 29, 23, 21, 31)
             face(Color(0xff7274f5u), 5, 24, 21, 26, 29, 23, 21, 32)
             face(Color(0xff147dd7u), 5, 24, 11, 11, 28, 7, 21, 19)
@@ -110,7 +201,7 @@ internal fun FluentHeroArt(modifier: Modifier, dark: Boolean) {
     val glow = if (dark) nightGlow else dayGlow
     Canvas(modifier.clipToBounds()) {
         drawImage(glow)
-        drawImage(ribbon, Artboard(this, ribbonWidth, ribbonHeight).rect(0, 0, ribbonWidth, ribbonHeight))
+        drawImage(ribbon, Artboard(DrawScopeArtwork(this), ribbonWidth, ribbonHeight).rect(0, 0, ribbonWidth, ribbonHeight))
     }
 }
 
@@ -122,7 +213,7 @@ private fun makeGlow(rgb: Int): ImageBitmap {
         val dy = (index / width + 0.5f) * 2f / height - 1f
         val light = (1f - dx * dx - dy * dy).coerceAtLeast(0f)
         ((58f * light * light).roundToInt() shl 24) or rgb
-    })
+    }).seal()
 }
 
 private fun mixRgb(a: Int, b: Int, amount: Double): Int {
@@ -183,7 +274,7 @@ private fun makeRibbon(): ImageBitmap {
             }
         }
     }
-    return ImageBitmap(width, height, pixels)
+    return ImageBitmap(width, height, pixels).seal()
 }
 
 private class MiniatureColors(dark: Boolean) {
@@ -204,9 +295,37 @@ private class MiniatureColors(dark: Boolean) {
 private val dayColors = MiniatureColors(false)
 private val nightColors = MiniatureColors(true)
 
+internal data class FluentThumbnailKey(val family: FluentFamily, val dark: Boolean)
+
+private const val thumbnailArtScale = 3
+private const val thumbnailArtWidth = 160 * thumbnailArtScale
+private const val thumbnailArtHeight = 88 * thumbnailArtScale
+
+/** Records a thumbnail illustration at a fixed scale so the gallery can reuse it as one image. */
+internal fun renderFluentThumbnails(dark: Boolean): Map<FluentThumbnailKey, ImageBitmap> {
+    val colors = if (dark) nightColors else dayColors
+    val result = HashMap<FluentThumbnailKey, ImageBitmap>(FluentFamily.entries.size * 2)
+    for (family in FluentFamily.entries) {
+        val builder = DisplayListBuilder()
+        val target = RecordArtwork(builder, thumbnailArtWidth.toFloat(), thumbnailArtHeight.toFloat())
+        Artboard(target, 160, 88, cachePaths = false).specimen(family, colors)
+        val raster = SoftwareRenderer(thumbnailArtWidth, thumbnailArtHeight, Color.Transparent)
+        raster.render(builder.build())
+        result[FluentThumbnailKey(family, dark)] = ImageBitmap(
+            thumbnailArtWidth,
+            thumbnailArtHeight,
+            raster.pixels,
+        ).seal()
+    }
+    return result
+}
+
+internal val LocalFluentThumbnails = compositionLocalOf<Map<FluentThumbnailKey, ImageBitmap>> { emptyMap() }
+
 @Composable
 internal fun FluentThumbnail(family: FluentFamily, modifier: Modifier, dark: Boolean) {
     val c = if (dark) nightColors else dayColors
+    val cached = LocalFluentThumbnails.current[FluentThumbnailKey(family, dark)]
     val ground = when (family) {
         FluentFamily.Buttons, FluentFamily.CompoundButtons, FluentFamily.SplitButtons, FluentFamily.ToggleButtons,
         FluentFamily.IconButtons, FluentFamily.Badges, FluentFamily.ProgressIndicators,
@@ -219,7 +338,14 @@ internal fun FluentThumbnail(family: FluentFamily, modifier: Modifier, dark: Boo
         FluentFamily.Alerts, FluentFamily.FieldSelection, FluentFamily.DropdownsAndTags, FluentFamily.AdvancedInputs -> c.ice
     }
     Canvas(modifier.background(ground).clipToBounds()) {
-        Artboard(this, 160, 88).specimen(family, c)
+        if (cached != null) {
+            val scale = min(size.width / 160f, size.height / 88f)
+            val left = (size.width - 160f * scale) * 0.5f
+            val top = (size.height - 88f * scale) * 0.5f
+            drawImage(cached, Rect(left, top, left + 160f * scale, top + 88f * scale))
+        } else {
+            Artboard(DrawScopeArtwork(this), 160, 88).specimen(family, c)
+        }
     }
 }
 

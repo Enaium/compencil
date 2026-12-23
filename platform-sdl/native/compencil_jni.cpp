@@ -159,7 +159,14 @@ void* sdlSymbol(const char* name) {
 
 template <typename T>
 T sdlFunction(const char* name) {
-    return reinterpret_cast<T>(sdlSymbol(name));
+    static std::mutex lock;
+    static std::unordered_map<std::string, void*> cache;
+    std::lock_guard<std::mutex> guard(lock);
+    auto found = cache.find(name);
+    if (found != cache.end()) return reinterpret_cast<T>(found->second);
+    void* symbol = sdlSymbol(name);
+    if (symbol != nullptr) cache.emplace(name, symbol);
+    return reinterpret_cast<T>(symbol);
 }
 
 template <typename T>
