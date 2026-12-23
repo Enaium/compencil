@@ -22,7 +22,7 @@ public final class cn/enaium/compencil/runtime/Composer {
 	public final fun remember (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun restartCall (Ljava/lang/String;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
-	public final fun restartCall (Ljava/lang/String;[Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching (Ljava/lang/String;[Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
 	public final fun startCallGroup (Ljava/lang/String;)V
 	public final fun startMovableCallGroup (Ljava/lang/String;)V
 }
