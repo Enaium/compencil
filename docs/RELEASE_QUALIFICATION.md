@@ -26,6 +26,17 @@ not be read as a complete 0.1.5 audit.
 - Final verification after the recomposition-order fix: `./gradlew jvmTest
   apiCheck` passed, including the new `MaterialTextFieldCursorTest` coverage
   for value/state fields, IME compose/commit, and mid-string editing.
+- Final 0.1.5 review verification: `./gradlew jvmTest apiCheck` passed after the
+  HarfBuzz, Tint, Pager, state-text-field, TimeInput, SwipeToDismissBox,
+  bring-into-view, Web cache, and GPU readback fixes. Targeted
+  `:ui:jvmTest :material3:jvmTest :foundation:jvmTest :graphics:jvmTest
+  :platform-sdl:jvmTest :thorvg:jvmTest` reran successfully, and Material
+  JS/Wasm plus `platform-web` WasmJS compile checks passed.
+- Android device evidence during 0.1.5: on a physical 120 Hz device
+  (1220x2712), Material and Fluent JVM/Native gallery swipes measured ~8.35 ms
+  median frame cadence; repeated background/foreground transitions restored the
+  galleries with touch input working and kept the GPU renderer path after the
+  Android surface-resume fix.
 - Multi-scenario benchmark: `python3 benchmarks/scenarios.py --output
   benchmarks/apple-m5-scenarios.json` passed on Apple M5 (Kotlin/Native 2.4.21,
   Metal, GPUI 0.3.0, 60 warmup / 180 samples). Compencil front-end / GPUI scene

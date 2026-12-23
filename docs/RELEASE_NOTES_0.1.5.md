@@ -9,8 +9,10 @@ runtime behavior, and improves the Web/GPU rendering caches.
 - **Graphics and renderer**: added `CutCornerShape`,
   `ImageFilter.Offset`/`ImageFilter.Chain`, cacheable immutable `Shader`
   implementations, bounded `ShaderBrush` shape caching on SDL and Web paths,
-  GPU SourceIn tinted layers, and a larger Web filtered-layer cache. Updated
-  graphics/renderer API dumps and regression tests.
+  GPU SourceIn tinted layers, and a larger Web filtered-layer cache. Added
+  `ImageBitmap.seal()`/`isSealed` so immutable bitmaps can share uploaded atlas
+  snapshots without per-frame pixel comparison. Updated graphics/renderer API
+  dumps and regression tests.
 - **Gestures**: added `awaitEachGesture`/`forEachGesture`, `awaitFirstDown`,
   `waitForUpOrCancellation`, `awaitDragOrCancellation`, and
   `drag`/`horizontalDrag`/`verticalDrag` pointer helpers.
@@ -44,12 +46,25 @@ runtime behavior, and improves the Web/GPU rendering caches.
   density/dependency tracking, inline `Box`/`Row`/`Column` composition with a
   scoped opt-out for `NavDisplay`, cached modifier flags/layout policies/shape
   outlines, and cheaper composition-local and modifier-chain lookups.
+  Android gallery hot paths batch rounded/border GPU primitives, fast-encode
+  text glyph runs, build analytic diagonal-line masks, normalize/cache drawn
+  line paths, and cache lazy-grid measurement work; Fluent gallery thumbnails
+  are pre-rendered off the UI thread and published on the frame clock.
 - **Fixes**: invalidated recomposition scopes now run in creation order so a
   parent updates captured lambda parameters before a child recomposes. This
   keeps Material value-based and state-based text field carets at the end (or
   any mid-string position) across input, IME composition, and recomposition.
-  `NavDisplay` keeps its own recomposition scope while inline layout primitives
-  are enabled by default.
+  State-based Material and UI text fields synchronize selection, composition,
+  and mid-string edits; `TimeInput` preserves two-digit minute drafts.
+  `SwipeToDismissBox` resets its settled state after dismissal or a cancelled
+  drag, remembered dismiss callbacks no longer reset the state, and pre-placement
+  `bringIntoView` requests are deferred until placement. Additional 0.1.5
+  review fixes cover HarfBuzz ellipsis reshaping, `Tint(SrcIn)` alpha parity,
+  Pager main-axis `contentPadding`, value-based Web filtered/path cache keys,
+  Android touch decoding/dispatch, GPU renderer preservation across Android
+  background/foreground surface recreation, and offscreen `readPixels` replay
+  after direct window rendering. `NavDisplay` keeps its own recomposition scope
+  while inline layout primitives are enabled by default.
 
 ## Artifacts
 

@@ -117,6 +117,14 @@ Image(
 `FillWidth`, `FillHeight`, and `None`. Alignment controls the position of the
 scaled result inside its bounds.
 
+Call `seal()` after filling a bitmap whose pixels will never change. Renderers
+can then reuse their uploaded atlas snapshots without comparing pixel contents
+on every frame; mutating a sealed bitmap's `pixels` array is unsupported.
+
+```kotlin
+val portrait = ImageBitmap(width, height, pixels).seal()
+```
+
 For frame-animated encoded images, use `AnimatedImage` with a supported
 `ImageDecoder`:
 

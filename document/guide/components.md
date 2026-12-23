@@ -81,6 +81,26 @@ OutlinedTextField(
 
 Use a stable key and `rememberSaveable` for editable rows in lazy layouts.
 
+For editable state that needs cursor, selection, composition, and undo control,
+keep a `TextFieldState` with `rememberTextFieldState()` and use the state-based
+overload of `TextField` or `OutlinedTextField`:
+
+```kotlin
+val state = rememberTextFieldState()
+
+OutlinedTextField(
+    state = state,
+    label = "Name",
+    singleLine = true,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+`state.text`, `state.selection`, `state.composition`, and `state.undoState`
+drive the editor; use `state.edit { ... }` for direct updates and
+`state.setTextAndPlaceCursorAtEnd`, `setTextAndSelectAll`, or `clearText` for
+common actions.
+
 ## Dialogs and overlays
 
 Dialog APIs belong to their design system. Overlays are composed into the

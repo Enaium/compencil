@@ -222,11 +222,29 @@ while debug APKs intentionally carry all four for adb testing.
 
 ## CI and release engineering
 
-GitHub Actions only deploys the documentation site
-(`.github/workflows/docs.yml`). Release verification and publication are run
-locally; test and publish GitHub Actions are intentionally not configured.
+GitHub Actions runs three manual/automatic workflows:
 
-Run the release verifier locally:
+- `.github/workflows/docs.yml` builds the bilingual VitePress guide and deploys
+  it to `gh-pages` on pushes that touch `document/` or the workflow.
+- `.github/workflows/test.yml` (`Test`, manual `workflow_dispatch`) has a
+  Linux `verify` job for `jvmTest`, `:compiler-contract:test`, `apiCheck`,
+  Android sample debug builds, JS/Wasm browser distributions, and targeted WASI
+  checks. Its macOS `publish-local` job compiles iOS/Linux/Windows sample
+  targets, links macOS distributions, signs and publishes the core libraries
+  and standalone compiler to Maven Local, and resolves a separate BOM consumer.
+  Utilities are excluded with `ORG_GRADLE_PROJECT_compencilUtilities=false`.
+- `.github/workflows/publish.yml` (`Publish`, manual `workflow_dispatch`) uploads
+  and automatically releases the core library modules and
+  `compencil-compiler` to Maven Central. It does not publish utilities, the
+  Gradle plugin, samples, or benchmarks.
+
+The workflows use the repository secrets `MAVEN_CENTRAL_USERNAME`,
+`MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY`, `SIGNING_KEY_ID`, and
+`SIGNING_PASSWORD`. Trigger them with `gh workflow run test.yml` and
+`gh workflow run publish.yml` on `main` after the release-candidate tree is
+pushed.
+
+Run the release verifier locally before or without Actions:
 
 ```bash
 ./gradlew jvmTest :compiler-contract:test apiCheck \
@@ -234,16 +252,17 @@ Run the release verifier locally:
   :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
 ```
 
-Manual publication after local verification:
+Manual publication fallback after local verification:
 
 ```bash
 ./gradlew publishToMavenCentral
 ./gradlew -p compiler publishToMavenCentral
 ```
 
-Gradle Plugin Portal publication is independent and outside CI. Publish the
-compiler artifact first, then the compiler Gradle plugin. Internal `kmp` and
-`publish` conventions live in `buildSrc` and are not published:
+Gradle Plugin Portal publication and utility publications are independent and
+outside the Test/Publish workflows. Publish the compiler artifact first, then
+the compiler Gradle plugin. Internal `kmp` and `publish` conventions live in
+`buildSrc` and are not published:
 
 ```bash
 ./gradlew -p build-logic validatePlugins
