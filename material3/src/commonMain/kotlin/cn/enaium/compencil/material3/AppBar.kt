@@ -54,6 +54,167 @@ import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.fillMaxHeight
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
+import cn.enaium.compencil.ui.WindowInsets
+import cn.enaium.compencil.ui.windowInsetsPadding
+import cn.enaium.compencil.animation.AnimationSpec
+import cn.enaium.compencil.animation.AnimationState
+import cn.enaium.compencil.animation.DecayAnimationSpec
+import cn.enaium.compencil.animation.exponentialDecay
+import cn.enaium.compencil.animation.spring
+import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.ui.NestedScrollConnection
+import cn.enaium.compencil.ui.NestedScrollSource
+import cn.enaium.compencil.ui.Velocity
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.runtime.State
+import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.remember
+
+/** Colors used by a Material 3 top app bar. */
+data class TopAppBarColors(
+    val containerColor: Color,
+    val scrolledContainerColor: Color,
+    val navigationIconContentColor: Color,
+    val titleContentColor: Color,
+    val actionIconContentColor: Color,
+)
+
+/** Defaults for [TopAppBar] colors, insets, and expanded height. */
+object TopAppBarDefaults {
+
+    val TopAppBarExpandedHeight: Dp = 64.dp
+
+    val MediumTopAppBarExpandedHeight: Dp = 112.dp
+
+    val LargeTopAppBarExpandedHeight: Dp = 152.dp
+
+    val windowInsets: WindowInsets
+        get() = WindowInsets()
+
+    @Composable
+    fun topAppBarColors(
+        containerColor: Color = MaterialTheme.colorScheme.surface,
+        scrolledContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+        navigationIconContentColor: Color = MaterialTheme.colorScheme.onSurface,
+        titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
+        actionIconContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    ): TopAppBarColors = TopAppBarColors(
+        containerColor = containerColor,
+        scrolledContainerColor = scrolledContainerColor,
+        navigationIconContentColor = navigationIconContentColor,
+        titleContentColor = titleContentColor,
+        actionIconContentColor = actionIconContentColor,
+    )
+
+    @Composable
+    fun pinnedScrollBehavior(state: TopAppBarState = rememberTopAppBarState()): TopAppBarScrollBehavior =
+        TopAppBarScrollBehaviorImpl(state, isPinned = true)
+
+    @Composable
+    fun enterAlwaysScrollBehavior(
+        state: TopAppBarState = rememberTopAppBarState(),
+        snapAnimationSpec: AnimationSpec = spring(),
+        flingAnimationSpec: DecayAnimationSpec = exponentialDecay(),
+    ): TopAppBarScrollBehavior = TopAppBarScrollBehaviorImpl(
+        state = state,
+        isPinned = false,
+        snapAnimationSpec = snapAnimationSpec,
+        flingAnimationSpec = flingAnimationSpec,
+    )
+
+    @Composable
+    fun exitUntilCollapsedScrollBehavior(
+        state: TopAppBarState = rememberTopAppBarState(),
+        snapAnimationSpec: AnimationSpec = spring(),
+        flingAnimationSpec: DecayAnimationSpec = exponentialDecay(),
+    ): TopAppBarScrollBehavior = TopAppBarScrollBehaviorImpl(
+        state = state,
+        isPinned = false,
+        snapAnimationSpec = snapAnimationSpec,
+        flingAnimationSpec = flingAnimationSpec,
+        collapse = true,
+    )
+}
+
+/** Remembers a [TopAppBarState] with the supplied initial offsets. */
+@Composable
+fun rememberTopAppBarState(
+    initialHeightOffsetLimit: Float = -Float.MAX_VALUE,
+    initialHeightOffset: Float = 0f,
+    initialContentOffset: Float = 0f,
+): TopAppBarState = remember {
+    TopAppBarState(
+        initialHeightOffsetLimit = initialHeightOffsetLimit,
+        initialHeightOffset = initialHeightOffset,
+        initialContentOffset = initialContentOffset,
+    )
+}
+
+/** State shared by a [TopAppBarScrollBehavior]. */
+class TopAppBarState(
+    initialHeightOffsetLimit: Float = -Float.MAX_VALUE,
+    initialHeightOffset: Float = 0f,
+    initialContentOffset: Float = 0f,
+) {
+    private val heightOffsetLimitState = mutableStateOf(initialHeightOffsetLimit)
+    private val heightOffsetState = mutableStateOf(initialHeightOffset)
+    private val contentOffsetState = mutableStateOf(initialContentOffset)
+
+    var heightOffsetLimit: Float
+        get() = heightOffsetLimitState.value
+        set(value) { heightOffsetLimitState.value = value }
+
+    var heightOffset: Float
+        get() = heightOffsetState.value
+        set(value) { heightOffsetState.value = value.coerceIn(heightOffsetLimit, 0f) }
+
+    var contentOffset: Float
+        get() = contentOffsetState.value
+        set(value) { contentOffsetState.value = value.coerceIn(-heightOffsetLimit, 0f) }
+
+    val overlappedFraction: Float
+        get() = if (heightOffsetLimit == 0f) 0f else (heightOffset / heightOffsetLimit).coerceIn(0f, 1f)
+}
+
+/** Scroll behavior contract for top app bars. */
+interface TopAppBarScrollBehavior {
+    val state: TopAppBarState
+    val isPinned: Boolean
+    val snapAnimationSpec: AnimationSpec
+    val flingAnimationSpec: DecayAnimationSpec
+    val nestedScrollConnection: NestedScrollConnection
+}
+
+private class TopAppBarScrollBehaviorImpl(
+    override val state: TopAppBarState,
+    override val isPinned: Boolean,
+    override val snapAnimationSpec: AnimationSpec = spring(),
+    override val flingAnimationSpec: DecayAnimationSpec = exponentialDecay(),
+    private val collapse: Boolean = false,
+) : TopAppBarScrollBehavior {
+
+    override val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.Drag || available.y == 0f) return Offset.Zero
+            val previous = state.heightOffset
+            val next = (previous + available.y).coerceIn(state.heightOffsetLimit, 0f)
+            state.heightOffset = next
+            state.contentOffset = next
+            return Offset(0f, next - previous)
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            val target = when {
+                isPinned -> 0f
+                collapse -> if (available.y < 0f) state.heightOffsetLimit else 0f
+                else -> if (available.y < 0f) state.heightOffsetLimit else 0f
+            }
+            state.heightOffset = target
+            state.contentOffset = target
+            return Velocity.Zero
+        }
+    }
+}
 
 @Composable
 fun TopAppBar(
@@ -63,20 +224,45 @@ fun TopAppBar(
     actions: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight,
+    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = containerColor,
+        navigationIconContentColor = contentColor,
+        titleContentColor = contentColor,
+    ),
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    Box(modifier.fillMaxWidth().height(64.dp).background(containerColor)) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.Center,
-            ) {
+    val resolvedColor = if (scrollBehavior != null && scrollBehavior.state.overlappedFraction > 0f) {
+        lerp(colors.containerColor, colors.scrolledContainerColor, scrollBehavior.state.overlappedFraction)
+    } else {
+        colors.containerColor
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(expandedHeight)
+            .background(resolvedColor)
+            .windowInsetsPadding(windowInsets),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.navigationIconContentColor) {
                 navigationIcon?.invoke()
-                Box(
-                    Modifier.weight(1f).padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge, content = title)
-                }
+            }
+            Box(
+                Modifier.weight(1f).padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                CompositionLocalProvider(
+                    LocalTextStyle provides MaterialTheme.typography.titleLarge,
+                    LocalContentColor provides colors.titleContentColor,
+                    content = title,
+                )
+            }
+            CompositionLocalProvider(LocalContentColor provides colors.actionIconContentColor) {
                 actions?.invoke()
             }
         }

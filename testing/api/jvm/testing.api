@@ -1,3 +1,40 @@
+public abstract interface class cn/enaium/compencil/testing/ComposeContentTestRule : cn/enaium/compencil/testing/ComposeTestRule {
+}
+
+public abstract interface class cn/enaium/compencil/testing/ComposeTestRule : java/lang/AutoCloseable {
+	public abstract fun getDensity ()Lcn/enaium/compencil/geometry/Density;
+	public abstract fun getMainClock ()Lcn/enaium/compencil/testing/MainTestClock;
+	public abstract fun onAllNodes (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public abstract fun onAllNodesWithContentDescription (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public static synthetic fun onAllNodesWithContentDescription$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public abstract fun onAllNodesWithTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public abstract fun onAllNodesWithText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public static synthetic fun onAllNodesWithText$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public abstract fun onNode (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public abstract fun onNodeWithContentDescription (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun onNodeWithContentDescription$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public abstract fun onNodeWithTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public abstract fun onNodeWithText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun onNodeWithText$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public abstract fun setContent (Lkotlin/jvm/functions/Function0;)V
+	public abstract fun waitForIdle ()V
+	public abstract fun waitUntil (JLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun waitUntil$default (Lcn/enaium/compencil/testing/ComposeTestRule;JLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/testing/ComposeTestRule$DefaultImpls {
+	public static synthetic fun onAllNodesWithContentDescription$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public static synthetic fun onAllNodesWithText$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public static synthetic fun onNodeWithContentDescription$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun onNodeWithText$default (Lcn/enaium/compencil/testing/ComposeTestRule;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun waitUntil$default (Lcn/enaium/compencil/testing/ComposeTestRule;JLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/testing/ComposeTestRuleKt {
+	public static final fun createComposeRule (IILcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/testing/ComposeContentTestRule;
+	public static synthetic fun createComposeRule$default (IILcn/enaium/compencil/geometry/Density;ILjava/lang/Object;)Lcn/enaium/compencil/testing/ComposeContentTestRule;
+}
+
 public final class cn/enaium/compencil/testing/ComposeUiTest : java/lang/AutoCloseable {
 	public static final field CLICK_DURATION_MILLIS J
 	public static final field FRAME_DURATION_MILLIS J
@@ -10,10 +47,14 @@ public final class cn/enaium/compencil/testing/ComposeUiTest : java/lang/AutoClo
 	public final fun getTextInputState ()Lcn/enaium/compencil/ui/TextInputState;
 	public final fun getWidth ()I
 	public final fun onAllNodes (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public final fun onAllNodesWithContentDescription (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public static synthetic fun onAllNodesWithContentDescription$default (Lcn/enaium/compencil/testing/ComposeUiTest;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
 	public final fun onAllNodesWithTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
 	public final fun onAllNodesWithText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
 	public static synthetic fun onAllNodesWithText$default (Lcn/enaium/compencil/testing/ComposeUiTest;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
 	public final fun onNode (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun onNodeWithContentDescription (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun onNodeWithContentDescription$default (Lcn/enaium/compencil/testing/ComposeUiTest;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
 	public final fun onNodeWithTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
 	public final fun onNodeWithText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
 	public static synthetic fun onNodeWithText$default (Lcn/enaium/compencil/testing/ComposeUiTest;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;

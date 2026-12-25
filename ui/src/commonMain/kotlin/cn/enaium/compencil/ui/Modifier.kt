@@ -831,6 +831,8 @@ class ClickableElement(
     val enabled: Boolean,
     val interactionSource: MutableInteractionSource,
     val indication: Indication?,
+    val onClickLabel: String? = null,
+    val role: SemanticsRole? = null,
 ) : ModifierElement {
     override val isInteractive: Boolean get() = true
 }
@@ -1153,8 +1155,10 @@ fun Modifier.clickable(
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = MutableInteractionSource(),
     indication: Indication? = null,
+    onClickLabel: String? = null,
+    role: SemanticsRole? = null,
     onClick: () -> Unit,
-): Modifier = then(ClickableElement(onClick, enabled, interactionSource, indication))
+): Modifier = then(ClickableElement(onClick, enabled, interactionSource, indication, onClickLabel, role))
 
 fun Modifier.hoverable(
     enabled: Boolean = true,

@@ -23,6 +23,7 @@
 package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
@@ -39,6 +40,78 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Placeable
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.currentUiScope
+import cn.enaium.compencil.ui.SubcomposeLayout
+import cn.enaium.compencil.ui.SubcomposeMeasureScope
+
+/** Receiver exposed to an overflow indicator in [FlowRow]. */
+interface FlowRowOverflowScope {
+
+    /** Whether the content exceeded the configured [FlowRow] limits. */
+    val hasOverflow: Boolean
+
+    /** Number of content items shown before the indicator. */
+    val shownItemCount: Int
+}
+
+private class FlowRowOverflowScopeImpl(
+    override val hasOverflow: Boolean,
+    override val shownItemCount: Int,
+) : FlowRowOverflowScope
+
+/** Overflow policy for [FlowRow]. */
+sealed interface FlowRowOverflow {
+
+    /** Clips items beyond the configured maximum number of lines. */
+    data object Clip : FlowRowOverflow
+
+    /** Lays out and displays every item even beyond the configured lines. */
+    data object Visible : FlowRowOverflow
+
+    /** Appends a composable indicator when items overflow. */
+    class ExpandIndicator(
+        val indicator: @Composable FlowRowOverflowScope.() -> Unit,
+    ) : FlowRowOverflow
+
+    /** Appends an expand or collapse indicator when items overflow. */
+    class ExpandOrCollapseIndicator(
+        val expandIndicator: @Composable FlowRowOverflowScope.() -> Unit,
+        val collapseIndicator: @Composable FlowRowOverflowScope.() -> Unit = expandIndicator,
+        val minRowsToShowCollapse: Int = 1,
+        val minHeightToShowCollapse: Dp = 0.dp,
+    ) : FlowRowOverflow
+
+    /** Appends custom overflow content when items overflow. */
+    class Custom(
+        val content: @Composable FlowRowOverflowScope.() -> Unit,
+    ) : FlowRowOverflow
+
+    companion object {
+        fun expandIndicator(indicator: @Composable FlowRowOverflowScope.() -> Unit): FlowRowOverflow =
+            ExpandIndicator(indicator)
+
+        @Composable
+        fun expandOrCollapseIndicator(
+            expandIndicator: @Composable FlowRowOverflowScope.() -> Unit,
+            collapseIndicator: @Composable FlowRowOverflowScope.() -> Unit = expandIndicator,
+            minRowsToShowCollapse: Int = 1,
+            minHeightToShowCollapse: Dp = 0.dp,
+        ): FlowRowOverflow = ExpandOrCollapseIndicator(
+            expandIndicator = expandIndicator,
+            collapseIndicator = collapseIndicator,
+            minRowsToShowCollapse = minRowsToShowCollapse,
+            minHeightToShowCollapse = minHeightToShowCollapse,
+        )
+
+        fun custom(content: @Composable FlowRowOverflowScope.() -> Unit): FlowRowOverflow = Custom(content)
+    }
+}
+
+private fun FlowRowOverflow.indicator(): (@Composable FlowRowOverflowScope.() -> Unit)? = when (this) {
+    is FlowRowOverflow.ExpandIndicator -> indicator
+    is FlowRowOverflow.ExpandOrCollapseIndicator -> expandIndicator
+    is FlowRowOverflow.Custom -> content
+    FlowRowOverflow.Clip, FlowRowOverflow.Visible -> null
+}
 
 /**
  * Lays out children left-to-right, wrapping to a new row when the next child
@@ -56,10 +129,32 @@ fun FlowRow(
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     maxItemsInEachRow: Int = Int.MAX_VALUE,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: FlowRowOverflow = FlowRowOverflow.Clip,
     content: @Composable () -> Unit,
 ) {
     require(maxItemsInEachRow > 0) { "maxItemsInEachRow must be positive" }
-    val policy = flowRowPolicy(horizontalArrangement, verticalArrangement, maxItemsInEachRow)
+    require(maxLines > 0) { "maxLines must be positive" }
+    val indicator = overflow.indicator()
+    if (indicator != null) {
+        val policy = flowRowOverflowPolicy(
+            horizontalArrangement,
+            verticalArrangement,
+            maxItemsInEachRow,
+            maxLines,
+            indicator,
+            content,
+        )
+        SubcomposeLayout(modifier, policy)
+        return
+    }
+    val policy = flowRowPolicy(
+        horizontalArrangement,
+        verticalArrangement,
+        maxItemsInEachRow,
+        maxLines,
+        visibleOverflow = overflow is FlowRowOverflow.Visible,
+    )
     val node = currentUiScope.obtainLayout("FlowRow", policy)
     node.modifier = modifier
     node.composeChildren(content)
@@ -86,6 +181,8 @@ private fun flowRowPolicy(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
     maxItemsInEachRow: Int,
+    maxLines: Int = Int.MAX_VALUE,
+    visibleOverflow: Boolean = false,
 ): MeasurePolicy {
     val delegate = MeasurePolicy { scope, measurables, constraints ->
         val maxWidth = constraints.maxWidth
@@ -108,13 +205,14 @@ private fun flowRowPolicy(
             line.height = maxOf(line.height, placeable.height)
         }
         if (line.items.isNotEmpty()) rows.add(line)
-        val contentWidth = rows.maxOfOrNull { it.width } ?: 0
-        val contentHeight = rows.sumOf { it.height } + verticalGap * (rows.size - 1).coerceAtLeast(0)
+        val shownRows = if (visibleOverflow) rows else rows.take(maxLines)
+        val contentWidth = shownRows.maxOfOrNull { it.width } ?: 0
+        val contentHeight = shownRows.sumOf { it.height } + verticalGap * (shownRows.size - 1).coerceAtLeast(0)
         val width = constraints.constrainWidth(contentWidth)
         val height = constraints.constrainHeight(contentHeight)
         scope.layout(width, height) { originX, originY ->
             var rowTop = 0
-            for (row in rows) {
+            for (row in shownRows) {
                 if (row.items.isNotEmpty()) {
                     val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
                     val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
@@ -150,6 +248,172 @@ private fun flowRowPolicy(
         override fun maxIntrinsicHeight(scope: MeasureScope, measurables: List<Measurable>, width: Int): Int =
             flowRowIntrinsicHeight(scope, measurables, width, horizontalArrangement, verticalArrangement,
                 maxItemsInEachRow, maxIntrinsic = true)
+    }
+}
+
+private fun flowRowOverflowPolicy(
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    maxItemsInEachRow: Int,
+    maxLines: Int,
+    indicator: @Composable FlowRowOverflowScope.() -> Unit,
+    content: @Composable () -> Unit,
+): SubcomposeMeasureScope.(Constraints) -> MeasureResult = { constraints ->
+    val contentMeasurables = subcompose("content") { content() }
+    flowRowOverflowMeasure(
+        this,
+        contentMeasurables,
+        horizontalArrangement,
+        verticalArrangement,
+        maxItemsInEachRow,
+        maxLines,
+        indicator,
+        constraints,
+    )
+}
+
+private fun flowRowOverflowMeasure(
+    scope: SubcomposeMeasureScope,
+    contentMeasurables: List<Measurable>,
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    maxItemsInEachRow: Int,
+    maxLines: Int,
+    indicator: @Composable FlowRowOverflowScope.() -> Unit,
+    constraints: Constraints,
+): MeasureResult {
+    val horizontalGap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
+    val verticalGap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
+    val maxWidth = constraints.maxWidth
+    val contentPlaceables = contentMeasurables.map {
+        it.measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
+    }
+    val rows = ArrayList<FlowLine>(4)
+    var line = FlowLine()
+    contentPlaceables.forEachIndexed { index, placeable ->
+        val wouldExceed = line.items.isNotEmpty() &&
+            maxWidth != Constraints.Infinity &&
+            line.width + horizontalGap + placeable.width > maxWidth
+        if (wouldExceed || line.items.size >= maxItemsInEachRow) {
+            rows.add(line)
+            line = FlowLine()
+        }
+        if (line.items.isNotEmpty()) line.width += horizontalGap
+        line.items.add(index)
+        line.width += placeable.width
+        line.height = maxOf(line.height, placeable.height)
+    }
+    if (line.items.isNotEmpty()) rows.add(line)
+    val hasOverflow = rows.size > maxLines
+    if (!hasOverflow) {
+        return placeFlowRows(
+            scope,
+            rows,
+            contentPlaceables,
+            horizontalArrangement,
+            verticalArrangement,
+            horizontalGap,
+            verticalGap,
+            constraints,
+        )
+    }
+    val shownRows = rows.take(maxLines).map { source ->
+        FlowLine().also {
+            it.items.addAll(source.items)
+            it.width = source.width
+            it.height = source.height
+        }
+    }.toMutableList()
+    val shownCount = shownRows.sumOf { it.items.size }
+    val indicatorMeasurables = scope.subcompose("indicator") {
+        FlowRowOverflowScopeImpl(true, shownCount).indicator()
+    }
+    val indicatorPlaceable = indicatorMeasurables.firstOrNull()
+        ?.measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
+    if (indicatorPlaceable != null) {
+        while (shownRows.isNotEmpty()) {
+            val last = shownRows.last()
+            if (last.items.isEmpty()) {
+                shownRows.removeAt(shownRows.lastIndex)
+                continue
+            }
+            val fits = maxWidth == Constraints.Infinity ||
+                last.width + horizontalGap + indicatorPlaceable.width <= maxWidth
+            if (fits) break
+            last.items.removeAt(last.items.lastIndex)
+            last.width = last.items.sumOf { index ->
+                contentPlaceables[index].width
+            } + horizontalGap * (last.items.size - 1).coerceAtLeast(0)
+            last.height = last.items.maxOfOrNull { contentPlaceables[it].height } ?: 0
+            if (last.items.isEmpty()) shownRows.removeAt(shownRows.lastIndex)
+        }
+    }
+    if (shownRows.isEmpty()) {
+        val width = constraints.constrainWidth(indicatorPlaceable?.width ?: 0)
+        val height = constraints.constrainHeight(indicatorPlaceable?.height ?: 0)
+        return scope.layout(width, height) { originX, originY ->
+            indicatorPlaceable?.place(originX, originY)
+        }
+    }
+    val last = shownRows.last()
+    val lastWidth = last.width + (indicatorPlaceable?.let { horizontalGap + it.width } ?: 0)
+    val lastHeight = maxOf(last.height, indicatorPlaceable?.height ?: 0)
+    val contentWidth = shownRows.dropLast(1).maxOfOrNull { it.width } ?: 0
+    val totalWidth = maxOf(contentWidth, lastWidth)
+    val totalHeight = shownRows.dropLast(1).sumOf { it.height } +
+        verticalGap * (shownRows.size - 1).coerceAtLeast(0) + lastHeight
+    val width = constraints.constrainWidth(totalWidth)
+    val height = constraints.constrainHeight(totalHeight)
+    return scope.layout(width, height) { originX, originY ->
+        var rowTop = 0
+        shownRows.forEachIndexed { rowIndex, row ->
+            val sizes = IntArray(row.items.size) { contentPlaceables[row.items[it]].width }
+            val positions = horizontalArrangement.arrange(
+                if (rowIndex == shownRows.lastIndex) lastWidth else row.width,
+                sizes,
+                scope.layoutDirection,
+                scope.density,
+            )
+            row.items.forEachIndexed { itemIndex, contentIndex ->
+                contentPlaceables[contentIndex].place(originX + positions[itemIndex], originY + rowTop)
+            }
+            if (rowIndex == shownRows.lastIndex) {
+                indicatorPlaceable?.place(
+                    originX + row.width + horizontalGap,
+                    originY + rowTop + (lastHeight - indicatorPlaceable.height) / 2,
+                )
+            }
+            rowTop += row.height + verticalGap
+        }
+    }
+}
+
+private fun placeFlowRows(
+    scope: SubcomposeMeasureScope,
+    rows: List<FlowLine>,
+    placeables: List<Placeable>,
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    horizontalGap: Int,
+    verticalGap: Int,
+    constraints: Constraints,
+): MeasureResult {
+    val contentWidth = rows.maxOfOrNull { it.width } ?: 0
+    val contentHeight = rows.sumOf { it.height } + verticalGap * (rows.size - 1).coerceAtLeast(0)
+    val width = constraints.constrainWidth(contentWidth)
+    val height = constraints.constrainHeight(contentHeight)
+    return scope.layout(width, height) { originX, originY ->
+        var rowTop = 0
+        for (row in rows) {
+            if (row.items.isNotEmpty()) {
+                val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
+                val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
+                row.items.forEachIndexed { itemIndex, contentIndex ->
+                    placeables[contentIndex].place(originX + positions[itemIndex], originY + rowTop)
+                }
+            }
+            rowTop += row.height + verticalGap
+        }
     }
 }
 

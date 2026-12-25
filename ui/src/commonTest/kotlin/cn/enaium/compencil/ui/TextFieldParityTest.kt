@@ -59,7 +59,7 @@ class TextFieldParityTest {
     @Test
     fun visualTransformationDisplaysMappedTextAndMapsEditsBack() {
         val value = mutableStateOf("1234")
-        var layout: TextLayout? = null
+        var layout: cn.enaium.compencil.graphics.text.TextLayoutResult? = null
         UiComposition().use { ui ->
             ui.setContent {
                 BasicTextField(

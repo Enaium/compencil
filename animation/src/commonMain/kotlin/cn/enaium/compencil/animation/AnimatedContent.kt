@@ -23,8 +23,10 @@
 package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -44,8 +46,16 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** Receiver passed to the content of [AnimatedContent]. */
-class AnimatedContentScope
+/**
+ * Receiver passed to the content of [AnimatedContent].
+ *
+ * It inherits the transition and [AnimatedVisibilityScope.animateEnterExit]
+ * contract from [AnimatedVisibilityScope], so descendants can opt into their
+ * own enter/exit motion.
+ */
+class AnimatedContentScope internal constructor(
+    transition: Transition<Boolean>,
+) : AnimatedVisibilityScope(transition)
 
 /** Describes how outgoing and incoming content enter and exit an [AnimatedContent]. */
 data class ContentTransform(
@@ -92,7 +102,68 @@ fun SizeTransform(
 class AnimatedContentTransitionScope<S>(
     val initialState: S,
     val targetState: S,
-)
+    val contentAlignment: Alignment = Alignment.TopStart,
+) {
+
+    /** Direction of a container-specific slide transition. */
+    enum class SlideDirection {
+        Left,
+        Right,
+        Up,
+        Down,
+    }
+
+    /** Slides incoming content into the container from [towards]. */
+    fun slideIntoContainer(
+        towards: SlideDirection,
+        animationSpec: AnimationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        initialOffset: (offsetForFullSlide: Int) -> Int = { it },
+    ): EnterTransition = when (towards) {
+        SlideDirection.Left -> slideInHorizontally(animationSpec) { initialOffset(it) }
+        SlideDirection.Right -> slideInHorizontally(animationSpec) { -initialOffset(it) }
+        SlideDirection.Up -> slideInVertically(animationSpec) { initialOffset(it) }
+        SlideDirection.Down -> slideInVertically(animationSpec) { -initialOffset(it) }
+    }
+
+    /** Slides outgoing content out of the container towards [towards]. */
+    fun slideOutOfContainer(
+        towards: SlideDirection,
+        animationSpec: AnimationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetOffset: (offsetForFullSlide: Int) -> Int = { it },
+    ): ExitTransition = when (towards) {
+        SlideDirection.Left -> slideOutHorizontally(animationSpec) { -targetOffset(it) }
+        SlideDirection.Right -> slideOutHorizontally(animationSpec) { targetOffset(it) }
+        SlideDirection.Up -> slideOutVertically(animationSpec) { -targetOffset(it) }
+        SlideDirection.Down -> slideOutVertically(animationSpec) { targetOffset(it) }
+    }
+
+    /** Fades incoming content in while sharing the transition's timing. */
+    fun fadeIn(
+        animationSpec: AnimationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        initialAlpha: Float = 0f,
+    ): EnterTransition = cn.enaium.compencil.animation.fadeIn(animationSpec, initialAlpha)
+
+    /** Fades outgoing content out while sharing the transition's timing. */
+    fun fadeOut(
+        animationSpec: AnimationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetAlpha: Float = 0f,
+    ): ExitTransition = cn.enaium.compencil.animation.fadeOut(animationSpec, targetAlpha)
+
+    /** Scales incoming content in. */
+    fun scaleIn(
+        animationSpec: AnimationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        initialScale: Float = 0f,
+    ): EnterTransition = cn.enaium.compencil.animation.scaleIn(initialScale, animationSpec)
+
+    /** Scales outgoing content out. */
+    fun scaleOut(
+        animationSpec: AnimationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetScale: Float = 0f,
+    ): ExitTransition = cn.enaium.compencil.animation.scaleOut(targetScale, animationSpec)
+}
+
+/** Convenience alias for [AnimatedContentTransitionScope.SlideDirection]. */
+typealias SlideDirection = AnimatedContentTransitionScope.SlideDirection
 
 /**
  * Animates between content for successive target states.
@@ -111,14 +182,15 @@ fun <S> AnimatedContent(
     contentKey: (S) -> Any? = { it },
     content: @Composable AnimatedContentScope.(S) -> Unit,
 ) {
-    val scope = AnimatedContentScope()
     val animation = remember { AnimatedContentAnimation(targetState) }
     val sizeController = remember { AnimatedContentSizeController() }
+    val density = LocalDensity.current
+    val visibilityTransition = updateTransition(true, label = "$label-visibility")
     val latestTransitionSpec = rememberUpdatedState(transitionSpec)
     LaunchedEffect(targetState, animationSpec) {
         val previous = animation.currentTarget
         val transform = latestTransitionSpec.value?.let { spec ->
-            AnimatedContentTransitionScope(previous, targetState).spec()
+            AnimatedContentTransitionScope(previous, targetState, contentAlignment).spec()
         } ?: ContentTransform(fadeIn(animationSpec), fadeOut(animationSpec))
         val sizeTransform = transform.sizeTransform
         if (previous != targetState) {
@@ -129,15 +201,33 @@ fun <S> AnimatedContent(
                     launch {
                         animateContentSize(sizeController, sizeTransform, fromSize, targetSize)
                     }
-                    animation.animateTo(targetState, transform)
+                    animation.animateTo(
+                        targetState,
+                        transform,
+                        sizeController.lastLayoutSize.width,
+                        sizeController.lastLayoutSize.height,
+                        density,
+                    )
                 }
                 sizeController.clear()
             } else {
                 sizeController.clear()
-                animation.animateTo(targetState, transform)
+                animation.animateTo(
+                    targetState,
+                    transform,
+                    sizeController.lastLayoutSize.width,
+                    sizeController.lastLayoutSize.height,
+                    density,
+                )
             }
         } else {
-            animation.animateTo(targetState, transform)
+            animation.animateTo(
+                targetState,
+                transform,
+                sizeController.lastLayoutSize.width,
+                sizeController.lastLayoutSize.height,
+                density,
+            )
         }
     }
     val layerStates = animation.layers.map { it.state }
@@ -191,9 +281,13 @@ fun <S> AnimatedContent(
                             scaleX = scale
                             scaleY = scale
                         }
-                        .offset(x = layer.offsetX(progress, total), y = layer.offsetY(progress, total)),
+                        .offset(
+                            x = layer.offsetX(progress, total, sizeController.lastLayoutSize.width, density),
+                            y = layer.offsetY(progress, total, sizeController.lastLayoutSize.height, density),
+                        ),
                 ) {
-                    scope.content(layer.state)
+                    val layerScope = AnimatedContentScope(visibilityTransition)
+                    layerScope.content(layer.state)
                 }
             }
         }
@@ -278,10 +372,10 @@ private data class ContentLayer<S>(
     val state: S,
     val fromAlpha: Float,
     val toAlpha: Float,
-    val fromOffsetX: Dp,
-    val toOffsetX: Dp,
-    val fromOffsetY: Dp,
-    val toOffsetY: Dp,
+    val fromOffsetX: OffsetSpec,
+    val toOffsetX: OffsetSpec,
+    val fromOffsetY: OffsetSpec,
+    val toOffsetY: OffsetSpec,
     val fromScale: Float,
     val toScale: Float,
     val spec: AnimationSpec,
@@ -298,20 +392,30 @@ private data class ContentLayer<S>(
         return (fromAlpha + (toAlpha - fromAlpha) * fraction).coerceIn(0f, 1f)
     }
 
-    fun offsetX(progress: Float, totalMillis: Int): Dp {
+    fun offsetX(progress: Float, totalMillis: Int, containerWidth: Int, density: Density): Dp {
         val fraction = fraction(progress, totalMillis)
-        return fromOffsetX + (toOffsetX - fromOffsetX) * fraction
+        val from = fromOffsetX.resolve(containerWidth, density)
+        val to = toOffsetX.resolve(containerWidth, density)
+        return from + (to - from) * fraction
     }
 
-    fun offsetY(progress: Float, totalMillis: Int): Dp {
+    fun offsetY(progress: Float, totalMillis: Int, containerHeight: Int, density: Density): Dp {
         val fraction = fraction(progress, totalMillis)
-        return fromOffsetY + (toOffsetY - fromOffsetY) * fraction
+        val from = fromOffsetY.resolve(containerHeight, density)
+        val to = toOffsetY.resolve(containerHeight, density)
+        return from + (to - from) * fraction
     }
 
     fun scale(progress: Float, totalMillis: Int): Float {
         val fraction = fraction(progress, totalMillis)
         return fromScale + (toScale - fromScale) * fraction
     }
+}
+
+private fun OffsetSpec.resolve(containerSize: Int, density: Density): Dp = when (this) {
+    is OffsetSpec.Fixed -> value
+    is OffsetSpec.Dynamic -> with(density) { offset(containerSize).toDp() }
+    OffsetSpec.None -> Dp.Zero
 }
 
 private class DisplayedLayer<S>(
@@ -332,13 +436,19 @@ private class AnimatedContentAnimation<S>(initial: S) {
     var currentTarget: S = initial
         private set
 
-    suspend fun animateTo(target: S, transform: ContentTransform) {
+    suspend fun animateTo(
+        target: S,
+        transform: ContentTransform,
+        containerWidth: Int,
+        containerHeight: Int,
+        density: Density,
+    ) {
         val displayed = layers.map { layer ->
             DisplayedLayer(
                 state = layer.state,
                 alpha = layer.alpha(progress, totalDurationMillis),
-                offsetX = layer.offsetX(progress, totalDurationMillis),
-                offsetY = layer.offsetY(progress, totalDurationMillis),
+                offsetX = layer.offsetX(progress, totalDurationMillis, containerWidth, density),
+                offsetY = layer.offsetY(progress, totalDurationMillis, containerHeight, density),
                 scale = layer.scale(progress, totalDurationMillis),
             )
         }
@@ -365,10 +475,10 @@ private class AnimatedContentAnimation<S>(initial: S) {
                         state = target,
                         fromAlpha = item.alpha,
                         toAlpha = 1f,
-                        fromOffsetX = item.offsetX,
-                        toOffsetX = Dp.Zero,
-                        fromOffsetY = item.offsetY,
-                        toOffsetY = Dp.Zero,
+                        fromOffsetX = OffsetSpec.Fixed(item.offsetX),
+                        toOffsetX = OffsetSpec.None,
+                        fromOffsetY = OffsetSpec.Fixed(item.offsetY),
+                        toOffsetY = OffsetSpec.None,
                         fromScale = item.scale,
                         toScale = 1f,
                         spec = enter.animationSpec,
@@ -380,10 +490,10 @@ private class AnimatedContentAnimation<S>(initial: S) {
                         state = item.state,
                         fromAlpha = item.alpha,
                         toAlpha = exit.targetAlpha,
-                        fromOffsetX = item.offsetX,
-                        toOffsetX = exit.targetOffsetX,
-                        fromOffsetY = item.offsetY,
-                        toOffsetY = exit.targetOffsetY,
+                        fromOffsetX = OffsetSpec.Fixed(item.offsetX),
+                        toOffsetX = exit.endOffsetX ?: OffsetSpec.None,
+                        fromOffsetY = OffsetSpec.Fixed(item.offsetY),
+                        toOffsetY = exit.endOffsetY ?: OffsetSpec.None,
                         fromScale = item.scale,
                         toScale = exit.targetScale,
                         spec = exit.animationSpec,
@@ -393,18 +503,18 @@ private class AnimatedContentAnimation<S>(initial: S) {
         }
         if (!targetSeen) {
             next.add(
-                ContentLayer(
-                    state = target,
-                    fromAlpha = enter.initialAlpha,
-                    toAlpha = 1f,
-                    fromOffsetX = enter.initialOffsetX,
-                    toOffsetX = Dp.Zero,
-                    fromOffsetY = enter.initialOffsetY,
-                    toOffsetY = Dp.Zero,
-                    fromScale = enter.initialScale,
-                    toScale = 1f,
-                    spec = enter.animationSpec,
-                ),
+                    ContentLayer(
+                        state = target,
+                        fromAlpha = enter.initialAlpha,
+                        toAlpha = 1f,
+                        fromOffsetX = enter.startOffsetX ?: OffsetSpec.None,
+                        toOffsetX = OffsetSpec.None,
+                        fromOffsetY = enter.startOffsetY ?: OffsetSpec.None,
+                        toOffsetY = OffsetSpec.None,
+                        fromScale = enter.initialScale,
+                        toScale = 1f,
+                        spec = enter.animationSpec,
+                    ),
             )
         }
         val total = next.maxOfOrNull { it.spec.durationMillis }?.coerceAtLeast(0) ?: 0
@@ -432,10 +542,10 @@ private class AnimatedContentAnimation<S>(initial: S) {
             state = state,
             fromAlpha = 1f,
             toAlpha = 1f,
-            fromOffsetX = Dp.Zero,
-            toOffsetX = Dp.Zero,
-            fromOffsetY = Dp.Zero,
-            toOffsetY = Dp.Zero,
+            fromOffsetX = OffsetSpec.None,
+            toOffsetX = OffsetSpec.None,
+            fromOffsetY = OffsetSpec.None,
+            toOffsetY = OffsetSpec.None,
             fromScale = 1f,
             toScale = 1f,
             spec = spec,

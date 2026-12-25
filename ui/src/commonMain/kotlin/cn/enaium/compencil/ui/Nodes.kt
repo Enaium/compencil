@@ -36,6 +36,7 @@ import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutResult
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
@@ -57,6 +58,17 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
 
     var engine: TextEngine = BitmapTextEngine
         private set
+
+    var softWrap: Boolean = true
+        private set
+
+    var minLines: Int = 1
+        private set
+
+    var onTextLayout: ((TextLayoutResult) -> Unit)? = null
+        private set
+
+    private var reportedLayout: TextLayout? = null
 
     var selectionRegistrar: SelectionRegistrar? = null
 
@@ -96,24 +108,49 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
 
     private var layoutKey: LayoutKey? = null
 
-    internal fun update(text: String, style: TextStyle, color: Color, engine: TextEngine) {
+    internal fun update(
+        text: String,
+        style: TextStyle,
+        color: Color,
+        engine: TextEngine,
+        softWrap: Boolean = true,
+        minLines: Int = 1,
+        onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    ) {
         val layoutStyle = if (style.color == null) style else style.copy(color = null)
-        if (this.text != text || this.style != layoutStyle || this.engine !== engine) {
+        if (this.text != text || this.style != layoutStyle || this.engine !== engine ||
+            this.softWrap != softWrap || this.minLines != minLines
+        ) {
             this.text = text
             this.style = layoutStyle
             this.engine = engine
+            this.softWrap = softWrap
+            this.minLines = minLines.coerceAtLeast(1)
             layout = null
             layoutKey = null
+            reportedLayout = null
             invalidateMeasure()
         }
         this.color = color
+        this.onTextLayout = onTextLayout
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
-        val key = LayoutKey(text, style, constraints.maxWidth, constraints.maxHeight, scope.density, scope.layoutDirection, engine)
+        val measureMaxWidth = if (softWrap) constraints.maxWidth else Int.MAX_VALUE
+        val key = LayoutKey(
+            text,
+            style,
+            measureMaxWidth,
+            constraints.maxHeight,
+            scope.density,
+            scope.layoutDirection,
+            engine,
+            softWrap,
+            minLines,
+        )
         val measured = if (layout == null || layoutKey != key) {
             TextMeasurer(engine, scope.density, scope.layoutDirection)
-                .measure(text, style, constraints.maxWidth, constraints.maxHeight)
+                .measure(text, style, measureMaxWidth, constraints.maxHeight)
                 .also {
                     layout = it
                     layoutKey = key
@@ -121,9 +158,14 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
         } else {
             layout!!
         }
+        if (reportedLayout !== measured) {
+            reportedLayout = measured
+            onTextLayout?.invoke(measured.asTextLayoutResult())
+        }
+        val minHeight = measured.lineHeight * minLines.coerceAtLeast(1)
         return scope.layout(
             constraints.constrainWidth(measured.width),
-            constraints.constrainHeight(measured.height),
+            constraints.constrainHeight(maxOf(measured.height, minHeight)),
         )
     }
 
@@ -161,6 +203,8 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
         val density: Density,
         val direction: LayoutDirection,
         val engine: TextEngine,
+        val softWrap: Boolean,
+        val minLines: Int,
     )
 }
 
@@ -363,7 +407,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
     var readOnly: Boolean = false
         private set
 
-    var onTextLayout: ((TextLayout) -> Unit)? = null
+    var onTextLayout: ((TextLayoutResult) -> Unit)? = null
         private set
 
     var keyboardOptions: KeyboardOptions = KeyboardOptions()
@@ -457,7 +501,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         keyboardActionHandler: (() -> Unit)? = null,
         readOnly: Boolean = false,
         visualTransformation: VisualTransformation = VisualTransformation.None,
-        onTextLayout: ((TextLayout) -> Unit)? = null,
+        onTextLayout: ((TextLayoutResult) -> Unit)? = null,
         keyboardOptions: KeyboardOptions = KeyboardOptions(),
         keyboardActions: KeyboardActions = KeyboardActions.Default,
         cursorBrush: Brush? = null,
@@ -593,7 +637,7 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         }
         if (reportedLayout !== measured) {
             reportedLayout = measured
-            onTextLayout?.invoke(measured)
+            onTextLayout?.invoke(measured.asTextLayoutResult())
         }
         val minimumHeight = if (minLines > 1) measured.lineHeight.coerceAtLeast(1) * minLines else 1
         return scope.layout(

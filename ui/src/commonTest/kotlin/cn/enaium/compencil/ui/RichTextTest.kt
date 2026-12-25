@@ -74,7 +74,7 @@ class RichTextTest {
             withStyle(SpanStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold)) { append("world") }
             append(" again")
         }
-        var layout: cn.enaium.compencil.graphics.text.TextLayout? = null
+        var layout: cn.enaium.compencil.graphics.text.TextLayoutResult? = null
         UiComposition().use { ui ->
             ui.setContent {
                 Text(
@@ -105,7 +105,7 @@ class RichTextTest {
             spanStyles = annotated.spanStyles,
             paragraphStyles = listOf(AnnotatedString.Range(ParagraphStyle(textAlign = TextAlign.Center), 0, annotated.length)),
         )
-        var layout: cn.enaium.compencil.graphics.text.TextLayout? = null
+        var layout: cn.enaium.compencil.graphics.text.TextLayoutResult? = null
         UiComposition().use { ui ->
             ui.setContent {
                 Text(
@@ -132,7 +132,7 @@ class RichTextTest {
 
     @Test
     fun wrappedWordsDoNotProduceWhitespaceOnlyTrailingLines() {
-        var layout: cn.enaium.compencil.graphics.text.TextLayout? = null
+        var layout: cn.enaium.compencil.graphics.text.TextLayoutResult? = null
         UiComposition().use { ui ->
             ui.setContent {
                 Text(

@@ -1,3 +1,9 @@
+public final class cn/enaium/compencil/material3/AdaptiveKt {
+	public static final fun calculateWindowSizeClass ()Lcn/enaium/compencil/material3/WindowSizeClass;
+	public static final fun currentWindowAdaptiveInfo (Z)Lcn/enaium/compencil/material3/WindowAdaptiveInfo;
+	public static synthetic fun currentWindowAdaptiveInfo$default (ZILjava/lang/Object;)Lcn/enaium/compencil/material3/WindowAdaptiveInfo;
+}
+
 public final class cn/enaium/compencil/material3/AppBarKt {
 	public static final fun NavigationBar-baog4D4 (Lcn/enaium/compencil/ui/Modifier;JJFLkotlin/jvm/functions/Function0;)V
 	public static synthetic fun NavigationBar-baog4D4$default (Lcn/enaium/compencil/ui/Modifier;JJFLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
@@ -11,8 +17,10 @@ public final class cn/enaium/compencil/material3/AppBarKt {
 	public static synthetic fun Tab$default (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ZILjava/lang/Object;)V
 	public static final fun TabRow (ILcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun TabRow$default (ILcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public static final fun TopAppBar-Ujb5MKM (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJ)V
-	public static synthetic fun TopAppBar-Ujb5MKM$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJILjava/lang/Object;)V
+	public static final fun TopAppBar-myHkygU (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;)V
+	public static synthetic fun TopAppBar-myHkygU$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;ILjava/lang/Object;)V
+	public static final fun rememberTopAppBarState (FFF)Lcn/enaium/compencil/material3/TopAppBarState;
+	public static synthetic fun rememberTopAppBarState$default (FFFILjava/lang/Object;)Lcn/enaium/compencil/material3/TopAppBarState;
 }
 
 public final class cn/enaium/compencil/material3/BottomAppBarKt {
@@ -434,19 +442,21 @@ public final class cn/enaium/compencil/material3/FeedbackKt {
 	public static synthetic fun HorizontalDivider-sMNuMZM$default (Lcn/enaium/compencil/ui/Modifier;JILjava/lang/Object;)V
 	public static final fun LinearProgressIndicator-1rXkXj4 (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Float;JJ)V
 	public static synthetic fun LinearProgressIndicator-1rXkXj4$default (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Float;JJILjava/lang/Object;)V
+	public static final fun VerticalDivider-sMNuMZM (Lcn/enaium/compencil/ui/Modifier;J)V
+	public static synthetic fun VerticalDivider-sMNuMZM$default (Lcn/enaium/compencil/ui/Modifier;JILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/material3/MaterialAppBarExtrasKt {
-	public static final fun CenterAlignedTopAppBar-Ujb5MKM (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJ)V
-	public static synthetic fun CenterAlignedTopAppBar-Ujb5MKM$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJILjava/lang/Object;)V
+	public static final fun CenterAlignedTopAppBar-myHkygU (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;)V
+	public static synthetic fun CenterAlignedTopAppBar-myHkygU$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;ILjava/lang/Object;)V
 	public static final fun InputChip (ZLkotlin/jvm/functions/Function0;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun InputChip$default (ZLkotlin/jvm/functions/Function0;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public static final fun LargeTopAppBar-Ujb5MKM (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJ)V
-	public static synthetic fun LargeTopAppBar-Ujb5MKM$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJILjava/lang/Object;)V
+	public static final fun LargeTopAppBar-myHkygU (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;)V
+	public static synthetic fun LargeTopAppBar-myHkygU$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;ILjava/lang/Object;)V
 	public static final fun LoadingIndicator (Lcn/enaium/compencil/ui/Modifier;)V
 	public static synthetic fun LoadingIndicator$default (Lcn/enaium/compencil/ui/Modifier;ILjava/lang/Object;)V
-	public static final fun MediumTopAppBar-Ujb5MKM (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJ)V
-	public static synthetic fun MediumTopAppBar-Ujb5MKM$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJILjava/lang/Object;)V
+	public static final fun MediumTopAppBar-myHkygU (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;)V
+	public static synthetic fun MediumTopAppBar-myHkygU$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJFLcn/enaium/compencil/material3/TopAppBarColors;Lcn/enaium/compencil/ui/WindowInsets;Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;ILjava/lang/Object;)V
 	public static final fun PrimaryTabRow (ILcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun PrimaryTabRow$default (ILcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun ScrollableTab (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Z)V
@@ -1384,6 +1394,62 @@ public final class cn/enaium/compencil/material3/TooltipKt {
 	public static synthetic fun TooltipBox$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 }
 
+public final class cn/enaium/compencil/material3/TopAppBarColors {
+	public synthetic fun <init> (JJJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-2rdLzZ0 ()J
+	public final fun component2-2rdLzZ0 ()J
+	public final fun component3-2rdLzZ0 ()J
+	public final fun component4-2rdLzZ0 ()J
+	public final fun component5-2rdLzZ0 ()J
+	public final fun copy-TH_rgFA (JJJJJ)Lcn/enaium/compencil/material3/TopAppBarColors;
+	public static synthetic fun copy-TH_rgFA$default (Lcn/enaium/compencil/material3/TopAppBarColors;JJJJJILjava/lang/Object;)Lcn/enaium/compencil/material3/TopAppBarColors;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActionIconContentColor-2rdLzZ0 ()J
+	public final fun getContainerColor-2rdLzZ0 ()J
+	public final fun getNavigationIconContentColor-2rdLzZ0 ()J
+	public final fun getScrolledContainerColor-2rdLzZ0 ()J
+	public final fun getTitleContentColor-2rdLzZ0 ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/TopAppBarDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/material3/TopAppBarDefaults;
+	public final fun enterAlwaysScrollBehavior (Lcn/enaium/compencil/material3/TopAppBarState;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;)Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;
+	public static synthetic fun enterAlwaysScrollBehavior$default (Lcn/enaium/compencil/material3/TopAppBarDefaults;Lcn/enaium/compencil/material3/TopAppBarState;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;ILjava/lang/Object;)Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;
+	public final fun exitUntilCollapsedScrollBehavior (Lcn/enaium/compencil/material3/TopAppBarState;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;)Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;
+	public static synthetic fun exitUntilCollapsedScrollBehavior$default (Lcn/enaium/compencil/material3/TopAppBarDefaults;Lcn/enaium/compencil/material3/TopAppBarState;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;ILjava/lang/Object;)Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;
+	public final fun getLargeTopAppBarExpandedHeight-bmd1Vgg ()F
+	public final fun getMediumTopAppBarExpandedHeight-bmd1Vgg ()F
+	public final fun getTopAppBarExpandedHeight-bmd1Vgg ()F
+	public final fun getWindowInsets ()Lcn/enaium/compencil/ui/WindowInsets;
+	public final fun pinnedScrollBehavior (Lcn/enaium/compencil/material3/TopAppBarState;)Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;
+	public static synthetic fun pinnedScrollBehavior$default (Lcn/enaium/compencil/material3/TopAppBarDefaults;Lcn/enaium/compencil/material3/TopAppBarState;ILjava/lang/Object;)Lcn/enaium/compencil/material3/TopAppBarScrollBehavior;
+	public final fun topAppBarColors-TH_rgFA (JJJJJ)Lcn/enaium/compencil/material3/TopAppBarColors;
+	public static synthetic fun topAppBarColors-TH_rgFA$default (Lcn/enaium/compencil/material3/TopAppBarDefaults;JJJJJILjava/lang/Object;)Lcn/enaium/compencil/material3/TopAppBarColors;
+}
+
+public abstract interface class cn/enaium/compencil/material3/TopAppBarScrollBehavior {
+	public abstract fun getFlingAnimationSpec ()Lcn/enaium/compencil/animation/DecayAnimationSpec;
+	public abstract fun getNestedScrollConnection ()Lcn/enaium/compencil/ui/NestedScrollConnection;
+	public abstract fun getSnapAnimationSpec ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public abstract fun getState ()Lcn/enaium/compencil/material3/TopAppBarState;
+	public abstract fun isPinned ()Z
+}
+
+public final class cn/enaium/compencil/material3/TopAppBarState {
+	public fun <init> ()V
+	public fun <init> (FFF)V
+	public synthetic fun <init> (FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getContentOffset ()F
+	public final fun getHeightOffset ()F
+	public final fun getHeightOffsetLimit ()F
+	public final fun getOverlappedFraction ()F
+	public final fun setContentOffset (F)V
+	public final fun setHeightOffset (F)V
+	public final fun setHeightOffsetLimit (F)V
+}
+
 public final class cn/enaium/compencil/material3/Typography {
 	public fun <init> ()V
 	public fun <init> (Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/graphics/text/TextStyle;)V
@@ -1441,5 +1507,87 @@ public final class cn/enaium/compencil/material3/WavyProgressIndicatorDefaults {
 	public final fun getLinearTrackStroke ()Lcn/enaium/compencil/graphics/Stroke;
 	public final fun getProgressAnimationSpec ()Lcn/enaium/compencil/animation/AnimationSpec;
 	public final fun getTrackColor-2rdLzZ0 ()J
+}
+
+public final class cn/enaium/compencil/material3/WindowAdaptiveInfo {
+	public fun <init> (Lcn/enaium/compencil/material3/WindowSizeClass;Lcn/enaium/compencil/material3/WindowPosture;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/material3/WindowSizeClass;Lcn/enaium/compencil/material3/WindowPosture;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcn/enaium/compencil/material3/WindowSizeClass;
+	public final fun component2 ()Lcn/enaium/compencil/material3/WindowPosture;
+	public final fun copy (Lcn/enaium/compencil/material3/WindowSizeClass;Lcn/enaium/compencil/material3/WindowPosture;)Lcn/enaium/compencil/material3/WindowAdaptiveInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/material3/WindowAdaptiveInfo;Lcn/enaium/compencil/material3/WindowSizeClass;Lcn/enaium/compencil/material3/WindowPosture;ILjava/lang/Object;)Lcn/enaium/compencil/material3/WindowAdaptiveInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getWindowPosture ()Lcn/enaium/compencil/material3/WindowPosture;
+	public final fun getWindowSizeClass ()Lcn/enaium/compencil/material3/WindowSizeClass;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/WindowHeightSizeClass : java/lang/Enum {
+	public static final field Compact Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public static final field Companion Lcn/enaium/compencil/material3/WindowHeightSizeClass$Companion;
+	public static final field Expanded Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public static final field Medium Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMinHeightDp-bmd1Vgg ()F
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public static fun values ()[Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+}
+
+public final class cn/enaium/compencil/material3/WindowHeightSizeClass$Companion {
+	public final fun fromHeightDp (F)Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public final fun fromHeightDp (I)Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+}
+
+public final class cn/enaium/compencil/material3/WindowPosture {
+	public fun <init> ()V
+	public fun <init> (ZZ)V
+	public synthetic fun <init> (ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun copy (ZZ)Lcn/enaium/compencil/material3/WindowPosture;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/material3/WindowPosture;ZZILjava/lang/Object;)Lcn/enaium/compencil/material3/WindowPosture;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun isBook ()Z
+	public final fun isTabletop ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/WindowSizeClass {
+	public static final field Companion Lcn/enaium/compencil/material3/WindowSizeClass$Companion;
+	public fun <init> (Lcn/enaium/compencil/material3/WindowWidthSizeClass;Lcn/enaium/compencil/material3/WindowHeightSizeClass;)V
+	public final fun component1 ()Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public final fun component2 ()Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public final fun copy (Lcn/enaium/compencil/material3/WindowWidthSizeClass;Lcn/enaium/compencil/material3/WindowHeightSizeClass;)Lcn/enaium/compencil/material3/WindowSizeClass;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/material3/WindowSizeClass;Lcn/enaium/compencil/material3/WindowWidthSizeClass;Lcn/enaium/compencil/material3/WindowHeightSizeClass;ILjava/lang/Object;)Lcn/enaium/compencil/material3/WindowSizeClass;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeightSizeClass ()Lcn/enaium/compencil/material3/WindowHeightSizeClass;
+	public final fun getWidthSizeClass ()Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/material3/WindowSizeClass$Companion {
+	public final fun calculate (FF)Lcn/enaium/compencil/material3/WindowSizeClass;
+	public final fun calculate-94K3F4E (FF)Lcn/enaium/compencil/material3/WindowSizeClass;
+	public final fun calculateFromSize (Lcn/enaium/compencil/geometry/DpSize;)Lcn/enaium/compencil/material3/WindowSizeClass;
+	public final fun calculateFromSize (Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/material3/WindowSizeClass;
+}
+
+public final class cn/enaium/compencil/material3/WindowWidthSizeClass : java/lang/Enum {
+	public static final field Compact Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public static final field Companion Lcn/enaium/compencil/material3/WindowWidthSizeClass$Companion;
+	public static final field Expanded Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public static final field Medium Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMinWidthDp-bmd1Vgg ()F
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public static fun values ()[Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+}
+
+public final class cn/enaium/compencil/material3/WindowWidthSizeClass$Companion {
+	public final fun fromWidthDp (F)Lcn/enaium/compencil/material3/WindowWidthSizeClass;
+	public final fun fromWidthDp (I)Lcn/enaium/compencil/material3/WindowWidthSizeClass;
 }
 

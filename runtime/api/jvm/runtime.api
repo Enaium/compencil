@@ -66,7 +66,12 @@ public abstract interface annotation class cn/enaium/compencil/runtime/Composabl
 }
 
 public final class cn/enaium/compencil/runtime/Composer {
+	public final fun changed (Ljava/lang/Object;)Z
+	public final fun changed (Ljava/lang/Object;I)Z
 	public final fun endCallGroup ()V
+	public final fun endGroup ()V
+	public final fun endMovableGroup ()V
+	public final fun endReplaceableGroup ()V
 	public final fun getCanRestartCalls ()Z
 	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
@@ -76,18 +81,42 @@ public final class cn/enaium/compencil/runtime/Composer {
 	public final fun restartCall (Ljava/lang/String;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
 	public final fun restartCallWithInputMatching (Ljava/lang/String;[Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
 	public final fun startCallGroup (Ljava/lang/String;)V
+	public final fun startGroup (I)V
+	public final fun startGroup (ILjava/lang/Object;)V
 	public final fun startMovableCallGroup (Ljava/lang/String;)V
+	public final fun startMovableGroup (ILjava/lang/Object;)V
+	public final fun startReplaceableGroup (I)V
 }
 
-public final class cn/enaium/compencil/runtime/Composition : java/lang/AutoCloseable {
+public final class cn/enaium/compencil/runtime/Composition : cn/enaium/compencil/runtime/ControlledComposition, java/lang/AutoCloseable {
 	public fun <init> ()V
-	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/runtime/CompositionContext;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/runtime/Recomposer;Lcn/enaium/compencil/runtime/SaveableStateRegistry;Lcn/enaium/compencil/runtime/CompositionContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun applyChanges ()V
 	public fun close ()V
-	public final fun getRecomposer ()Lcn/enaium/compencil/runtime/Recomposer;
+	public fun dispose ()V
+	public fun getCompositionLocal (Lcn/enaium/compencil/runtime/CompositionLocal;)Ljava/lang/Object;
+	public fun getCompositionLocalScope ()Lcn/enaium/compencil/runtime/CompositionLocalMap;
+	public fun getEffectCoroutineContext ()Lkotlin/coroutines/CoroutineContext;
+	public fun getRecomposer ()Lcn/enaium/compencil/runtime/Recomposer;
 	public final fun getSaveableStateRegistry ()Lcn/enaium/compencil/runtime/SaveableStateRegistry;
+	public fun hasInvalidations ()Z
 	public final fun hasPendingChanges ()Z
-	public final fun setContent (Lkotlin/jvm/functions/Function0;)V
+	public fun recompose ()Z
+	public fun setContent (Lkotlin/jvm/functions/Function0;)V
+}
+
+public abstract interface class cn/enaium/compencil/runtime/CompositionContext {
+	public fun getCompositionLocal (Lcn/enaium/compencil/runtime/CompositionLocal;)Ljava/lang/Object;
+	public fun getCompositionLocalScope ()Lcn/enaium/compencil/runtime/CompositionLocalMap;
+	public fun getEffectCoroutineContext ()Lkotlin/coroutines/CoroutineContext;
+	public abstract fun getRecomposer ()Lcn/enaium/compencil/runtime/Recomposer;
+}
+
+public final class cn/enaium/compencil/runtime/CompositionContext$DefaultImpls {
+	public static fun getCompositionLocal (Lcn/enaium/compencil/runtime/CompositionContext;Lcn/enaium/compencil/runtime/CompositionLocal;)Ljava/lang/Object;
+	public static fun getCompositionLocalScope (Lcn/enaium/compencil/runtime/CompositionContext;)Lcn/enaium/compencil/runtime/CompositionLocalMap;
+	public static fun getEffectCoroutineContext (Lcn/enaium/compencil/runtime/CompositionContext;)Lkotlin/coroutines/CoroutineContext;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/CompositionEmissionTracker {
@@ -117,6 +146,7 @@ public abstract class cn/enaium/compencil/runtime/CompositionLocal {
 
 public final class cn/enaium/compencil/runtime/CompositionLocalContext {
 	public static final field Companion Lcn/enaium/compencil/runtime/CompositionLocalContext$Companion;
+	public final fun getCompositionLocals ()Lcn/enaium/compencil/runtime/CompositionLocalMap;
 }
 
 public final class cn/enaium/compencil/runtime/CompositionLocalContext$Companion {
@@ -130,7 +160,35 @@ public final class cn/enaium/compencil/runtime/CompositionLocalKt {
 	public static final fun compositionLocalWithHostDefaultOf (Lcn/enaium/compencil/runtime/HostDefaultKey;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getCurrentCompositionLocalContext ()Lcn/enaium/compencil/runtime/CompositionLocalContext;
 	public static final fun getLocalHostDefaultProvider ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun provides (Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;Ljava/lang/Object;Z)Lcn/enaium/compencil/runtime/ProvidedValue;
 	public static final fun staticCompositionLocalOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+}
+
+public final class cn/enaium/compencil/runtime/CompositionLocalMap {
+	public static final field Companion Lcn/enaium/compencil/runtime/CompositionLocalMap$Companion;
+	public final fun asMap ()Ljava/util/Map;
+	public final fun contains (Lcn/enaium/compencil/runtime/CompositionLocal;)Z
+	public final fun get (Lcn/enaium/compencil/runtime/CompositionLocal;)Lcn/enaium/compencil/runtime/ProvidedValue;
+	public final fun getSize ()I
+	public final fun isEmpty ()Z
+}
+
+public final class cn/enaium/compencil/runtime/CompositionLocalMap$Companion {
+	public final fun getEmpty ()Lcn/enaium/compencil/runtime/CompositionLocalMap;
+}
+
+public abstract interface class cn/enaium/compencil/runtime/ControlledComposition : cn/enaium/compencil/runtime/CompositionContext {
+	public abstract fun applyChanges ()V
+	public abstract fun dispose ()V
+	public abstract fun hasInvalidations ()Z
+	public abstract fun recompose ()Z
+	public abstract fun setContent (Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class cn/enaium/compencil/runtime/ControlledComposition$DefaultImpls {
+	public static fun getCompositionLocal (Lcn/enaium/compencil/runtime/ControlledComposition;Lcn/enaium/compencil/runtime/CompositionLocal;)Ljava/lang/Object;
+	public static fun getCompositionLocalScope (Lcn/enaium/compencil/runtime/ControlledComposition;)Lcn/enaium/compencil/runtime/CompositionLocalMap;
+	public static fun getEffectCoroutineContext (Lcn/enaium/compencil/runtime/ControlledComposition;)Lkotlin/coroutines/CoroutineContext;
 }
 
 public final class cn/enaium/compencil/runtime/DerivedStateKt {
@@ -292,9 +350,13 @@ public final class cn/enaium/compencil/runtime/ProduceStateScope$DefaultImpls {
 
 public final class cn/enaium/compencil/runtime/ProvidableCompositionLocal : cn/enaium/compencil/runtime/CompositionLocal {
 	public final fun provides (Ljava/lang/Object;)Lcn/enaium/compencil/runtime/ProvidedValue;
+	public final fun providesDefault (Ljava/lang/Object;)Lcn/enaium/compencil/runtime/ProvidedValue;
 }
 
 public final class cn/enaium/compencil/runtime/ProvidedValue {
+	public final fun getCanOverride ()Z
+	public final fun getLocal ()Lcn/enaium/compencil/runtime/CompositionLocal;
+	public final fun getValue ()Ljava/lang/Object;
 }
 
 public abstract interface annotation class cn/enaium/compencil/runtime/ReadOnlyComposable : java/lang/annotation/Annotation {
@@ -319,14 +381,31 @@ public final class cn/enaium/compencil/runtime/Recomposer : java/lang/AutoClosea
 	public fun <init> (Lcn/enaium/compencil/runtime/BroadcastFrameClock;Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public synthetic fun <init> (Lcn/enaium/compencil/runtime/BroadcastFrameClock;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
+	public final fun createComposition (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ControlledComposition;
+	public final fun createComposition (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/runtime/CompositionContext;)Lcn/enaium/compencil/runtime/ControlledComposition;
 	public final fun createHeadlessScope (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/RecomposeScope;
 	public static synthetic fun createHeadlessScope$default (Lcn/enaium/compencil/runtime/Recomposer;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/RecomposeScope;
 	public final fun createScope (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/RecomposeScope;
 	public static synthetic fun createScope$default (Lcn/enaium/compencil/runtime/Recomposer;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/RecomposeScope;
+	public final fun getEffectCoroutineContext ()Lkotlin/coroutines/CoroutineContext;
 	public final fun getFrameClock ()Lcn/enaium/compencil/runtime/BroadcastFrameClock;
 	public final fun getHasPendingWork ()Z
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun performRecompose ()Z
+	public final fun runRecomposeAndApplyChanges (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendFrame (J)Z
+}
+
+public final class cn/enaium/compencil/runtime/Recomposer$State : java/lang/Enum {
+	public static final field Idle Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static final field Inactive Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static final field InactivePendingWork Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static final field PendingWork Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static final field ShutDown Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static final field ShuttingDown Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/runtime/Recomposer$State;
+	public static fun values ()[Lcn/enaium/compencil/runtime/Recomposer$State;
 }
 
 public final class cn/enaium/compencil/runtime/RememberLambdaKt {
@@ -351,8 +430,11 @@ public final class cn/enaium/compencil/runtime/SaveableStateHolder {
 }
 
 public final class cn/enaium/compencil/runtime/SaveableStateKt {
+	public static final fun autoSaver ()Lcn/enaium/compencil/runtime/Saver;
 	public static final fun getLocalSaveableStatePath ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalSaveableStateRegistry ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun listSaver (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Saver;
+	public static final fun mapSaver (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Saver;
 	public static final fun rememberSaveable ([Ljava/lang/Object;Lcn/enaium/compencil/runtime/Saver;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public static final fun rememberSaveable ([Ljava/lang/Object;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public static synthetic fun rememberSaveable$default ([Ljava/lang/Object;Lcn/enaium/compencil/runtime/Saver;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ljava/lang/Object;
@@ -371,9 +453,14 @@ public final class cn/enaium/compencil/runtime/SaveableStateRegistry {
 }
 
 public final class cn/enaium/compencil/runtime/Saver {
-	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
 	public final fun getRestore ()Lkotlin/jvm/functions/Function1;
-	public final fun getSave ()Lkotlin/jvm/functions/Function1;
+	public final fun getSave ()Lkotlin/jvm/functions/Function2;
+	public final fun saveValue (Ljava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class cn/enaium/compencil/runtime/SaverScope {
+	public abstract fun canBeSaved (Ljava/lang/Object;)Z
 }
 
 public abstract class cn/enaium/compencil/runtime/Snapshot : java/lang/AutoCloseable {

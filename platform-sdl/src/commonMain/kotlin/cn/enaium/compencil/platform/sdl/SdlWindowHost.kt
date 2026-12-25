@@ -30,6 +30,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.WindowHost
 import cn.enaium.compencil.platform.WindowSession
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.theme.SystemAppearance
 import cn.enaium.compencil.thorvg.installThorVgImageDecoder
 import cn.enaium.compencil.ui.PointerButton
@@ -185,7 +186,9 @@ class SdlWindowHost(
             when (command) {
                 is HostCommand.Open -> openRuntime(command.session)
                 is HostCommand.UpdateConfig -> command.session.runtime?.applyConfig(command.config)
-                is HostCommand.SetContent -> command.session.runtime?.ui?.setContent(command.session.pendingContent)
+                is HostCommand.SetContent -> command.session.runtime?.let { runtime ->
+                    setSessionContent(runtime.ui, command.session)
+                }
                 is HostCommand.Close -> closeSession(command.session)
             }
         }
@@ -208,7 +211,7 @@ class SdlWindowHost(
             ui.textEngine = textEngine
             if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
             ui.systemAppearance = systemAppearanceProvider()
-            ui.setContent(session.pendingContent)
+            setSessionContent(ui, session)
             val inputBridge = SdlInputBridge(surface.window, ui)
             val runtime = SdlHostRuntime(
                 session = session,
@@ -226,6 +229,14 @@ class SdlWindowHost(
             runCatching { textEngine.close() }
             runCatching { surface.close() }
             session.fail(error)
+        }
+    }
+
+    private fun setSessionContent(ui: UiComposition, session: SdlHostSession) {
+        ui.setContent {
+            CompositionLocalProvider(LocalWindowSession provides session) {
+                session.pendingContent()
+            }
         }
     }
 

@@ -56,6 +56,22 @@ enum class FontStyle {
     Italic,
 }
 
+/** Controls whether text is laid out for static display or animated content. */
+enum class TextMotion {
+    Static,
+    Animated,
+}
+
+/**
+ * Platform text layout hints. Compencil's common implementation preserves the
+ * same knobs as Compose so platform text engines can honor them without
+ * branching on a concrete backend.
+ */
+data class PlatformTextStyle(
+    val includeFontPadding: Boolean? = null,
+    val emojiSupport: Boolean? = null,
+)
+
 enum class TextAlign {
     Start,
     End,
@@ -191,7 +207,15 @@ data class TextStyle(
     val fontFamily: FontFamily? = null,
     val color: cn.enaium.compencil.geometry.Color? = null,
     val fontSynthesis: FontSynthesis = FontSynthesis.All,
-)
+    val fontFeatureSettings: String? = null,
+    val platformStyle: PlatformTextStyle? = null,
+    val textMotion: TextMotion? = null,
+) {
+    companion object {
+        /** The default text style used when no explicit style is supplied. */
+        val Default: TextStyle = TextStyle()
+    }
+}
 
 /** One laid-out line inside a [TextLayout]. */
 data class TextLine(

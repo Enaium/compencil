@@ -43,7 +43,7 @@ fun ClickableText(
     val resolvedColor = style.color ?: LocalContentColor.current
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtain("RichText") { RichTextNode(currentUiScope.composition) }
-    node.update(text, style, resolvedColor, engine, softWrap = true, onTextLayout = null, registrar = registrar)
+    node.update(text, style, resolvedColor, engine, softWrap = true, minLines = 1, onTextLayout = null, registrar = registrar)
     val latestOnClick = rememberUpdatedState(onClick)
     node.modifier = modifier.pointerInput(node) {
         detectTapGestures { position ->

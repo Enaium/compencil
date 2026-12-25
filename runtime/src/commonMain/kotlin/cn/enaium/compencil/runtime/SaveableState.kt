@@ -39,8 +39,73 @@ fun interface RememberObserver {
 /** A detached tree of primitive values, lists and maps suitable for a host to persist. */
 typealias SavedState = Map<Any, List<Any?>>
 
+/** Scope passed to a [Saver] save callback. */
+fun interface SaverScope {
+
+    /** Returns whether [value] can be represented by the host snapshot. */
+    fun canBeSaved(value: Any): Boolean
+}
+
+internal object DefaultSaverScope : SaverScope {
+    override fun canBeSaved(value: Any): Boolean = when (value) {
+        is Boolean, is Char, is String, is Byte, is Short, is Int, is Long, is Float, is Double -> true
+        is List<*> -> value.all { it == null || canBeSaved(it) }
+        is Map<*, *> -> value.all { (key, item) ->
+            (key == null || canBeSaved(key)) && (item == null || canBeSaved(item))
+        }
+        else -> false
+    }
+}
+
 /** A null saved value omits this entry. A null restored value requests a fresh initializer. */
-class Saver<T : Any, S : Any>(val save: (T) -> S?, val restore: (S) -> T?)
+class Saver<T : Any, S : Any>(
+    val save: SaverScope.(T) -> S?,
+    val restore: (S) -> T?,
+) {
+
+    /** Saves [value] with the default primitive/list/map capability check. */
+    fun saveValue(value: T): S? = with(DefaultSaverScope) { save(value) }
+}
+
+/**
+ * Builds a saver that stores a list of primitive or nested values.
+ *
+ * The returned saver uses [Any] as its saved type so it can be passed to
+ * [rememberSaveable] without an extra wrapper type.
+ */
+fun <T : Any, S : Any> listSaver(
+    save: SaverScope.(T) -> List<S>,
+    restore: (List<S>) -> T?,
+): Saver<T, Any> = Saver(
+    save = { value -> save.invoke(this, value) },
+    restore = { saved ->
+        @Suppress("UNCHECKED_CAST")
+        val list = saved as? List<S> ?: return@Saver null
+        restore(list)
+    },
+)
+
+/** Builds a saver that stores a string-keyed map of primitive or nested values. */
+fun <T : Any, S : Any> mapSaver(
+    save: SaverScope.(T) -> Map<String, S>,
+    restore: (Map<String, S>) -> T?,
+): Saver<T, Any> = Saver(
+    save = { value -> save.invoke(this, value) },
+    restore = { saved ->
+        @Suppress("UNCHECKED_CAST")
+        val map = saved as? Map<String, S> ?: return@Saver null
+        restore(map)
+    },
+)
+
+/** Saves a value directly and restores it by type. */
+fun <T : Any> autoSaver(): Saver<T, Any> = Saver(
+    save = { value -> value },
+    restore = { saved ->
+        @Suppress("UNCHECKED_CAST")
+        saved as? T
+    },
+)
 
 /** Constructs a detached snapshot, including mutable containers nested inside other values. */
 private fun portable(value: Any?): Any? = when (value) {
@@ -221,7 +286,7 @@ private class SaveableEntry<T : Any, S : Any>(
     address: Any,
     private val recomposer: Recomposer,
 ) : RememberObserver {
-    private val registration = registry.register(address) { this.saver.save(this.value) }
+    private val registration = registry.register(address) { this.saver.saveValue(this.value) }
     override fun onForgotten() = registration.leaveComposition(recomposer)
 }
 
@@ -288,7 +353,10 @@ class SaveableStateHolder internal constructor(restored: Map<Any, SavedState> = 
     }
 }
 
-private val holderSaver = Saver<SaveableStateHolder, Map<Any, SavedState>>(SaveableStateHolder::snapshot, ::SaveableStateHolder)
+private val holderSaver = Saver<SaveableStateHolder, Map<Any, SavedState>>(
+    save = { value -> value.snapshot() },
+    restore = ::SaveableStateHolder,
+)
 
 @Composable
 fun rememberSaveableStateHolder(): SaveableStateHolder = rememberSaveable(saver = holderSaver) { SaveableStateHolder() }

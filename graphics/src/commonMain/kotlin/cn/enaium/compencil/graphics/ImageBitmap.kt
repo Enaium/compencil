@@ -90,6 +90,39 @@ class ImageBitmap(
         pixels[y * width + x] = argb
     }
 
+    /**
+     * Copies a rectangular region into [buffer] in row-major ARGB order.
+     * Returns the number of pixels copied.
+     */
+    fun readPixels(
+        buffer: IntArray,
+        startX: Int = 0,
+        startY: Int = 0,
+        width: Int = this.width,
+        height: Int = this.height,
+        bufferOffset: Int = 0,
+        stride: Int = width,
+    ): Int {
+        require(startX >= 0 && startY >= 0 && width >= 0 && height >= 0) { "Invalid pixel region" }
+        require(startX + width <= this.width && startY + height <= this.height) {
+            "Pixel region is outside the bitmap bounds"
+        }
+        require(stride >= width) { "Stride must be at least the region width" }
+        require(bufferOffset >= 0 && bufferOffset + stride * height <= buffer.size) {
+            "Destination buffer is too small"
+        }
+        var copied = 0
+        for (row in 0 until height) {
+            val sourceStart = (startY + row) * this.width + startX
+            val destinationStart = bufferOffset + row * stride
+            for (column in 0 until width) {
+                buffer[destinationStart + column] = pixels[sourceStart + column]
+            }
+            copied += width
+        }
+        return copied
+    }
+
     /** Returns this bitmap as an [ImageBitmap], mirroring Compose's brush/painter interop. */
     fun asImageBitmap(): ImageBitmap = this
 

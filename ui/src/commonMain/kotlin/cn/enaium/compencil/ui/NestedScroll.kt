@@ -53,10 +53,54 @@ interface NestedScrollConnection {
     suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = Velocity.Zero
 }
 
+/**
+ * Dispatches nested-scroll deltas from a child to its parent connection.
+ *
+ * The dispatcher is installed on a child's [Modifier.nestedScroll] call with
+ * the same parent connection used by its ancestors; it forwards pre- and
+ * post-scroll/fling phases to that connection.
+ */
+class NestedScrollDispatcher {
+
+    private var connection: NestedScrollConnection? = null
+
+    internal fun attach(connection: NestedScrollConnection) {
+        this.connection = connection
+    }
+
+    fun dispatchPreScroll(available: Offset, source: NestedScrollSource): Offset =
+        connection?.onPreScroll(available, source) ?: Offset.Zero
+
+    fun dispatchPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = connection?.onPostScroll(consumed, available, source) ?: Offset.Zero
+
+    suspend fun dispatchPreFling(available: Velocity): Velocity =
+        connection?.onPreFling(available) ?: Velocity.Zero
+
+    suspend fun dispatchPostFling(consumed: Velocity, available: Velocity): Velocity =
+        connection?.onPostFling(consumed, available) ?: Velocity.Zero
+}
+
 internal class NestedScrollElement(
     val connection: NestedScrollConnection,
+    val dispatcher: NestedScrollDispatcher? = null,
 ) : ModifierElement
 
 /** Registers a parent [connection] for nested scroll dispatch. */
 fun Modifier.nestedScroll(connection: NestedScrollConnection): Modifier =
     then(NestedScrollElement(connection))
+
+/**
+ * Registers a parent [connection] and binds [dispatcher] to it so the child
+ * can dispatch nested-scroll phases explicitly.
+ */
+fun Modifier.nestedScroll(
+    connection: NestedScrollConnection,
+    dispatcher: NestedScrollDispatcher,
+): Modifier {
+    dispatcher.attach(connection)
+    return then(NestedScrollElement(connection, dispatcher))
+}

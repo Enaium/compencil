@@ -47,14 +47,37 @@ public final class cn/enaium/compencil/animation/AnimatedContentKt {
 	public static final fun using (Lcn/enaium/compencil/animation/ContentTransform;Lcn/enaium/compencil/animation/SizeTransform;)Lcn/enaium/compencil/animation/ContentTransform;
 }
 
-public final class cn/enaium/compencil/animation/AnimatedContentScope {
-	public fun <init> ()V
+public final class cn/enaium/compencil/animation/AnimatedContentScope : cn/enaium/compencil/animation/AnimatedVisibilityScope {
 }
 
 public final class cn/enaium/compencil/animation/AnimatedContentTransitionScope {
-	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;)V
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/geometry/Alignment;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/Object;Lcn/enaium/compencil/geometry/Alignment;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun fadeIn (Lcn/enaium/compencil/animation/AnimationSpec;F)Lcn/enaium/compencil/animation/EnterTransition;
+	public static synthetic fun fadeIn$default (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope;Lcn/enaium/compencil/animation/AnimationSpec;FILjava/lang/Object;)Lcn/enaium/compencil/animation/EnterTransition;
+	public final fun fadeOut (Lcn/enaium/compencil/animation/AnimationSpec;F)Lcn/enaium/compencil/animation/ExitTransition;
+	public static synthetic fun fadeOut$default (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope;Lcn/enaium/compencil/animation/AnimationSpec;FILjava/lang/Object;)Lcn/enaium/compencil/animation/ExitTransition;
+	public final fun getContentAlignment ()Lcn/enaium/compencil/geometry/Alignment;
 	public final fun getInitialState ()Ljava/lang/Object;
 	public final fun getTargetState ()Ljava/lang/Object;
+	public final fun scaleIn (Lcn/enaium/compencil/animation/AnimationSpec;F)Lcn/enaium/compencil/animation/EnterTransition;
+	public static synthetic fun scaleIn$default (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope;Lcn/enaium/compencil/animation/AnimationSpec;FILjava/lang/Object;)Lcn/enaium/compencil/animation/EnterTransition;
+	public final fun scaleOut (Lcn/enaium/compencil/animation/AnimationSpec;F)Lcn/enaium/compencil/animation/ExitTransition;
+	public static synthetic fun scaleOut$default (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope;Lcn/enaium/compencil/animation/AnimationSpec;FILjava/lang/Object;)Lcn/enaium/compencil/animation/ExitTransition;
+	public final fun slideIntoContainer (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;Lcn/enaium/compencil/animation/AnimationSpec;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/EnterTransition;
+	public static synthetic fun slideIntoContainer$default (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope;Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;Lcn/enaium/compencil/animation/AnimationSpec;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/animation/EnterTransition;
+	public final fun slideOutOfContainer (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;Lcn/enaium/compencil/animation/AnimationSpec;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/ExitTransition;
+	public static synthetic fun slideOutOfContainer$default (Lcn/enaium/compencil/animation/AnimatedContentTransitionScope;Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;Lcn/enaium/compencil/animation/AnimationSpec;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/animation/ExitTransition;
+}
+
+public final class cn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection : java/lang/Enum {
+	public static final field Down Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;
+	public static final field Left Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;
+	public static final field Right Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;
+	public static final field Up Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;
+	public static fun values ()[Lcn/enaium/compencil/animation/AnimatedContentTransitionScope$SlideDirection;
 }
 
 public final class cn/enaium/compencil/animation/AnimatedImageVector {
@@ -163,10 +186,10 @@ public final class cn/enaium/compencil/animation/AnimatedVectorTarget {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class cn/enaium/compencil/animation/AnimatedVisibilityScope {
+public class cn/enaium/compencil/animation/AnimatedVisibilityScope {
 	public final fun animateEnterExit (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Ljava/lang/String;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun animateEnterExit$default (Lcn/enaium/compencil/animation/AnimatedVisibilityScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
-	public final fun getTransition ()Lcn/enaium/compencil/animation/Transition;
+	public fun getTransition ()Lcn/enaium/compencil/animation/Transition;
 }
 
 public abstract interface class cn/enaium/compencil/animation/Animation {

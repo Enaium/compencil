@@ -53,9 +53,11 @@ import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.drawArc
+import cn.enaium.compencil.ui.fillMaxHeight
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.size
@@ -246,4 +248,12 @@ fun HorizontalDivider(
     color: Color = MaterialTheme.colorScheme.outlineVariant,
 ) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color)) {}
+}
+
+@Composable
+fun VerticalDivider(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.outlineVariant,
+) {
+    Box(modifier.fillMaxHeight().width(1.dp).background(color)) {}
 }

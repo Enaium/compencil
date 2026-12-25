@@ -22,6 +22,9 @@
 
 package cn.enaium.compencil.ui
 
+/** Compose-compatible receiver type for semantics property blocks. */
+typealias SemanticsPropertyReceiver = SemanticsConfiguration
+
 /** Replaces the semantics of this node and all descendants with [properties]. */
 class ClearAndSetSemanticsElement(val properties: SemanticsProperties) : ModifierElement
 

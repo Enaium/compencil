@@ -24,11 +24,46 @@
 package cn.enaium.compencil.runtime
 
 /**
+ * An immutable map of composition locals visible in a [CompositionContext].
+ *
+ * A value is returned as a [ProvidedValue] so callers can inspect both the
+ * local and the value supplied for it, matching Compose's runtime contract.
+ */
+class CompositionLocalMap internal constructor(
+    internal val rawValues: Map<CompositionLocal<*>, Any?>,
+) {
+
+    val size: Int get() = rawValues.size
+
+    fun isEmpty(): Boolean = rawValues.isEmpty()
+
+    operator fun <T> get(local: CompositionLocal<T>): ProvidedValue<T>? {
+        if (!rawValues.containsKey(local)) return null
+        @Suppress("UNCHECKED_CAST")
+        return ProvidedValue(local, rawValues[local] as T)
+    }
+
+    fun contains(local: CompositionLocal<*>): Boolean = rawValues.containsKey(local)
+
+    /** A detached snapshot of the raw local values. */
+    fun asMap(): Map<CompositionLocal<*>, Any?> = rawValues.toMap()
+
+    companion object {
+        val Empty: CompositionLocalMap = CompositionLocalMap(emptyMap())
+    }
+}
+
+/**
  * An immutable set of values provided to a subtree.
  */
 class CompositionLocalContext internal constructor(
     internal val values: Map<CompositionLocal<*>, Any?>,
 ) {
+
+    /** The locals represented as a map suitable for a [CompositionContext]. */
+    val compositionLocals: CompositionLocalMap get() = CompositionLocalMap(values)
+
+    internal fun toLocalMap(): CompositionLocalMap = CompositionLocalMap(values)
 
     internal fun <T> read(local: CompositionLocal<T>): T? {
         val value = values[local]
@@ -43,6 +78,7 @@ class CompositionLocalContext internal constructor(
         var changed = false
         for (i in provided.indices) {
             val value = provided[i]
+            if (!value.canOverride && values.containsKey(value.local)) continue
             if (!values.containsKey(value.local) || values[value.local] != value.value) {
                 changed = true
                 break
@@ -52,6 +88,7 @@ class CompositionLocalContext internal constructor(
         val next = LinkedHashMap<CompositionLocal<*>, Any?>(values)
         for (i in provided.indices) {
             val value = provided[i]
+            if (!value.canOverride && values.containsKey(value.local)) continue
             next[value.local] = value.value
         }
         return CompositionLocalContext(next)
@@ -76,6 +113,9 @@ class CompositionLocalContext internal constructor(
 
     companion object {
         val Empty = CompositionLocalContext(emptyMap())
+
+        internal fun fromMap(values: Map<CompositionLocal<*>, Any?>): CompositionLocalContext =
+            CompositionLocalContext(values)
     }
 }
 
@@ -110,12 +150,16 @@ class ProvidableCompositionLocal<T> internal constructor(
 ) : CompositionLocal<T>(defaultFactory, isStatic) {
 
     infix fun provides(value: T): ProvidedValue<T> = ProvidedValue(this, value)
+
+    /** Provides [value] only when no ancestor has provided this local. */
+    infix fun providesDefault(value: T): ProvidedValue<T> = ProvidedValue(this, value, canOverride = false)
 }
 
 /** A value passed to [CompositionLocalProvider]. */
 class ProvidedValue<T> internal constructor(
-    internal val local: CompositionLocal<T>,
-    internal val value: T,
+    val local: CompositionLocal<T>,
+    val value: T,
+    val canOverride: Boolean = true,
 )
 
 /** Creates a dynamic local whose reads invalidate the observing composition scope. */
@@ -185,6 +229,13 @@ interface HostDefaultProvider {
 /** The host-default provider visible to the composition. */
 val LocalHostDefaultProvider: ProvidableCompositionLocal<HostDefaultProvider?> =
     staticCompositionLocalOf { null }
+
+/**
+ * Provides a host-resolved default local. This overload accepts a nullable
+ * value while keeping the same provider semantics as Compose.
+ */
+fun <T> ProvidableCompositionLocal<T>.provides(value: T, canOverride: Boolean): ProvidedValue<T> =
+    ProvidedValue(this, value, canOverride)
 
 /** Creates a composition local whose default is resolved by the host. */
 fun <T> compositionLocalWithHostDefaultOf(

@@ -156,6 +156,14 @@ class ComposeUiTest internal constructor(
     ): SemanticsNodeInteraction =
         onNode(SemanticsMatcher.hasText(text, substring = substring, ignoreCase = ignoreCase))
 
+    /** Targets the single node whose content description matches [label]. */
+    fun onNodeWithContentDescription(
+        label: String,
+        substring: Boolean = false,
+        ignoreCase: Boolean = false,
+    ): SemanticsNodeInteraction =
+        onNode(SemanticsMatcher.hasContentDescription(label, substring = substring, ignoreCase = ignoreCase))
+
     /** Targets the single node carrying [tag]. */
     fun onNodeWithTag(tag: String): SemanticsNodeInteraction =
         onNode(SemanticsMatcher.hasTestTag(tag))
@@ -167,6 +175,14 @@ class ComposeUiTest internal constructor(
         ignoreCase: Boolean = false,
     ): SemanticsNodeInteractionCollection =
         onAllNodes(SemanticsMatcher.hasText(text, substring = substring, ignoreCase = ignoreCase))
+
+    /** Targets every node whose content description matches [label]. */
+    fun onAllNodesWithContentDescription(
+        label: String,
+        substring: Boolean = false,
+        ignoreCase: Boolean = false,
+    ): SemanticsNodeInteractionCollection =
+        onAllNodes(SemanticsMatcher.hasContentDescription(label, substring = substring, ignoreCase = ignoreCase))
 
     /** Targets every node carrying [tag]. */
     fun onAllNodesWithTag(tag: String): SemanticsNodeInteractionCollection =

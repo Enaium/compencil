@@ -30,13 +30,16 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.graphics.text.INLINE_CONTENT_TAG
 import cn.enaium.compencil.graphics.text.ParagraphStyle
+import cn.enaium.compencil.graphics.text.StringAnnotation
 import cn.enaium.compencil.graphics.text.SpanStyle
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.text.TextLine
+import cn.enaium.compencil.graphics.text.TextLayoutResult
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
@@ -55,14 +58,33 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
-    onTextLayout: ((TextLayout) -> Unit)? = null,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
 ) {
+    if (inlineContent.isNotEmpty() && text.annotations.any {
+            it.item is StringAnnotation && (it.item as StringAnnotation).tag == INLINE_CONTENT_TAG
+        }
+    ) {
+        InlineContentRow(
+            text,
+            modifier,
+            color,
+            style,
+            maxLines,
+            overflow,
+            softWrap,
+            minLines,
+            inlineContent,
+        )
+        return
+    }
     val engine = LocalTextEngine.current
     val resolvedColor = color ?: style.color ?: LocalContentColor.current
     val resolvedStyle = style.copy(maxLines = maxLines, overflow = overflow)
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtain("RichText") { RichTextNode(currentUiScope.composition) }
-    node.update(text, resolvedStyle, resolvedColor, engine, softWrap, onTextLayout, registrar)
+    node.update(text, resolvedStyle, resolvedColor, engine, softWrap, minLines, onTextLayout, registrar)
     node.modifier = modifier
     (registrar as? SelectionRegistry)?.register(node)
 }
@@ -73,10 +95,12 @@ fun BasicText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
-    onTextLayout: ((TextLayout) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
 ) {
     Text(
         text = text,
@@ -86,8 +110,88 @@ fun BasicText(
         maxLines = maxLines,
         overflow = overflow,
         softWrap = softWrap,
+        minLines = minLines,
         onTextLayout = onTextLayout,
+        inlineContent = inlineContent,
     )
+}
+
+@Composable
+private fun InlineContentRow(
+    text: AnnotatedString,
+    modifier: Modifier,
+    color: Color?,
+    style: TextStyle,
+    maxLines: Int,
+    overflow: TextOverflow,
+    softWrap: Boolean,
+    minLines: Int,
+    inlineContent: Map<String, InlineTextContent>,
+) {
+    val density = LocalDensity.current
+    val ranges = text.annotations
+        .filter { it.item is StringAnnotation && (it.item as StringAnnotation).tag == INLINE_CONTENT_TAG }
+        .sortedBy { it.start }
+    Row(
+        modifier = modifier,
+        verticalAlignment = CenterVertically,
+    ) {
+        var cursor = 0
+        for (range in ranges) {
+            val start = range.start.coerceIn(cursor, text.length)
+            val end = range.end.coerceIn(start, text.length)
+            if (start > cursor) {
+                Text(
+                    text.subSequence(cursor, start),
+                    color = color,
+                    style = style,
+                    maxLines = maxLines,
+                    overflow = overflow,
+                    softWrap = softWrap,
+                    minLines = minLines,
+                )
+            }
+            val id = (range.item as StringAnnotation).value
+            val inline = inlineContent[id]
+            if (inline != null) {
+                val width = with(density) { inline.placeholder.width.toPx().toDp() }
+                val height = with(density) { inline.placeholder.height.toPx().toDp() }
+                val alignment = when (inline.placeholder.placeholderVerticalAlign) {
+                    PlaceholderVerticalAlign.TextTop, PlaceholderVerticalAlign.AboveBaseline ->
+                        cn.enaium.compencil.geometry.Alignment.TopCenter
+                    PlaceholderVerticalAlign.TextBottom, PlaceholderVerticalAlign.Bottom ->
+                        cn.enaium.compencil.geometry.Alignment.BottomCenter
+                    PlaceholderVerticalAlign.TextCenter, PlaceholderVerticalAlign.AboveBottom ->
+                        cn.enaium.compencil.geometry.Alignment.Center
+                }
+                Box(Modifier.size(width, height), contentAlignment = alignment) {
+                    inline.children(id)
+                }
+            } else if (end > start) {
+                Text(
+                    text.subSequence(start, end),
+                    color = color,
+                    style = style,
+                    maxLines = maxLines,
+                    overflow = overflow,
+                    softWrap = softWrap,
+                    minLines = minLines,
+                )
+            }
+            cursor = end
+        }
+        if (cursor < text.length) {
+            Text(
+                text.subSequence(cursor, text.length),
+                color = color,
+                style = style,
+                maxLines = maxLines,
+                overflow = overflow,
+                softWrap = softWrap,
+                minLines = minLines,
+            )
+        }
+    }
 }
 
 /** Node backing the [AnnotatedString] text overloads. */
@@ -109,7 +213,10 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
     var softWrap: Boolean = true
         private set
 
-    var onTextLayout: ((TextLayout) -> Unit)? = null
+    var minLines: Int = 1
+        private set
+
+    var onTextLayout: ((TextLayoutResult) -> Unit)? = null
         private set
 
     var selectionRegistrar: SelectionRegistrar? = null
@@ -128,17 +235,19 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
         color: Color,
         engine: TextEngine,
         softWrap: Boolean,
-        onTextLayout: ((TextLayout) -> Unit)?,
+        minLines: Int,
+        onTextLayout: ((TextLayoutResult) -> Unit)?,
         registrar: SelectionRegistrar?,
     ) {
         if (this.text != text || this.style != style || this.color != color ||
-            this.engine !== engine || this.softWrap != softWrap
+            this.engine !== engine || this.softWrap != softWrap || this.minLines != minLines
         ) {
             this.text = text
             this.style = style
             this.color = color
             this.engine = engine
             this.softWrap = softWrap
+            this.minLines = minLines.coerceAtLeast(1)
             rendered = null
             layoutKey = null
             reportedLayout = null
@@ -148,6 +257,7 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
             this.color = color
             this.engine = engine
             this.softWrap = softWrap
+            this.minLines = minLines.coerceAtLeast(1)
         }
         this.onTextLayout = onTextLayout
         this.selectionRegistrar = registrar
@@ -190,11 +300,12 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
         val publicLayout = layout.layout
         if (reportedLayout !== publicLayout) {
             reportedLayout = publicLayout
-            onTextLayout?.invoke(publicLayout)
+            onTextLayout?.invoke(publicLayout.asTextLayoutResult())
         }
+        val minHeight = publicLayout.lineHeight * minLines.coerceAtLeast(1)
         return scope.layout(
             constraints.constrainWidth(publicLayout.width),
-            constraints.constrainHeight(publicLayout.height),
+            constraints.constrainHeight(maxOf(publicLayout.height, minHeight)),
         )
     }
 

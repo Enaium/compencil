@@ -37,9 +37,17 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.graphics.text.FontFamily
+import cn.enaium.compencil.graphics.text.FontStyle
+import cn.enaium.compencil.graphics.text.FontWeight
+import cn.enaium.compencil.graphics.text.TextAlign
+import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutResult
+import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
+import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.compositionLocalOf
@@ -165,16 +173,36 @@ fun Text(
     color: Color? = null,
     style: TextStyle = LocalTextStyle.current,
     maxLines: Int = Int.MAX_VALUE,
-    overflow: cn.enaium.compencil.graphics.text.TextOverflow =
-        cn.enaium.compencil.graphics.text.TextOverflow.Clip,
+    overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    fontSize: Sp = style.fontSize,
+    fontStyle: FontStyle = style.fontStyle,
+    fontWeight: FontWeight = style.fontWeight,
+    fontFamily: FontFamily? = style.fontFamily,
+    letterSpacing: Sp = style.letterSpacing,
+    textDecoration: TextDecoration = style.decoration,
+    textAlign: TextAlign = style.textAlign,
+    lineHeight: Sp = style.lineHeight,
 ) {
     val engine = LocalTextEngine.current
-    val resolvedColor = color ?: LocalContentColor.current
-    val resolvedStyle = if (maxLines == style.maxLines && overflow == style.overflow) style
-        else style.copy(maxLines = maxLines, overflow = overflow)
+    val resolvedColor = color ?: style.color ?: LocalContentColor.current
+    val resolvedStyle = style.copy(
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        fontStyle = fontStyle,
+        fontFamily = fontFamily,
+        letterSpacing = letterSpacing,
+        decoration = textDecoration,
+        textAlign = textAlign,
+        lineHeight = lineHeight,
+        maxLines = maxLines,
+        overflow = overflow,
+    )
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtainText()
-    node.update(text, resolvedStyle, resolvedColor, engine)
+    node.update(text, resolvedStyle, resolvedColor, engine, softWrap, minLines, onTextLayout)
     node.selectionRegistrar = registrar
     node.modifier = modifier
     (registrar as? SelectionRegistry)?.register(node)
@@ -186,8 +214,23 @@ fun BasicText(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
 ) {
-    Text(text, modifier, style = style)
+    Text(
+        text = text,
+        modifier = modifier,
+        color = style.color,
+        style = style,
+        maxLines = maxLines,
+        overflow = overflow,
+        softWrap = softWrap,
+        minLines = minLines,
+        onTextLayout = onTextLayout,
+    )
 }
 
 @NonRestartableComposable
@@ -322,36 +365,40 @@ fun BasicTextField(
     keyboardActionHandler: (() -> Unit)? = null,
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    onTextLayout: ((TextLayout) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     cursorBrush: Brush? = null,
     minLines: Int = 1,
     maxLines: Int = Int.MAX_VALUE,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
 ) {
-    BasicTextFieldCore(
-        value = value,
-        onValueChange = onValueChange,
-        onTextFieldValueChange = null,
-        modifier = modifier,
-        enabled = enabled,
-        textStyle = textStyle,
-        singleLine = singleLine,
-        interactionSource = interactionSource,
-        cursorColor = cursorColor,
-        textColor = textColor,
-        placeholder = placeholder,
-        selection = selection,
-        keyboardActionHandler = keyboardActionHandler,
-        readOnly = readOnly,
-        visualTransformation = visualTransformation,
-        onTextLayout = onTextLayout,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        cursorBrush = cursorBrush,
-        minLines = minLines,
-        maxLines = maxLines,
-    )
+    val inner: @Composable () -> Unit = {
+        BasicTextFieldCore(
+            value = value,
+            onValueChange = onValueChange,
+            onTextFieldValueChange = null,
+            modifier = modifier,
+            enabled = enabled,
+            textStyle = textStyle,
+            singleLine = singleLine,
+            interactionSource = interactionSource,
+            cursorColor = cursorColor,
+            textColor = textColor,
+            placeholder = placeholder,
+            selection = selection,
+            keyboardActionHandler = keyboardActionHandler,
+            readOnly = readOnly,
+            visualTransformation = visualTransformation,
+            onTextLayout = onTextLayout,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            cursorBrush = cursorBrush,
+            minLines = minLines,
+            maxLines = maxLines,
+        )
+    }
+    decorationBox(inner)
 }
 
 /** Text-field overload driven by a [TextFieldValue] with selection and composition. */
@@ -369,38 +416,42 @@ fun BasicTextField(
     placeholder: String? = null,
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    onTextLayout: ((TextLayout) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     cursorBrush: Brush? = null,
     minLines: Int = 1,
     maxLines: Int = Int.MAX_VALUE,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
 ) {
-    BasicTextFieldCore(
-        value = value.text,
-        onValueChange = {},
-        onTextFieldValueChange = onValueChange,
-        modifier = modifier,
-        enabled = enabled,
-        textStyle = textStyle,
-        singleLine = singleLine,
-        interactionSource = interactionSource,
-        cursorColor = cursorColor,
-        textColor = textColor,
-        placeholder = placeholder,
-        selection = value.selection,
-        keyboardActionHandler = null,
-        readOnly = readOnly,
-        visualTransformation = visualTransformation,
-        onTextLayout = onTextLayout,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        cursorBrush = cursorBrush,
-        minLines = minLines,
-        maxLines = maxLines,
-        controlledComposition = value.composition,
-        applyControlledComposition = true,
-    )
+    val inner: @Composable () -> Unit = {
+        BasicTextFieldCore(
+            value = value.text,
+            onValueChange = {},
+            onTextFieldValueChange = onValueChange,
+            modifier = modifier,
+            enabled = enabled,
+            textStyle = textStyle,
+            singleLine = singleLine,
+            interactionSource = interactionSource,
+            cursorColor = cursorColor,
+            textColor = textColor,
+            placeholder = placeholder,
+            selection = value.selection,
+            keyboardActionHandler = null,
+            readOnly = readOnly,
+            visualTransformation = visualTransformation,
+            onTextLayout = onTextLayout,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            cursorBrush = cursorBrush,
+            minLines = minLines,
+            maxLines = maxLines,
+            controlledComposition = value.composition,
+            applyControlledComposition = true,
+        )
+    }
+    decorationBox(inner)
 }
 
 @Composable
@@ -420,7 +471,7 @@ private fun BasicTextFieldCore(
     keyboardActionHandler: (() -> Unit)?,
     readOnly: Boolean,
     visualTransformation: VisualTransformation,
-    onTextLayout: ((TextLayout) -> Unit)?,
+    onTextLayout: ((TextLayoutResult) -> Unit)?,
     keyboardOptions: KeyboardOptions,
     keyboardActions: KeyboardActions,
     cursorBrush: Brush?,

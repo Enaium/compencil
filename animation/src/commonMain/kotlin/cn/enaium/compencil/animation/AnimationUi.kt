@@ -55,8 +55,8 @@ import kotlin.math.roundToInt
  * visibility state, and [animateEnterExit] lets descendants opt into additional
  * enter/exit motion that shares the same timing.
  */
-class AnimatedVisibilityScope internal constructor(
-    val transition: Transition<Boolean>,
+open class AnimatedVisibilityScope internal constructor(
+    open val transition: Transition<Boolean>,
 ) {
     @Composable
     fun Modifier.animateEnterExit(
@@ -149,6 +149,10 @@ class EnterTransition internal constructor(internal val parts: List<VisibilityPa
     val initialOffsetX: Dp
         get() = (parts.slide()?.startX as? OffsetSpec.Fixed)?.value ?: Dp.Zero
 
+    internal val startOffsetX: OffsetSpec? get() = parts.slide()?.startX
+
+    internal val startOffsetY: OffsetSpec? get() = parts.slide()?.startY
+
     val initialScale: Float get() = parts.scale()?.from ?: 1f
 
     val initialAlpha: Float get() = parts.fade()?.from ?: 1f
@@ -188,6 +192,10 @@ class ExitTransition internal constructor(internal val parts: List<VisibilityPar
 
     val targetOffsetX: Dp
         get() = (parts.slide()?.targetX as? OffsetSpec.Fixed)?.value ?: Dp.Zero
+
+    internal val endOffsetX: OffsetSpec? get() = parts.slide()?.targetX
+
+    internal val endOffsetY: OffsetSpec? get() = parts.slide()?.targetY
 
     val targetScale: Float get() = parts.scale()?.to ?: 1f
 

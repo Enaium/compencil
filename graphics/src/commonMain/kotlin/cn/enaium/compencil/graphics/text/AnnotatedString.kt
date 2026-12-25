@@ -415,6 +415,13 @@ class AnnotatedString(
         fun addStringAnnotation(tag: String, annotation: String, start: Int, end: Int) =
             addAnnotation(StringAnnotation(tag, annotation), start, end)
 
+        /** Appends an inline content placeholder identified by [id]. */
+        fun appendInlineContent(id: String, alternateText: String = "") {
+            val start = text.length
+            text.append(alternateText)
+            addStringAnnotation(INLINE_CONTENT_TAG, id, start, text.length)
+        }
+
         fun addUrlAnnotation(url: String, start: Int, end: Int) =
             addAnnotation(UrlAnnotation(url), start, end)
 
@@ -459,6 +466,9 @@ class AnnotatedString(
         }
     }
 }
+
+/** Annotation tag used by [AnnotatedString.Builder.appendInlineContent]. */
+const val INLINE_CONTENT_TAG: String = "cn.enaium.compencil.inlineContent"
 
 /** A string annotation identified by a tag. */
 data class StringAnnotation(val tag: String, val value: String) : AnnotatedString.Annotation

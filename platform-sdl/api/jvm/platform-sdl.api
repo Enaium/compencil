@@ -1,3 +1,43 @@
+public abstract interface class cn/enaium/compencil/platform/sdl/ApplicationScope {
+	public abstract fun exitApplication ()V
+}
+
+public final class cn/enaium/compencil/platform/sdl/DesktopWindowKt {
+	public static final fun DialogWindow (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/platform/sdl/WindowState;ZLjava/lang/String;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun DialogWindow$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/platform/sdl/WindowState;ZLjava/lang/String;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun MenuBar (Lkotlin/jvm/functions/Function1;)V
+	public static final fun Tray (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun Tray$default (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun Window (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/platform/sdl/WindowState;ZLjava/lang/String;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun Window$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/platform/sdl/WindowState;ZLjava/lang/String;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun application (Ljava/lang/String;IIZLkotlin/jvm/functions/Function0;)V
+	public static final fun application (ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun application$default (Ljava/lang/String;IIZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun application$default (ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun getLocalWindowSession ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun rememberWindowState (Lcn/enaium/compencil/geometry/DpSize;Lcn/enaium/compencil/platform/sdl/WindowPosition;Lcn/enaium/compencil/platform/sdl/WindowPlacement;)Lcn/enaium/compencil/platform/sdl/WindowState;
+	public static synthetic fun rememberWindowState$default (Lcn/enaium/compencil/geometry/DpSize;Lcn/enaium/compencil/platform/sdl/WindowPosition;Lcn/enaium/compencil/platform/sdl/WindowPlacement;ILjava/lang/Object;)Lcn/enaium/compencil/platform/sdl/WindowState;
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/DialogWindowScope {
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/FrameWindowScope {
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/MenuBarScope {
+	public abstract fun Menu (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/MenuScope {
+	public abstract fun Item (Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun Item$default (Lcn/enaium/compencil/platform/sdl/MenuScope;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/platform/sdl/MenuScope$DefaultImpls {
+	public static synthetic fun Item$default (Lcn/enaium/compencil/platform/sdl/MenuScope;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
 public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/compencil/platform/ApplicationHost, cn/enaium/compencil/platform/PlatformBackBridge {
 	public fun <init> ()V
 	public fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;)V
@@ -80,5 +120,69 @@ public final class cn/enaium/compencil/platform/sdl/SdlWindowHost : cn/enaium/co
 	public fun openWindow (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/platform/WindowSession;
 	public final fun requestExit ()V
 	public fun run (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)V
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/TrayScope {
+	public abstract fun Item (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class cn/enaium/compencil/platform/sdl/WindowPlacement : java/lang/Enum {
+	public static final field Floating Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+	public static final field Fullscreen Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+	public static final field Maximized Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+	public static final field PlatformDefault Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+	public static fun values ()[Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/WindowPosition {
+}
+
+public final class cn/enaium/compencil/platform/sdl/WindowPosition$Absolute : cn/enaium/compencil/platform/sdl/WindowPosition {
+	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun component2-bmd1Vgg ()F
+	public final fun copy-94K3F4E (FF)Lcn/enaium/compencil/platform/sdl/WindowPosition$Absolute;
+	public static synthetic fun copy-94K3F4E$default (Lcn/enaium/compencil/platform/sdl/WindowPosition$Absolute;FFILjava/lang/Object;)Lcn/enaium/compencil/platform/sdl/WindowPosition$Absolute;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX-bmd1Vgg ()F
+	public final fun getY-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/sdl/WindowPosition$Aligned : cn/enaium/compencil/platform/sdl/WindowPosition {
+	public fun <init> (Lcn/enaium/compencil/geometry/Alignment;)V
+	public final fun component1 ()Lcn/enaium/compencil/geometry/Alignment;
+	public final fun copy (Lcn/enaium/compencil/geometry/Alignment;)Lcn/enaium/compencil/platform/sdl/WindowPosition$Aligned;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/platform/sdl/WindowPosition$Aligned;Lcn/enaium/compencil/geometry/Alignment;ILjava/lang/Object;)Lcn/enaium/compencil/platform/sdl/WindowPosition$Aligned;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlignment ()Lcn/enaium/compencil/geometry/Alignment;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/sdl/WindowPosition$PlatformDefault : cn/enaium/compencil/platform/sdl/WindowPosition {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/sdl/WindowPosition$PlatformDefault;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/sdl/WindowState {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/geometry/DpSize;Lcn/enaium/compencil/platform/sdl/WindowPosition;Lcn/enaium/compencil/platform/sdl/WindowPlacement;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/geometry/DpSize;Lcn/enaium/compencil/platform/sdl/WindowPosition;Lcn/enaium/compencil/platform/sdl/WindowPlacement;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPlacement ()Lcn/enaium/compencil/platform/sdl/WindowPlacement;
+	public final fun getPosition ()Lcn/enaium/compencil/platform/sdl/WindowPosition;
+	public final fun getSize ()Lcn/enaium/compencil/geometry/DpSize;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun isMinimized ()Z
+	public final fun setMinimized (Z)V
+	public final fun setPlacement (Lcn/enaium/compencil/platform/sdl/WindowPlacement;)V
+	public final fun setPosition (Lcn/enaium/compencil/platform/sdl/WindowPosition;)V
+	public final fun setSize (Lcn/enaium/compencil/geometry/DpSize;)V
+	public final fun setTitle (Ljava/lang/String;)V
 }
 

@@ -103,6 +103,11 @@ internal class FocusGroupElement : ModifierElement {
     override val isInteractive: Boolean get() = true
 }
 
+/** Remembers the last focused descendant when focus returns to this subtree. */
+internal class FocusRestorerElement : ModifierElement {
+    override val isInteractive: Boolean get() = true
+}
+
 internal class OnFocusChangedElement(
     val onFocusChanged: (FocusState) -> Unit,
 ) : ModifierElement {
@@ -120,6 +125,12 @@ internal class FocusPropertiesElement(
 /** Marks this node as a focus group boundary for [FocusDirection.Enter] and [FocusDirection.Exit]. */
 fun Modifier.focusGroup(): Modifier = then(FocusGroupElement())
 
+/**
+ * Remembers the last focused descendant and restores it when focus returns to
+ * this subtree after focus was cleared or moved outside it.
+ */
+fun Modifier.focusRestorer(): Modifier = then(FocusRestorerElement())
+
 /** Reports changes to this node's focus state. */
 fun Modifier.onFocusChanged(onFocusChanged: (FocusState) -> Unit): Modifier =
     then(OnFocusChangedElement(onFocusChanged))
@@ -136,6 +147,8 @@ internal fun UiNode.canFocusByProperties(): Boolean {
 }
 
 internal fun UiNode.isFocusGroup(): Boolean = modifierElements.any { it is FocusGroupElement }
+
+internal fun UiNode.isFocusRestorer(): Boolean = modifierElements.any { it is FocusRestorerElement }
 
 internal fun UiNode.isAncestorOf(node: UiNode): Boolean {
     var current: UiNode? = node.parent

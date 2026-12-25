@@ -23,11 +23,14 @@
 
 package cn.enaium.compencil.runtime
 
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.atomicfu.locks.reentrantLock
 import kotlinx.atomicfu.locks.withLock
@@ -407,6 +410,57 @@ class Composer internal constructor(
         return value
     }
 
+    /**
+     * Compose-compatible change check for a single value. Returns true on the
+     * first call and whenever the value differs from the previous pass.
+     */
+    fun changed(value: Any?): Boolean = changed(value, 0)
+
+    /**
+     * Compose-compatible change check keyed by [key]. The key selects the slot
+     * namespace when multiple changed checks share one group.
+     */
+    fun changed(value: Any?, key: Int): Boolean {
+        val holder = remember(key) { ChangedValue(value) }
+        if (holder.first) {
+            holder.first = false
+            holder.value = value
+            return true
+        }
+        if (holder.value == value) return false
+        holder.value = value
+        return true
+    }
+
+    /** Opens a keyed group for manually written Compose-style runtime code. */
+    fun startGroup(key: Int) {
+        pushKey(listOf(key))
+    }
+
+    /** Opens a keyed group with an additional data key. */
+    fun startGroup(key: Int, dataKey: Any?) {
+        pushKey(listOf(key, dataKey))
+    }
+
+    /** Closes the group opened by [startGroup]. */
+    fun endGroup() {
+        popKey()
+    }
+
+    /** Compose-compatible alias for [startGroup]. */
+    fun startReplaceableGroup(key: Int) = startGroup(key)
+
+    /** Compose-compatible alias for [endGroup]. */
+    fun endReplaceableGroup() = endGroup()
+
+    /** Opens a movable group keyed by [key] and [dataKey]. */
+    fun startMovableGroup(key: Int, dataKey: Any?) {
+        pushKey(listOf(key, dataKey))
+    }
+
+    /** Closes the group opened by [startMovableGroup]. */
+    fun endMovableGroup() = endGroup()
+
     private fun storeSlot(position: Int, slot: RememberSlot, existing: RememberSlot?) {
         val table = topTable
         val slots = table.slots ?: ArrayList<RememberSlot?>(8).also { table.slots = it }
@@ -574,6 +628,8 @@ class Composer internal constructor(
         scope.slots.finishPass()
     }
 }
+
+private class ChangedValue(var value: Any?, var first: Boolean = true)
 
 private class RestartCall(val scope: RecomposeScope) : RememberObserver {
     var inputs: Array<out Any?>? = null
@@ -873,6 +929,23 @@ class Recomposer(
     private val effectDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
 ) : AutoCloseable {
 
+    /** Lifecycle states of a [Recomposer], matching Compose's state machine names. */
+    enum class State {
+        ShutDown,
+        ShuttingDown,
+        Inactive,
+        InactivePendingWork,
+        Idle,
+        PendingWork,
+    }
+
+    private val stateFlow = MutableStateFlow(State.Inactive)
+
+    /** Observable recomposer state for hosts that coordinate frame delivery. */
+    val state: StateFlow<State> get() = stateFlow
+
+    val effectCoroutineContext: CoroutineContext get() = effectScope.coroutineContext
+
     private val rootJob = SupervisorJob()
 
     internal val effectScope: CoroutineScope =
@@ -903,6 +976,19 @@ class Recomposer(
             invalidScopes.isNotEmpty() || afterComposition.isNotEmpty()
         } || frameClock.hasAwaiters()
 
+    private fun updateState() {
+        val active = lock.withLock { activeScopes.isNotEmpty() }
+        val pending = hasPendingWork
+        val next = when {
+            closed -> State.ShutDown
+            pending && active -> State.PendingWork
+            pending -> State.InactivePendingWork
+            active -> State.Idle
+            else -> State.Inactive
+        }
+        stateFlow.value = next
+    }
+
     /** Creates a restart scope owned by this recomposer. */
     fun createScope(content: @Composable () -> Unit = {}): RecomposeScope {
         val scope = RecomposeScope(this, content)
@@ -910,7 +996,41 @@ class Recomposer(
             scope.order = nextScopeOrder++
             activeScopes.add(scope)
         }
+        updateState()
         return scope
+    }
+
+    /**
+     * Creates a controlled composition whose content is installed immediately.
+     * When [parentContext] is supplied, its root composition locals are visible
+     * to the new composition.
+     */
+    fun createComposition(content: @Composable () -> Unit): ControlledComposition =
+        createComposition(content, parentContext = null)
+
+    fun createComposition(
+        content: @Composable () -> Unit,
+        parentContext: CompositionContext?,
+    ): ControlledComposition {
+        val composition = Composition(
+            recomposer = this,
+            parentContext = parentContext,
+        )
+        composition.setContent(content)
+        return composition
+    }
+
+    /**
+     * Drives recomposition until the recomposer is closed. Each iteration waits
+     * for the next [frameClock] frame and sends it through [sendFrame], so a
+     * host can either own the loop or delegate it to this coroutine.
+     */
+    suspend fun runRecomposeAndApplyChanges() {
+        while (!closed) {
+            val frameTimeNanos = frameClock.withFrameNanos { it }
+            if (closed) break
+            sendFrame(frameTimeNanos)
+        }
     }
 
     /**
@@ -924,12 +1044,15 @@ class Recomposer(
 
     internal fun schedule(scope: RecomposeScope) {
         if (closed || scope.disposed) return
+        var changed = false
         lock.withLock {
             if (!scope.scheduled) {
                 scope.scheduled = true
                 invalidScopes.add(scope)
+                changed = true
             }
         }
+        if (changed) updateState()
     }
 
     internal fun unschedule(scope: RecomposeScope) {
@@ -937,6 +1060,7 @@ class Recomposer(
             invalidScopes.remove(scope)
             scope.scheduled = false
         }
+        updateState()
     }
 
     internal fun unregister(scope: RecomposeScope) {
@@ -945,6 +1069,7 @@ class Recomposer(
             invalidScopes.remove(scope)
             scope.scheduled = false
         }
+        updateState()
     }
 
     internal fun updateScopeReads(
@@ -1069,6 +1194,8 @@ class Recomposer(
         } catch (failure: Throwable) {
             lock.withLock { afterComposition.clear() }
             throw failure
+        } finally {
+            updateState()
         }
         return recomposed
     }
@@ -1081,6 +1208,7 @@ class Recomposer(
 
     override fun close() {
         if (closed) return
+        stateFlow.value = State.ShuttingDown
         val scopes = lock.withLock {
             if (closed) return
             closed = true
@@ -1094,6 +1222,8 @@ class Recomposer(
         scopes.forEach { it.dispose() }
         stateScopes.clear()
         rootJob.cancel()
+        frameClock.sendFrame(0L)
+        stateFlow.value = State.ShutDown
     }
 }
 
@@ -1102,20 +1232,45 @@ class Recomposer(
  * tests and headless consumers can use it directly.
  */
 class Composition(
-    val recomposer: Recomposer = Recomposer(),
+    override val recomposer: Recomposer = Recomposer(),
     val saveableStateRegistry: SaveableStateRegistry = SaveableStateRegistry(),
-) : AutoCloseable {
+    private val parentContext: CompositionContext? = null,
+) : ControlledComposition, AutoCloseable {
 
     private val root = recomposer.createHeadlessScope()
 
-    fun setContent(content: @Composable () -> Unit) {
-        val locals = CompositionLocalContext.Empty.withProvided(LocalSaveableStateRegistry provides saveableStateRegistry)
+    private var rootLocals: CompositionLocalContext = CompositionLocalContext.Empty
+
+    override val compositionLocalScope: CompositionLocalMap
+        get() = rootLocals.toLocalMap()
+
+    override fun getCompositionLocal(local: CompositionLocal<*>): Any? =
+        rootLocals.values[local]
+
+    override fun setContent(content: @Composable () -> Unit) {
+        val parentLocals = parentContext?.compositionLocalScope?.rawValues
+            ?.let { CompositionLocalContext.fromMap(it) }
+            ?: CompositionLocalContext.Empty
+        val locals = parentLocals.withProvided(LocalSaveableStateRegistry provides saveableStateRegistry)
+        rootLocals = locals
         root.update(content, locals)
         root.recomposeNow()
         recomposer.performRecompose()
     }
 
     fun hasPendingChanges(): Boolean = recomposer.hasPendingWork
+
+    override fun dispose() {
+        close()
+    }
+
+    override fun hasInvalidations(): Boolean = recomposer.hasPendingWork
+
+    override fun recompose(): Boolean = recomposer.performRecompose()
+
+    override fun applyChanges() {
+        recomposer.performRecompose()
+    }
 
     override fun close() {
         root.dispose()

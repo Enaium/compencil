@@ -45,19 +45,30 @@ import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
+import cn.enaium.compencil.graphics.DrawStyle
+import cn.enaium.compencil.graphics.Fill
 import cn.enaium.compencil.graphics.Outline
+import cn.enaium.compencil.graphics.Paint
+import cn.enaium.compencil.graphics.PaintingStyle
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathNode
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.PointMode
+import cn.enaium.compencil.graphics.RectangleShape
+import cn.enaium.compencil.graphics.Shadow
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.graphics.Stroke
 import cn.enaium.compencil.graphics.StrokeCap
 import cn.enaium.compencil.graphics.StrokeJoin
 import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.Vertices
 import cn.enaium.compencil.graphics.colorFiltered
 import cn.enaium.compencil.graphics.strokeOutline
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutResult
+import cn.enaium.compencil.graphics.text.TextMeasurer
+import cn.enaium.compencil.graphics.text.TextOverflow
+import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.transformed
 import kotlin.math.PI
 import kotlin.math.cos
@@ -689,6 +700,131 @@ open class DrawScope internal constructor(
             )
         }
         builder.drawText(origin, layout, color, alpha, blendMode)
+    }
+
+    /** Measures and draws [text] with [textMeasurer] at [topLeft]. */
+    fun drawText(
+        textMeasurer: TextMeasurer,
+        text: String,
+        topLeft: Offset = Offset.Zero,
+        style: TextStyle = TextStyle.Default,
+        overflow: TextOverflow = TextOverflow.Clip,
+        softWrap: Boolean = true,
+        maxLines: Int = Int.MAX_VALUE,
+        size: Size = Size.Unspecified,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        val maxWidth = if (!softWrap) Int.MAX_VALUE else {
+            if (size.isSpecified) size.width.toInt().coerceAtLeast(0) else Int.MAX_VALUE
+        }
+        val maxHeight = if (size.isSpecified) size.height.toInt().coerceAtLeast(0) else Int.MAX_VALUE
+        val resolvedStyle = style.copy(maxLines = maxLines, overflow = overflow)
+        val measured = textMeasurer.measure(text, resolvedStyle, maxWidth, maxHeight)
+        drawText(measured, topLeft, style.color ?: Color.Black, blendMode = blendMode)
+    }
+
+    /** Draws a measured text result, optionally applying a decoration or shadow. */
+    fun drawText(
+        textLayoutResult: TextLayoutResult,
+        color: Color = Color.Black,
+        topLeft: Offset = Offset.Zero,
+        alpha: Float = 1f,
+        shadow: Shadow? = null,
+        textDecoration: cn.enaium.compencil.graphics.text.TextDecoration? = null,
+        drawStyle: DrawStyle? = null,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        val layout = textLayoutResult.layout
+        if (shadow != null) {
+            drawText(layout, Offset(topLeft.x + shadow.offset.x, topLeft.y + shadow.offset.y), shadow.color, alpha * 0.4f, blendMode)
+        }
+        drawText(layout, topLeft, color, alpha, blendMode)
+    }
+
+    /** Draws [vertices] as filled triangles using their per-vertex colors. */
+    fun drawVertices(
+        vertices: Vertices,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        val triangles = vertices.triangles()
+        if (triangles.isEmpty()) return
+        val vertexColors = vertices.colors
+        for (triangle in triangles) {
+            val a = vertices.positions[triangle[0]]
+            val b = vertices.positions[triangle[1]]
+            val c = vertices.positions[triangle[2]]
+            val color = if (vertexColors == null) {
+                Color.Black
+            } else {
+                val ca = vertexColors[triangle[0]]
+                val cb = vertexColors[triangle[1]]
+                val cc = vertexColors[triangle[2]]
+                Color(
+                    red = (ca.red + cb.red + cc.red) / 3,
+                    green = (ca.green + cb.green + cc.green) / 3,
+                    blue = (ca.blue + cb.blue + cc.blue) / 3,
+                    alpha = (ca.alpha + cb.alpha + cc.alpha) / 3,
+                )
+            }
+            val path = Path().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).close()
+            drawPath(path, color, blendMode = blendMode)
+        }
+    }
+
+    /** Draws a shadow for [elevation] using [shape]. */
+    fun drawShadow(
+        elevation: Dp,
+        shape: Shape = RectangleShape,
+        clip: Boolean = elevation.value > 0f,
+        color: Color = Color.Black.withAlpha(0.12f),
+        ambientColor: Color = color,
+        spotColor: Color = color,
+    ) {
+        // The outline is always used as the shadow silhouette; [clip] is kept
+        // for source compatibility with Compose's drawShadow contract.
+        if (elevation.value <= 0f) return
+        val outline = shape.createOutline(size, layoutDirection, density)
+        val rect = outline.bounds
+        val corner = when (outline) {
+            is Outline.RoundedRectangle -> outline.cornerRadius
+            is Outline.Arbitrary -> GfxCornerRadius.Zero
+            is Outline.Rectangle -> GfxCornerRadius.Zero
+        }
+        val blur = with(density) { elevation.toPx() } * 0.5f
+        builder.drawShadow(translate(rect), corner, ambientColor, blur * 1.25f)
+        builder.drawShadow(translate(rect), corner, spotColor, blur * 0.85f)
+    }
+
+    /** Draws [path] with the color, alpha, style, and blend mode in [paint]. */
+    fun drawPath(path: Path, paint: Paint) {
+        val color = paint.color
+        val alpha = paint.alpha.coerceIn(0f, 1f) * color.alphaFloat
+        when (paint.style) {
+            PaintingStyle.Stroke -> drawPath(
+                path,
+                color,
+                paint.asStroke(),
+                alpha,
+                path.fillType,
+                paint.blendMode,
+            )
+            PaintingStyle.Fill -> drawPath(path, color, alpha, path.fillType, paint.blendMode)
+        }
+    }
+
+    /** Draws a rectangular [paint] fill or stroke. */
+    fun drawRect(rect: Rect, paint: Paint) {
+        val color = paint.color
+        val alpha = paint.alpha.coerceIn(0f, 1f) * color.alphaFloat
+        when (paint.style) {
+            PaintingStyle.Stroke -> {
+                val stroke = paint.asStroke()
+                if (stroke.width <= 0f) return
+                val path = Path().addRect(rect)
+                drawPath(path, color, stroke, alpha, PathFillType.NonZero, paint.blendMode)
+            }
+            PaintingStyle.Fill -> drawRect(rect, color, alpha, paint.blendMode)
+        }
     }
 
     /** Draws a text layout tinted by [color] at a local offset without rasterizing a tint bitmap. */

@@ -25,7 +25,7 @@ package cn.enaium.compencil.ui
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
-import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutResult
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -334,8 +334,9 @@ fun BasicTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(),
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    onTextLayout: ((cn.enaium.compencil.graphics.text.TextLayout) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
 ) {
     if (outputTransformation == null && keyboardActionHandler == null) {
         val limits = lineLimits
@@ -358,6 +359,7 @@ fun BasicTextField(
             onTextLayout = onTextLayout,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
+            decorationBox = decorationBox,
         )
         return
     }
@@ -434,6 +436,7 @@ fun BasicTextField(
         onTextLayout = onTextLayout,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
+        decorationBox = decorationBox,
     )
 }
 
@@ -452,9 +455,10 @@ private fun SyncedStateTextField(
     placeholder: String?,
     readOnly: Boolean,
     visualTransformation: VisualTransformation,
-    onTextLayout: ((TextLayout) -> Unit)?,
+    onTextLayout: ((TextLayoutResult) -> Unit)?,
     keyboardOptions: KeyboardOptions,
     keyboardActions: KeyboardActions,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit,
 ) {
     val text = state.text
     val value = TextFieldValue(
@@ -522,6 +526,7 @@ private fun SyncedStateTextField(
         keyboardActions = keyboardActions,
         minLines = 1,
         maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        decorationBox = decorationBox,
     )
 }
 

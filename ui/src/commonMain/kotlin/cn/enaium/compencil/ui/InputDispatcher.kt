@@ -50,6 +50,7 @@ internal class ClickTarget(
     val role: SemanticsRole? = null,
     val selected: Boolean? = null,
     val toggleableState: Boolean? = null,
+    val onClickLabel: String? = null,
 )
 
 internal class InputDispatcher(
@@ -132,6 +133,8 @@ internal class InputDispatcher(
     }
 
     private val focusObservers = HashMap<UiNode, FocusState>()
+
+    private val restoredFocus = HashMap<UiNode, UiNode>()
 
     private var lastTapNode: UiNode? = null
     private var lastTapTime: Long? = null
@@ -378,6 +381,13 @@ internal class InputDispatcher(
         (previous as? BasicTextFieldNode)?.applyFocus(false)
         focusedNode = node
         (node as? BasicTextFieldNode)?.applyFocus(true)
+        if (node != null) {
+            var cursor: UiNode? = node
+            while (cursor != null) {
+                if (cursor.isFocusRestorer()) restoredFocus[cursor] = node
+                cursor = cursor.parent
+            }
+        }
         updateFocusSource(node)
         notifyFocusObservers()
     }
@@ -424,14 +434,15 @@ internal class InputDispatcher(
         val order = focusOrder()
         if (order.isEmpty()) return false
         val current = focusedNode
+        val restored = if (current == null) restoredFocusIn(order) else null
         val target: UiNode? = when (direction) {
-            FocusDirection.Next -> nextInOrder(order, current, forward = true)
-            FocusDirection.Previous -> nextInOrder(order, current, forward = false)
+            FocusDirection.Next -> restored ?: nextInOrder(order, current, forward = true)
+            FocusDirection.Previous -> restored ?: nextInOrder(order, current, forward = false)
             FocusDirection.Up, FocusDirection.Down, FocusDirection.Left, FocusDirection.Right ->
                 spatialFocus(order, current, direction)
             FocusDirection.Enter -> {
                 if (current == null) {
-                    order.firstOrNull()
+                    restored ?: order.firstOrNull()
                 } else {
                     order.firstOrNull { it !== current && current.isAncestorOf(it) } ?: nextInOrder(order, current, forward = true)
                 }
@@ -442,6 +453,21 @@ internal class InputDispatcher(
         focus(target)
         return true
     }
+
+    private fun restoredFocusIn(order: List<UiNode>): UiNode? {
+        val live = restoredFocus.entries.toList()
+        for ((group, target) in live) {
+            if (!inScope(group) || !target.isVisibleIn(order)) {
+                restoredFocus.remove(group)
+                continue
+            }
+            if (canFocus(target) && target in order) return target
+        }
+        return null
+    }
+
+    private fun UiNode.isVisibleIn(order: List<UiNode>): Boolean =
+        placedFrame == composition.layoutFrame && (this === inputRoot || inputRoot.isAncestorOf(this)) && this in order
 
     private fun nextInOrder(order: List<UiNode>, current: UiNode?, forward: Boolean): UiNode? {
         if (order.isEmpty()) return null
@@ -1344,6 +1370,8 @@ internal fun UiNode.clickTarget(): ClickTarget? {
                 interactionSource = element.interactionSource,
                 indication = element.indication,
                 onClick = element.onClick,
+                role = element.role,
+                onClickLabel = element.onClickLabel,
             )
             is CombinedClickableElement -> return ClickTarget(
                 node = this,
@@ -1354,6 +1382,7 @@ internal fun UiNode.clickTarget(): ClickTarget? {
                 onLongClick = element.onLongClick,
                 onDoubleClick = element.onDoubleClick,
                 role = element.role,
+                onClickLabel = element.onClickLabel,
             )
             is SelectableElement -> return ClickTarget(
                 node = this,
@@ -1384,7 +1413,7 @@ internal fun UiNode.clickElementSemantics(): SemanticsProperties? {
     } ?: return null
     return when (element) {
         is ClickableElement -> SemanticsProperties(
-            role = SemanticsRole.Button,
+            role = element.role ?: SemanticsRole.Button,
             disabled = !element.enabled,
         )
         is CombinedClickableElement -> SemanticsProperties(
@@ -1459,7 +1488,8 @@ private fun UiNode.clippedBounds(incoming: Rect, forChildren: Boolean): Rect {
             it is HoverableElement || it is SemanticsElement || it is SuspendPointerInputElement ||
             it is CombinedClickableElement || it is SelectableElement || it is ToggleableElement ||
             it is FocusPropertiesElement || it is OnFocusChangedElement || it is FocusGroupElement ||
-            it is ClearAndSetSemanticsElement || (this is BasicTextFieldNode && it is PaddingElement)
+            it is FocusRestorerElement || it is ClearAndSetSemanticsElement ||
+            (this is BasicTextFieldNode && it is PaddingElement)
     }
     for ((index, element) in modifierElements.withIndex()) {
         if (element === target) break

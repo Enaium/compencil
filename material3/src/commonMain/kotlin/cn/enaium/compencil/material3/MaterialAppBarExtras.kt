@@ -28,6 +28,7 @@ import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -55,6 +56,8 @@ import cn.enaium.compencil.foundation.rememberScrollState
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
+import cn.enaium.compencil.ui.WindowInsets
+import cn.enaium.compencil.ui.windowInsetsPadding
 
 private val AppBarMotion = tween(200)
 
@@ -66,17 +69,34 @@ fun CenterAlignedTopAppBar(
     actions: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    expandedHeight: Dp = 64.dp,
+    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = containerColor,
+        navigationIconContentColor = contentColor,
+        titleContentColor = contentColor,
+    ),
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    Box(modifier.fillMaxWidth().height(64.dp).background(containerColor)) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.Center) {
+    Box(
+        modifier.fillMaxWidth().height(expandedHeight).background(colors.containerColor)
+            .windowInsetsPadding(windowInsets),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides colors.navigationIconContentColor) {
                 navigationIcon?.invoke()
-                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.weight(1f))
+            CompositionLocalProvider(LocalContentColor provides colors.actionIconContentColor) {
                 actions?.invoke()
             }
-            Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 72.dp), Alignment.Center) {
-                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge, content = title)
-            }
+        }
+        Box(Modifier.fillMaxWidth().height(expandedHeight).padding(horizontal = 72.dp), Alignment.Center) {
+            CompositionLocalProvider(
+                LocalTextStyle provides MaterialTheme.typography.titleLarge,
+                LocalContentColor provides colors.titleContentColor,
+                content = title,
+            )
         }
     }
 }
@@ -89,17 +109,34 @@ fun MediumTopAppBar(
     actions: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    expandedHeight: Dp = TopAppBarDefaults.MediumTopAppBarExpandedHeight,
+    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = containerColor,
+        navigationIconContentColor = contentColor,
+        titleContentColor = contentColor,
+    ),
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    Box(modifier.fillMaxWidth().height(112.dp).background(containerColor)) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.Center) {
+    Box(
+        modifier.fillMaxWidth().height(expandedHeight).background(colors.containerColor)
+            .windowInsetsPadding(windowInsets),
+    ) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides colors.navigationIconContentColor) {
                 navigationIcon?.invoke()
-                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.weight(1f))
+            CompositionLocalProvider(LocalContentColor provides colors.actionIconContentColor) {
                 actions?.invoke()
             }
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 64.dp).height(48.dp), Alignment.CenterStart) {
-                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge, content = title)
-            }
+        }
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 64.dp).height(48.dp), Alignment.CenterStart) {
+            CompositionLocalProvider(
+                LocalTextStyle provides MaterialTheme.typography.titleLarge,
+                LocalContentColor provides colors.titleContentColor,
+                content = title,
+            )
         }
     }
 }
@@ -112,17 +149,34 @@ fun LargeTopAppBar(
     actions: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    expandedHeight: Dp = TopAppBarDefaults.LargeTopAppBarExpandedHeight,
+    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = containerColor,
+        navigationIconContentColor = contentColor,
+        titleContentColor = contentColor,
+    ),
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    Box(modifier.fillMaxWidth().height(152.dp).background(containerColor)) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.Center) {
+    Box(
+        modifier.fillMaxWidth().height(expandedHeight).background(colors.containerColor)
+            .windowInsetsPadding(windowInsets),
+    ) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides colors.navigationIconContentColor) {
                 navigationIcon?.invoke()
-                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.weight(1f))
+            CompositionLocalProvider(LocalContentColor provides colors.actionIconContentColor) {
                 actions?.invoke()
             }
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 88.dp).height(64.dp), Alignment.CenterStart) {
-                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.headlineMedium, content = title)
-            }
+        }
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 88.dp).height(64.dp), Alignment.CenterStart) {
+            CompositionLocalProvider(
+                LocalTextStyle provides MaterialTheme.typography.headlineMedium,
+                LocalContentColor provides colors.titleContentColor,
+                content = title,
+            )
         }
     }
 }

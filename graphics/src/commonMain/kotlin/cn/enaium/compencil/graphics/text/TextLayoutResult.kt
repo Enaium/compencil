@@ -85,7 +85,12 @@ class TextLayoutMetadata(
  */
 class TextLayoutResult(val layout: TextLayout) {
 
-    private val lines: List<TextLine> get() = layout.lines
+    /** Convenience view of the laid-out lines. */
+    val lines: List<TextLine> get() = layout.lines
+
+    val width: Int get() = layout.width
+
+    val height: Int get() = layout.height
 
     val size: IntSize get() = layout.size
 

@@ -40,7 +40,7 @@ import cn.enaium.compencil.ui.TextFieldLineLimits
 import cn.enaium.compencil.ui.TextFieldState
 import cn.enaium.compencil.ui.VisualTransformation
 import cn.enaium.compencil.ui.rememberTextFieldState
-import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutResult
 
 /** Foundation text package entry point for the state-based text field. */
 @Composable
@@ -60,12 +60,13 @@ fun BasicTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(),
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    onTextLayout: ((TextLayout) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
 ) = cn.enaium.compencil.ui.BasicTextField(
     state, modifier, enabled, textStyle, lineLimits, inputTransformation, outputTransformation,
     interactionSource, cursorColor, textColor, placeholder, keyboardActionHandler, keyboardOptions,
-    readOnly, visualTransformation, onTextLayout, keyboardActions,
+    readOnly, visualTransformation, onTextLayout, keyboardActions, decorationBox,
 )
 
 /**
@@ -84,7 +85,7 @@ fun BasicSecureTextField(
     placeholder: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
     keyboardActionHandler: KeyboardActionHandler? = null,
-    onTextLayout: ((TextLayout) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     readOnly: Boolean = false,
     mask: Char = '\u2022',
 ) = cn.enaium.compencil.ui.BasicTextField(

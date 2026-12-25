@@ -44,18 +44,33 @@ fun Path.strokeOutline(stroke: Stroke): Path {
     val result = Path()
     result.fillType = PathFillType.NonZero
     val contours = flatten()
-    if (stroke.pathEffect is PathEffect.Dash) {
+    val dash = resolveDash(stroke.pathEffect)
+    val effective = resolveStroke(stroke)
+    if (dash != null) {
         for (contour in contours) {
             val closed = contour.size >= 6 && contour[0] == contour[contour.size - 2] &&
                 contour[1] == contour[contour.size - 1]
-            for (dashed in dashContour(contour, closed, stroke.pathEffect)) {
-                addOpenStroke(dashed, stroke, result)
+            for (dashed in dashContour(contour, closed, dash)) {
+                addOpenStroke(dashed, effective, result)
             }
         }
         return result
     }
-    for (contour in contours) addContourStroke(contour, stroke, result)
+    for (contour in contours) addContourStroke(contour, effective, result)
     return result
+}
+
+private fun resolveDash(effect: PathEffect?): PathEffect.Dash? = when (effect) {
+    is PathEffect.Dash -> effect
+    is PathEffect.Chain -> resolveDash(effect.outer) ?: resolveDash(effect.inner)
+    else -> null
+}
+
+private fun resolveStroke(stroke: Stroke): Stroke = when (val effect = stroke.pathEffect) {
+    is PathEffect.Corner -> stroke.copy(join = StrokeJoin.Round)
+    is PathEffect.Chain -> resolveStroke(stroke.copy(pathEffect = effect.inner))
+        .copy(pathEffect = resolveDash(effect.outer) ?: resolveDash(effect.inner))
+    else -> stroke
 }
 
 /** Returns a path whose contours are limited to the requested normalized trim range. */
