@@ -297,6 +297,11 @@ class SdlApplication(
         // synthetic touch-to-mouse stream prevents duplicate pointer events.
         SDL.setHint("SDL_TOUCH_MOUSE_EVENTS", "0")
         check(SDL.init(SDLInitFlags.VIDEO)) { "SDL_Init failed: ${SDL.error()}" }
+        // macOS Cmd+W asks the window to close; keep the process alive so it
+        // can hide instead of sending SDL_EVENT_QUIT for the last window.
+        if (SDL.getCurrentVideoDriver() == "cocoa") {
+            SDL.setHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0")
+        }
         activeInstance = this
         pendingWindowInsets?.let {
             windowInsets = it
@@ -389,14 +394,30 @@ class SdlApplication(
             ui.windowFocused = focused
             var schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
             var paused = false
+            var windowHiddenForActivation = false
             var firstFramePending = true
             var resumeFrames = 0
             var renderedOutputWidth = -1
             var renderedOutputHeight = -1
             var appearanceCountdown = 0
-            val cocoaWheelPrecision = SDL.getCurrentVideoDriver() == "cocoa"
+            val cocoaDriver = SDL.getCurrentVideoDriver() == "cocoa"
+            val cocoaWheelPrecision = cocoaDriver
             var preciseWheel = false
             var lastWheelNanos = 0L
+            fun hideWindowForMacShortcut() {
+                ui.clearFocus()
+                window.hide()
+                if (hideApplication()) {
+                    windowHiddenForActivation = true
+                } else {
+                    // Without the AppKit activation bridge, minimize so the
+                    // window remains restorable from the Dock.
+                    window.show()
+                    window.minimize()
+                }
+                lastFrame = null
+                inputBridge.sync()
+            }
             try {
             while (!exitRequested) {
                 while (true) {
@@ -422,11 +443,17 @@ class SdlApplication(
                         is SDLEvent.Quit -> return
                         is SDLEvent.Window -> {
                             if (event.windowId != windowId) continue
-                            if (event.type == SDLWindowEventType.CLOSE_REQUESTED ||
-                                event.type == SDLWindowEventType.DESTROYED
-                            ) {
+                            if (event.type == SDLWindowEventType.CLOSE_REQUESTED) {
+                                if (cocoaDriver) {
+                                    // macOS maps Cmd+W and the red close button to a
+                                    // close request. Hide the window instead so the
+                                    // application keeps running; Cmd+Q still quits.
+                                    hideWindowForMacShortcut()
+                                    continue
+                                }
                                 return
                             }
+                            if (event.type == SDLWindowEventType.DESTROYED) return
                             when (event.type) {
                                 SDLWindowEventType.MOUSE_ENTER -> ui.pointerEvent(
                                     PointerEvent(
@@ -446,7 +473,13 @@ class SdlApplication(
                             }
                             if (event.invalidatesWindow(windowId)) ui.requestFrame()
                         }
-                        is SDLEvent.Key -> ui.keyEvent(event.toUiKey())
+                        is SDLEvent.Key -> {
+                            if (cocoaDriver && event.hidesWindowOnMacShortcut()) {
+                                hideWindowForMacShortcut()
+                                continue
+                            }
+                            ui.keyEvent(event.toUiKey())
+                        }
                         is SDLEvent.MouseMotion -> {
                             lastMouseX = event.x
                             lastMouseY = event.y
@@ -538,6 +571,12 @@ class SdlApplication(
                         else -> Unit
                     }
                     inputBridge.sync(primaryPress)
+                }
+                if (windowHiddenForActivation && !isApplicationHidden()) {
+                    windowHiddenForActivation = false
+                    window.show()
+                    window.raise()
+                    ui.requestFrame()
                 }
                 if (refreshChanged) schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                 if (rendererReset && !exitRequested) {

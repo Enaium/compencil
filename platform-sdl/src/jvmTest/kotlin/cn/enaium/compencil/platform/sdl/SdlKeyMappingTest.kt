@@ -64,6 +64,21 @@ class SdlKeyMappingTest {
     }
 
     @Test
+    fun commandWHidesWindowButOtherModifiersDoNot() {
+        fun shortcut(down: Boolean = true, repeat: Boolean = false, modifier: Int = SDLKeymod.GUI) =
+            SDLEvent.Key(
+                0u, 1, down = down, repeat = repeat,
+                keycode = SDLKeycode.W, scancode = 0, modifiers = modifier,
+            ).hidesWindowOnMacShortcut()
+
+        assertTrue(shortcut())
+        assertFalse(shortcut(down = false))
+        assertFalse(shortcut(repeat = true))
+        assertFalse(shortcut(modifier = SDLKeymod.CTRL))
+        assertTrue(shortcut(modifier = SDLKeymod.GUI or SDLKeymod.SHIFT))
+    }
+
+    @Test
     fun everySdlKeycodeIsMappedToItsOwnKey() {
         val codes = LinkedHashSet<Int>()
         SDLKeycode::class.java.declaredFields

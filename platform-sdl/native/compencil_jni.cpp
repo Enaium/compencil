@@ -35,6 +35,8 @@
 #elif defined(__APPLE__)
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
 #else
 #include <dlfcn.h>
 #endif
@@ -645,6 +647,44 @@ JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_getTextI
     env->SetIntArrayRegion(area, 0, 4, values);
     env->SetIntArrayRegion(cursor, 0, 1, &caret);
     return JNI_TRUE;
+}
+
+#if defined(__APPLE__)
+namespace {
+id macSharedApplication() {
+    const auto applicationClass = objc_getClass("NSApplication");
+    if (applicationClass == nullptr) return nil;
+    using SharedApplication = id (*)(id, SEL);
+    return reinterpret_cast<SharedApplication>(objc_msgSend)(
+        reinterpret_cast<id>(applicationClass), sel_registerName("sharedApplication"));
+}
+}
+#endif
+
+JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_hideMacApplication(
+    JNIEnv*, jclass) {
+#if defined(__APPLE__)
+    id application = macSharedApplication();
+    if (application == nil) return JNI_FALSE;
+    using Hide = void (*)(id, SEL, id);
+    reinterpret_cast<Hide>(objc_msgSend)(application, sel_registerName("hide:"), nil);
+    return JNI_TRUE;
+#else
+    return JNI_FALSE;
+#endif
+}
+
+JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_isMacApplicationHidden(
+    JNIEnv*, jclass) {
+#if defined(__APPLE__)
+    id application = macSharedApplication();
+    if (application == nil) return JNI_FALSE;
+    using IsHidden = bool (*)(id, SEL);
+    return reinterpret_cast<IsHidden>(objc_msgSend)(application, sel_registerName("isHidden"))
+        ? JNI_TRUE : JNI_FALSE;
+#else
+    return JNI_FALSE;
+#endif
 }
 
 JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_delayPrecise(

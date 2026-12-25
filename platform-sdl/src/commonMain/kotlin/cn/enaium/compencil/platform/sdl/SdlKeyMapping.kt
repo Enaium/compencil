@@ -28,6 +28,10 @@ import cn.enaium.sdl.SDLEvent
 import cn.enaium.sdl.SDLKeycode
 import cn.enaium.sdl.SDLKeymod
 
+/** Whether this key event is the macOS Cmd+W window-hide shortcut. */
+internal fun SDLEvent.Key.hidesWindowOnMacShortcut(): Boolean =
+    down && !repeat && keycode == SDLKeycode.W && modifiers and SDLKeymod.GUI != 0
+
 private val digitKeys = arrayOf(
     Key.Digit0, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
     Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9,

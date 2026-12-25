@@ -119,6 +119,8 @@ internal object SdlJni {
     @JvmStatic external fun setTextInputArea(window: Long, area: IntArray?, cursor: Int): Boolean
     @JvmStatic external fun getTextInputArea(window: Long, area: IntArray, cursor: IntArray): Boolean
     @JvmStatic external fun delayPrecise(nanos: Long): Boolean
+    @JvmStatic external fun hideMacApplication(): Boolean
+    @JvmStatic external fun isMacApplicationHidden(): Boolean
 
     @JvmStatic external fun eventInt(event: Long, offset: Int): Int
     @JvmStatic external fun eventLong(event: Long, offset: Int): Long
