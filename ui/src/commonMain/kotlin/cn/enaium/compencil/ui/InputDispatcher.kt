@@ -99,6 +99,10 @@ private class WheelAxisState {
     fun hasWork(): Boolean =
         error != 0f || speed != 0f || inputVelocity != 0f ||
             inputPending || coasting || released
+
+    /** True when this axis has meaningful movement that a scroll-target switch should stop. */
+    fun hasMotion(): Boolean =
+        abs(error) > 0.5f || abs(speed) >= WHEEL_COAST_STOP_SPEED.toFloat() || coasting
 }
 
 internal class InputDispatcher(
@@ -926,8 +930,17 @@ internal class InputDispatcher(
 
     private fun handlePreciseScroll(event: PointerEvent, path: List<UiNode>) {
         if (path.isEmpty()) return
-        if (wheelPath.isNotEmpty() && !sameWheelPath(wheelPath, path) && hasWheelWork()) {
-            stopWheelScroll()
+        if (wheelPath.isNotEmpty() && hasWheelWork()) {
+            // Scrolling moves lazy/clickable children under a stationary pointer.
+            // Only a different scroll target should interrupt the active motion;
+            // otherwise changing hovered items would cancel every animation.
+            val stopVertical = wheelAxisY.hasMotion() &&
+                !sameWheelScrollTargets(wheelPath, path, horizontal = false)
+            val stopHorizontal = wheelAxisX.hasMotion() &&
+                !sameWheelScrollTargets(wheelPath, path, horizontal = true)
+            if (stopVertical) wheelAxisY.clear()
+            if (stopHorizontal) wheelAxisX.clear()
+            if ((stopVertical || stopHorizontal) && !hasWheelWork()) stopWheelScroll()
         }
         wheelPath = path
         var dx = event.scrollDeltaX.takeIf { it.isFinite() } ?: 0f
@@ -1013,10 +1026,36 @@ internal class InputDispatcher(
         return next
     }
 
-    private fun sameWheelPath(first: List<UiNode>, second: List<UiNode>): Boolean {
-        if (first.size != second.size) return false
-        for (i in first.indices) if (first[i] !== second[i]) return false
+    private data class WheelScrollTarget(val node: UiNode, val ordinal: Int)
+
+    private fun sameWheelScrollTargets(
+        first: List<UiNode>,
+        second: List<UiNode>,
+        horizontal: Boolean,
+    ): Boolean {
+        val left = wheelScrollTargets(first, horizontal)
+        val right = wheelScrollTargets(second, horizontal)
+        if (left.size != right.size) return false
+        for (i in left.indices) {
+            if (left[i].node !== right[i].node || left[i].ordinal != right[i].ordinal) return false
+        }
         return true
+    }
+
+    private fun wheelScrollTargets(path: List<UiNode>, horizontal: Boolean): List<WheelScrollTarget> {
+        var targets: ArrayList<WheelScrollTarget>? = null
+        for (node in path) {
+            var ordinal = 0
+            val elements = node.modifierElements
+            for (i in elements.indices.reversed()) {
+                val element = elements[i]
+                if (element is ScrollElement && element.isHorizontal == horizontal) {
+                    if (targets == null) targets = ArrayList()
+                    targets.add(WheelScrollTarget(node, ordinal++))
+                }
+            }
+        }
+        return targets ?: emptyList()
     }
 
     private fun hasScrollElement(path: List<UiNode>, horizontal: Boolean): Boolean {

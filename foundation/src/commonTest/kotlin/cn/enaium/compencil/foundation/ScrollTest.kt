@@ -475,6 +475,60 @@ class ScrollTest {
     }
 
     @Test
+    fun preciseWheelKeepsAnimatingWhenHoveredClickableItemChanges() {
+        fun run(clickableItems: Boolean): List<Int> {
+            val state = ScrollState()
+            val ui = UiComposition()
+            try {
+                ui.setContent {
+                    Box(Modifier.size(120.dp).verticalScroll(state)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            repeat(80) {
+                                val base = Modifier.fillMaxWidth().height(24.dp)
+                                if (clickableItems) Box(base.clickable {}) {} else Box(base) {}
+                            }
+                        }
+                    }
+                }
+                ui.render(120, 120)
+                val positions = ArrayList<Int>()
+                var eventTime = 100_000L
+                var frameTime = 16_666_667L
+                repeat(14) {
+                    repeat(2) {
+                        ui.pointerEvent(
+                            PointerEvent(
+                                PointerEventType.Scroll,
+                                Offset(60f, 70f),
+                                scrollDelta = 6f,
+                                uptimeMillis = eventTime,
+                                isPreciseWheel = true,
+                            ),
+                        )
+                        eventTime += 8L
+                    }
+                    ui.sendFrame(frameTime)
+                    frameTime += 16_666_667L
+                    positions.add(state.value)
+                }
+                repeat(40) {
+                    ui.sendFrame(frameTime)
+                    frameTime += 16_666_667L
+                    positions.add(state.value)
+                }
+                return positions
+            } finally {
+                ui.close()
+            }
+        }
+        val plain = run(clickableItems = false)
+        val clickable = run(clickableItems = true)
+        assertEquals(plain, clickable, "changing hovered clickable items must not cancel wheel motion")
+        assertTrue(plain.last() > 168, "wheel gesture should continue gliding: ${plain.last()}")
+        assertTrue(plain.zipWithNext().count { (first, second) -> second > first } >= 15)
+    }
+
+    @Test
     fun preciseWheelScrollsUpwardWithTheSameSmoothing() {
         val state = ScrollState(initial = 500)
         val ui = UiComposition()
