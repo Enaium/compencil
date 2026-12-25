@@ -381,9 +381,18 @@ class SdlWindowHost(
         private var rendererReset = false
         private var refreshChanged = false
         private var closed = false
+        private var frameInProgress = false
+        private var liveResizeWatcher: SdlLiveResizeWatcher? = null
 
         init {
             ui.windowFocused = focused
+            if (needsInlineLiveResize()) {
+                liveResizeWatcher = SdlLiveResizeWatcher(
+                    windowId = windowId,
+                    render = { renderLiveResizeFrame() },
+                    onError = { error -> session.failure = error },
+                ).also { it.start() }
+            }
         }
 
         private fun frameRate(focused: Boolean): Float =
@@ -524,6 +533,35 @@ class SdlWindowHost(
             inputBridge.sync(primaryPress)
         }
 
+        private fun renderLiveResizeFrame() {
+            if (frameInProgress || closed || !session.isOpen || session.failure != null ||
+                firstFramePending || paused || rendererReset
+            ) return
+            val pauseMask = SDLWindowFlags.MINIMIZED or SDLWindowFlags.HIDDEN or SDLWindowFlags.OCCLUDED
+            if (window.flags and pauseMask != 0uL) return
+            val output = window.sizeInPixels
+            if (output.x <= 0 || output.y <= 0) return
+            frameInProgress = true
+            try {
+                ui.requestFrame()
+                updateDensity(output.x)
+                val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                ui.sendFrame(frameClockNanos)
+                val displayList = ui.render(output.x, output.y)
+                if (accessibility?.requiresSync == true) {
+                    accessibility.sync(ui.semanticsTree(), output.x, output.y)
+                }
+                if (surface.drawFrame(displayList, output.x, output.y, direct = true)) {
+                    renderedOutputWidth = output.x
+                    renderedOutputHeight = output.y
+                } else {
+                    ui.requestFrame()
+                }
+            } finally {
+                frameInProgress = false
+            }
+        }
+
         fun frame(): Long {
             if (closed || !session.isOpen) return 16_000_000L
             while (true) {
@@ -580,20 +618,25 @@ class SdlWindowHost(
             }
             inputBridge.sync()
             if (ui.hasFrameWork) {
-                val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
-                ui.sendFrame(frameClockNanos)
-                val displayList = ui.render(output.x, output.y)
-                if (accessibility?.requiresSync == true) {
-                    accessibility.sync(ui.semanticsTree(), output.x, output.y)
-                }
-                val presented = surface.drawFrame(displayList, output.x, output.y, direct = true)
-                if (presented) {
-                    if (firstFramePending) {
-                        firstFramePending = false
-                        surface.reveal()
+                frameInProgress = true
+                try {
+                    val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                    ui.sendFrame(frameClockNanos)
+                    val displayList = ui.render(output.x, output.y)
+                    if (accessibility?.requiresSync == true) {
+                        accessibility.sync(ui.semanticsTree(), output.x, output.y)
                     }
-                } else {
-                    ui.requestFrame()
+                    val presented = surface.drawFrame(displayList, output.x, output.y, direct = true)
+                    if (presented) {
+                        if (firstFramePending) {
+                            firstFramePending = false
+                            surface.reveal()
+                        }
+                    } else {
+                        ui.requestFrame()
+                    }
+                } finally {
+                    frameInProgress = false
                 }
                 if (resumeFrames > 0) resumeFrames--
             }
@@ -621,6 +664,8 @@ class SdlWindowHost(
         override fun close() {
             if (closed) return
             closed = true
+            runCatching { liveResizeWatcher?.close() }
+            liveResizeWatcher = null
             actions.close()
             runCatching { accessibility?.close() }
             runCatching { inputBridge.close() }

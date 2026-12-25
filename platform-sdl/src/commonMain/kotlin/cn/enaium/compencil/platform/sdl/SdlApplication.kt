@@ -417,6 +417,7 @@ class SdlApplication(
             var renderedOutputWidth = -1
             var renderedOutputHeight = -1
             var appearanceCountdown = 0
+            var frameInProgress = false
             val cocoaDriver = SDL.getCurrentVideoDriver() == "cocoa"
             val cocoaWheelPrecision = cocoaDriver
             var preciseWheel = false
@@ -435,6 +436,59 @@ class SdlApplication(
                 lastFrame = null
                 inputBridge.sync()
             }
+            fun renderDirect(outputWidth: Int, outputHeight: Int, reveal: Boolean): Boolean {
+                frameInProgress = true
+                try {
+                    val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                    ui.sendFrame(frameClockNanos)
+                    val displayList = ui.render(outputWidth, outputHeight)
+                    if (accessibility?.requiresSync == true) {
+                        accessibility.sync(ui.semanticsTree(), outputWidth, outputHeight)
+                    }
+                    val presented = surface.drawFrame(displayList, outputWidth, outputHeight, direct = true)
+                    if (presented) {
+                        lastFrame = surface.renderer
+                        activeRendererName = surface.rendererName
+                        if (firstFramePending && reveal) {
+                            firstFramePending = false
+                            // The window is shown transparent until its first frame
+                            // is presented, so no black surface flashes during startup.
+                            // Give the submitted presentable one refresh interval so the
+                            // window becomes visible with the rendered frame already on screen.
+                            val refreshRate = window.currentRefreshRate()
+                            SDL.delay(if (refreshRate > 1f) (1000f / refreshRate).toInt() + 6 else 22)
+                            surface.reveal()
+                        }
+                    } else {
+                        // Swapchain/surface unavailable: keep the pending UI frame and retry.
+                        ui.requestFrame()
+                    }
+                    return presented
+                } finally {
+                    frameInProgress = false
+                }
+            }
+            fun renderLiveResizeFrame() {
+                if (frameInProgress || exitRequested || firstFramePending || paused || renderError != null) return
+                val pauseMask = SDLWindowFlags.MINIMIZED or SDLWindowFlags.HIDDEN or SDLWindowFlags.OCCLUDED
+                if (window.flags and pauseMask != 0uL) return
+                val output = window.sizeInPixels
+                if (output.x <= 0 || output.y <= 0) return
+                updateDensity(ui, window, output.x)
+                ui.windowInsets = windowInsets
+                ui.requestFrame()
+                if (renderDirect(output.x, output.y, reveal = false)) {
+                    renderedOutputWidth = output.x
+                    renderedOutputHeight = output.y
+                }
+            }
+            val liveResizeWatcher = if (needsInlineLiveResize() && renderFrames == null) {
+                SdlLiveResizeWatcher(
+                    windowId = windowId,
+                    render = { renderLiveResizeFrame() },
+                    onError = { error -> renderError = error },
+                ).also { it.start() }
+            } else null
             try {
             while (!exitRequested) {
                 while (true) {
@@ -677,32 +731,16 @@ class SdlApplication(
                 renderError?.let { throw it }
                 if (resumeFrames > 0) ui.requestFrame()
                 if (ui.hasFrameWork) {
-                    val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
-                    ui.sendFrame(frameClockNanos)
-                    val displayList = ui.render(output.x, output.y)
-                    if (accessibility?.requiresSync == true) {
-                        accessibility.sync(ui.semanticsTree(), output.x, output.y)
-                    }
                     if (renderFrames != null) {
+                        val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                        ui.sendFrame(frameClockNanos)
+                        val displayList = ui.render(output.x, output.y)
+                        if (accessibility?.requiresSync == true) {
+                            accessibility.sync(ui.semanticsTree(), output.x, output.y)
+                        }
                         renderFrames.trySend(RenderFrame(displayList, output.x, output.y))
                     } else {
-                        val presented = surface.drawFrame(displayList, output.x, output.y, direct = true)
-                        if (presented) {
-                            lastFrame = surface.renderer
-                            if (firstFramePending) {
-                                firstFramePending = false
-                                // The window is shown transparent until its first frame
-                                // is presented, so no black surface flashes during startup.
-                                // Give the submitted presentable one refresh interval so the
-                                // window becomes visible with the rendered frame already on screen.
-                                val refreshRate = window.currentRefreshRate()
-                                SDL.delay(if (refreshRate > 1f) (1000f / refreshRate).toInt() + 6 else 22)
-                                surface.reveal()
-                            }
-                        } else {
-                            // Swapchain/surface unavailable: keep the pending UI frame and retry.
-                            ui.requestFrame()
-                        }
+                        renderDirect(output.x, output.y, reveal = true)
                     }
                     activeRendererName = surface.rendererName
                     if (resumeFrames > 0) {
@@ -717,6 +755,7 @@ class SdlApplication(
                 }
             }
             } finally {
+                liveResizeWatcher?.close()
                 renderFrames?.close()
                 renderJob?.let { job -> blockForResult { job.join() } }
                 renderScope.cancel()
