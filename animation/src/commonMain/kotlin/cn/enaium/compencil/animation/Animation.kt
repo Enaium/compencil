@@ -167,8 +167,41 @@ data class TweenSpec(
 }
 
 internal fun AnimationSpec.totalDurationMillis(): Int = when (this) {
-    is TweenSpec -> durationMillis + delayMillis
+    is TweenSpec -> saturatedDurationAdd(durationMillis, delayMillis)
+    is KeyframesSpec<*> -> saturatedDurationAdd(durationMillis, delayMillis)
     else -> durationMillis
+}
+
+private fun saturatedDurationAdd(a: Int, b: Int): Int {
+    val sum = a.toLong() + b.toLong()
+    return sum.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+}
+
+/** Evaluates target-value [KeyframesSpec] at an elapsed time relative to its start. */
+internal fun <T> KeyframesSpec<T>.valueAtElapsed(
+    elapsedNanos: Long,
+    start: T,
+    end: T,
+    interpolate: (T, T, Float) -> T,
+): T = valueAtElapsed(
+    elapsedNanos = elapsedNanos,
+    start = start,
+    end = end,
+    interpolate = interpolate,
+    resolved = resolveKeyframeList(keyframes, start, end, durationMillis),
+)
+
+internal fun <T> KeyframesSpec<T>.valueAtElapsed(
+    elapsedNanos: Long,
+    start: T,
+    end: T,
+    interpolate: (T, T, Float) -> T,
+    resolved: List<Keyframe<T>>,
+): T {
+    val delayNanos = delayMillis.toLong() * 1_000_000L
+    if (elapsedNanos < delayNanos) return start
+    val activeMillis = ((elapsedNanos - delayNanos) / 1_000_000.0).toFloat()
+    return evaluateKeyframes(resolved, durationMillis, activeMillis, interpolate)
 }
 
 /**
@@ -306,6 +339,7 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
                     converter.convertToVector(targetValue),
                     null,
                     threshold,
+                    keyframeConverter = { value -> converter.convertToVector(value as T) },
                 )
                 val output = converter.convertToVector(start).copyToMutable()
                 @Suppress("UNCHECKED_CAST")
@@ -428,6 +462,51 @@ fun <T, V : AnimationVector> animateValueAsState(
     finishedListener,
 )
 
+@Suppress("UNCHECKED_CAST")
+private suspend fun <T> animateTargetKeyframes(
+    spec: KeyframesSpec<*>,
+    start: T,
+    end: T,
+    interpolate: (T, T, Float) -> T,
+    onValue: (T) -> Unit,
+): T {
+    val typedSpec = spec as KeyframesSpec<T>
+    val resolved = resolveKeyframeList(typedSpec.keyframes, start, end, typedSpec.durationMillis)
+    val delayNanos = typedSpec.delayMillis.toLong() * 1_000_000L
+    val activeNanos = typedSpec.durationMillis.toLong() * 1_000_000L
+    val totalNanos = delayNanos + activeNanos
+    if (totalNanos <= 0L) {
+        val finalValue = evaluateKeyframes(
+            resolved,
+            typedSpec.durationMillis,
+            typedSpec.durationMillis.toFloat(),
+            interpolate,
+        )
+        onValue(finalValue)
+        return finalValue
+    }
+    val startTime = withFrameNanos { it }
+    while (true) {
+        val elapsed = (withFrameNanos { it } - startTime).coerceAtLeast(0L)
+        if (elapsed >= totalNanos) break
+        val value = if (elapsed < delayNanos) {
+            start
+        } else {
+            val activeMillis = ((elapsed - delayNanos) / 1_000_000.0).toFloat()
+            evaluateKeyframes(resolved, typedSpec.durationMillis, activeMillis, interpolate)
+        }
+        onValue(value)
+    }
+    val finalValue = evaluateKeyframes(
+        resolved,
+        typedSpec.durationMillis,
+        typedSpec.durationMillis.toFloat(),
+        interpolate,
+    )
+    onValue(finalValue)
+    return finalValue
+}
+
 /**
  * Animates any immutable value between successive [targetValue]s.
  *
@@ -449,31 +528,42 @@ fun <T : Any> animateValueAsState(
         LaunchedEffect(targetValue, animationSpec) {
             val start = state.value
             if (start != targetValue) {
-                val animation = createVectorAnimation(
-                    animationSpec,
-                    AnimationVector1D(0f),
-                    AnimationVector1D(1f),
-                    null,
-                    DefaultVisibilityThreshold,
-                )
-                val out = AnimationVector1D()
-                if (animation.durationNanos > 0L) {
-                    val startTime = withFrameNanos { it }
-                    while (true) {
-                        val elapsed = withFrameNanos { it } - startTime
-                        if (animation.isFinished(elapsed)) break
-                        animation.valueAt(elapsed.coerceAtLeast(0L), out)
-                        state.value = interpolate(start, targetValue, out.value)
-                    }
-                }
-                val finalValue = if (animation.finalValueIsEnd) {
-                    targetValue
+                val keyframeSpec = animationSpec as? KeyframesSpec<*>
+                if (keyframeSpec != null) {
+                    val finalValue = animateTargetKeyframes(
+                        spec = keyframeSpec,
+                        start = start,
+                        end = targetValue,
+                        interpolate = interpolate,
+                    ) { state.value = it }
+                    latestFinished.value?.invoke(finalValue)
                 } else {
-                    animation.finalValue(out)
-                    interpolate(start, targetValue, out.value)
+                    val animation = createVectorAnimation(
+                        animationSpec,
+                        AnimationVector1D(0f),
+                        AnimationVector1D(1f),
+                        null,
+                        DefaultVisibilityThreshold,
+                    )
+                    val out = AnimationVector1D()
+                    if (animation.durationNanos > 0L) {
+                        val startTime = withFrameNanos { it }
+                        while (true) {
+                            val elapsed = withFrameNanos { it } - startTime
+                            if (animation.isFinished(elapsed)) break
+                            animation.valueAt(elapsed.coerceAtLeast(0L), out)
+                            state.value = interpolate(start, targetValue, out.value)
+                        }
+                    }
+                    val finalValue = if (animation.finalValueIsEnd) {
+                        targetValue
+                    } else {
+                        animation.finalValue(out)
+                        interpolate(start, targetValue, out.value)
+                    }
+                    state.value = finalValue
+                    latestFinished.value?.invoke(finalValue)
                 }
-                state.value = finalValue
-                latestFinished.value?.invoke(finalValue)
             }
         }
     }

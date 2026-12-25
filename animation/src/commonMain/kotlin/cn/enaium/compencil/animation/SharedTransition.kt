@@ -22,8 +22,8 @@
 
 package cn.enaium.compencil.animation
 
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Rect
-import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.DisposableEffect
@@ -33,14 +33,41 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Constraints
+import cn.enaium.compencil.ui.LayoutModifier
 import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LookaheadLayout
+import cn.enaium.compencil.ui.LookaheadScope
+import cn.enaium.compencil.ui.Measurable
+import cn.enaium.compencil.ui.MeasureResult
+import cn.enaium.compencil.ui.MeasureScope
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.TransformOrigin
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.boundsInRoot
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.size
+
+/**
+ * Produces the animation spec used to move shared bounds from [initialBounds]
+ * to [targetBounds]. The default is a 300ms linear tween.
+ */
+fun interface BoundsTransform {
+
+    fun createAnimationSpec(initialBounds: Rect, targetBounds: Rect): AnimationSpec
+}
+
+/** Default shared-bounds transform, preserved for deterministic linear motion. */
+val DefaultBoundsTransform: BoundsTransform = BoundsTransform { _, _ -> tween(300, LinearEasing) }
+
+/** Defaults shared by shared element and shared bounds APIs. */
+object SharedTransitionDefaults {
+
+    val BoundsTransform: BoundsTransform get() = DefaultBoundsTransform
+}
 
 /** State shared by the source and destination of one shared element key. */
 class SharedContentState(
@@ -69,18 +96,51 @@ fun rememberSharedContentState(key: Any?): SharedContentState = remember(key) {
 }
 
 /** Receiver provided by [SharedTransitionLayout]. */
-interface SharedTransitionScope {
+interface SharedTransitionScope : LookaheadScope {
+
+    /** Whether any shared element or shared bounds transition is active. */
+    val isTransitionActive: Boolean
+
+    /** Remember a [SharedContentState] in this scope. */
+    @Composable
+    fun rememberSharedContentState(key: Any?): SharedContentState =
+        cn.enaium.compencil.animation.rememberSharedContentState(key)
+
+    /**
+     * Measures the child with lookahead constraints when [enabled] is true so
+     * animated bounds do not force the child content to reflow. Defaults to
+     * being active only while a shared transition is running.
+     */
+    fun Modifier.skipToLookaheadSize(enabled: () -> Boolean = { isTransitionActive }): Modifier
+
+    /**
+     * Animates the layout bounds of the modified node to follow [state].
+     *
+     * The node itself remains in the layout at its target position; drawing is
+     * offset and scaled to [SharedContentState.currentBounds] while a match is
+     * active. No overlay content is created, so this is suitable for wrapping
+     * content that should animate its own bounds.
+     */
+    @Composable
+    fun Modifier.animateBounds(
+        state: SharedContentState,
+        boundsTransform: BoundsTransform = DefaultBoundsTransform,
+        clip: Boolean = false,
+    ): Modifier
 
     /**
      * Marks this node as a shared element. When [content] is supplied, it is
      * rendered in an overlay at the interpolated bounds while a matching key is
-     * transitioning and the original node is hidden.
+     * transitioning and the original node is hidden. Without [content], the
+     * node itself is translated and scaled to the interpolated bounds.
      */
     @Composable
     fun Modifier.sharedElement(
         sharedContentState: SharedContentState,
         key: Any? = null,
         animatedVisibilityScope: AnimatedVisibilityScope? = null,
+        boundsTransform: BoundsTransform = DefaultBoundsTransform,
+        clip: Boolean = false,
     ): Modifier
 
     @Composable
@@ -88,15 +148,19 @@ interface SharedTransitionScope {
         sharedContentState: SharedContentState,
         key: Any? = null,
         animatedVisibilityScope: AnimatedVisibilityScope? = null,
+        boundsTransform: BoundsTransform = DefaultBoundsTransform,
+        clip: Boolean = false,
         content: @Composable () -> Unit,
     ): Modifier
 
-    /** Shared bounds variant; currently shares the same tracking and overlay path. */
+    /** Shared bounds variant with optional clipping and overlay content. */
     @Composable
     fun Modifier.sharedBounds(
         sharedContentState: SharedContentState,
         key: Any? = null,
         animatedVisibilityScope: AnimatedVisibilityScope? = null,
+        boundsTransform: BoundsTransform = DefaultBoundsTransform,
+        clip: Boolean = false,
     ): Modifier
 
     @Composable
@@ -104,6 +168,8 @@ interface SharedTransitionScope {
         sharedContentState: SharedContentState,
         key: Any? = null,
         animatedVisibilityScope: AnimatedVisibilityScope? = null,
+        boundsTransform: BoundsTransform = DefaultBoundsTransform,
+        clip: Boolean = false,
         content: @Composable () -> Unit,
     ): Modifier
 }
@@ -114,14 +180,16 @@ val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?
 /**
  * Hosts shared element transitions.
  *
- * Matching is based on the key supplied to [SharedTransitionScope.sharedElement]
- * or [SharedTransitionScope.sharedBounds]. Bounds are measured with
- * `Modifier.onPlaced` in root coordinates and interpolated for 300ms in a
- * [Box] overlay when a key reappears at different bounds or two live nodes use
- * the same key. Full navigation integration is intentionally minimal: the
- * animated visibility scope is treated as an identity marker and only node
- * layout bounds (as reported by `onPlaced`; visual-only offset modifiers are
- * not included) are interpolated, without a captured snapshot layer.
+ * Matching is based on the key supplied to [SharedTransitionScope.sharedElement],
+ * [SharedTransitionScope.sharedBounds] or [SharedTransitionScope.animateBounds].
+ * Bounds are measured with `Modifier.onPlaced` in root coordinates and animated
+ * with the record's [BoundsTransform].
+ *
+ * Limitations: content without an explicit overlay lambda is transformed with
+ * translation and scale on its own layer; the platform renderer does not expose
+ * a snapshot bitmap that could be replayed at a different position, so overlay
+ * content must be supplied explicitly when it differs from the destination node.
+ * Visual-only offset modifiers are not part of `onPlaced` bounds.
  */
 @Composable
 fun SharedTransitionLayout(
@@ -132,20 +200,26 @@ fun SharedTransitionLayout(
     DisposableEffect(scope) { onDispose { scope.dispose() } }
     val origin = remember { mutableStateOf(Rect.Zero) }
     Box(modifier) {
-        Box(Modifier.onPlaced { origin.value = it.boundsInRoot() }) {
-            CompositionLocalProvider(LocalSharedTransitionScope provides scope) {
-                scope.content()
-                SharedOverlayHost(scope, origin.value)
-            }
-        }
+        LookaheadLayout(
+            modifier = Modifier.onPlaced { origin.value = it.boundsInRoot() },
+            content = {
+                scope.updateLookahead(lookaheadConstraints, lookaheadSize)
+                CompositionLocalProvider(LocalSharedTransitionScope provides scope) {
+                    scope.content()
+                    SharedOverlayHost(scope, origin.value)
+                }
+            },
+        )
     }
 }
 
 private class SharedElementRecord(
     val key: Any?,
     val state: SharedContentState,
+    val boundsTransform: BoundsTransform,
+    val clip: Boolean,
 ) {
-    var bounds: Rect = Rect.Zero
+    var bounds: Rect by mutableStateOf(Rect.Zero)
     var placed: Boolean = false
     var inTransition: Boolean = false
     var content: (@Composable () -> Unit)? = null
@@ -158,6 +232,8 @@ private class SharedOverlay(
     val key: Any?,
     val from: Rect,
     val to: Rect,
+    val animationSpec: AnimationSpec,
+    val clip: Boolean,
     val states: List<SharedContentState>,
     val records: List<SharedElementRecord>,
     val content: (@Composable () -> Unit)?,
@@ -169,6 +245,11 @@ private class SharedOverlay(
 
 private class SharedTransitionScopeImpl : SharedTransitionScope {
 
+    override var lookaheadConstraints: Constraints = Constraints.Unbounded
+        private set
+    override var lookaheadSize: IntSize = IntSize.Zero
+        private set
+
     private val records = LinkedHashMap<Any?, ArrayList<SharedElementRecord>>()
     private val lastBounds = LinkedHashMap<Any?, Rect>()
     private var nextOverlayId = 0L
@@ -176,46 +257,108 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
     private var overlaysState by mutableStateOf(emptyList<SharedOverlay>())
     internal val overlays: List<SharedOverlay> get() = overlaysState
 
+    override val isTransitionActive: Boolean get() = overlays.isNotEmpty()
+
+    internal fun updateLookahead(constraints: Constraints, size: IntSize) {
+        lookaheadConstraints = constraints
+        lookaheadSize = size
+    }
+
+    override fun Modifier.skipToLookaheadSize(enabled: () -> Boolean): Modifier =
+        then(SkipToLookaheadSizeElement(this@SharedTransitionScopeImpl, enabled))
+
     @Composable
-    override fun Modifier.sharedElement(
-        sharedContentState: SharedContentState,
-        key: Any?,
-        animatedVisibilityScope: AnimatedVisibilityScope?,
-    ): Modifier = sharedElementModifier(sharedContentState, key, animatedVisibilityScope, null)
+    override fun Modifier.animateBounds(
+        state: SharedContentState,
+        boundsTransform: BoundsTransform,
+        clip: Boolean,
+    ): Modifier = sharedElementModifier(
+        sharedContentState = state,
+        key = state.key ?: state,
+        animatedVisibilityScope = null,
+        boundsTransform = boundsTransform,
+        clip = clip,
+        content = null,
+    )
 
     @Composable
     override fun Modifier.sharedElement(
         sharedContentState: SharedContentState,
         key: Any?,
         animatedVisibilityScope: AnimatedVisibilityScope?,
+        boundsTransform: BoundsTransform,
+        clip: Boolean,
+    ): Modifier = sharedElementModifier(
+        sharedContentState,
+        key,
+        animatedVisibilityScope,
+        boundsTransform,
+        clip,
+        null,
+    )
+
+    @Composable
+    override fun Modifier.sharedElement(
+        sharedContentState: SharedContentState,
+        key: Any?,
+        animatedVisibilityScope: AnimatedVisibilityScope?,
+        boundsTransform: BoundsTransform,
+        clip: Boolean,
         content: @Composable () -> Unit,
-    ): Modifier = sharedElementModifier(sharedContentState, key, animatedVisibilityScope, content)
+    ): Modifier = sharedElementModifier(
+        sharedContentState,
+        key,
+        animatedVisibilityScope,
+        boundsTransform,
+        clip,
+        content,
+    )
 
     @Composable
     override fun Modifier.sharedBounds(
         sharedContentState: SharedContentState,
         key: Any?,
         animatedVisibilityScope: AnimatedVisibilityScope?,
-    ): Modifier = sharedElementModifier(sharedContentState, key, animatedVisibilityScope, null)
+        boundsTransform: BoundsTransform,
+        clip: Boolean,
+    ): Modifier = sharedElementModifier(
+        sharedContentState,
+        key,
+        animatedVisibilityScope,
+        boundsTransform,
+        clip,
+        null,
+    )
 
     @Composable
     override fun Modifier.sharedBounds(
         sharedContentState: SharedContentState,
         key: Any?,
         animatedVisibilityScope: AnimatedVisibilityScope?,
+        boundsTransform: BoundsTransform,
+        clip: Boolean,
         content: @Composable () -> Unit,
-    ): Modifier = sharedElementModifier(sharedContentState, key, animatedVisibilityScope, content)
+    ): Modifier = sharedElementModifier(
+        sharedContentState,
+        key,
+        animatedVisibilityScope,
+        boundsTransform,
+        clip,
+        content,
+    )
 
     @Composable
     private fun Modifier.sharedElementModifier(
         sharedContentState: SharedContentState,
         key: Any?,
         animatedVisibilityScope: AnimatedVisibilityScope?,
+        boundsTransform: BoundsTransform,
+        clip: Boolean,
         content: (@Composable () -> Unit)?,
     ): Modifier {
         val effectiveKey = key ?: sharedContentState.key ?: sharedContentState
-        val record = remember(effectiveKey, sharedContentState) {
-            SharedElementRecord(effectiveKey, sharedContentState)
+        val record = remember(effectiveKey, sharedContentState, boundsTransform, clip) {
+            SharedElementRecord(effectiveKey, sharedContentState, boundsTransform, clip)
         }
         record.content = content
         record.hasContent = content != null
@@ -226,8 +369,29 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
         }
         val hide = content != null && sharedContentState.isMatchFound
         val visibility = if (hide) Modifier.alpha(0f) else Modifier
-        return visibility.then(Modifier.onPlaced { coordinates -> onPlaced(record, coordinates.boundsInRoot()) })
+        val placed = Modifier.onPlaced { coordinates -> onPlaced(record, coordinates.boundsInRoot()) }
+        if (content != null) {
+            return visibility.then(placed)
+        }
+        return placed.then(selfBoundsLayer(record)).then(visibility)
     }
+
+    private fun Modifier.selfBoundsLayer(record: SharedElementRecord): Modifier =
+        graphicsLayer {
+            val target = record.bounds
+            val current = record.state.currentBounds
+            if (record.state.isMatchFound &&
+                target.width > 0f && target.height > 0f &&
+                current.width >= 0f && current.height >= 0f
+            ) {
+                translationX = current.left - target.left
+                translationY = current.top - target.top
+                scaleX = current.width / target.width
+                scaleY = current.height / target.height
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+            clip = record.clip && record.state.isMatchFound
+        }
 
     private fun register(record: SharedElementRecord) {
         val list = records.getOrPut(record.key) { ArrayList() }
@@ -260,11 +424,16 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
                 lastBounds[record.key] = rect
             }
         } else if (record.bounds != rect) {
+            val old = record.bounds
             record.bounds = rect
             if (!record.inTransition) {
                 record.state.bounds = rect
-                record.state.currentBounds = rect
-                lastBounds[record.key] = rect
+                if (old != Rect.Zero && old != rect) {
+                    startOverlay(record, old, rect)
+                } else {
+                    record.state.currentBounds = rect
+                    lastBounds[record.key] = rect
+                }
             }
         }
     }
@@ -285,11 +454,14 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
         lastBounds[target.key] = to
         val content = overlayRecords.firstOrNull { it === target && it.hasContent }?.content
             ?: overlayRecords.firstOrNull { it.hasContent }?.content
+        val animationSpec = target.boundsTransform.createAnimationSpec(from, to)
         val overlay = SharedOverlay(
             id = nextOverlayId++,
             key = target.key,
             from = from,
             to = to,
+            animationSpec = animationSpec,
+            clip = target.clip,
             states = states.toList(),
             records = overlayRecords,
             content = content,
@@ -329,11 +501,10 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
         for (overlay in stale) finishOverlay(overlay)
     }
 
-    internal fun updateOverlay(overlay: SharedOverlay, progress: Float) {
+    internal fun updateOverlay(overlay: SharedOverlay, progress: Float, rect: Rect) {
         if (overlay.done) return
         val clamped = progress.coerceIn(0f, 1f)
         overlay.progress = clamped
-        val rect = lerp(overlay.from, overlay.to, clamped)
         overlay.currentRect = rect
         for (state in overlay.states) {
             state.currentBounds = rect
@@ -373,6 +544,24 @@ private class SharedTransitionScopeImpl : SharedTransitionScope {
     }
 }
 
+private class SkipToLookaheadSizeElement(
+    private val scope: SharedTransitionScopeImpl,
+    private val enabled: () -> Boolean,
+) : LayoutModifier {
+
+    override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        val measureConstraints = if (enabled()) {
+            this.scope.lookaheadConstraints
+        } else {
+            constraints
+        }
+        val placeable = measurable.measure(measureConstraints)
+        return scope.layout(placeable.width, placeable.height) { x, y ->
+            placeable.place(x, y)
+        }
+    }
+}
+
 @Composable
 private fun SharedOverlayHost(scope: SharedTransitionScopeImpl, origin: Rect) {
     val overlays = scope.overlays
@@ -387,36 +576,52 @@ private fun SharedOverlayHost(scope: SharedTransitionScopeImpl, origin: Rect) {
 private fun SharedOverlayItem(scope: SharedTransitionScopeImpl, overlay: SharedOverlay, origin: Rect) {
     val density = LocalDensity.current
     LaunchedEffect(overlay.id) {
-        val animation = createVectorAnimation(
-            tween(300, LinearEasing),
-            AnimationVector1D(0f),
-            AnimationVector1D(1f),
-            null,
-            DefaultVisibilityThreshold,
+        val animation = TargetBasedAnimation(
+            overlay.animationSpec,
+            Rect.VectorConverter,
+            overlay.from,
+            overlay.to,
         )
+        if (animation.durationNanos <= 0L) {
+            scope.updateOverlay(overlay, 1f, overlay.to)
+            scope.completeOverlay(overlay)
+            return@LaunchedEffect
+        }
         val start = withFrameNanos { it }
-        val out = AnimationVector1D()
         while (true) {
             val elapsed = (withFrameNanos { it } - start).coerceAtLeast(0L)
-            val finished = animation.isFinished(elapsed)
+            val finished = elapsed >= animation.durationNanos
             val progress = if (finished) {
                 1f
             } else {
-                animation.valueAt(elapsed, out)
-                out.value.coerceIn(0f, 1f)
+                (elapsed / animation.durationNanos.toFloat()).coerceIn(0f, 1f)
             }
-            scope.updateOverlay(overlay, progress)
+            val rect = if (finished) overlay.to else animation.getValueFromNanos(elapsed)
+            scope.updateOverlay(overlay, progress, rect)
             if (finished) break
         }
         scope.completeOverlay(overlay)
     }
     val content: @Composable () -> Unit = overlay.content ?: return
     val rect = overlay.currentRect
+    val target = overlay.to
     val dx = with(density) { (rect.left - origin.left).toDp() }
     val dy = with(density) { (rect.top - origin.top).toDp() }
-    val width = with(density) { rect.width.coerceAtLeast(0f).toDp() }
-    val height = with(density) { rect.height.coerceAtLeast(0f).toDp() }
-    Box(Modifier.offset(x = dx, y = dy).size(width, height)) {
+    val targetWidth = with(density) { target.width.coerceAtLeast(1f).toDp() }
+    val targetHeight = with(density) { target.height.coerceAtLeast(1f).toDp() }
+    val scaleX = if (target.width > 0f) rect.width / target.width else 1f
+    val scaleY = if (target.height > 0f) rect.height / target.height else 1f
+    Box(
+        Modifier
+            .offset(x = dx, y = dy)
+            .graphicsLayer {
+                this.scaleX = scaleX
+                this.scaleY = scaleY
+                transformOrigin = TransformOrigin(0f, 0f)
+                clip = overlay.clip
+            }
+            .size(targetWidth, targetHeight),
+    ) {
         content()
     }
 }

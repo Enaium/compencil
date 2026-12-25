@@ -34,6 +34,7 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ImageFilter
@@ -751,6 +752,7 @@ class GraphicsLayerElement(
     val transformOrigin: TransformOrigin = TransformOrigin.Center,
     val shape: Shape = RectangleShape,
     val clip: Boolean = false,
+    val blendMode: BlendMode = BlendMode.SrcOver,
     val block: GraphicsLayerScope.() -> Unit = {},
 ) : ModifierElement
 
@@ -901,6 +903,45 @@ class AlignElement(val alignment: Alignment) : ModifierElement {
     override fun equals(other: Any?): Boolean = other is AlignElement && alignment == other.alignment
     override fun hashCode(): Int = alignment.hashCode()
 }
+
+/**
+ * Parent data consumed by [Box]. A child carrying this data is measured after
+ * the box size is resolved, with fixed constraints matching the box, and does
+ * not contribute to the box's own size.
+ */
+class MatchParentSizeElement : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is MatchParentSizeElement
+    override fun hashCode(): Int = 0x4d617463
+}
+
+/**
+ * Parent data consumed by Row/Column. Siblings carrying this data are aligned
+ * relative to the same anchor line computed from [alignment] on each child.
+ */
+class AlignByElement(val alignment: Alignment) : ModifierElement {
+    override fun equals(other: Any?): Boolean = other is AlignByElement && alignment == other.alignment
+    override fun hashCode(): Int = alignment.hashCode()
+}
+
+internal val Modifier.matchParentSizeElement: MatchParentSizeElement?
+    get() {
+        val list = elements()
+        for (index in list.indices) {
+            val element = list[index]
+            if (element is MatchParentSizeElement) return element
+        }
+        return null
+    }
+
+internal val Modifier.alignByElement: AlignByElement?
+    get() {
+        val list = elements()
+        for (index in list.indices) {
+            val element = list[index]
+            if (element is AlignByElement) return element
+        }
+        return null
+    }
 
 val Modifier.background: BackgroundElement?
     get() = elements().filterIsInstance<BackgroundElement>().firstOrNull()
@@ -1143,6 +1184,22 @@ fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier =
     then(WeightElement(weight, fill))
 
 fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
+
+/**
+ * Matches this child's size to the enclosing box without influencing the box's
+ * measured size. Only meaningful inside [Box]; other parents ignore it.
+ */
+fun Modifier.matchParentSize(): Modifier = then(MatchParentSizeElement())
+
+/**
+ * Aligns this child against its siblings using the same anchor line derived
+ * from [alignment]. Row consumes the vertical component and Column the
+ * horizontal component.
+ */
+fun Modifier.alignBy(alignment: Alignment): Modifier = then(AlignByElement(alignment))
+
+/** Aligns this child against its siblings using their bottom/end anchor line. */
+fun Modifier.alignByBaseline(): Modifier = alignBy(Alignment.BottomStart)
 
 val Modifier.weightValue: WeightElement?
     get() {

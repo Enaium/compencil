@@ -25,9 +25,11 @@ package cn.enaium.compencil.foundation
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.runtime.*
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Orientation
 import cn.enaium.compencil.ui.VerticalArrangement
 import kotlin.jvm.JvmInline
 
@@ -75,6 +77,9 @@ data class LazyGridItemInfo(
     val size: Int,
     val span: Int = 1,
     val key: Any? = null,
+    val contentType: Any? = null,
+    val mainAxisSize: Int = size,
+    val crossAxisSize: Int = 0,
 )
 
 /** Main-axis line counts are estimates until all custom spans have been packed. */
@@ -85,8 +90,18 @@ data class LazyGridLayoutInfo(
     val viewportStartOffset: Int = 0,
     val viewportEndOffset: Int = 0,
     val rows: Int = 1,
+    val orientation: Orientation = Orientation.Vertical,
+    val reverseLayout: Boolean = false,
+    val viewportSize: IntSize = IntSize.Zero,
+    val mainAxisSize: Int = (viewportEndOffset - viewportStartOffset).coerceAtLeast(0),
+    val crossAxisSize: Int = 0,
+    val beforeContentPadding: Int = 0,
+    val afterContentPadding: Int = 0,
 ) {
     val visibleItemIndices: List<Int> get() = visibleItems.map { it.index }
+
+    /** Compose-compatible alias for [visibleItems]. */
+    val visibleItemsInfo: List<LazyGridItemInfo> get() = visibleItems
 }
 
 /** Default-span runs can be skipped arithmetically, even after a full-span header. */
@@ -281,11 +296,12 @@ fun LazyVerticalGrid(
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     userScrollEnabled: Boolean = true,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
+    reverseLayout: Boolean = false,
     content: LazyGridScope.() -> Unit,
 ) {
     val intervals = LazyIntervals().apply(content)
     LazyLayout(modifier, state.lineState, contentPadding, false, Alignment.TopStart, verticalArrangement,
-        horizontalArrangement, userScrollEnabled, intervals, columns, state, cacheWindow)
+        horizontalArrangement, userScrollEnabled, intervals, columns, state, cacheWindow, reverseLayout)
 }
 
 @Composable
@@ -298,9 +314,10 @@ fun LazyHorizontalGrid(
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     userScrollEnabled: Boolean = true,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
+    reverseLayout: Boolean = false,
     content: LazyGridScope.() -> Unit,
 ) {
     val intervals = LazyIntervals().apply(content)
     LazyLayout(modifier, state.lineState, contentPadding, true, Alignment.TopStart, verticalArrangement,
-        horizontalArrangement, userScrollEnabled, intervals, rows, state, cacheWindow)
+        horizontalArrangement, userScrollEnabled, intervals, rows, state, cacheWindow, reverseLayout)
 }

@@ -24,13 +24,24 @@ class BrowserGpu extends Scene {
     popClip() { this.current.popClip(); }
     layerBegin(x, y, width, height, filter, sigmaX, sigmaY, tile, alpha) {
         const parent = this.current;
-        const layer = { id: this.nextLayerId++, x, y, width, height, filter, sigmaX, sigmaY, tile, alpha, child: null };
+        const layer = {
+            id: this.nextLayerId++, x, y, width, height, filter, sigmaX, sigmaY, tile, alpha,
+            matrix: null, offsetX: 0, offsetY: 0, child: null,
+        };
         const child = new Scene();
         layer.child = child;
         parent.layers.push(layer);
         child.reset(width, height, parent.device, parent.root);
         this.current = child;
         this.layerStack.push({ parent, layer });
+    }
+    layerMatrix(matrix) {
+        const entry = this.layerStack[this.layerStack.length - 1];
+        if (entry) entry.layer.matrix = matrix;
+    }
+    layerOffset(x, y) {
+        const entry = this.layerStack[this.layerStack.length - 1];
+        if (entry) { entry.layer.offsetX = x; entry.layer.offsetY = y; }
     }
     layerEnd() {
         const entry = this.layerStack.pop();

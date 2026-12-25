@@ -22,8 +22,18 @@
 
 package cn.enaium.compencil.runtime
 
+/**
+ * Receives the lifecycle of a value returned by remember. Values are notified
+ * with onRemembered after a successful composition, or onAbandoned when they
+ * leave before that notification. onForgotten runs after a remembered value is
+ * removed or replaced.
+ */
 fun interface RememberObserver {
     fun onForgotten()
+
+    fun onRemembered() {}
+
+    fun onAbandoned() {}
 }
 
 /** A detached tree of primitive values, lists and maps suitable for a host to persist. */

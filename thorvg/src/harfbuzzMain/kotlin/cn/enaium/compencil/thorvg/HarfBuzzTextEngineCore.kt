@@ -40,7 +40,9 @@ import cn.enaium.compencil.graphics.text.FontWeight
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextGlyphRun
+import cn.enaium.compencil.graphics.text.TextCluster
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutMetadata
 import cn.enaium.compencil.graphics.text.TextLine
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.graphics.text.TextOverflow
@@ -334,9 +336,12 @@ class HarfBuzzTextEngine(
         val kept = lines.subList(0, maxLines).toMutableList()
         if (style.overflow == TextOverflow.Ellipsis) {
             val last = kept.last()
+            val truncated = ellipsize(last.text, maxWidth, size, ordered, rtl, letterSpacing, style)
             kept[kept.lastIndex] = last.copy(
-                text = ellipsize(last.text, maxWidth, size, ordered, rtl, letterSpacing, style),
+                text = truncated.text,
+                end = last.start + truncated.keptLength,
                 shaped = null,
+                ellipsized = true,
             )
         }
         return kept
@@ -377,12 +382,14 @@ class HarfBuzzTextEngine(
 
         val maxLines = style.maxLines.coerceAtLeast(1)
         val sourceText = request.text
+        var truncatedLines = false
         val visibleLines: List<SourceLine>
         if (sourceText.indexOf('\n') < 0) {
             val wrapped = if (sourceText.isEmpty()) emptyList()
                 else wrap(sourceText, maxWidth, size, ordered, rtl, letterSpacing, style)
             val initial = if (wrapped.isEmpty()) listOf(SourceLine("", 0, 0)) else wrapped
-            visibleLines = if (initial.size > maxLines) {
+            truncatedLines = initial.size > maxLines
+            visibleLines = if (truncatedLines) {
                 truncateLines(initial, maxLines, maxWidth, size, ordered, rtl, letterSpacing, style)
             } else {
                 initial
@@ -408,12 +415,15 @@ class HarfBuzzTextEngine(
                 }
                 paragraphStart += paragraph.length + 1
             }
-            visibleLines = if (allLines.size > maxLines) {
+            truncatedLines = allLines.size > maxLines
+            visibleLines = if (truncatedLines) {
                 truncateLines(allLines, maxLines, maxWidth, size, ordered, rtl, letterSpacing, style)
             } else {
                 allLines
             }
         }
+        val ellipsizedLines = visibleLines.mapIndexedNotNull { index, line -> if (line.ellipsized) index else null }.toSet()
+        val lineClusters = ArrayList<List<TextCluster>>(visibleLines.size)
 
         for (line in visibleLines) {
             val shaped = line.shaped ?: shapeLineCached(line.text, size, ordered, rtl, letterSpacing, style)
@@ -439,6 +449,9 @@ class HarfBuzzTextEngine(
                     sourceEnd = line.end,
                 ),
             )
+            val keptLength = minOf(line.text.length, (line.end - line.start).coerceAtLeast(0))
+            val clusterStarts = shaped.glyphs.map { it.cluster }.filter { it in 0 until keptLength }.distinct().sorted()
+            val clusterMap = LinkedHashMap<Int, FloatArray>()
             var pen = left
             for ((index, glyph) in shaped.glyphs.withIndex()) {
                 val x = pen + glyph.xOffset
@@ -484,9 +497,37 @@ class HarfBuzzTextEngine(
                         maxInkBottom = maxOf(maxInkBottom, (top + mask.height).toFloat())
                     }
                 }
+                if (glyph.cluster in 0 until keptLength) {
+                    val advanceEnd = pen + glyph.xAdvance + if (index != shaped.glyphs.lastIndex) letterSpacing else 0f
+                    val visualLeft = minOf(pen, advanceEnd)
+                    val visualRight = maxOf(pen, advanceEnd)
+                    val existing = clusterMap[glyph.cluster]
+                    if (existing == null) {
+                        clusterMap[glyph.cluster] = floatArrayOf(visualLeft, visualRight, if (glyph.rtl) 1f else 0f)
+                    } else {
+                        existing[0] = minOf(existing[0], visualLeft)
+                        existing[1] = maxOf(existing[1], visualRight)
+                        if (glyph.rtl) existing[2] = 1f
+                    }
+                }
                 pen += glyph.xAdvance
                 if (index != shaped.glyphs.lastIndex) pen += letterSpacing
             }
+            val shapedLineClusters = ArrayList<TextCluster>(clusterMap.size)
+            for ((clusterStart, bounds) in clusterMap) {
+                val nextStart = clusterStarts.firstOrNull { it > clusterStart } ?: keptLength
+                shapedLineClusters.add(
+                    TextCluster(
+                        start = line.start + clusterStart,
+                        end = line.start + minOf(nextStart, keptLength),
+                        left = bounds[0],
+                        right = bounds[1],
+                        rtl = bounds[2] != 0f,
+                    ),
+                )
+            }
+            shapedLineClusters.sortBy { it.start }
+            lineClusters.add(shapedLineClusters)
             maxAdvance = maxOf(maxAdvance, shaped.advance)
             y += lineHeight
         }
@@ -536,6 +577,17 @@ class HarfBuzzTextEngine(
                 }
             },
             glyphs = if (useGlyphRun) glyphRun else null,
+            metadata = TextLayoutMetadata(
+                sourceText = request.text,
+                style = style,
+                maxWidth = request.maxWidth,
+                maxHeight = request.maxHeight,
+                isRtl = rtl,
+                ellipsizedLines = ellipsizedLines,
+                lineClusters = lineClusters,
+                didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && maxAdvance > request.maxWidth,
+                didOverflowHeight = truncatedLines || (request.maxHeight in 1 until Int.MAX_VALUE && contentHeight > request.maxHeight),
+            ),
         )
     }
 
@@ -544,6 +596,7 @@ class HarfBuzzTextEngine(
         val start: Int,
         val end: Int,
         val shaped: ShapedLine? = null,
+        val ellipsized: Boolean = false,
     )
 
     private data class ShapedGlyph(
@@ -554,6 +607,7 @@ class HarfBuzzTextEngine(
         val xOffset: Float,
         val yOffset: Float,
         val cluster: Int = 0,
+        val rtl: Boolean = false,
     )
 
     private data class ShapedLine(val glyphs: List<ShapedGlyph>, val advance: Float)
@@ -623,8 +677,8 @@ class HarfBuzzTextEngine(
         val scale = (size * 64f).roundToInt().coerceAtLeast(1)
         val ppem = size.roundToInt().coerceAtLeast(1)
         val settings = style.fontVariationSettings
-        val bold = syntheticBold(style.fontWeight.value)
-        val slant = if (style.fontStyle == FontStyle.Italic) 0.2f else 0f
+        val bold = if (style.fontSynthesis.allowsWeight) syntheticBold(style.fontWeight.value) else 0f
+        val slant = if (style.fontSynthesis.allowsStyle && style.fontStyle == FontStyle.Italic) 0.2f else 0f
         if (face.configuredScale == scale && face.configuredPpem == ppem &&
             face.configuredBold == bold && face.configuredSlant == slant &&
             face.configuredSettings == settings
@@ -917,6 +971,8 @@ class HarfBuzzTextEngine(
         cp in 0x3400..0x4DBF || cp in 0x4E00..0x9FFF || cp in 0xF900..0xFAFF ||
         cp in 0xFF00..0xFFEF || cp in 0x20000..0x2FA1F
 
+    private data class EllipsizedText(val text: String, val keptLength: Int)
+
     private fun ellipsize(
         text: String,
         maxWidth: Float,
@@ -925,15 +981,17 @@ class HarfBuzzTextEngine(
         rtl: Boolean,
         letterSpacing: Float,
         style: TextStyle,
-    ): String {
-        if (maxWidth == Float.MAX_VALUE) return text + "…"
+    ): EllipsizedText {
+        if (maxWidth == Float.MAX_VALUE) return EllipsizedText(text + "…", text.length)
         var end = text.length
         while (end > 0) {
             val candidate = text.substring(0, end) + "…"
-            if (shapeLineCached(candidate, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) return candidate
+            if (shapeLineCached(candidate, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
+                return EllipsizedText(candidate, end)
+            }
             end = previousScalar(text, end)
         }
-        return "…"
+        return EllipsizedText("…", 0)
     }
 
     private fun shapeLine(
@@ -1185,6 +1243,7 @@ class HarfBuzzTextEngine(
                     xOffset = position.xOffset / 64f,
                     yOffset = position.yOffset / 64f,
                     cluster = info.cluster,
+                    rtl = rtl,
                 ))
                 advance += abs(xAdvance)
             }
@@ -1197,7 +1256,22 @@ class HarfBuzzTextEngine(
     private fun emptyLayout(request: TextMeasureRequest): TextLayout {
         val width = if (request.maxWidth == Int.MAX_VALUE) 1 else request.maxWidth.coerceAtLeast(1)
         val height = if (request.maxHeight == Int.MAX_VALUE) 1 else request.maxHeight.coerceAtLeast(1)
-        return TextLayout(width, height, emptyList(), ImageBitmap.transparent(width, height), 1, request.style.decoration, 0)
+        return TextLayout(
+            width,
+            height,
+            emptyList(),
+            ImageBitmap.transparent(width, height),
+            1,
+            request.style.decoration,
+            0,
+            metadata = TextLayoutMetadata(
+                sourceText = request.text,
+                style = request.style,
+                maxWidth = request.maxWidth,
+                maxHeight = request.maxHeight,
+                isRtl = request.layoutDirection == LayoutDirection.Rtl,
+            ),
+        )
     }
 
     override fun close() {

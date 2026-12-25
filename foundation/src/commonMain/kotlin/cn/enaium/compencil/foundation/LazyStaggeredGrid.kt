@@ -25,6 +25,7 @@ package cn.enaium.compencil.foundation
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.*
@@ -43,6 +44,9 @@ data class LazyStaggeredGridItemInfo(
     val offset: Int,
     val size: Int,
     val key: Any? = null,
+    val contentType: Any? = null,
+    val mainAxisSize: Int = size,
+    val crossAxisSize: Int = 0,
 )
 
 /** Layout information for a staggered grid viewport. */
@@ -52,7 +56,17 @@ data class LazyStaggeredGridLayoutInfo(
     val lanes: Int = 1,
     val viewportStartOffset: Int = 0,
     val viewportEndOffset: Int = 0,
-)
+    val orientation: Orientation = Orientation.Vertical,
+    val reverseLayout: Boolean = false,
+    val viewportSize: IntSize = IntSize.Zero,
+    val mainAxisSize: Int = (viewportEndOffset - viewportStartOffset).coerceAtLeast(0),
+    val crossAxisSize: Int = 0,
+    val beforeContentPadding: Int = 0,
+    val afterContentPadding: Int = 0,
+) {
+    /** Compose-compatible alias for [visibleItems]. */
+    val visibleItemsInfo: List<LazyStaggeredGridItemInfo> get() = visibleItems
+}
 
 /**
  * Packs items into the currently shortest lane. Sizes are in main-axis pixels;
@@ -160,7 +174,7 @@ internal class StaggeredPacker {
 class LazyStaggeredGridState(
     firstVisibleItemIndex: Int = 0,
     firstVisibleItemScrollOffset: Int = 0,
-) {
+) : ScrollableState {
     var firstVisibleItemIndex by mutableStateOf(firstVisibleItemIndex.coerceAtLeast(0))
         private set
     var firstVisibleItemScrollOffset by mutableStateOf(firstVisibleItemScrollOffset.coerceAtLeast(0))
@@ -179,9 +193,12 @@ class LazyStaggeredGridState(
     internal var backward = false
     internal var cacheAheadPx = 0
     internal var cacheBehindPx = 0
+    internal var contentSizePx by mutableStateOf(0)
+    internal var viewportSizePx by mutableStateOf(0)
     internal val isScrolling: Boolean get() = drag.isActive
     internal val packer = StaggeredPacker()
     private var animationGeneration = 0L
+    private var animating by mutableStateOf(false)
     internal val drag = ScrollDrag(::consume) { animationGeneration++ }
     private var pendingScrollTo: Pair<Int, Int>? = null
     private var initialPending = true
@@ -193,8 +210,21 @@ class LazyStaggeredGridState(
 
     val canScrollForward: Boolean get() = packer.total() - viewportMain > scrollOffset
     val canScrollBackward: Boolean get() = scrollOffset > 0
-    val isScrollInProgress: Boolean get() = drag.isActive
+    override val isScrollInProgress: Boolean get() = drag.isActive || animating
     private var pendingRequest by mutableStateOf<Pair<Int, Int>?>(null)
+
+    override fun consumeScrollDelta(delta: Float): Float = scrollByConsuming(delta)
+
+    override suspend fun scroll(block: suspend ScrollScope.() -> Unit) {
+        animating = true
+        try {
+            block(object : ScrollScope {
+                override fun scrollBy(pixels: Float): Float = scrollByConsuming(pixels)
+            })
+        } finally {
+            animating = false
+        }
+    }
 
     fun stopFling() {
         drag.stop()
@@ -239,18 +269,23 @@ class LazyStaggeredGridState(
             return
         }
         backward = initialTarget < start
-        animateScrollPixels(
-            start = start,
-            durationNanos = scrollAnimationDurationNanos(initialTarget - start),
-            interrupted = { drag.isActive || animationGeneration != generation },
-            target = { targetPixel() },
-            apply = { pixel ->
-                val value = pixel.coerceIn(0L, maxScroll()).toInt()
-                this.scrollOffset = value
-                updateVisible(value)
-                version++
-            },
-        )
+        animating = true
+        try {
+            animateScrollPixels(
+                start = start,
+                durationNanos = scrollAnimationDurationNanos(initialTarget - start),
+                interrupted = { drag.isActive || animationGeneration != generation },
+                target = { targetPixel() },
+                apply = { pixel ->
+                    val value = pixel.coerceIn(0L, maxScroll()).toInt()
+                    this.scrollOffset = value
+                    updateVisible(value)
+                    version++
+                },
+            )
+        } finally {
+            animating = false
+        }
         if (!drag.isActive && animationGeneration == generation) scrollToItem(targetIndex, targetOffset)
     }
 
@@ -264,18 +299,23 @@ class LazyStaggeredGridState(
         val start = scrollOffset.toLong()
         val target = (start + delta.toDouble()).roundToLong().coerceIn(0L, maxScroll())
         if (start == target) return 0f
-        animateScrollPixels(
-            start = start,
-            durationNanos = scrollAnimationDurationNanos(target - start),
-            interrupted = { drag.isActive || animationGeneration != generation },
-            target = { target },
-            apply = { pixel ->
-                val value = pixel.coerceIn(0L, maxScroll()).toInt()
-                scrollOffset = value
-                updateVisible(value)
-                version++
-            },
-        )
+        animating = true
+        try {
+            animateScrollPixels(
+                start = start,
+                durationNanos = scrollAnimationDurationNanos(target - start),
+                interrupted = { drag.isActive || animationGeneration != generation },
+                target = { target },
+                apply = { pixel ->
+                    val value = pixel.coerceIn(0L, maxScroll()).toInt()
+                    scrollOffset = value
+                    updateVisible(value)
+                    version++
+                },
+            )
+        } finally {
+            animating = false
+        }
         if (!drag.isActive && animationGeneration == generation) {
             val value = target.toInt()
             scrollOffset = value
@@ -374,6 +414,7 @@ private fun StaggeredGrid(
     verticalArrangement: VerticalArrangement,
     userScrollEnabled: Boolean,
     cacheWindow: LazyLayoutCacheWindow,
+    reverseLayout: Boolean,
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
     val holder = rememberSaveableStateHolder()
@@ -383,13 +424,16 @@ private fun StaggeredGrid(
     val itemScope = remember { LazyItemScope(animationScope) }
     val policy = StaggeredPolicy(
         state, items, padding, horizontal, cells, verticalItemSpacing, horizontalArrangement, verticalArrangement,
-        cacheWindow, itemScope,
+        cacheWindow, itemScope, reverseLayout,
     )
     val node = currentUiScope.obtainLayout(if (horizontal) "LazyHorizontalStaggeredGrid" else "LazyVerticalStaggeredGrid", policy)
+    val mirror = if (horizontal) rtl != reverseLayout else reverseLayout
+    state.drag.reverseHorizontal = horizontal && mirror
+    state.drag.reverseVertical = !horizontal && mirror
     val input = if (userScrollEnabled) {
         modifier.then(object : ScrollElement {
             override val isHorizontal = horizontal
-            override val horizontalReverse = horizontal && rtl
+            override val horizontalReverse = horizontal && mirror
             override fun scrollBy(delta: Float) = state.scrollBy(delta)
             override fun scrollByConsuming(delta: Float) = state.scrollByConsuming(delta)
         }).scrollDrag(state.drag, horizontal)
@@ -424,10 +468,11 @@ fun LazyVerticalStaggeredGrid(
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     userScrollEnabled: Boolean = true,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
+    reverseLayout: Boolean = false,
     content: LazyStaggeredGridScope.() -> Unit,
 ) = StaggeredGrid(
     modifier, state, contentPadding, false, columns, verticalItemSpacing, horizontalArrangement,
-    VerticalArrangement.Top, userScrollEnabled, cacheWindow, content,
+    VerticalArrangement.Top, userScrollEnabled, cacheWindow, reverseLayout, content,
 )
 
 @Composable
@@ -440,10 +485,11 @@ fun LazyHorizontalStaggeredGrid(
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     userScrollEnabled: Boolean = true,
     cacheWindow: LazyLayoutCacheWindow = DefaultLazyCacheWindow,
+    reverseLayout: Boolean = false,
     content: LazyStaggeredGridScope.() -> Unit,
 ) = StaggeredGrid(
     modifier, state, contentPadding, true, rows, horizontalItemSpacing, HorizontalArrangement.Start,
-    verticalArrangement, userScrollEnabled, cacheWindow, content,
+    verticalArrangement, userScrollEnabled, cacheWindow, reverseLayout, content,
 )
 
 private class StaggeredPolicy(
@@ -457,6 +503,7 @@ private class StaggeredPolicy(
     private val verticalArrangement: VerticalArrangement,
     private val cacheWindow: LazyLayoutCacheWindow,
     private val itemScope: LazyItemScope,
+    private val reverseLayout: Boolean,
 ) : MeasurePolicy {
     private var windowStart = 0
     private var windowEnd = 0
@@ -575,8 +622,12 @@ private class StaggeredPolicy(
             val maxScroll = (contentMain - state.viewportMain).coerceAtLeast(0)
             if (state.scrollOffset > maxScroll) state.scrollOffset = maxScroll
             val scroll = state.scrollOffset
-            itemScope.updateScroll(scroll.toLong(), horizontal, horizontal && scope.layoutDirection.isRtl)
+            val rtl = horizontal && scope.layoutDirection.isRtl
+            val mirror = if (horizontal) rtl != reverseLayout else reverseLayout
+            itemScope.updateScroll(scroll.toLong(), horizontal, mirror)
             state.updateVisible(scroll)
+            state.contentSizePx = contentMain
+            state.viewportSizePx = state.viewportMain
             val visible = ArrayList<LazyStaggeredGridItemInfo>()
             for (i in measured.indices) {
                 val index = composedStart + i
@@ -584,38 +635,71 @@ private class StaggeredPolicy(
                 val offset = state.packer.offset(index)
                 if (offset < scroll + state.viewportMain && offset + size > scroll) {
                     val interval = items.at(index)
-                    val viewportOffset = offset - scroll + (if (horizontal) left else top)
-                    visible.add(LazyStaggeredGridItemInfo(index, state.packer.lane(index), viewportOffset, size,
-                        interval.key?.invoke(index - interval.start)))
+                    val lane = state.packer.lane(index)
+                    val logical = offset - scroll
+                    val physical = if (mirror) state.viewportMain - logical - size else logical
+                    val viewportOffset = physical + (if (horizontal) left else top)
+                    visible.add(
+                        LazyStaggeredGridItemInfo(
+                            index = index,
+                            lane = lane,
+                            offset = viewportOffset,
+                            size = size,
+                            key = interval.key?.invoke(index - interval.start),
+                            contentType = interval.contentType?.invoke(index - interval.start),
+                            mainAxisSize = size,
+                            crossAxisSize = laneSize(lane),
+                        ),
+                    )
                 }
             }
-            state.layoutInfo = LazyStaggeredGridLayoutInfo(visible, state.count, computedLanes, 0, state.viewportMain)
+            val width = constraints.constrainWidth((if (horizontal) state.viewportMain else state.viewportCross) + left + right)
+            val height = constraints.constrainHeight((if (horizontal) state.viewportCross else state.viewportMain) + top + bottom)
+            state.layoutInfo = LazyStaggeredGridLayoutInfo(
+                visibleItems = visible,
+                totalItemsCount = state.count,
+                lanes = computedLanes,
+                viewportStartOffset = 0,
+                viewportEndOffset = state.viewportMain,
+                orientation = if (horizontal) Orientation.Horizontal else Orientation.Vertical,
+                reverseLayout = reverseLayout,
+                viewportSize = IntSize(width, height),
+                mainAxisSize = state.viewportMain,
+                crossAxisSize = state.viewportCross,
+                beforeContentPadding = if (horizontal) left else top,
+                afterContentPadding = if (horizontal) right else bottom,
+            )
             val desired = state.window()
             if (desired.first != composedStart || desired.last + 1 != windowEnd) {
                 windowStart = desired.first
                 windowEnd = desired.last + 1
                 state.version++
             }
-            val width = constraints.constrainWidth((if (horizontal) state.viewportMain else state.viewportCross) + left + right)
-            val height = constraints.constrainHeight((if (horizontal) state.viewportCross else state.viewportMain) + top + bottom)
             return scope.layout(width, height) { x, y ->
                 for (i in measured.indices) {
                     val index = composedStart + i
                     val p = measured[i]
-                    val offset = state.packer.offset(index) - scroll
+                    val logical = state.packer.offset(index) - scroll
+                    val mainSize = if (horizontal) p.width else p.height
+                    val mainPos = if (mirror) state.viewportMain - logical - mainSize else logical
                     val lane = state.packer.lane(index)
-                    val crossPos = laneStart(lane)
+                    val crossPos = if (!horizontal && scope.layoutDirection.isRtl) {
+                        state.viewportCross - laneStart(lane) - p.width
+                    } else {
+                        laneStart(lane)
+                    }
                     if (horizontal) {
-                        val mainPos = if (scope.layoutDirection.isRtl) state.viewportMain - offset - p.width else offset
                         p.place(x + left + mainPos, y + top + crossPos)
                     } else {
-                        p.place(x + left + crossPos, y + top + offset)
+                        p.place(x + left + crossPos, y + top + mainPos)
                     }
                 }
             }
         }
         state.viewportMain = main
         state.viewportCross = crossContent
+        state.contentSizePx = state.packer.total()
+        state.viewportSizePx = main
         return scope.layout(
             constraints.constrainWidth((if (horizontal) main else crossContent) + left + right),
             constraints.constrainHeight((if (horizontal) crossContent else main) + top + bottom),

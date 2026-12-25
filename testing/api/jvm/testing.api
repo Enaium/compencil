@@ -1,0 +1,101 @@
+public final class cn/enaium/compencil/testing/ComposeUiTest : java/lang/AutoCloseable {
+	public static final field CLICK_DURATION_MILLIS J
+	public static final field FRAME_DURATION_MILLIS J
+	public fun close ()V
+	public final fun getDensity ()Lcn/enaium/compencil/geometry/Density;
+	public final fun getFocusedSemanticsId ()Ljava/lang/Long;
+	public final fun getHeight ()I
+	public final fun getMainClock ()Lcn/enaium/compencil/testing/MainTestClock;
+	public final fun getSemanticsTree ()Lcn/enaium/compencil/ui/SemanticsNode;
+	public final fun getTextInputState ()Lcn/enaium/compencil/ui/TextInputState;
+	public final fun getWidth ()I
+	public final fun onAllNodes (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public final fun onAllNodesWithTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public final fun onAllNodesWithText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public static synthetic fun onAllNodesWithText$default (Lcn/enaium/compencil/testing/ComposeUiTest;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public final fun onNode (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun onNodeWithTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun onNodeWithText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun onNodeWithText$default (Lcn/enaium/compencil/testing/ComposeUiTest;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun setContent (Lkotlin/jvm/functions/Function0;)V
+	public final fun waitForIdle (I)V
+	public static synthetic fun waitForIdle$default (Lcn/enaium/compencil/testing/ComposeUiTest;IILjava/lang/Object;)V
+	public final fun waitUntil (JLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun waitUntil$default (Lcn/enaium/compencil/testing/ComposeUiTest;JLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/testing/ComposeUiTestKt {
+	public static final fun runComposeUiTest (IILcn/enaium/compencil/geometry/Density;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun runComposeUiTest$default (IILcn/enaium/compencil/geometry/Density;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/testing/MainTestClock {
+	public final fun advanceTimeBy (J)V
+	public final fun advanceTimeByFrame ()V
+	public final fun advanceTimeUntil (J)V
+	public final fun getAutoAdvance ()Z
+	public final fun getCurrentTime ()J
+	public final fun setAutoAdvance (Z)V
+}
+
+public abstract class cn/enaium/compencil/testing/SemanticsMatcher {
+	public static final field Companion Lcn/enaium/compencil/testing/SemanticsMatcher$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun and (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun getDescription ()Ljava/lang/String;
+	public abstract fun matches (Lcn/enaium/compencil/ui/SemanticsNode;)Z
+	public final fun not ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun or (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/testing/SemanticsMatcher$Companion {
+	public final fun expect (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasAnyDescendant (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasClickAction ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasContentDescription (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public static synthetic fun hasContentDescription$default (Lcn/enaium/compencil/testing/SemanticsMatcher$Companion;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasRole (Lcn/enaium/compencil/ui/SemanticsRole;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasTestTag (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasText (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public static synthetic fun hasText$default (Lcn/enaium/compencil/testing/SemanticsMatcher$Companion;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun hasTextExactly ([Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public static synthetic fun hasTextExactly$default (Lcn/enaium/compencil/testing/SemanticsMatcher$Companion;[Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun isEnabled ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun isFocused ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun isNotEnabled ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun isSelected ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+	public final fun isToggleable ()Lcn/enaium/compencil/testing/SemanticsMatcher;
+}
+
+public final class cn/enaium/compencil/testing/SemanticsMatcherKt {
+	public static final fun textValues (Lcn/enaium/compencil/ui/SemanticsNode;)Ljava/util/List;
+}
+
+public final class cn/enaium/compencil/testing/SemanticsNodeInteraction {
+	public final fun assert (Lcn/enaium/compencil/testing/SemanticsMatcher;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertContentDescriptionEquals ([Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertDoesNotExist ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertExists ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertIsDisplayed ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertIsEnabled ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertIsFocused ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertIsNotEnabled ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertIsSelected ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertTextContains (Ljava/lang/String;ZZ)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun assertTextContains$default (Lcn/enaium/compencil/testing/SemanticsNodeInteraction;Ljava/lang/String;ZZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun assertTextEquals ([Ljava/lang/String;Z)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public static synthetic fun assertTextEquals$default (Lcn/enaium/compencil/testing/SemanticsNodeInteraction;[Ljava/lang/String;ZILjava/lang/Object;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun fetchSemanticsNode ()Lcn/enaium/compencil/ui/SemanticsNode;
+	public final fun performClick ()Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun performTextInput (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun performTextReplacement (Ljava/lang/String;)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+}
+
+public final class cn/enaium/compencil/testing/SemanticsNodeInteractionCollection {
+	public final fun assertCountEquals (I)Lcn/enaium/compencil/testing/SemanticsNodeInteractionCollection;
+	public final fun fetchSemanticsNodes ()Ljava/util/List;
+	public final fun get (I)Lcn/enaium/compencil/testing/SemanticsNodeInteraction;
+	public final fun getSize ()I
+}
+

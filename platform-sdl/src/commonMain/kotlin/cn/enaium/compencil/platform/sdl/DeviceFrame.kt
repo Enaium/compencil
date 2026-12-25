@@ -123,6 +123,9 @@ internal class DeviceLayer(
     val textureHeight: Int,
     val filter: ImageFilter.Blur?,
     val blurPasses: Int,
+    val colorMatrix: FloatArray? = null,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
 )
 
 // General draws use two vec4s per instance. The OpenGL round/image shaders declare
@@ -159,10 +162,48 @@ internal class ParameterTable {
     }
 }
 
+/**
+ * True when the list uses a non-source-over blend mode that the device
+ * pipelines cannot express. GPU backends rasterize these lists through
+ * [SoftwareRenderer] instead of silently drawing them as source-over.
+ */
+internal fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { command ->
+    when (command) {
+        is DrawCommand.DrawRect -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawRoundRect -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawCircle -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawPath -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawLine -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawBorder -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawText -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawImage -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawShadow -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawLayer -> command.blendMode != BlendMode.SrcOver ||
+            command.content.requiresSoftwareBlend()
+        else -> false
+    }
+}
+
+/**
+ * Rasterizes [this] list with the reference renderer and wraps the result as
+ * one GPU-friendly image draw. Used only for mode combinations the GPU
+ * pipelines cannot represent, preserving exact blend output.
+ */
+internal fun DisplayList.rasterizedFallback(width: Int, height: Int, clearColor: Color): DisplayList {
+    if (width <= 0 || height <= 0) return this
+    val raster = SoftwareRenderer(width, height, clearColor)
+    raster.render(this)
+    val image = ImageBitmap(width, height, raster.pixels).seal()
+    return DisplayListBuilder().apply {
+        drawImage(image, Rect(0f, 0f, width.toFloat(), height.toFloat()))
+    }.build()
+}
+
 internal fun ImageBitmap.rgba(): ByteArray {
-    val bytes = ByteArray(pixels.size * 4)
-    for (i in pixels.indices) {
-        val argb = pixels[i]
+    val source = if (premultiplied) toStraight().pixels else pixels
+    val bytes = ByteArray(source.size * 4)
+    for (i in source.indices) {
+        val argb = source[i]
         bytes[4*i] = (argb ushr 16).toByte()
         bytes[4*i+1] = (argb ushr 8).toByte()
         bytes[4*i+2] = argb.toByte()
@@ -837,32 +878,97 @@ internal class DeviceFrame(
         return true
     }
 
-    private class GpuLayerPlan(val content: DisplayList, val blur: ImageFilter.Blur?)
+    private class LayerFilterPlan(
+        val blur: ImageFilter.Blur?,
+        val matrix: FloatArray?,
+        val offsetX: Float,
+        val offsetY: Float,
+    )
 
-    private fun gpuLayerPlan(command: DrawCommand.DrawLayer): GpuLayerPlan? {
-        val filter = command.filter
-        val content: DisplayList
-        val blur: ImageFilter.Blur?
-        when (filter) {
-            null -> { content = command.content; blur = null }
+    private class GpuLayerPlan(
+        val content: DisplayList,
+        val blur: ImageFilter.Blur?,
+        val matrix: FloatArray?,
+        val offsetX: Float,
+        val offsetY: Float,
+    )
+
+    private fun colorMatrixOf(filter: ColorFilter?): FloatArray? = when (filter) {
+        null -> null
+        is ColorFilter.Matrix -> filter.colorMatrix.values.copyOf()
+        is ColorFilter.Tint -> if (filter.blendMode == BlendMode.SrcIn) {
+            val color = filter.color
+            floatArrayOf(
+                0f, 0f, 0f, 0f, color.red / 255f,
+                0f, 0f, 0f, 0f, color.green / 255f,
+                0f, 0f, 0f, 0f, color.blue / 255f,
+                0f, 0f, 0f, color.alphaFloat, 0f,
+            )
+        } else {
+            null
+        }
+    }
+
+    /** Multiplies two 4x5 color matrices, applying [inner] before [outer]. */
+    private fun composeMatrices(outer: FloatArray?, inner: FloatArray?): FloatArray? {
+        if (inner == null) return outer
+        if (outer == null) return inner
+        val result = FloatArray(20)
+        for (row in 0 until 4) {
+            for (column in 0 until 4) {
+                var sum = 0f
+                for (k in 0 until 4) sum += outer[row * 5 + k] * inner[k * 5 + column]
+                result[row * 5 + column] = sum
+            }
+            var offset = outer[row * 5 + 4]
+            for (k in 0 until 4) offset += outer[row * 5 + k] * inner[k * 5 + 4]
+            result[row * 5 + 4] = offset
+        }
+        return result
+    }
+
+    /**
+     * Reduces a filter tree to the GPU pass order supported by the layer
+     * composite shader: optional blur, then a color matrix, then a pixel
+     * offset. Orders the shader cannot express return null for the CPU path.
+     */
+    private fun planLayerFilter(filter: ImageFilter?): LayerFilterPlan? {
+        if (filter == null) return LayerFilterPlan(null, null, 0f, 0f)
+        return when (filter) {
             is ImageFilter.Blur -> {
-                if (!gpuBlurSupported(filter)) return null
-                content = command.content
-                blur = filter
+                if (!gpuBlurSupported(filter)) null
+                else LayerFilterPlan(filter, null, 0f, 0f)
             }
             is ImageFilter.Color -> {
-                val tint = (filter.colorFilter as? ColorFilter.Tint)
-                    ?.takeIf { it.blendMode == BlendMode.SrcIn }
-                    ?: return null
-                content = command.content.tintSrcIn(tint.color) ?: return null
-                blur = null
+                val matrix = colorMatrixOf(filter.colorFilter) ?: return null
+                LayerFilterPlan(null, matrix, 0f, 0f)
             }
-            else -> return null
+            is ImageFilter.Offset -> LayerFilterPlan(null, null, filter.offsetX, filter.offsetY)
+            is ImageFilter.Chain -> {
+                val outer = planLayerFilter(filter.outer) ?: return null
+                val inner = planLayerFilter(filter.inner) ?: return null
+                if (inner.blur != null && outer.blur != null) return null
+                if (outer.blur != null &&
+                    (inner.matrix != null || inner.offsetX != 0f || inner.offsetY != 0f)
+                ) return null
+                LayerFilterPlan(
+                    blur = outer.blur ?: inner.blur,
+                    matrix = composeMatrices(outer.matrix, inner.matrix),
+                    offsetX = inner.offsetX + outer.offsetX,
+                    offsetY = inner.offsetY + outer.offsetY,
+                )
+            }
+            else -> null
         }
+    }
+
+    private fun gpuLayerPlan(command: DrawCommand.DrawLayer): GpuLayerPlan? {
+        val plan = planLayerFilter(command.filter) ?: return null
+        val content = command.content
         for (child in content.commands) {
             if (child is DrawCommand.DrawLayer && gpuLayerPlan(child) == null) return null
         }
-        return GpuLayerPlan(content, blur)
+        return GpuLayerPlan(content, plan.blur, plan.matrix, plan.offsetX, plan.offsetY)
     }
 
     private fun encodeLayer(c: DrawCommand.DrawLayer) {
@@ -897,7 +1003,10 @@ internal class DeviceFrame(
                             val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
                                 .getOrPut(white) { writeBrush(white) }
                             draws.add(DeviceDraw(table.size, device, null, false,
-                                layer = DeviceLayer(content, renderRect, textureWidth, textureHeight, blurFilter, passes)))
+                                layer = DeviceLayer(
+                                    content, renderRect, textureWidth, textureHeight, blurFilter, passes,
+                                    gpuPlan.matrix, gpuPlan.offsetX, gpuPlan.offsetY,
+                                )))
                             table.word(LAYER_IMAGE)
                             table.word(clip)
                             table.word(paint)
@@ -905,6 +1014,10 @@ internal class DeviceFrame(
                             table.matrix(inverse)
                             table.rect(renderRect)
                             table.rect(if (flipLayerV) Rect(0f, 1f, 1f, 0f) else Rect(0f, 0f, 1f, 1f))
+                            table.word(if (gpuPlan.matrix != null) 1 else 0)
+                            val matrix = gpuPlan.matrix
+                            for (index in 0 until 20) table.scalar(matrix?.get(index) ?: 0f)
+                            table.point(gpuPlan.offsetX, gpuPlan.offsetY)
                         }
                     }
                 }
@@ -917,7 +1030,7 @@ internal class DeviceFrame(
         // layer, which made large lists with color/progressive filters or
         // nested layers quadratic in the viewport size.
         val blurFilter = c.filter as? ImageFilter.Blur
-        val padding = layerPadding(blurFilter)
+        val padding = layerPadding(c.filter)
         val inverse = transform.inverted() ?: return
         if (visible.isEmpty) return
         val localVisible = mapRect(visible, inverse)
@@ -944,13 +1057,29 @@ internal class DeviceFrame(
 
     private class LayerPadding(val left: Int, val right: Int, val top: Int, val bottom: Int)
 
-    private fun layerPadding(filter: ImageFilter.Blur?): LayerPadding {
-        if (filter == null || filter.tileMode != TileMode.Decal) return LayerPadding(0, 0, 0, 0)
-        fun reaches(sigma: Float): Int =
-            if (sigma <= 0f) 0 else 2 * ceil(sigma * 1.5f).toInt().coerceAtLeast(1) + 1
-        val x = reaches(filter.sigmaX)
-        val y = reaches(filter.sigmaY)
-        return LayerPadding(x, x, y, y)
+    private fun layerPadding(filter: ImageFilter?): LayerPadding {
+        fun forBlur(sigmaX: Float, sigmaY: Float, tileMode: TileMode): LayerPadding {
+            if (tileMode != TileMode.Decal) return LayerPadding(0, 0, 0, 0)
+            fun reaches(sigma: Float): Int =
+                if (sigma <= 0f) 0 else 2 * ceil(sigma * 1.5f).toInt().coerceAtLeast(1) + 1
+            val x = reaches(sigmaX)
+            val y = reaches(sigmaY)
+            return LayerPadding(x, x, y, y)
+        }
+        return when (filter) {
+            is ImageFilter.Blur -> forBlur(filter.sigmaX, filter.sigmaY, filter.tileMode)
+            is ImageFilter.Chain -> {
+                val inner = layerPadding(filter.inner)
+                val outer = layerPadding(filter.outer)
+                LayerPadding(
+                    inner.left + outer.left,
+                    inner.right + outer.right,
+                    inner.top + outer.top,
+                    inner.bottom + outer.bottom,
+                )
+            }
+            else -> LayerPadding(0, 0, 0, 0)
+        }
     }
 
     private fun bounds(r: Rect): Rect {
@@ -972,18 +1101,19 @@ internal class DeviceFrame(
                              source: Rect = Rect(0f, 0f, 1f, 1f), borderWidth: Float = 0f,
                              blur: Boolean = false, params: () -> Unit) {
         if (rect.isEmpty || opacity * alpha <= 0f || visible.isEmpty) return
-        if (brush is Brush.Shader) {
-            encodeShaderShape(rect, brush, opacity, Triple(kind, rect, corners)) {
+        val resolved = if (brush is Brush.Shader) brush.toGradientBrush() else brush
+        if (resolved is Brush.Shader) {
+            encodeShaderShape(rect, resolved, opacity, Triple(kind, rect, corners)) {
                 when (kind) {
-                    RECT -> drawRect(rect, brush, 1f)
-                    ROUNDED_RECT -> drawRoundRect(rect, corners, brush, 1f)
+                    RECT -> drawRect(rect, resolved, 1f)
+                    ROUNDED_RECT -> drawRoundRect(rect, corners, resolved, 1f)
                     else -> error("Unsupported shader shape kind $kind")
                 }
             }
             return
         }
         val factor = opacity * alpha
-        val solid = brush as? Brush.Solid
+        val solid = resolved as? Brush.Solid
         val translationOnly = transformTranslationOnly
         val fastClipAllowed = clip == 0 || fastClipOk
         val roundedClip = if (fastClipOk) fastClipRect else null
@@ -1086,19 +1216,19 @@ internal class DeviceFrame(
             }
         }
         val gradientFast = if (enableFastGradients && fastClipAllowed && !pathClipActive && translationOnly &&
-            (kind == RECT || kind == ROUNDED_RECT) && brush is Brush.Linear && brush.colors.size == 2 &&
-            brush.stops.isEmpty() && brush.tileMode == TileMode.Clamp) {
+            (kind == RECT || kind == ROUNDED_RECT) && resolved is Brush.Linear && resolved.colors.size == 2 &&
+            resolved.stops.isEmpty() && resolved.tileMode == TileMode.Clamp) {
             val device = deviceBounds(rect)
             if (device.isEmpty) return
             val shapeRect = rect.translate(transform.tx, transform.ty)
             val shapeRadii = corners.clampedTo(rect)
-            val color0 = packGradientColor(brush.colors[0], factor)
-            val color1 = packGradientColor(brush.colors[1], factor)
+            val color0 = packGradientColor(resolved.colors[0], factor)
+            val color1 = packGradientColor(resolved.colors[1], factor)
             if ((color0 ushr 24) == 0 && (color1 ushr 24) == 0) {
                 null
             } else {
-                val dx = brush.end.x - brush.start.x
-                val dy = brush.end.y - brush.start.y
+                val dx = resolved.end.x - resolved.start.x
+                val dy = resolved.end.y - resolved.start.y
                 val lengthSquared = dx * dx + dy * dy
                 val dir = if (lengthSquared == 0f) Offset.Zero else Offset(dx / lengthSquared, dy / lengthSquared)
                 val needsClip = roundedClip != null &&
@@ -1109,7 +1239,7 @@ internal class DeviceFrame(
                     radii = shapeRadii,
                     color0 = color0,
                     color1 = color1,
-                    start = brush.start,
+                    start = resolved.start,
                     dir = dir,
                     clip = if (needsClip) roundedClip!! else EmptyClip,
                     clipRadii = if (needsClip) roundedClipRadii else CornerRadius.Zero,
@@ -1126,7 +1256,7 @@ internal class DeviceFrame(
         if (device.isEmpty) return
         val inverse = transform.inverted() ?: return
         val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
-            .getOrPut(brush) { writeBrush(brush) }
+            .getOrPut(resolved) { writeBrush(resolved) }
         draws.add(DeviceDraw(table.size, device, image, linear))
         table.word(kind)
         table.word(clip)
@@ -1142,9 +1272,14 @@ internal class DeviceFrame(
 
     private fun path(path: Path, rule: PathFillType, brush: Brush, opacity: Float) {
         if (brush is Brush.Shader) {
-            encodeShaderShape(path.bounds(), brush, opacity, Pair(path, rule)) {
-                drawPath(path, brush, 1f, rule)
+            val resolved = brush.toGradientBrush()
+            if (resolved is Brush.Shader) {
+                encodeShaderShape(path.bounds(), resolved, opacity, Pair(path, rule)) {
+                    drawPath(path, resolved, 1f, rule)
+                }
+                return
             }
+            vectorPath(path, rule, resolved, opacity)
             return
         }
         if (brush is Brush.Solid) {

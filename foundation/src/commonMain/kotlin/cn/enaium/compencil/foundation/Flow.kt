@@ -26,7 +26,10 @@ import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
+import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.MeasureResult
@@ -335,4 +338,283 @@ private class FlowLine {
     val items = ArrayList<Int>()
     var width = 0
     var height = 0
+}
+
+/** Receiver scope for [ContextualFlowRow] items. */
+interface ContextualFlowRowScope {
+
+    /** Index of the item currently being composed. */
+    val index: Int
+
+    /** Maximum number of item slots per row. */
+    val maxItemsInEachRow: Int
+
+    /** Makes this item occupy [span] slots of the row. */
+    fun Modifier.span(span: Int): Modifier
+}
+
+/** Receiver scope for [ContextualFlowColumn] items. */
+interface ContextualFlowColumnScope {
+
+    /** Index of the item currently being composed. */
+    val index: Int
+
+    /** Maximum number of item slots per column. */
+    val maxItemsInEachColumn: Int
+
+    /** Makes this item occupy [span] slots of the column. */
+    fun Modifier.span(span: Int): Modifier
+}
+
+private class ContextualFlowRowScopeImpl(
+    override val index: Int,
+    override val maxItemsInEachRow: Int,
+    private val spans: IntArray,
+) : ContextualFlowRowScope {
+    override fun Modifier.span(span: Int): Modifier {
+        spans[index] = span.coerceAtLeast(1)
+        return this
+    }
+}
+
+private class ContextualFlowColumnScopeImpl(
+    override val index: Int,
+    override val maxItemsInEachColumn: Int,
+    private val spans: IntArray,
+) : ContextualFlowColumnScope {
+    override fun Modifier.span(span: Int): Modifier {
+        spans[index] = span.coerceAtLeast(1)
+        return this
+    }
+}
+
+/**
+ * Flow row variant with indexed content and per-item slot spans. Items are
+ * composed by index and may declare `Modifier.span(count)` inside the content
+ * lambda to occupy multiple slots of a row.
+ */
+@NonRestartableComposable
+@Composable
+fun ContextualFlowRow(
+    itemsCount: Int,
+    modifier: Modifier = Modifier,
+    horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
+    verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
+    maxItemsInEachRow: Int = Int.MAX_VALUE,
+    maxLines: Int = Int.MAX_VALUE,
+    content: @Composable ContextualFlowRowScope.(index: Int) -> Unit,
+) {
+    require(maxItemsInEachRow > 0) { "maxItemsInEachRow must be positive" }
+    require(maxLines > 0) { "maxLines must be positive" }
+    val spans = remember(itemsCount) { IntArray(itemsCount) { 1 } }
+    val policy = contextualFlowRowPolicy(spans, horizontalArrangement, verticalArrangement, maxItemsInEachRow, maxLines)
+    Layout(modifier, policy) {
+        for (index in 0 until itemsCount) {
+            val scope = ContextualFlowRowScopeImpl(index, maxItemsInEachRow, spans)
+            Box {
+                scope.content(index)
+            }
+        }
+    }
+}
+
+/**
+ * Flow column variant with indexed content and per-item slot spans. Items are
+ * composed by index and may declare `Modifier.span(count)` inside the content
+ * lambda to occupy multiple slots of a column.
+ */
+@NonRestartableComposable
+@Composable
+fun ContextualFlowColumn(
+    itemsCount: Int,
+    modifier: Modifier = Modifier,
+    verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
+    horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
+    maxItemsInEachColumn: Int = Int.MAX_VALUE,
+    maxLines: Int = Int.MAX_VALUE,
+    content: @Composable ContextualFlowColumnScope.(index: Int) -> Unit,
+) {
+    require(maxItemsInEachColumn > 0) { "maxItemsInEachColumn must be positive" }
+    require(maxLines > 0) { "maxLines must be positive" }
+    val spans = remember(itemsCount) { IntArray(itemsCount) { 1 } }
+    val policy = contextualFlowColumnPolicy(spans, horizontalArrangement, verticalArrangement,
+        maxItemsInEachColumn, maxLines)
+    Layout(modifier, policy) {
+        for (index in 0 until itemsCount) {
+            val scope = ContextualFlowColumnScopeImpl(index, maxItemsInEachColumn, spans)
+            Box {
+                scope.content(index)
+            }
+        }
+    }
+}
+
+private fun contextualFlowRowPolicy(
+    spans: IntArray,
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    maxItemsInEachRow: Int,
+    maxLines: Int,
+): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
+    val count = measurables.size
+    if (count == 0) {
+        return@MeasurePolicy scope.layout(constraints.constrainWidth(0), constraints.constrainHeight(0))
+    }
+    val gap = with(scope.density) { horizontalArrangement.spacing.roundToPx() }
+    val lineGap = with(scope.density) { verticalArrangement.spacing.roundToPx() }
+    val slots = if (maxItemsInEachRow == Int.MAX_VALUE) maxOf(count, 1) else maxItemsInEachRow
+    val bounded = constraints.hasBoundedWidth
+    val cellWidth = if (bounded) {
+        ((constraints.maxWidth - gap * (slots - 1)) / slots).coerceAtLeast(0)
+    } else {
+        0
+    }
+    val lines = ArrayList<MutableList<Pair<Int, Int>>>()
+    var line = ArrayList<Pair<Int, Int>>()
+    var usedSlots = 0
+    for (index in 0 until count) {
+        val span = spans.getOrElse(index) { 1 }.coerceIn(1, slots)
+        if (line.isNotEmpty() && usedSlots + span > slots) {
+            lines.add(line)
+            line = ArrayList()
+            usedSlots = 0
+        }
+        line.add(index to span)
+        usedSlots += span
+    }
+    if (line.isNotEmpty()) lines.add(line)
+    val placeables = arrayOfNulls<Placeable>(count)
+    val lineHeights = IntArray(lines.size)
+    val lineWidths = IntArray(lines.size)
+    for (lineIndex in lines.indices) {
+        val entries = lines[lineIndex]
+        var lineWidth = gap * (entries.size - 1).coerceAtLeast(0)
+        var lineHeight = 0
+        for ((item, span) in entries) {
+            val p = if (bounded) {
+                val spanned = (cellWidth * span + gap * (span - 1)).coerceAtLeast(0)
+                measurables[item].measure(Constraints(spanned, spanned, 0, constraints.maxHeight))
+            } else {
+                measurables[item].measure(Constraints(0, Constraints.Infinity, 0, constraints.maxHeight))
+            }
+            placeables[item] = p
+            lineWidth += p.width
+            lineHeight = maxOf(lineHeight, p.height)
+        }
+        lineWidths[lineIndex] = lineWidth
+        lineHeights[lineIndex] = lineHeight
+    }
+    val shownLines = lines.size.coerceAtMost(maxLines)
+    var contentWidth = 0
+    var contentHeight = 0
+    for (lineIndex in 0 until shownLines) {
+        contentWidth = maxOf(contentWidth, lineWidths[lineIndex])
+        if (lineIndex > 0) contentHeight += lineGap
+        contentHeight += lineHeights[lineIndex]
+    }
+    val width = constraints.constrainWidth(contentWidth)
+    val height = constraints.constrainHeight(contentHeight)
+    scope.layout(width, height) { originX, originY ->
+        var y = 0
+        for (lineIndex in 0 until shownLines) {
+            val entries = lines[lineIndex]
+            val sizes = IntArray(entries.size) { placeables[entries[it].first]!!.width }
+            val positions = horizontalArrangement.arrange(lineWidths[lineIndex], sizes, scope.layoutDirection, scope.density)
+            for (entryIndex in entries.indices) {
+                val item = entries[entryIndex].first
+                placeables[item]?.place(originX + positions[entryIndex], originY + y)
+            }
+            y += lineHeights[lineIndex] + lineGap
+        }
+        for (lineIndex in shownLines until lines.size) {
+            for ((item, _) in lines[lineIndex]) {
+                placeables[item]?.place(originX + width, originY)
+            }
+        }
+    }
+}
+
+private fun contextualFlowColumnPolicy(
+    spans: IntArray,
+    horizontalArrangement: HorizontalArrangement,
+    verticalArrangement: VerticalArrangement,
+    maxItemsInEachColumn: Int,
+    maxLines: Int,
+): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
+    val count = measurables.size
+    if (count == 0) {
+        return@MeasurePolicy scope.layout(constraints.constrainWidth(0), constraints.constrainHeight(0))
+    }
+    val gap = with(scope.density) { verticalArrangement.spacing.roundToPx() }
+    val columnGap = with(scope.density) { horizontalArrangement.spacing.roundToPx() }
+    val slots = if (maxItemsInEachColumn == Int.MAX_VALUE) maxOf(count, 1) else maxItemsInEachColumn
+    val bounded = constraints.hasBoundedHeight
+    val cellHeight = if (bounded) {
+        ((constraints.maxHeight - gap * (slots - 1)) / slots).coerceAtLeast(0)
+    } else {
+        0
+    }
+    val columns = ArrayList<MutableList<Pair<Int, Int>>>()
+    var column = ArrayList<Pair<Int, Int>>()
+    var usedSlots = 0
+    for (index in 0 until count) {
+        val span = spans.getOrElse(index) { 1 }.coerceIn(1, slots)
+        if (column.isNotEmpty() && usedSlots + span > slots) {
+            columns.add(column)
+            column = ArrayList()
+            usedSlots = 0
+        }
+        column.add(index to span)
+        usedSlots += span
+    }
+    if (column.isNotEmpty()) columns.add(column)
+    val placeables = arrayOfNulls<Placeable>(count)
+    val columnHeights = IntArray(columns.size)
+    val columnWidths = IntArray(columns.size)
+    for (columnIndex in columns.indices) {
+        val entries = columns[columnIndex]
+        var columnHeight = gap * (entries.size - 1).coerceAtLeast(0)
+        var columnWidth = 0
+        for ((item, span) in entries) {
+            val p = if (bounded) {
+                val spanned = (cellHeight * span + gap * (span - 1)).coerceAtLeast(0)
+                measurables[item].measure(Constraints(0, constraints.maxWidth, spanned, spanned))
+            } else {
+                measurables[item].measure(Constraints(0, constraints.maxWidth, 0, Constraints.Infinity))
+            }
+            placeables[item] = p
+            columnHeight += p.height
+            columnWidth = maxOf(columnWidth, p.width)
+        }
+        columnHeights[columnIndex] = columnHeight
+        columnWidths[columnIndex] = columnWidth
+    }
+    val shownColumns = columns.size.coerceAtMost(maxLines)
+    var contentHeight = 0
+    var contentWidth = 0
+    for (columnIndex in 0 until shownColumns) {
+        contentHeight = maxOf(contentHeight, columnHeights[columnIndex])
+        if (columnIndex > 0) contentWidth += columnGap
+        contentWidth += columnWidths[columnIndex]
+    }
+    val width = constraints.constrainWidth(contentWidth)
+    val height = constraints.constrainHeight(contentHeight)
+    scope.layout(width, height) { originX, originY ->
+        var x = 0
+        for (columnIndex in 0 until shownColumns) {
+            val entries = columns[columnIndex]
+            val sizes = IntArray(entries.size) { placeables[entries[it].first]!!.height }
+            val positions = verticalArrangement.arrange(columnHeights[columnIndex], sizes, scope.layoutDirection, scope.density)
+            for (entryIndex in entries.indices) {
+                val item = entries[entryIndex].first
+                placeables[item]?.place(originX + x, originY + positions[entryIndex])
+            }
+            x += columnWidths[columnIndex] + columnGap
+        }
+        for (columnIndex in shownColumns until columns.size) {
+            for ((item, _) in columns[columnIndex]) {
+                placeables[item]?.place(originX, originY + height)
+            }
+        }
+    }
 }

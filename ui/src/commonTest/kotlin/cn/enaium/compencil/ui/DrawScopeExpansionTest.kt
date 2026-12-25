@@ -27,6 +27,7 @@ import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.PointMode
 import cn.enaium.compencil.graphics.StrokeCap
 import cn.enaium.compencil.renderer.SoftwareRenderer
@@ -126,6 +127,15 @@ class DrawScopeExpansionTest {
         // Local rect (0..10, 0..4) rotated 90 degrees becomes (-4..0, 0..10), then translates to (6..10, 10..20).
         assertEquals(Color.Green.toArgb(), rotated.pixel(8, 14).toArgb())
         assertEquals(Color.White.toArgb(), rotated.pixel(16, 12).toArgb())
+    }
+
+    @Test
+    fun drawScopeBlendModeReachesCommandAndRenders() {
+        val renderer = render(10, 10) {
+            drawRect(Color.Blue)
+            drawRect(Color.Red, blendMode = BlendMode.Multiply)
+        }
+        assertEquals(Color.Black.toArgb(), renderer.pixel(5, 5).toArgb())
     }
 
     @Test

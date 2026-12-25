@@ -25,6 +25,7 @@ package cn.enaium.compencil.graphics
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntSize
+import kotlin.coroutines.startCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -107,6 +108,38 @@ class ImageDecoderTest {
         val filtered = image.filtered(ImageFilter.blurEffect(Dp(1f), Dp(1f)), density = 1f)
         assertEquals(8, filtered.width)
         assertEquals(8, filtered.height)
+    }
+
+    @Test
+    fun asyncDecodeDelegatesToSynchronousDecoderByDefault() {
+        val decoder = object : ImageDecoder {
+            override val name: String = "AsyncFallbackDecoder"
+            override fun supports(source: ImageSource): Boolean = source.formatName == "fake-async"
+            override fun decode(source: ImageSource, width: Int?, height: Int?): ImageBitmap =
+                ImageBitmap.filled(width ?: 1, height ?: 1, Color.Yellow.toArgb())
+        }
+        ImageDecoders.register(decoder)
+        try {
+            val source = ImageSource(byteArrayOf(7, 8, 9), format = "fake-async")
+            val decoded = runSuspending { source.loadImageBitmap(width = 3, height = 2) }
+            assertEquals(3, decoded.width)
+            assertEquals(2, decoded.height)
+            assertEquals(Color.Yellow.toArgb(), decoded.pixel(1, 1))
+            assertEquals(2, runSuspending { source.decodeAsync(height = 2) }.height)
+        } finally {
+            ImageDecoders.unregister(decoder)
+        }
+    }
+
+    private fun <T> runSuspending(block: suspend () -> T): T {
+        var outcome: Result<T>? = null
+        block.startCoroutine(object : kotlin.coroutines.Continuation<T> {
+            override val context: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext
+            override fun resumeWith(result: Result<T>) {
+                outcome = result
+            }
+        })
+        return outcome!!.getOrThrow()
     }
 
     private fun pngHeader(width: Int, height: Int): ByteArray {

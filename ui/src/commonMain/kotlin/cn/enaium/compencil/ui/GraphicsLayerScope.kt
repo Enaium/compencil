@@ -25,6 +25,8 @@ package cn.enaium.compencil.ui
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.graphics.BlendMode
+import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.Shape
@@ -80,6 +82,12 @@ interface GraphicsLayerScope : Density {
     var spotShadowColor: Color
     var transformOrigin: TransformOrigin
     var compositingStrategy: CompositingStrategy
+
+    /** How the layer's content is composited into its parent. */
+    var blendMode: BlendMode
+
+    /** An optional per-pixel color filter applied to the layer before [filter]. */
+    var colorFilter: ColorFilter?
 }
 
 internal class GraphicsLayerScopeImpl(
@@ -109,6 +117,8 @@ internal class GraphicsLayerScopeImpl(
     override var spotShadowColor: Color = Color.Black
     override var transformOrigin: TransformOrigin = TransformOrigin.Center
     override var compositingStrategy: CompositingStrategy = CompositingStrategy.Auto
+    override var blendMode: BlendMode = BlendMode.SrcOver
+    override var colorFilter: ColorFilter? = null
 }
 
 /** Resolves an element's layer values and block against the node's density. */
@@ -127,6 +137,7 @@ internal fun GraphicsLayerElement.resolveScope(density: Density): GraphicsLayerS
     scope.transformOrigin = transformOrigin
     scope.shape = shape
     scope.clip = clip
+    scope.blendMode = blendMode
     scope.block()
     return scope
 }

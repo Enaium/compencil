@@ -32,6 +32,12 @@ fun token(): Any = remember { Any() }
 fun <T> twice(content: @Composable () -> T): Pair<T, T> = content() to content()
 
 @Composable
+fun <T> genericComposable(value: T, observer: (T) -> Unit) {
+    val remembered = remember { value }
+    observer(remembered)
+}
+
+@Composable
 fun earlyExit(first: Boolean): Any {
     repeat(2) { if (first) return token() }
     return token()

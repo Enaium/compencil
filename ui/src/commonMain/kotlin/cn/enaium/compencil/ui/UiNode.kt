@@ -326,6 +326,7 @@ open class UiNode internal constructor(
 
     private fun ModifierElement.affectsLayout(): Boolean =
         this is LayoutModifier || this is WeightElement || this is AlignElement ||
+            this is MatchParentSizeElement || this is AlignByElement ||
             this is FlexElement || this is GridElement || this is ClipElement || this is ClipToBoundsElement
 
     internal fun recordLayoutDependency(state: Any) {
@@ -823,6 +824,30 @@ open class UiNode internal constructor(
         }
     }
 
+    private var scopedReceiver: Any? = null
+    private var scopedReceiverContent: Any? = null
+    private var scopedReceiverWrapper: (@Composable () -> Unit)? = null
+
+    /**
+     * Like [composeInlineChildren], but supplies a receiver to [content]. The
+     * wrapper is cached by content and receiver identity so non-inline scopes
+     * keep their skip behavior across recompositions.
+     */
+    internal fun <S> composeInlineChildren(scope: S, content: @Composable S.() -> Unit) {
+        val wrapper = if (scopedReceiver === scope && scopedReceiverContent === content &&
+            scopedReceiverWrapper != null
+        ) {
+            scopedReceiverWrapper!!
+        } else {
+            scopedReceiver = scope
+            scopedReceiverContent = content
+            val created: @Composable () -> Unit = { content(scope) }
+            scopedReceiverWrapper = created
+            created
+        }
+        composeInlineChildren(wrapper)
+    }
+
     private var scopedContent: (@Composable () -> Unit)? = null
     private var scopedLocals: CompositionLocalContext? = null
     private var scopedWrapper: (@Composable () -> Unit)? = null
@@ -899,6 +924,9 @@ open class UiNode internal constructor(
         clearLayoutDependencies()
         contentScope?.dispose()
         contentScope = null
+        scopedReceiver = null
+        scopedReceiverContent = null
+        scopedReceiverWrapper = null
         composition.releaseRecycledNodes(this)
         while (children.isNotEmpty()) {
             children.removeAt(children.lastIndex).dispose()

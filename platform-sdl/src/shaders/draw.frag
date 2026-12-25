@@ -117,6 +117,28 @@ bool covers(vec2 samplePoint, int kind, int shape) {
     return !rounded(p,rect+vec4(w,w,-w,-w),max(radii-w,0.0));
 }
 
+// Samples an offscreen layer texture and applies the optional composited
+// filter (color matrix followed by a pixel-space offset). Layer textures are
+// premultiplied; color matrices operate on straight RGBA channels.
+vec4 layerTexel(int record, vec4 rect, vec4 uv, vec2 p) {
+    vec2 size = max(rect.zw - rect.xy, vec2(0.0001));
+    vec2 t = (p - rect.xy) / size;
+    vec2 offset = pairAt(record + 39);
+    vec2 sampleT = t - offset / max(size, vec2(1.0));
+    if (any(lessThan(sampleT, vec2(0.0))) || any(greaterThan(sampleT, vec2(1.0)))) return vec4(0.0);
+    vec4 texel = texture(image, mix(uv.xy, uv.zw, sampleT));
+    if (int(word(record + 18)) == 0) return texel;
+    float a = texel.a;
+    vec3 straight = a > 0.0001 ? texel.rgb / a : vec3(0.0);
+    int m = record + 19;
+    float r = scalar(m + 0) * straight.r + scalar(m + 1) * straight.g + scalar(m + 2) * straight.b + scalar(m + 3) * a + scalar(m + 4);
+    float g = scalar(m + 5) * straight.r + scalar(m + 6) * straight.g + scalar(m + 7) * straight.b + scalar(m + 8) * a + scalar(m + 9);
+    float b = scalar(m + 10) * straight.r + scalar(m + 11) * straight.g + scalar(m + 12) * straight.b + scalar(m + 13) * a + scalar(m + 14);
+    float outA = scalar(m + 15) * straight.r + scalar(m + 16) * straight.g + scalar(m + 17) * straight.b + scalar(m + 18) * a + scalar(m + 19);
+    vec4 filtered = clamp(vec4(r, g, b, outA), 0.0, 1.0);
+    return vec4(filtered.rgb * filtered.a, filtered.a);
+}
+
 void main() {
     int kind = int(word(record));
     // Axis-aligned or transformed solid rectangles are the dominant UI primitive.
@@ -194,7 +216,7 @@ void main() {
         vec4 color = brushAt(int(word(record+2)));
         vec4 uv = rectAt(shape + 4);
         vec2 t = (p - rect.xy) / (rect.zw - rect.xy);
-        vec4 texel = texture(image, mix(uv.xy, uv.zw, t));
+        vec4 texel = kind == 6 ? layerTexel(record, rect, uv, p) : texture(image, mix(uv.xy, uv.zw, t));
         if (kind == 4) color *= texel;
         else if (kind == 5) color.a *= texel.a;
         else {
@@ -215,8 +237,9 @@ void main() {
     vec4 color = brushAt(int(word(record+2)));
     if (kind==4 || kind==5 || kind==6) {
         vec4 rect = rectAt(shape), uv = rectAt(shape+4);
-        vec2 t = (localPoint(record+4,pixel)-rect.xy)/(rect.zw-rect.xy);
-        vec4 texel = texture(image,mix(uv.xy,uv.zw,t));
+        vec2 p = localPoint(record+4,pixel);
+        vec2 t = (p-rect.xy)/(rect.zw-rect.xy);
+        vec4 texel = kind==6 ? layerTexel(record,rect,uv,p) : texture(image,mix(uv.xy,uv.zw,t));
         if (kind==4) color *= texel;
         else if (kind==5) color.a *= texel.a;
         else {

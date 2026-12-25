@@ -137,7 +137,20 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
                 }
             }
         }
-        if (!measured.isEmpty) scope.drawText(measured, color)
+        if (!measured.isEmpty) {
+            val available = scope.size.width
+            val dx = when (style.textAlign) {
+                cn.enaium.compencil.graphics.text.TextAlign.Start ->
+                    if (layoutDirection.isRtl) (available - measured.width).coerceAtLeast(0f) else 0f
+                cn.enaium.compencil.graphics.text.TextAlign.End ->
+                    if (layoutDirection.isRtl) 0f else (available - measured.width).coerceAtLeast(0f)
+                cn.enaium.compencil.graphics.text.TextAlign.Center ->
+                    ((available - measured.width) * 0.5f).coerceAtLeast(0f)
+                cn.enaium.compencil.graphics.text.TextAlign.Justify -> 0f
+            }
+            if (dx > 0f) scope.drawText(measured, Offset(dx, 0f), color)
+            else scope.drawText(measured, color)
+        }
     }
 
     private data class LayoutKey(

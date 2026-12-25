@@ -62,6 +62,14 @@ interface ImageDecoder {
     /** Decodes [frame] of an animated source; static decoders repeat their single image. */
     fun decodeFrame(source: ImageSource, frame: Int, width: Int? = null, height: Int? = null): ImageBitmap =
         decode(source, width, height)
+
+    /**
+     * Asynchronous decode hook for hosts whose native codec API is
+     * callback-based (for example the browser's `createImageBitmap`). Decoders
+     * without an async path delegate to the synchronous [decode].
+     */
+    suspend fun decodeAsync(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap =
+        decode(source, width, height)
 }
 
 /** Process-wide registry consulted by [decode] and UI image loaders. */
@@ -123,6 +131,18 @@ object ImageDecoders {
     /** Decodes [frame] of [source], returning null when no decoder supports it. */
     fun decodeFrameOrNull(source: ImageSource, frame: Int, width: Int? = null, height: Int? = null): ImageBitmap? =
         lookup(source)?.decodeFrame(source, frame, width, height)
+
+    /** Decodes [source] asynchronously through the highest-priority supporting decoder. */
+    suspend fun decodeAsync(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap {
+        val decoder = lookup(source) ?: throw IllegalArgumentException(
+            "No ImageDecoder registered for ${source.formatName ?: "unknown"} image",
+        )
+        return decoder.decodeAsync(source, width, height)
+    }
+
+    /** Asynchronous variant of [decodeOrNull]. */
+    suspend fun decodeAsyncOrNull(source: ImageSource, width: Int? = null, height: Int? = null): ImageBitmap? =
+        lookup(source)?.decodeAsync(source, width, height)
 }
 
 /** Decodes this source through the registered [ImageDecoders]. */
@@ -135,3 +155,14 @@ fun ImageSource.animationInfo(): ImageAnimationInfo? = ImageDecoders.animationIn
 /** Decodes [frame] of this animated source through the registered [ImageDecoders]. */
 fun ImageSource.decodeFrame(frame: Int, width: Int? = null, height: Int? = null): ImageBitmap =
     ImageDecoders.decodeFrame(this, frame, width, height)
+
+/** Decodes this source asynchronously through the registered [ImageDecoders]. */
+suspend fun ImageSource.decodeAsync(width: Int? = null, height: Int? = null): ImageBitmap =
+    ImageDecoders.decodeAsync(this, width, height)
+
+/**
+ * Loads this source into an [ImageBitmap], preferring the asynchronous
+ * decoder path so browser hosts can use native image decoding.
+ */
+suspend fun ImageSource.loadImageBitmap(width: Int? = null, height: Int? = null): ImageBitmap =
+    decodeAsync(width, height)

@@ -42,11 +42,12 @@ import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.filtered
-import cn.enaium.compencil.graphics.tintSrcIn
+import cn.enaium.compencil.graphics.toGradientBrush
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.renderer.ShaderShapeCacheKey
 import cn.enaium.compencil.renderer.rasterizeShaderShape
+import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.set
 import org.w3c.dom.CanvasRenderingContext2D
@@ -93,6 +94,10 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             filteredLayerCache.clear()
             nextId = 1
             generation = gpu.generation
+        }
+        if (list.requiresSoftwareBlend()) {
+            renderSoftware(list)
+            return
         }
         if (gpu.begin(canvas.width, canvas.height) && renderGpu(list)) {
             software = null
@@ -242,7 +247,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     gpu.popClip()
                 }
                 is DrawCommand.DrawRect -> {
-                    val brush = command.brush
+                    val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         shaderShape(
                             command.rect,
@@ -255,7 +260,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawRoundRect -> {
-                    val brush = command.brush
+                    val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         shaderShape(
                             command.rect,
@@ -270,7 +275,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawCircle -> {
-                    val brush = command.brush
+                    val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         val r = command.radius
                         shaderShape(
@@ -313,7 +318,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawPath -> {
-                    val brush = command.brush
+                    val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         shaderShape(
                             command.path.bounds(),
@@ -385,15 +390,9 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         val height = bottom - top
         if (width <= 0 || height <= 0) return
         check(width <= gpu.limit && height <= gpu.limit) { "WebGPU layer target exceeds texture limits" }
-        val tintedContent = if (filter is ImageFilter.Color) {
-            val tint = (filter.colorFilter as? ColorFilter.Tint)
-                ?.takeIf { it.blendMode == BlendMode.SrcIn }
-            tint?.let { command.content.tintSrcIn(it.color) }
-        } else {
-            null
-        }
-        if (filter == null || filter is ImageFilter.Blur || tintedContent != null) {
-            val blur = filter as? ImageFilter.Blur
+        val plan = webLayerPlan(filter)
+        if (plan != null) {
+            val blur = plan.blur
             val sigmaX = blur?.sigmaX ?: 0f
             val sigmaY = blur?.sigmaY ?: 0f
             val blurring = blur != null && (sigmaX > 0f || sigmaY > 0f)
@@ -402,18 +401,28 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat(),
                 if (blurring) 1 else 0, sigmaX, sigmaY, tileIndex(tile), alpha,
             )
+            val matrixValues = plan.matrix
+            if (matrixValues != null) {
+                val array = Float32Array(matrixValues.size)
+                for (index in matrixValues.indices) array.set(index, matrixValues[index])
+                gpu.layerMatrix(array)
+            }
+            if (plan.offsetX != 0f || plan.offsetY != 0f) {
+                gpu.layerOffset(plan.offsetX, plan.offsetY)
+            }
             encode(
-                tintedContent ?: command.content,
+                command.content,
                 Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix,
                 Rect(0f, 0f, width.toFloat(), height.toFloat()),
             )
             gpu.layerEnd()
         } else {
-            // Filters without a GPU pass (for example ImageFilter.Color or
-            // ProgressiveBlur) are isolated on the CPU: the layer is
+            // Filters without a GPU pass (for example ProgressiveBlur or a
+            // non-linear tint mode) are isolated on the CPU: the layer is
             // rasterized by the reference renderer, filtered, uploaded, and
             // composited on the GPU so the rest of the frame stays on GPU.
-            val key = FilteredLayerKey(command.content, filter, left, top, width, height, matrix)
+            val cpuFilter = filter ?: return
+            val key = FilteredLayerKey(command.content, cpuFilter, left, top, width, height, matrix)
             val cachedFiltered = filteredLayerCache.remove(key)
             val filtered = if (cachedFiltered != null) {
                 filteredLayerCache[key] = cachedFiltered
@@ -421,7 +430,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             } else {
                 val raster = SoftwareRenderer(width, height)
                 raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
-                val rendered = ImageBitmap(width, height, raster.pixels).filtered(filter, 1f)
+                val rendered = ImageBitmap(width, height, raster.pixels).filtered(cpuFilter, 1f)
                 if (filteredLayerCache.size >= 16) filteredLayerCache.remove(filteredLayerCache.keys.first())
                 filteredLayerCache[key] = rendered
                 rendered
@@ -448,6 +457,11 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         return when (filter) {
             null, is ImageFilter.Color -> 0 to 0
             is ImageFilter.Blur -> forBlur(filter.sigmaX, filter.sigmaY, filter.tileMode)
+            is ImageFilter.Chain -> {
+                val inner = layerPadding(filter.inner)
+                val outer = layerPadding(filter.outer)
+                (inner.first + outer.first) to (inner.second + outer.second)
+            }
             is ImageFilter.ProgressiveBlur -> {
                 val radius = when (val spec = filter.radiusSpec) {
                     is BlurRadiusSpec.Uniform -> spec.radius.value
@@ -463,6 +477,82 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 forBlur(blur.sigmaX, blur.sigmaY, blur.tileMode)
             }
             else -> 0 to 0
+        }
+    }
+
+    private class WebLayerPlan(
+        val blur: ImageFilter.Blur?,
+        val matrix: FloatArray?,
+        val offsetX: Float,
+        val offsetY: Float,
+    )
+
+    private fun colorMatrixOf(filter: ColorFilter?): FloatArray? = when (filter) {
+        null -> null
+        is ColorFilter.Matrix -> filter.colorMatrix.values.copyOf()
+        is ColorFilter.Tint -> if (filter.blendMode == BlendMode.SrcIn) {
+            val color = filter.color
+            floatArrayOf(
+                0f, 0f, 0f, 0f, color.red / 255f,
+                0f, 0f, 0f, 0f, color.green / 255f,
+                0f, 0f, 0f, 0f, color.blue / 255f,
+                0f, 0f, 0f, color.alphaFloat, 0f,
+            )
+        } else {
+            null
+        }
+    }
+
+    /** Multiplies two 4x5 color matrices, applying [inner] before [outer]. */
+    private fun composeMatrices(outer: FloatArray?, inner: FloatArray?): FloatArray? {
+        if (inner == null) return outer
+        if (outer == null) return inner
+        val result = FloatArray(20)
+        for (row in 0 until 4) {
+            for (column in 0 until 4) {
+                var sum = 0f
+                for (k in 0 until 4) sum += outer[row * 5 + k] * inner[k * 5 + column]
+                result[row * 5 + column] = sum
+            }
+            var offset = outer[row * 5 + 4]
+            for (k in 0 until 4) offset += outer[row * 5 + k] * inner[k * 5 + 4]
+            result[row * 5 + 4] = offset
+        }
+        return result
+    }
+
+    /**
+     * Reduces a filter tree to the pass order the web layer compositor
+     * supports: optional blur, then a color matrix, then a pixel offset.
+     */
+    private fun webLayerPlan(filter: ImageFilter?): WebLayerPlan? {
+        if (filter == null) return WebLayerPlan(null, null, 0f, 0f)
+        return when (filter) {
+            is ImageFilter.Blur -> WebLayerPlan(filter, null, 0f, 0f)
+            is ImageFilter.Color -> {
+                val matrix = colorMatrixOf(filter.colorFilter) ?: return null
+                WebLayerPlan(null, matrix, 0f, 0f)
+            }
+            is ImageFilter.Offset -> WebLayerPlan(null, null, filter.offsetX, filter.offsetY)
+            is ImageFilter.Chain -> {
+                val outer = webLayerPlan(filter.outer) ?: return null
+                val inner = webLayerPlan(filter.inner) ?: return null
+                if (inner.blur != null && outer.blur != null) return null
+                if (outer.blur != null &&
+                    (inner.matrix != null || inner.offsetX != 0f || inner.offsetY != 0f)
+                ) return null
+                WebLayerPlan(
+                    blur = outer.blur ?: inner.blur,
+                    matrix = composeMatrices(outer.matrix, inner.matrix),
+                    offsetX = inner.offsetX + outer.offsetX,
+                    offsetY = inner.offsetY + outer.offsetY,
+                )
+            }
+            is BlurEffect -> {
+                val converted = filter.toBlur(1f)
+                WebLayerPlan(converted, null, 0f, 0f)
+            }
+            else -> null
         }
     }
 
@@ -535,6 +625,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         )
     }
 
+    private fun Brush.resolveShaderBrush(): Brush = if (this is Brush.Shader) toGradientBrush() else this
+
     private fun paint(brush: Brush, alpha: Float) {
         when (brush) {
             is Brush.Solid -> gpu.solid(brush.color.toArgb(), alpha)
@@ -564,8 +656,9 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             return cached.id
         }
         val id = cached?.id ?: nextId++
-        val rgba = Uint8Array(image.pixels.size * 4)
-        writeRgba(image.pixels, rgba)
+        val uploadPixels = if (image.premultiplied) image.toStraight().pixels else image.pixels
+        val rgba = Uint8Array(uploadPixels.size * 4)
+        writeRgba(uploadPixels, rgba)
         if (!gpu.upload(id, image.width, image.height, rgba)) return id
         val item = if (cached != null) {
             image.pixels.copyInto(cached.snapshot)
@@ -575,6 +668,28 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             Texture(id, image.pixels.copyOf(), frame).also { textures[image] = it }
         }
         return item.id
+    }
+}
+
+/**
+ * Non-default blend modes and layer blend modes are composited by the CPU
+ * reference renderer. The GPU pipelines currently composite every draw with
+ * source-over and cannot express Porter-Duff/separable modes per draw.
+ */
+private fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { command ->
+    when (command) {
+        is DrawCommand.DrawRect -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawRoundRect -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawCircle -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawPath -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawLine -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawBorder -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawText -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawImage -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawShadow -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawLayer -> command.blendMode != BlendMode.SrcOver ||
+            command.content.requiresSoftwareBlend()
+        else -> false
     }
 }
 

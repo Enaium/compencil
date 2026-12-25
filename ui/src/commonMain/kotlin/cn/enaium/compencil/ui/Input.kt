@@ -70,6 +70,17 @@ enum class PointerType {
     Unknown,
 }
 
+/** One historical pointer position recorded between two delivered samples. */
+data class HistoricalChange(
+    val uptimeMillis: Long,
+    val position: Offset,
+)
+
+/** Shared consumption flag visible to every node in one pointer dispatch. */
+internal class PointerConsumption {
+    var consumed: Boolean = false
+}
+
 /** A single pointer sample passed to [Modifier.pointerInput] handlers. */
 class PointerInputChange(
     val position: Offset,
@@ -87,10 +98,18 @@ class PointerInputChange(
     val button: PointerButton = PointerButton.Primary,
     val pressure: Float = 1f,
     val isPrimary: Boolean = true,
+    val historical: List<HistoricalChange> = emptyList(),
 ) {
 
-    var consumed: Boolean = false
-        private set
+    private var consumedLocally: Boolean = false
+    internal var consumption: PointerConsumption? = null
+
+    var consumed: Boolean
+        get() = consumption?.consumed ?: consumedLocally
+        private set(value) {
+            consumedLocally = value
+            if (value) consumption?.consumed = true
+        }
 
     val isConsumed: Boolean get() = consumed
 
@@ -100,8 +119,48 @@ class PointerInputChange(
     /** True when this pointer went from pressed to released in this event. */
     val changedToUp: Boolean get() = !pressed && previousPressed
 
+    /** The difference between this sample and the previous sample. */
+    fun positionChange(): Offset = position - previousPosition
+
+    /** The difference in node-local coordinates. */
+    fun localPositionChange(): Offset = localPosition - localPreviousPosition
+
+    /** The position delta unless another handler already consumed this change. */
+    fun positionChangeIgnoreConsumed(): Offset = if (isConsumed) Offset.Zero else positionChange()
+
+    /** The local position delta unless another handler already consumed this change. */
+    fun localPositionChangeIgnoreConsumed(): Offset = if (isConsumed) Offset.Zero else localPositionChange()
+
+    /** Marks this change consumed when the pointer actually moved. */
+    fun consumePositionChange(): Boolean {
+        if (position == previousPosition) return false
+        consume()
+        return true
+    }
+
+    /** Marks this change consumed when the local pointer actually moved. */
+    fun consumeLocalPositionChange(): Boolean {
+        if (localPosition == localPreviousPosition) return false
+        consume()
+        return true
+    }
+
+    /**
+     * True when the local pointer position is outside this node's bounds plus
+     * the optional touch padding.
+     */
+    fun isOutOfBounds(extendedTouchPadding: Float = 0f): Boolean {
+        val width = size.width.toFloat()
+        val height = size.height.toFloat()
+        return localPosition.x < -extendedTouchPadding ||
+            localPosition.y < -extendedTouchPadding ||
+            localPosition.x > width + extendedTouchPadding ||
+            localPosition.y > height + extendedTouchPadding
+    }
+
     fun consume() {
-        consumed = true
+        consumedLocally = true
+        consumption?.consumed = true
     }
 }
 

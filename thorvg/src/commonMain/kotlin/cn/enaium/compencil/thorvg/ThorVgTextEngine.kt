@@ -28,9 +28,11 @@ import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutMetadata
 import cn.enaium.compencil.graphics.text.TextLine
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.graphics.text.TextOverflow
+import cn.enaium.compencil.graphics.text.TextSegmentation
 import cn.enaium.thorvg.ThorVG
 import cn.enaium.thorvg.TvgCanvas
 import cn.enaium.thorvg.TvgColor
@@ -139,7 +141,24 @@ class ThorVgTextEngine(
                     }
                 }
             }
-            TextLayout(measuredWidth, measuredHeight, lines, mask, lineHeight, style.decoration, maxAdvance)
+            TextLayout(
+                measuredWidth,
+                measuredHeight,
+                lines,
+                mask,
+                lineHeight,
+                style.decoration,
+                maxAdvance,
+                metadata = TextLayoutMetadata(
+                    sourceText = request.text,
+                    style = style,
+                    maxWidth = request.maxWidth,
+                    maxHeight = request.maxHeight,
+                    isRtl = rtl,
+                    ellipsizedLines = runs.mapIndexedNotNull { index, run -> if (run.ellipsized) index else null }.toSet(),
+                    didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && maxAdvance > request.maxWidth,
+                ),
+            )
         } finally {
             scene.unref()
         }
@@ -195,7 +214,7 @@ class ThorVgTextEngine(
     }
 }
 
-private data class Run(val text: String, val start: Int, val end: Int, val width: Int)
+private data class Run(val text: String, val start: Int, val end: Int, val width: Int, val ellipsized: Boolean = false)
 
 private class FontRun(
     private val name: String,
@@ -205,8 +224,8 @@ private class FontRun(
 ) {
     private val fontPx = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
     private val spacing = with(request.density) { request.style.letterSpacing.toPx() }
-    private val italic = request.style.fontStyle == FontStyle.Italic
-    private val bold = request.style.fontWeight.isBold
+    private val italic = request.style.fontStyle == FontStyle.Italic && request.style.fontSynthesis.allowsStyle
+    private val bold = request.style.fontWeight.isBold && request.style.fontSynthesis.allowsWeight
     private val white = TvgColor(255, 255, 255)
 
     init { configure(probe) }
@@ -280,12 +299,13 @@ private class FontRun(
             var text = source.substring(start, end)
             val more = end < source.length
             val last = lines.size + 1 == limit
-            if (overflow == TextOverflow.Ellipsis && last && (more || advance(text) > width)) {
+            val ellipsized = overflow == TextOverflow.Ellipsis && last && (more || advance(text) > width)
+            if (ellipsized) {
                 val suffix = if (advance("…") <= width) "…" else ""
                 end = if (suffix.isEmpty()) start else fittingEnd(source, start, paragraphEnd, width, suffix)
                 text = source.substring(start, end) + suffix
             }
-            lines.add(Run(text, start, end, advance(text).roundToInt()))
+            lines.add(Run(text, start, end, advance(text).roundToInt(), ellipsized))
             if (last || end == source.length) break
             if (end == paragraphEnd) {
                 start = end + if (source[end] == '\r' && source.getOrNull(end + 1) == '\n') 2 else 1
@@ -299,18 +319,26 @@ private class FontRun(
     private fun fittingEnd(source: String, start: Int, end: Int, width: Int, suffix: String = ""): Int {
         if (width == Int.MAX_VALUE || start == end) return end
         fun fits(i: Int) = advance(source.substring(start, i) + suffix) <= width
+        fun align(index: Int): Int {
+            if (index >= end) return end
+            val clusterStart = TextSegmentation.previousGraphemeBoundary(source, index)
+            if (clusterStart != index) {
+                return TextSegmentation.nextGraphemeBoundary(source, clusterStart).coerceAtMost(end)
+            }
+            return index
+        }
         var low = start
         var high = minOf(start.toLong() + 16, end.toLong()).toInt()
         while (true) {
-            if (high < end && source[high].isLowSurrogate() && source[high - 1].isHighSurrogate()) high++
+            high = align(high)
             if (!fits(high)) break
             if (high == end) return high
             low = high
             high = minOf(end.toLong(), high + (high.toLong() - start)).toInt()
         }
         while (source.nextScalar(low) < high) {
-            var mid = low + (high - low) / 2
-            if (source[mid].isLowSurrogate() && source[mid - 1].isHighSurrogate()) mid++
+            val mid = align(low + (high - low) / 2)
+            if (mid <= low) break
             if (fits(mid)) low = mid else high = mid
         }
         return low
@@ -353,8 +381,7 @@ private class FontRun(
     }
 }
 
-private fun String.nextScalar(i: Int): Int =
-    if (this[i].isHighSurrogate() && getOrNull(i + 1)?.isLowSurrogate() == true) i + 2 else i + 1
+private fun String.nextScalar(i: Int): Int = TextSegmentation.nextGraphemeBoundary(this, i)
 
 private fun TvgPaint.inkBounds(): TvgRect? = try {
     bounds.takeIf { it.width > 0 && it.height > 0 }

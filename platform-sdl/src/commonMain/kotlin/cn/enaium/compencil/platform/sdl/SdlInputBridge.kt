@@ -96,12 +96,17 @@ internal class SdlInputBridge(private val window: SDLWindow, private val ui: UiC
     }
 
     fun pollEvent(): SDLEvent? {
-        val event = pollSdlInput(onPreedit)
+        val event = pollSdlInput(onPreedit) ?: return null
+        handleEvent(event)
+        return event
+    }
+
+    /** Applies the window-scoped text and focus portion of a polled SDL event. */
+    fun handleEvent(event: SDLEvent) {
         when {
             event is SDLEvent.TextInput && event.windowId == windowId -> ui.textInput(event.text)
             event is SDLEvent.Window && event.windowId == windowId && event.type == SDLWindowEventType.FOCUS_LOST -> ui.clearFocus()
         }
-        return event
     }
 
     fun sync(primaryPress: Offset? = null) {

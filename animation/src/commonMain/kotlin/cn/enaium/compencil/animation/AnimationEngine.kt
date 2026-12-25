@@ -54,12 +54,20 @@ internal interface VectorAnimation {
     val finalValueIsEnd: Boolean get() = true
 }
 
+/**
+ * Converts target values stored in a [KeyframesSpec] into animation vectors.
+ * Call sites that know the animated value type pass a converter; Float
+ * keyframes used by internal scalar tracks can be converted directly.
+ */
+internal typealias KeyframeVectorConverter = (Any?) -> AnimationVector
+
 internal fun createVectorAnimation(
     spec: AnimationSpec,
     start: AnimationVector,
     end: AnimationVector,
     initialVelocity: AnimationVector? = null,
     threshold: Float = DefaultVisibilityThreshold,
+    keyframeConverter: KeyframeVectorConverter? = null,
 ): VectorAnimation {
     require(start.size == end.size) { "Start and end vectors must have the same dimension" }
     val startVector = start.copyToMutable()
@@ -77,8 +85,15 @@ internal fun createVectorAnimation(
             spec,
             (spec.visibilityThreshold ?: resolvedThreshold).coerceAtLeast(0.0001f),
         )
-        is KeyframesSpec -> KeyframesAnimation(startVector, endVector, spec)
-        is RepeatableSpec -> RepeatableAnimation(startVector, endVector, velocity, spec, resolvedThreshold)
+        is KeyframesSpec<*> -> KeyframesAnimation(startVector, endVector, spec, keyframeConverter)
+        is RepeatableSpec -> RepeatableAnimation(
+            startVector,
+            endVector,
+            velocity,
+            spec,
+            resolvedThreshold,
+            keyframeConverter,
+        )
         else -> TimedAnimation(startVector, endVector, specification = spec)
     }
 }
@@ -137,49 +152,170 @@ private class TimedAnimation(
     }
 }
 
+private class VectorKeyframe(
+    val timeMillis: Int,
+    val value: MutableAnimationVector,
+    val easing: Easing,
+)
+
+private fun resolveVectorKeyframes(
+    explicit: List<VectorKeyframe>,
+    start: MutableAnimationVector,
+    end: MutableAnimationVector,
+    durationMillis: Int,
+): List<VectorKeyframe> {
+    if (durationMillis <= 0) {
+        val explicitAtZero = explicit.lastOrNull { it.timeMillis <= 0 }
+        return listOf(
+            explicitAtZero ?: VectorKeyframe(0, end.copyToMutable(), LinearEasing),
+        )
+    }
+    val byTime = LinkedHashMap<Int, VectorKeyframe>()
+    for (frame in explicit) {
+        val time = frame.timeMillis.coerceIn(0, durationMillis)
+        byTime[time] = VectorKeyframe(time, frame.value, frame.easing)
+    }
+    if (!byTime.containsKey(0)) {
+        byTime[0] = VectorKeyframe(0, start.copyToMutable(), LinearEasing)
+    }
+    if (!byTime.containsKey(durationMillis)) {
+        byTime[durationMillis] = VectorKeyframe(durationMillis, end.copyToMutable(), LinearEasing)
+    }
+    return byTime.values.sortedBy { it.timeMillis }
+}
+
+private fun convertKeyframeValue(
+    value: Any?,
+    converter: KeyframeVectorConverter?,
+    expectedSize: Int,
+): MutableAnimationVector {
+    val vector: AnimationVector = when {
+        converter != null -> converter(value)
+        value is AnimationVector -> value
+        value is Float -> {
+            require(expectedSize == 1) {
+                "Float keyframe value needs a converter for a $expectedSize-dimensional animation"
+            }
+            AnimationVector1D(value)
+        }
+        value is Double -> {
+            require(expectedSize == 1) {
+                "Double keyframe value needs a converter for a $expectedSize-dimensional animation"
+            }
+            AnimationVector1D(value.toFloat())
+        }
+        value is Int -> {
+            require(expectedSize == 1) {
+                "Int keyframe value needs a converter for a $expectedSize-dimensional animation"
+            }
+            AnimationVector1D(value.toFloat())
+        }
+        else -> throw IllegalArgumentException(
+            "Keyframes with ${value?.let { it::class.simpleName } ?: "null"} targets require a TwoWayConverter; " +
+                "animate through Animatable, animateValueAsState, Transition or InfiniteTransition",
+        )
+    }
+    require(vector.size == expectedSize) {
+        "Keyframe vector dimension ${vector.size} does not match animation dimension $expectedSize"
+    }
+    return vector.copyToMutable()
+}
+
 private class KeyframesAnimation(
     private val start: MutableAnimationVector,
     private val end: MutableAnimationVector,
-    private val spec: KeyframesSpec,
+    spec: KeyframesSpec<*>,
+    converter: KeyframeVectorConverter?,
 ) : VectorAnimation {
 
-    override val durationNanos: Long = spec.durationMillis.coerceAtLeast(0).toLong() * NanosPerMilli
-    private val finalFraction: Float = spec.keyframes.lastOrNull()?.value ?: 1f
+    private val delayNanos: Long = spec.delayMillis.coerceAtLeast(0).toLong() * NanosPerMilli
+    private val activeDurationNanos: Long = spec.durationMillis.coerceAtLeast(0).toLong() * NanosPerMilli
+    override val durationNanos: Long = delayNanos + activeDurationNanos
+    private val frames: List<VectorKeyframe>
+    override val finalValueIsEnd: Boolean
+    private val velocityFrom: MutableAnimationVector = createMutableVector(start.size)
+    private val velocityTo: MutableAnimationVector = createMutableVector(start.size)
 
-    override val finalValueIsEnd: Boolean get() = finalFraction == 1f
+    init {
+        val explicit = spec.keyframes.map { frame ->
+            VectorKeyframe(
+                timeMillis = frame.timeMillis,
+                value = convertKeyframeValue(frame.value, converter, start.size),
+                easing = frame.easing,
+            )
+        }
+        frames = resolveVectorKeyframes(explicit, start, end, spec.durationMillis)
+        finalValueIsEnd = vectorsEqual(frames.last().value, end)
+    }
 
     override fun isFinished(elapsedNanos: Long): Boolean = elapsedNanos >= durationNanos
 
-    override fun valueAt(elapsedNanos: Long, out: MutableAnimationVector) {
-        if (durationNanos <= 0L) {
-            finalValue(out)
+    private fun sampleActive(activeNanos: Long, out: MutableAnimationVector) {
+        if (activeDurationNanos <= 0L || activeNanos >= activeDurationNanos) {
+            frames.last().value.copyInto(out)
             return
         }
-        val fraction = spec.fractionAt((elapsedNanos / NanosPerSecond * 1000.0).toFloat())
-        lerpVectors(start, end, fraction, out)
+        if (activeNanos <= 0L) {
+            frames.first().value.copyInto(out)
+            return
+        }
+        for (frame in frames) {
+            if (frame.timeMillis.toLong() * NanosPerMilli == activeNanos) {
+                frame.value.copyInto(out)
+                return
+            }
+        }
+        var index = 0
+        while (index < frames.size - 1 &&
+            frames[index + 1].timeMillis.toLong() * NanosPerMilli <= activeNanos
+        ) {
+            index++
+        }
+        val from = frames[index]
+        val to = frames.getOrElse(index + 1) { from }
+        val fromNanos = from.timeMillis.toLong() * NanosPerMilli
+        val toNanos = to.timeMillis.toLong() * NanosPerMilli
+        val span = (toNanos - fromNanos).toDouble()
+        if (span <= 0.0) {
+            to.value.copyInto(out)
+            return
+        }
+        val local = ((activeNanos - fromNanos) / span).toFloat().coerceIn(0f, 1f)
+        val eased = from.easing.transform(local)
+        lerpVectors(from.value, to.value, eased, out)
+    }
+
+    override fun valueAt(elapsedNanos: Long, out: MutableAnimationVector) {
+        if (elapsedNanos < delayNanos) {
+            start.copyInto(out)
+            return
+        }
+        sampleActive(elapsedNanos - delayNanos, out)
     }
 
     override fun velocityAt(elapsedNanos: Long, out: MutableAnimationVector) {
-        if (durationNanos <= 0L) {
+        if (activeDurationNanos <= 0L || elapsedNanos <= delayNanos) {
             out.reset()
             return
         }
-        val durationSeconds = durationNanos / NanosPerSecond
-        val seconds = elapsedNanos.coerceAtLeast(0L) / NanosPerSecond
-        val delta = max(durationSeconds * 0.001, 1e-5)
-        val from = (seconds - delta).coerceAtLeast(0.0)
-        val to = (seconds + delta).coerceAtMost(durationSeconds)
-        val span = (to - from).coerceAtLeast(1e-9)
-        val fromFraction = spec.fractionAt((from * 1000.0).toFloat())
-        val toFraction = spec.fractionAt((to * 1000.0).toFloat())
-        val deltaFraction = (toFraction - fromFraction) / span.toFloat()
+        val active = (elapsedNanos - delayNanos).coerceIn(0L, activeDurationNanos)
+        val delta = max(activeDurationNanos * 0.001, 1_000.0).toLong()
+        val from = (active - delta).coerceAtLeast(0L)
+        val to = (active + delta).coerceAtMost(activeDurationNanos)
+        val spanSeconds = (to - from) / NanosPerSecond
+        if (spanSeconds <= 0.0) {
+            out.reset()
+            return
+        }
+        sampleActive(from, velocityFrom)
+        sampleActive(to, velocityTo)
         for (index in 0 until out.size) {
-            out[index] = (end[index] - start[index]) * deltaFraction
+            out[index] = ((velocityTo[index] - velocityFrom[index]) / spanSeconds).toFloat()
         }
     }
 
     override fun finalValue(out: MutableAnimationVector) {
-        lerpVectors(start, end, finalFraction, out)
+        frames.last().value.copyInto(out)
     }
 }
 
@@ -284,23 +420,32 @@ private class RepeatableAnimation(
     initialVelocity: MutableAnimationVector,
     private val spec: RepeatableSpec,
     threshold: Float,
+    keyframeConverter: KeyframeVectorConverter?,
 ) : VectorAnimation {
 
     private val iterations: Int = spec.iterations.coerceAtLeast(1)
     private val forwardFirst: VectorAnimation =
-        createVectorAnimation(spec.animation, start, end, initialVelocity, threshold)
+        createVectorAnimation(spec.animation, start, end, initialVelocity, threshold, keyframeConverter)
     private val forwardRest: VectorAnimation = if (initialVelocity.isZero()) {
         forwardFirst
     } else {
-        createVectorAnimation(spec.animation, start, end, null, threshold)
+        createVectorAnimation(spec.animation, start, end, null, threshold, keyframeConverter)
     }
     private val backward: VectorAnimation = if (spec.repeatMode == RepeatMode.Reverse) {
-        createVectorAnimation(spec.animation, end, start, null, threshold)
+        createVectorAnimation(spec.animation, end, start, null, threshold, keyframeConverter)
     } else {
         forwardFirst
     }
     private val innerDurationNanos: Long = forwardFirst.durationNanos
-    private val totalDurationNanos: Long = saturatedMultiply(innerDurationNanos, iterations.toLong())
+    private val repeatDurationNanos: Long = saturatedMultiply(innerDurationNanos, iterations.toLong())
+    private val offsetNanos: Long =
+        spec.initialStartOffset.offsetMillis.coerceAtLeast(0).toLong() * NanosPerMilli
+    private val fastForward: Boolean =
+        spec.initialStartOffset.offsetType == StartOffsetType.FastForward
+    private val totalDurationNanos: Long = when {
+        fastForward -> (repeatDurationNanos - offsetNanos).coerceAtLeast(0L)
+        else -> repeatDurationNanos + offsetNanos
+    }
 
     override val durationNanos: Long get() = totalDurationNanos
 
@@ -310,18 +455,33 @@ private class RepeatableAnimation(
     override fun isFinished(elapsedNanos: Long): Boolean =
         totalDurationNanos <= 0L || elapsedNanos >= totalDurationNanos
 
+    private fun activeNanos(elapsedNanos: Long): Long? {
+        if (fastForward) return elapsedNanos.coerceAtLeast(0L) + offsetNanos
+        if (elapsedNanos < offsetNanos) return null
+        return elapsedNanos - offsetNanos
+    }
+
     override fun valueAt(elapsedNanos: Long, out: MutableAnimationVector) {
-        if (totalDurationNanos <= 0L || innerDurationNanos <= 0L || elapsedNanos >= totalDurationNanos) {
+        if (innerDurationNanos <= 0L || repeatDurationNanos <= 0L) {
             finalValue(out)
             return
         }
-        val cycleLong = elapsedNanos / innerDurationNanos
+        val active = activeNanos(elapsedNanos)
+        if (active == null) {
+            start.copyInto(out)
+            return
+        }
+        if (active >= repeatDurationNanos || elapsedNanos >= totalDurationNanos) {
+            finalValue(out)
+            return
+        }
+        val cycleLong = active / innerDurationNanos
         val cycle = cycleLong.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (cycle >= iterations) {
             finalValue(out)
             return
         }
-        val local = elapsedNanos - cycleLong * innerDurationNanos
+        val local = active - cycleLong * innerDurationNanos
         when {
             spec.repeatMode == RepeatMode.Reverse && cycle % 2 == 1 -> backward.valueAt(local, out)
             cycle == 0 -> forwardFirst.valueAt(local, out)
@@ -330,17 +490,22 @@ private class RepeatableAnimation(
     }
 
     override fun velocityAt(elapsedNanos: Long, out: MutableAnimationVector) {
-        if (totalDurationNanos <= 0L || innerDurationNanos <= 0L || elapsedNanos >= totalDurationNanos) {
+        if (innerDurationNanos <= 0L || repeatDurationNanos <= 0L) {
             out.reset()
             return
         }
-        val cycleLong = elapsedNanos / innerDurationNanos
+        val active = activeNanos(elapsedNanos)
+        if (active == null || active >= repeatDurationNanos || elapsedNanos >= totalDurationNanos) {
+            out.reset()
+            return
+        }
+        val cycleLong = active / innerDurationNanos
         val cycle = cycleLong.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (cycle >= iterations) {
             out.reset()
             return
         }
-        val local = elapsedNanos - cycleLong * innerDurationNanos
+        val local = active - cycleLong * innerDurationNanos
         if (spec.repeatMode == RepeatMode.Reverse && cycle % 2 == 1) {
             backward.velocityAt(local, out)
         } else if (cycle == 0) {
@@ -365,18 +530,26 @@ internal class InfiniteRepeatEvaluator(
     initialVelocity: AnimationVector,
     private val spec: InfiniteRepeatableSpec,
     threshold: Float = DefaultVisibilityThreshold,
+    keyframeConverter: KeyframeVectorConverter? = null,
 ) {
     private val startVector = start.copyToMutable()
     private val endVector = end.copyToMutable()
     init { normalizeColorVectorSpaces(startVector, endVector) }
-    private val forwardFirst = createVectorAnimation(spec.animation, startVector, endVector, initialVelocity, threshold)
+    private val forwardFirst = createVectorAnimation(
+        spec.animation,
+        startVector,
+        endVector,
+        initialVelocity,
+        threshold,
+        keyframeConverter,
+    )
     private val forwardRest = if (initialVelocity.isZero()) {
         forwardFirst
     } else {
-        createVectorAnimation(spec.animation, startVector, endVector, null, threshold)
+        createVectorAnimation(spec.animation, startVector, endVector, null, threshold, keyframeConverter)
     }
     private val backward = if (spec.repeatMode == RepeatMode.Reverse) {
-        createVectorAnimation(spec.animation, endVector, startVector, null, threshold)
+        createVectorAnimation(spec.animation, endVector, startVector, null, threshold, keyframeConverter)
     } else {
         forwardFirst
     }
@@ -569,4 +742,12 @@ private fun saturatedMultiply(a: Long, b: Long): Long {
     if (a <= 0L || b <= 0L) return 0L
     if (a > Long.MAX_VALUE / b) return Long.MAX_VALUE
     return a * b
+}
+
+private fun vectorsEqual(first: AnimationVector, second: AnimationVector): Boolean {
+    if (first.size != second.size) return false
+    for (index in 0 until first.size) {
+        if (first[index] != second[index]) return false
+    }
+    return true
 }

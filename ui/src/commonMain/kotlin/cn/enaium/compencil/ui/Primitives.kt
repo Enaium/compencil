@@ -29,6 +29,7 @@ import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.FilterQuality
@@ -55,16 +56,72 @@ val LocalTextStyle = compositionLocalOf { TextStyle() }
 
 data class BorderStroke(val width: Dp, val color: Color)
 
+/**
+ * Receiver scope for [Box] content. Besides [align], children can opt into
+ * matching the box's resolved size through [matchParentSize].
+ */
+interface BoxScope {
+
+    /** Aligns this child inside the enclosing box. */
+    fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
+
+    /**
+     * Matches this child's size to the enclosing box. The child does not
+     * influence the box's measured size and is measured with fixed bounds.
+     */
+    fun Modifier.matchParentSize(): Modifier = then(MatchParentSizeElement())
+}
+
+/** Receiver scope for [Row] content. */
+interface RowScope {
+
+    /** Distributes the row's remaining main-axis space to this child by [weight]. */
+    fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier =
+        then(WeightElement(weight, fill))
+
+    /** Aligns this child on the row's cross axis. */
+    fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
+
+    /** Aligns this child against its siblings using a shared vertical anchor line. */
+    fun Modifier.alignBy(alignment: Alignment): Modifier = then(AlignByElement(alignment))
+
+    /** Aligns this child against its siblings using their bottom anchor line. */
+    fun Modifier.alignByBaseline(): Modifier = then(AlignByElement(Alignment.BottomStart))
+}
+
+/** Receiver scope for [Column] content. */
+interface ColumnScope {
+
+    /** Distributes the column's remaining main-axis space to this child by [weight]. */
+    fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier =
+        then(WeightElement(weight, fill))
+
+    /** Aligns this child on the column's cross axis. */
+    fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
+
+    /** Aligns this child against its siblings using a shared horizontal anchor line. */
+    fun Modifier.alignBy(alignment: Alignment): Modifier = then(AlignByElement(alignment))
+
+    /** Aligns this child against its siblings using their end anchor line. */
+    fun Modifier.alignByBaseline(): Modifier = then(AlignByElement(Alignment.BottomStart))
+}
+
+private object BoxScopeInstance : BoxScope
+
+private object RowScopeInstance : RowScope
+
+private object ColumnScopeInstance : ColumnScope
+
 @NonRestartableComposable
 @Composable
 fun Box(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopStart,
-    content: @Composable () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val node = currentUiScope.obtainLayout("Box", boxPolicy(contentAlignment))
     node.modifier = modifier
-    node.composeInlineChildren(content)
+    node.composeInlineChildren(BoxScopeInstance, content)
 }
 
 @NonRestartableComposable
@@ -73,11 +130,11 @@ fun Row(
     modifier: Modifier = Modifier,
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     verticalAlignment: Alignment = CenterVertically,
-    content: @Composable () -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
     val node = currentUiScope.obtainLayout("Row", rowPolicy(horizontalArrangement, verticalAlignment))
     node.modifier = modifier
-    node.composeInlineChildren(content)
+    node.composeInlineChildren(RowScopeInstance, content)
 }
 
 @NonRestartableComposable
@@ -86,11 +143,11 @@ fun Column(
     modifier: Modifier = Modifier,
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     horizontalAlignment: Alignment = Alignment.CenterStart,
-    content: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val node = currentUiScope.obtainLayout("Column", columnPolicy(verticalArrangement, horizontalAlignment))
     node.modifier = modifier
-    node.composeInlineChildren(content)
+    node.composeInlineChildren(ColumnScopeInstance, content)
 }
 
 @NonRestartableComposable
@@ -469,22 +526,39 @@ private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = Measur
             constraints.constrainHeight(constraints.minHeight),
         )
     }
-    val placeables = ArrayList<Placeable>(count)
+    val placeables = arrayOfNulls<Placeable>(count)
+    val matchParent = BooleanArray(count)
     var width = constraints.minWidth
     var height = constraints.minHeight
     for (index in 0 until count) {
+        val node = (measurables[index] as? ChildMeasurable)?.node
+        val matches = node?.modifier?.matchParentSizeElement != null
+        matchParent[index] = matches
+        if (matches) continue
         val placeable = measurables[index].measure(childConstraints)
-        placeables.add(placeable)
+        placeables[index] = placeable
         if (placeable.width > width) width = placeable.width
         if (placeable.height > height) height = placeable.height
     }
     width = constraints.constrainWidth(width)
     height = constraints.constrainHeight(height)
+    // Match-parent children are measured against the resolved box size so
+    // they never influence how large the box itself becomes.
+    val hasMatchParent = matchParent.any { it }
+    if (hasMatchParent) {
+        val fixed = Constraints.fixed(width, height)
+        for (index in 0 until count) {
+            if (matchParent[index]) placeables[index] = measurables[index].measure(fixed)
+        }
+    }
     scope.layout(width, height) { originX, originY ->
-        for (index in placeables.indices) {
-            val placeable = placeables[index]
-            val child = (measurables[index] as? ChildMeasurable)?.node
-            val alignment = child?.alignmentValue ?: contentAlignment
+        for (index in 0 until count) {
+            val placeable = placeables[index] ?: continue
+            if (matchParent[index]) {
+                placeable.place(originX, originY)
+                continue
+            }
+            val alignment = (measurables[index] as? ChildMeasurable)?.node?.alignmentValue ?: contentAlignment
             val offset = alignment.align(
                 IntSize(placeable.width, placeable.height),
                 IntSize(width, height),
@@ -522,113 +596,141 @@ private fun createRowPolicy(
 ): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
     val count = measurables.size
     val maxWidth = constraints.maxWidth
+    val boundedWidth = constraints.hasBoundedWidth
     if (count == 0) {
         return@MeasurePolicy scope.layout(
             constraints.constrainWidth(0),
             constraints.constrainHeight(constraints.minHeight),
         ) { _, _ -> }
     }
-    if (count == 1) {
-        val measurable = measurables[0]
-        val node = (measurable as? ChildMeasurable)?.node
-        val weight = node?.weightElement
-        val width: Int
-        val placeable: Placeable
-        if (weight != null) {
-            val weightedWidth = if (constraints.hasBoundedWidth) maxWidth else 0
-            placeable = measurable.measure(Constraints(weightedWidth, weightedWidth, 0, constraints.maxHeight))
-            width = constraints.constrainWidth(weightedWidth)
-        } else {
-            placeable = measurable.measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
-            width = constraints.constrainWidth(placeable.width)
-        }
-        val height = constraints.constrainHeight(placeable.height)
-        val alignment = node?.alignmentValue ?: verticalAlignment
-        val arrangementX = arrangement.arrange(
-            width,
-            intArrayOf(placeable.width),
-            scope.layoutDirection,
-            scope.density,
-        )[0]
-        return@MeasurePolicy scope.layout(width, height) { originX, originY ->
-            val offsetY = alignment.align(
-                IntSize(placeable.width, placeable.height),
-                IntSize(width, height),
-                scope.layoutDirection,
-            ).y
-            placeable.place(originX + arrangementX, originY + offsetY)
-        }
-    }
-    val spacing = with(scope.density) { arrangement.spacing.roundToPx() }
-    val gaps = spacing * (count - 1).coerceAtLeast(0)
-    var weightedCount = 0
+    val nodes = arrayOfNulls<UiNode>(count)
+    val hasWeight = BooleanArray(count)
+    val weights = FloatArray(count)
     var totalWeight = 0f
     for (index in 0 until count) {
-        val weight = (measurables[index] as? ChildMeasurable)?.node?.weightElement
+        val node = (measurables[index] as? ChildMeasurable)?.node
+        nodes[index] = node
+        val weight = node?.weightElement
         if (weight != null) {
-            weightedCount++
-            totalWeight += weight.weight
+            hasWeight[index] = true
+            val value = weight.weight.coerceAtLeast(0f)
+            weights[index] = value
+            totalWeight += value
         }
     }
-    val placeables: List<Placeable>
-    if (weightedCount == 0) {
-        val measured = ArrayList<Placeable>(count)
-        var usedWidth = gaps
-        for (index in 0 until count) {
-            val available = if (constraints.hasBoundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
-            val placeable = measurables[index].measure(Constraints(0, available, 0, constraints.maxHeight))
-            measured.add(placeable)
-            usedWidth += placeable.width
+    val gap = with(scope.density) { arrangement.spacing.roundToPx() }
+    val gaps = gap * (count - 1).coerceAtLeast(0)
+    val placeables = arrayOfNulls<Placeable>(count)
+    // Non-weighted children are measured first with the remaining main-axis
+    // space, matching Compose's sequential first pass.
+    var usedWidth = gaps
+    for (index in 0 until count) {
+        if (hasWeight[index]) continue
+        val available = if (boundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
+        val placeable = measurables[index].measure(Constraints(0, available, 0, constraints.maxHeight))
+        placeables[index] = placeable
+        usedWidth += placeable.width
+    }
+    if (totalWeight > 0f) {
+        if (boundedWidth) {
+            val remaining = (maxWidth - usedWidth).coerceAtLeast(0)
+            for (index in 0 until count) {
+                if (!hasWeight[index]) continue
+                val share = (remaining * weights[index] / totalWeight).roundToIntCompat()
+                val fill = nodes[index]?.weightElement?.fill ?: true
+                placeables[index] = if (fill) {
+                    measurables[index].measure(Constraints(share, share, 0, constraints.maxHeight))
+                } else {
+                    measurables[index].measure(Constraints(0, share, 0, constraints.maxHeight))
+                }
+            }
+            // Space left by non-filling weighted children is redistributed to
+            // the filling weighted siblings proportionally.
+            var leftover = remaining
+            for (index in 0 until count) {
+                if (hasWeight[index]) leftover -= placeables[index]!!.width
+            }
+            if (leftover > 0) {
+                var fillWeight = 0f
+                for (index in 0 until count) {
+                    if (hasWeight[index] && (nodes[index]?.weightElement?.fill ?: true)) {
+                        fillWeight += weights[index]
+                    }
+                }
+                if (fillWeight > 0f) {
+                    for (index in 0 until count) {
+                        if (!hasWeight[index] || !(nodes[index]?.weightElement?.fill ?: true)) continue
+                        val extra = (leftover * weights[index] / fillWeight).roundToIntCompat()
+                        val target = (placeables[index]!!.width + extra).coerceAtLeast(0)
+                        placeables[index] =
+                            measurables[index].measure(Constraints(target, target, 0, constraints.maxHeight))
+                    }
+                }
+            }
+        } else {
+            for (index in 0 until count) {
+                if (hasWeight[index]) {
+                    placeables[index] =
+                        measurables[index].measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
+                }
+            }
         }
-        placeables = measured
-    } else {
-        val weights = FloatArray(count)
+    } else if (hasWeight.any { it }) {
+        // Weights that sum to zero still form a weighted row; when the main
+        // axis is bounded they collapse to zero width like Compose.
         for (index in 0 until count) {
-            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.weightElement?.weight ?: -1f
+            if (hasWeight[index]) {
+                val width = if (boundedWidth) 0 else constraints.maxWidth
+                placeables[index] = measurables[index].measure(Constraints(width, width, 0, constraints.maxHeight))
+            }
         }
-        val measured = arrayOfNulls<Placeable>(count)
-        var usedWidth = gaps
-        for (index in 0 until count) {
-            if (weights[index] >= 0f) continue
-            val available = if (constraints.hasBoundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
-            val placeable = measurables[index].measure(Constraints(0, available, 0, constraints.maxHeight))
-            measured[index] = placeable
-            usedWidth += placeable.width
-        }
-        val remaining = if (maxWidth == Int.MAX_VALUE) 0 else (maxWidth - usedWidth).coerceAtLeast(0)
-        for (index in 0 until count) {
-            val weight = weights[index]
-            if (weight < 0f) continue
-            val width = if (totalWeight <= 0f) 0 else (remaining * weight / totalWeight).toInt()
-            measured[index] = measurables[index].measure(Constraints(width, width, 0, constraints.maxHeight))
-        }
-        @Suppress("UNCHECKED_CAST")
-        placeables = (measured as Array<Placeable>).asList()
     }
     var contentWidth = gaps
     var maxHeight = constraints.minHeight
-    for (placeable in placeables) {
+    val sizes = IntArray(count)
+    for (index in 0 until count) {
+        val placeable = placeables[index] ?: continue
+        sizes[index] = placeable.width
         contentWidth += placeable.width
         if (placeable.height > maxHeight) maxHeight = placeable.height
     }
-    val width = constraints.constrainWidth(contentWidth)
+    val width = if (totalWeight > 0f && boundedWidth) {
+        constraints.constrainWidth(maxWidth)
+    } else {
+        constraints.constrainWidth(contentWidth)
+    }
     val height = constraints.constrainHeight(maxHeight)
-    val sizes = IntArray(count) { placeables[it].width }
     val positions = arrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
     scope.layout(width, height) { originX, originY ->
+        var commonAnchor = Int.MIN_VALUE
+        val anchors = IntArray(count) { Int.MIN_VALUE }
         for (index in 0 until count) {
-            val placeable = placeables[index]
-            val alignment = (measurables[index] as? ChildMeasurable)?.node?.alignmentValue
-                ?: verticalAlignment
-            val offsetY = alignment.align(
-                IntSize(placeable.width, placeable.height),
-                IntSize(width, height),
-                scope.layoutDirection,
-            ).y
+            val alignBy = nodes[index]?.modifier?.alignByElement ?: continue
+            val placeable = placeables[index] ?: continue
+            val anchor = anchorOffset(alignBy.alignment.verticalBias, placeable.height)
+            anchors[index] = anchor
+            if (anchor > commonAnchor) commonAnchor = anchor
+        }
+        for (index in 0 until count) {
+            val placeable = placeables[index] ?: continue
+            val offsetY = if (anchors[index] != Int.MIN_VALUE) {
+                commonAnchor - anchors[index]
+            } else {
+                val alignment = nodes[index]?.alignmentValue ?: verticalAlignment
+                alignment.align(
+                    IntSize(placeable.width, placeable.height),
+                    IntSize(width, height),
+                    scope.layoutDirection,
+                ).y
+            }
             placeable.place(originX + positions[index], originY + offsetY)
         }
     }
 }
+
+/** Computes the cross-axis offset of an anchor line in a child of [size]. */
+private fun anchorOffset(bias: Float, size: Int): Int =
+    ((size - 1).coerceAtLeast(0) * (bias.coerceIn(-1f, 1f) + 1f) * 0.5f).roundToIntCompat()
 
 private val DefaultRowPolicy = createRowPolicy(HorizontalArrangement.Start, CenterVertically)
 
@@ -667,109 +769,129 @@ private fun createColumnPolicy(
 ): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
     val count = measurables.size
     val maxHeight = constraints.maxHeight
+    val boundedHeight = constraints.hasBoundedHeight
     if (count == 0) {
         return@MeasurePolicy scope.layout(
             constraints.constrainWidth(constraints.minWidth),
             constraints.constrainHeight(0),
         ) { _, _ -> }
     }
-    if (count == 1) {
-        val measurable = measurables[0]
-        val node = (measurable as? ChildMeasurable)?.node
-        val weight = node?.weightElement
-        val height: Int
-        val placeable: Placeable
-        if (weight != null) {
-            val weightedHeight = if (constraints.hasBoundedHeight) maxHeight else 0
-            placeable = measurable.measure(Constraints(0, constraints.maxWidth, weightedHeight, weightedHeight))
-            height = constraints.constrainHeight(weightedHeight)
-        } else {
-            placeable = measurable.measure(Constraints(0, constraints.maxWidth, 0, maxHeight))
-            height = constraints.constrainHeight(placeable.height)
-        }
-        val width = constraints.constrainWidth(placeable.width)
-        val alignment = node?.alignmentValue ?: horizontalAlignment
-        val arrangementY = arrangement.arrange(
-            height,
-            intArrayOf(placeable.height),
-            scope.layoutDirection,
-            scope.density,
-        )[0]
-        return@MeasurePolicy scope.layout(width, height) { originX, originY ->
-            val offsetX = alignment.align(
-                IntSize(placeable.width, placeable.height),
-                IntSize(width, height),
-                scope.layoutDirection,
-            ).x
-            placeable.place(originX + offsetX, originY + arrangementY)
-        }
-    }
-    val spacing = with(scope.density) { arrangement.spacing.roundToPx() }
-    val gaps = spacing * (count - 1).coerceAtLeast(0)
-    var weightedCount = 0
+    val nodes = arrayOfNulls<UiNode>(count)
+    val hasWeight = BooleanArray(count)
+    val weights = FloatArray(count)
     var totalWeight = 0f
     for (index in 0 until count) {
-        val weight = (measurables[index] as? ChildMeasurable)?.node?.weightElement
+        val node = (measurables[index] as? ChildMeasurable)?.node
+        nodes[index] = node
+        val weight = node?.weightElement
         if (weight != null) {
-            weightedCount++
-            totalWeight += weight.weight
+            hasWeight[index] = true
+            val value = weight.weight.coerceAtLeast(0f)
+            weights[index] = value
+            totalWeight += value
         }
     }
-    val placeables: List<Placeable>
-    if (weightedCount == 0) {
-        val measured = ArrayList<Placeable>(count)
-        var usedHeight = gaps
-        for (index in 0 until count) {
-            val available = if (constraints.hasBoundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
-            val placeable = measurables[index].measure(Constraints(0, constraints.maxWidth, 0, available))
-            measured.add(placeable)
-            usedHeight += placeable.height
+    val gap = with(scope.density) { arrangement.spacing.roundToPx() }
+    val gaps = gap * (count - 1).coerceAtLeast(0)
+    val placeables = arrayOfNulls<Placeable>(count)
+    var usedHeight = gaps
+    for (index in 0 until count) {
+        if (hasWeight[index]) continue
+        val available = if (boundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
+        val placeable = measurables[index].measure(Constraints(0, constraints.maxWidth, 0, available))
+        placeables[index] = placeable
+        usedHeight += placeable.height
+    }
+    if (totalWeight > 0f) {
+        if (boundedHeight) {
+            val remaining = (maxHeight - usedHeight).coerceAtLeast(0)
+            for (index in 0 until count) {
+                if (!hasWeight[index]) continue
+                val share = (remaining * weights[index] / totalWeight).roundToIntCompat()
+                val fill = nodes[index]?.weightElement?.fill ?: true
+                placeables[index] = if (fill) {
+                    measurables[index].measure(Constraints(0, constraints.maxWidth, share, share))
+                } else {
+                    measurables[index].measure(Constraints(0, constraints.maxWidth, 0, share))
+                }
+            }
+            var leftover = remaining
+            for (index in 0 until count) {
+                if (hasWeight[index]) leftover -= placeables[index]!!.height
+            }
+            if (leftover > 0) {
+                var fillWeight = 0f
+                for (index in 0 until count) {
+                    if (hasWeight[index] && (nodes[index]?.weightElement?.fill ?: true)) {
+                        fillWeight += weights[index]
+                    }
+                }
+                if (fillWeight > 0f) {
+                    for (index in 0 until count) {
+                        if (!hasWeight[index] || !(nodes[index]?.weightElement?.fill ?: true)) continue
+                        val extra = (leftover * weights[index] / fillWeight).roundToIntCompat()
+                        val target = (placeables[index]!!.height + extra).coerceAtLeast(0)
+                        placeables[index] =
+                            measurables[index].measure(Constraints(0, constraints.maxWidth, target, target))
+                    }
+                }
+            }
+        } else {
+            for (index in 0 until count) {
+                if (hasWeight[index]) {
+                    placeables[index] =
+                        measurables[index].measure(Constraints(0, constraints.maxWidth, 0, maxHeight))
+                }
+            }
         }
-        placeables = measured
-    } else {
-        val weights = FloatArray(count)
+    } else if (hasWeight.any { it }) {
         for (index in 0 until count) {
-            weights[index] = (measurables[index] as? ChildMeasurable)?.node?.weightElement?.weight ?: -1f
+            if (hasWeight[index]) {
+                val height = if (boundedHeight) 0 else constraints.maxHeight
+                placeables[index] = measurables[index].measure(Constraints(0, constraints.maxWidth, height, height))
+            }
         }
-        val measured = arrayOfNulls<Placeable>(count)
-        var usedHeight = gaps
-        for (index in 0 until count) {
-            if (weights[index] >= 0f) continue
-            val available = if (constraints.hasBoundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
-            val placeable = measurables[index].measure(Constraints(0, constraints.maxWidth, 0, available))
-            measured[index] = placeable
-            usedHeight += placeable.height
-        }
-        val remaining = if (maxHeight == Int.MAX_VALUE) 0 else (maxHeight - usedHeight).coerceAtLeast(0)
-        for (index in 0 until count) {
-            val weight = weights[index]
-            if (weight < 0f) continue
-            val height = if (totalWeight <= 0f) 0 else (remaining * weight / totalWeight).toInt()
-            measured[index] = measurables[index].measure(Constraints(0, constraints.maxWidth, height, height))
-        }
-        @Suppress("UNCHECKED_CAST")
-        placeables = (measured as Array<Placeable>).asList()
     }
     var maxWidth = constraints.minWidth
     var contentHeight = gaps
-    for (placeable in placeables) {
-        if (placeable.width > maxWidth) maxWidth = placeable.width
+    val sizes = IntArray(count)
+    for (index in 0 until count) {
+        val placeable = placeables[index] ?: continue
+        sizes[index] = placeable.height
         contentHeight += placeable.height
+        if (placeable.width > maxWidth) maxWidth = placeable.width
     }
     val width = constraints.constrainWidth(maxWidth)
-    val height = constraints.constrainHeight(contentHeight)
-    val sizes = IntArray(count) { placeables[it].height }
+    val height = if (totalWeight > 0f && boundedHeight) {
+        constraints.constrainHeight(maxHeight)
+    } else {
+        constraints.constrainHeight(contentHeight)
+    }
     val positions = arrangement.arrange(height, sizes, scope.layoutDirection, scope.density)
+    val rtl = scope.layoutDirection.isRtl
     scope.layout(width, height) { originX, originY ->
+        var commonAnchor = Int.MIN_VALUE
+        val anchors = IntArray(count) { Int.MIN_VALUE }
         for (index in 0 until count) {
-            val placeable = placeables[index]
-            val alignment = (measurables[index] as? ChildMeasurable)?.node?.alignmentValue
-                ?: horizontalAlignment
-            val offsetX = alignment.align(
-                IntSize(placeable.width, placeable.height),
-                IntSize(width, height),
-                scope.layoutDirection,
-            ).x
+            val alignBy = nodes[index]?.modifier?.alignByElement ?: continue
+            val placeable = placeables[index] ?: continue
+            val bias = if (rtl) -alignBy.alignment.horizontalBias else alignBy.alignment.horizontalBias
+            val anchor = anchorOffset(bias, placeable.width)
+            anchors[index] = anchor
+            if (anchor > commonAnchor) commonAnchor = anchor
+        }
+        for (index in 0 until count) {
+            val placeable = placeables[index] ?: continue
+            val offsetX = if (anchors[index] != Int.MIN_VALUE) {
+                commonAnchor - anchors[index]
+            } else {
+                val alignment = nodes[index]?.alignmentValue ?: horizontalAlignment
+                alignment.align(
+                    IntSize(placeable.width, placeable.height),
+                    IntSize(width, height),
+                    scope.layoutDirection,
+                ).x
+            }
             placeable.place(originX + offsetX, originY + positions[index])
         }
     }

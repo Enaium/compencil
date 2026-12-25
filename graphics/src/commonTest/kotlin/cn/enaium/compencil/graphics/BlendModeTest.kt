@@ -67,4 +67,58 @@ class BlendModeTest {
         }
         assertTrue(BlendMode.entries.size >= 29)
     }
+
+    @Test
+    fun compositeBlendMatchesPorterDuffAndSeparableFormulas() {
+        val backdrop = Color.fromArgb(0xFF804020.toInt())
+        val source = Color.fromArgb(0xFF2060C0.toInt())
+        assertEquals(0, compositeBlend(source, backdrop, BlendMode.Clear).alpha)
+        assertEquals(backdrop.toArgb(), compositeBlend(source, backdrop, BlendMode.Dst).toArgb())
+        assertEquals(source.toArgb(), compositeBlend(source, backdrop, BlendMode.Src).toArgb())
+        assertEquals(source.toArgb(), compositeBlend(source, backdrop, BlendMode.SrcOver).toArgb())
+
+        val multiply = compositeBlend(source, backdrop, BlendMode.Multiply)
+        assertEquals((0x20 * 0x80 / 255), multiply.red)
+        assertEquals((0x60 * 0x40 / 255), multiply.green)
+        assertEquals((0xC0 * 0x20 / 255), multiply.blue)
+        assertEquals(255, multiply.alpha)
+
+        val screen = compositeBlend(source, backdrop, BlendMode.Screen)
+        assertEquals(255 - (255 - 0x20) * (255 - 0x80) / 255, screen.red)
+        assertEquals(255 - (255 - 0x60) * (255 - 0x40) / 255, screen.green)
+        assertEquals(255 - (255 - 0xC0) * (255 - 0x20) / 255, screen.blue)
+
+        val difference = compositeBlend(source, backdrop, BlendMode.Difference)
+        assertEquals(kotlin.math.abs(0x20 - 0x80), difference.red)
+
+        val halfSource = Color.fromArgb(0x80FF0000.toInt())
+        val dstOver = compositeBlend(halfSource, Color.Blue, BlendMode.DstOver)
+        assertTrue(dstOver.blue > 200, "DstOver should keep the opaque backdrop visible: $dstOver")
+        val xor = compositeBlend(halfSource, Color.fromArgb(0x800000FF.toInt()), BlendMode.Xor)
+        assertTrue(xor.alpha in 126..128, "XOR of two half-transparent sources should stay half transparent: $xor")
+    }
+
+    @Test
+    fun compositeBlendCoverageInterpolatesTowardBackdrop() {
+        val backdrop = Color.Red
+        val source = Color.Blue
+        val full = compositeBlend(source, backdrop, BlendMode.Src, coverage = 1f)
+        assertEquals(source, full)
+        val half = compositeBlend(source, backdrop, BlendMode.Src, coverage = 0.5f)
+        assertEquals(255, half.alpha)
+        assertEquals(128, half.red)
+        assertEquals(128, half.blue)
+        assertEquals(backdrop, compositeBlend(source, backdrop, BlendMode.Clear, coverage = 0f))
+    }
+
+    @Test
+    fun nonSeparableModesKeepOpaqueAlphaAndDifferFromSourceOver() {
+        val backdrop = Color.fromArgb(0xFF336699.toInt())
+        val source = Color.fromArgb(0xFFCC6622.toInt())
+        val luminosity = compositeBlend(source, backdrop, BlendMode.Luminosity)
+        val hue = compositeBlend(source, backdrop, BlendMode.Hue)
+        assertEquals(255, luminosity.alpha)
+        assertEquals(255, hue.alpha)
+        assertTrue(luminosity.toArgb() != source.toArgb() && luminosity.toArgb() != backdrop.toArgb())
+    }
 }

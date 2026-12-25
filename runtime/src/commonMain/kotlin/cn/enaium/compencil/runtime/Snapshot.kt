@@ -213,6 +213,7 @@ private open class SnapshotMutableStateImpl<T>(
                 }
                 snapshot.notifyWrite(this)
             } else {
+                check(snapshot === GlobalSnapshot) { "Cannot write state inside a read-only snapshot" }
                 snapshotWriteLock.withLock {
                     if (policy.equivalent(committed, newValue)) return
                     committed = newValue
@@ -307,11 +308,23 @@ internal class StateRecord(
  * grouped and applied atomically; multi-threaded snapshot merging is not yet
  * supported.
  */
-abstract class Snapshot internal constructor() {
+abstract class Snapshot internal constructor() : AutoCloseable {
 
     internal open fun notifyRead(state: Any) = Unit
 
     internal open fun notifyWrite(state: Any) = Unit
+
+    /** Runs [block] with this snapshot installed as the current snapshot. */
+    open fun <T> enter(block: () -> T): T {
+        val previous = Snapshot.enter(this)
+        try {
+            return block()
+        } finally {
+            Snapshot.exit(previous)
+        }
+    }
+
+    override fun close() = Unit
 
     companion object {
 
@@ -322,6 +335,10 @@ abstract class Snapshot internal constructor() {
                 runtimeThreadContext().snapshot = value
             }
 
+        /** Takes a read-only view of the committed global state. */
+        fun takeSnapshot(readObserver: ((Any) -> Unit)? = null): Snapshot =
+            if (readObserver == null) GlobalSnapshot else ReadOnlySnapshot(readObserver)
+
         /** Takes an isolated snapshot whose writes are visible only inside it. */
         fun takeMutableSnapshot(
             readObserver: ((Any) -> Unit)? = null,
@@ -331,6 +348,18 @@ abstract class Snapshot internal constructor() {
             readObserver = readObserver,
             writeObserver = writeObserver,
         )
+
+        /**
+         * Explicitly takes a nested mutable snapshot. When called outside a
+         * mutable snapshot, the returned snapshot is top-level.
+         */
+        fun takeNestedMutableSnapshot(
+            readObserver: ((Any) -> Unit)? = null,
+            writeObserver: ((Any) -> Unit)? = null,
+        ): MutableSnapshot = takeMutableSnapshot(readObserver, writeObserver)
+
+        /** Invalidates apply observers for writes that have not been dispatched. */
+        fun notifyObjectsInitialized() = sendApplyNotifications()
 
         /**
          * Registers observers for all state reads and writes.
@@ -369,11 +398,56 @@ abstract class Snapshot internal constructor() {
             current = previous
         }
 
+        /** Registers for every global state write, before or after snapshot apply. */
+        fun registerGlobalWriteObserver(observer: (Any) -> Unit): ObserverHandle =
+            addWriteObserver(observer)
+
         internal fun addWriteObserver(observer: (Any) -> Unit): ObserverHandle {
             val registration = SnapshotObservation.addWriteObserver(observer)
             return ObserverHandle { SnapshotObservation.removeWriteObserver(registration) }
         }
     }
+}
+
+/** Takes a read-only snapshot of the current thread's visible state. */
+fun takeSnapshot(readObserver: ((Any) -> Unit)? = null): Snapshot =
+    Snapshot.takeSnapshot(readObserver)
+
+/** Takes an isolated mutable snapshot of the current thread's visible state. */
+fun takeMutableSnapshot(
+    readObserver: ((Any) -> Unit)? = null,
+    writeObserver: ((Any) -> Unit)? = null,
+): MutableSnapshot = Snapshot.takeMutableSnapshot(readObserver, writeObserver)
+
+/**
+ * Runs [block] inside a top-level mutable snapshot and applies it atomically.
+ * Throws [IllegalStateException] when another writer changed a state touched by
+ * the snapshot, giving callers explicit retry semantics.
+ */
+fun <T> withMutableSnapshot(block: () -> T): T {
+    val snapshot = Snapshot.takeMutableSnapshot()
+    try {
+        val result = snapshot.enter(block)
+        when (val applied = snapshot.apply()) {
+            SnapshotApplyResult.Success -> return result
+            is SnapshotApplyResult.Failure -> error(
+                "Snapshot apply failed due to conflicting writes to ${applied.conflictingStates.size} state(s)",
+            )
+        }
+    } finally {
+        snapshot.close()
+    }
+}
+
+private class ReadOnlySnapshot(
+    private val readObserver: ((Any) -> Unit)?,
+) : Snapshot() {
+
+    override fun notifyRead(state: Any) {
+        readObserver?.invoke(state)
+    }
+
+    override fun toString(): String = "ReadOnlySnapshot"
 }
 
 class ObserverHandle internal constructor(
@@ -423,14 +497,9 @@ class MutableSnapshot internal constructor(
         return enclosing.readState(state)
     }
 
-    fun <T> enter(block: () -> T): T {
+    override fun <T> enter(block: () -> T): T {
         check(!disposed) { "Snapshot has been disposed" }
-        val previous = Snapshot.enter(this)
-        try {
-            return block()
-        } finally {
-            Snapshot.exit(previous)
-        }
+        return super.enter(block)
     }
 
     /**

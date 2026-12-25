@@ -25,7 +25,10 @@ package cn.enaium.compencil.ui
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.CircleShape
+import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.ColorMatrix
 import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.renderer.SoftwareRenderer
@@ -124,6 +127,56 @@ class GraphicsLayerExpansionTest {
             )
             assertTrue(displayList.commands.any { it is DrawCommand.PushClip })
             assertTrue(displayList.commands.any { it is DrawCommand.PushTransform })
+        }
+    }
+
+    @Test
+    fun graphicsLayerBlendModeRoutesThroughLayerCommandAndRenders() {
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(Modifier.size(20.dp)) {
+                    Box(Modifier.size(10.dp).background(Color.Blue)) {}
+                    Box(
+                        Modifier.size(10.dp)
+                            .graphicsLayer { blendMode = BlendMode.Multiply }
+                            .background(Color.Red),
+                    ) {}
+                }
+            }
+            val list = ui.render(20, 20)
+            val layer = list.commands.filterIsInstance<DrawCommand.DrawLayer>().single()
+            assertEquals(BlendMode.Multiply, layer.blendMode)
+            val renderer = SoftwareRenderer(20, 20, Color.White)
+            renderer.render(list)
+            assertEquals(Color.Black.toArgb(), renderer.pixel(5, 5).toArgb())
+        }
+    }
+
+    @Test
+    fun graphicsLayerColorFilterIsEmittedAsAFilteredLayer() {
+        val swapRedBlue = ColorMatrix(
+            floatArrayOf(
+                0f, 0f, 1f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                1f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+        UiComposition().use { ui ->
+            ui.setContent {
+                Box(
+                    Modifier.size(10.dp)
+                        .graphicsLayer { colorFilter = ColorFilter.colorMatrix(swapRedBlue) }
+                        .background(Color.Red),
+                ) {}
+            }
+            val list = ui.render(10, 10)
+            val layer = list.commands.filterIsInstance<DrawCommand.DrawLayer>().single()
+            val filter = layer.filter as ImageFilter.Color
+            assertEquals(ColorFilter.Matrix(swapRedBlue), filter.colorFilter)
+            val renderer = SoftwareRenderer(10, 10, Color.White)
+            renderer.render(list)
+            assertEquals(Color.Blue.toArgb(), renderer.pixel(5, 5).toArgb())
         }
     }
 

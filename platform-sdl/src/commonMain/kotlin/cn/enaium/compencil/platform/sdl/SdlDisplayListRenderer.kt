@@ -27,6 +27,7 @@ import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
@@ -93,7 +94,8 @@ class SdlDisplayListRenderer(
     override fun render(displayList: DisplayList) {
         if (displayList.commands.any {
                 it is DrawCommand.PushClipPath || it is DrawCommand.DrawLayer ||
-                    it is DrawCommand.DrawBackdropBlur || it.usesShaderBrush()
+                    it is DrawCommand.DrawBackdropBlur || it.usesShaderBrush() ||
+                    it.usesNonDefaultBlendMode()
             }) {
             renderPathClips(displayList)
             return
@@ -185,6 +187,20 @@ class SdlDisplayListRenderer(
         is DrawCommand.DrawRoundRect -> brush is Brush.Shader
         is DrawCommand.DrawCircle -> brush is Brush.Shader
         is DrawCommand.DrawPath -> brush is Brush.Shader
+        else -> false
+    }
+
+    private fun DrawCommand.usesNonDefaultBlendMode(): Boolean = when (this) {
+        is DrawCommand.DrawRect -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawRoundRect -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawCircle -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawPath -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawLine -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawBorder -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawText -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawImage -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawShadow -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawLayer -> blendMode != BlendMode.SrcOver
         else -> false
     }
 

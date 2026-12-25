@@ -60,6 +60,84 @@ suspend fun AwaitPointerEventScope.awaitFirstDown(
 }
 
 /**
+ * Waits until [pointerId] moves past touch slop, then reports the post-slop
+ * movement through [onTouchSlopReached]. Returns the change that crossed the
+ * threshold, or null when the gesture is cancelled or consumed.
+ */
+suspend fun AwaitPointerEventScope.awaitTouchSlopOrCancellation(
+    pointerId: Int,
+    onTouchSlopReached: (change: PointerInputChange, overSlop: Offset) -> Unit,
+): PointerInputChange? {
+    val slop = viewConfiguration.touchSlop
+    val start = currentEvent?.changes?.firstOrNull { it.id == pointerId }?.position
+        ?: return null
+    while (true) {
+        val event = awaitPointerEvent()
+        if (event.isCancelled) return null
+        val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
+        if (change.isConsumed) return null
+        if (change.isUpEvent()) return null
+        if (change.type != PointerEventType.Move || !change.pressed) continue
+        val delta = change.position - start
+        val distance = delta.distance()
+        if (distance >= slop) {
+            val unit = delta / distance
+            val overSlop = delta - unit * slop
+            onTouchSlopReached(change, overSlop)
+            return change
+        }
+    }
+}
+
+/** Waits for horizontal touch slop and reports the signed post-slop distance. */
+suspend fun AwaitPointerEventScope.awaitHorizontalTouchSlopOrCancellation(
+    pointerId: Int,
+    onTouchSlopReached: (change: PointerInputChange, overSlop: Float) -> Unit,
+): PointerInputChange? {
+    val slop = viewConfiguration.touchSlop
+    val startX = currentEvent?.changes?.firstOrNull { it.id == pointerId }?.position?.x ?: return null
+    while (true) {
+        val event = awaitPointerEvent()
+        if (event.isCancelled) return null
+        val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
+        if (change.isConsumed) return null
+        if (change.isUpEvent()) return null
+        if (change.type != PointerEventType.Move || !change.pressed) continue
+        val dx = change.position.x - startX
+        if (kotlin.math.abs(dx) >= slop) {
+            val overSlop = dx - if (dx > 0f) slop else -slop
+            onTouchSlopReached(change, overSlop)
+            return change
+        }
+    }
+}
+
+/** Waits for vertical touch slop and reports the signed post-slop distance. */
+suspend fun AwaitPointerEventScope.awaitVerticalTouchSlopOrCancellation(
+    pointerId: Int,
+    onTouchSlopReached: (change: PointerInputChange, overSlop: Float) -> Unit,
+): PointerInputChange? {
+    val slop = viewConfiguration.touchSlop
+    val startY = currentEvent?.changes?.firstOrNull { it.id == pointerId }?.position?.y ?: return null
+    while (true) {
+        val event = awaitPointerEvent()
+        if (event.isCancelled) return null
+        val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
+        if (change.isConsumed) return null
+        if (change.isUpEvent()) return null
+        if (change.type != PointerEventType.Move || !change.pressed) continue
+        val dy = change.position.y - startY
+        if (kotlin.math.abs(dy) >= slop) {
+            val overSlop = dy - if (dy > 0f) slop else -slop
+            onTouchSlopReached(change, overSlop)
+            return change
+        }
+    }
+}
+
+private fun Offset.distance(): Float = kotlin.math.sqrt(x * x + y * y)
+
+/**
  * Waits for the active pointer gesture to be released. Returns null when the
  * pointer is cancelled or another handler consumes the drag first.
  */

@@ -89,7 +89,8 @@ fun ImageBitmap.filtered(filter: ImageFilter?, density: Float = 1f): ImageBitmap
     is ImageFilter.ProgressiveBlur -> progressiveBlurBitmap(filter)
 }
 
-private fun ImageBitmap.copy(): ImageBitmap = ImageBitmap(width, height, pixels.copyOf())
+private fun ImageBitmap.copy(): ImageBitmap =
+    ImageBitmap(width, height, pixels.copyOf(), config, colorSpace, premultiplied)
 
 private fun ImageBitmap.offsetBitmap(offsetX: Float, offsetY: Float): ImageBitmap {
     if (!offsetX.isFinite() || !offsetY.isFinite()) return copy()
@@ -106,8 +107,9 @@ private fun ImageBitmap.offsetBitmap(offsetX: Float, offsetY: Float): ImageBitma
                 output[y * width + x] = pixels[sourceY * width + sourceX]
             }
         }
-        return ImageBitmap(width, height, output)
+        return ImageBitmap(width, height, output, config, colorSpace, premultiplied = premultiplied)
     }
+    if (premultiplied) return toStraight().offsetBitmap(offsetX, offsetY)
     val output = IntArray(pixels.size)
     val left = floor(offsetX).toInt()
     val top = floor(offsetY).toInt()
@@ -140,11 +142,12 @@ private fun ImageBitmap.offsetBitmap(offsetX: Float, offsetY: Float): ImageBitma
             output[y * width + x] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
         }
     }
-    return ImageBitmap(width, height, output)
+    return ImageBitmap(width, height, output, config, colorSpace, premultiplied = false)
 }
 
 private fun ImageBitmap.blurBitmap(sigmaX: Float, sigmaY: Float, tileMode: TileMode): ImageBitmap {
     if (width <= 0 || height <= 0) return this
+    if (premultiplied) return toStraight().blurBitmap(sigmaX, sigmaY, tileMode)
     val source = IntArray(pixels.size)
     // Premultiply so transparent pixels do not pull colored edges toward black.
     for (index in pixels.indices) {
@@ -178,7 +181,7 @@ private fun ImageBitmap.blurBitmap(sigmaX: Float, sigmaY: Float, tileMode: TileM
         val b = (((argb and 0xFF) * 255 + alpha / 2) / alpha).coerceIn(0, 255)
         output[index] = (alpha shl 24) or (r shl 16) or (g shl 8) or b
     }
-    return ImageBitmap(width, height, output)
+    return ImageBitmap(width, height, output, config, colorSpace, premultiplied = false)
 }
 
 private fun radiusFor(sigma: Float): Int =
@@ -245,6 +248,7 @@ private fun boxBlur(
 
 private fun ImageBitmap.progressiveBlurBitmap(filter: ImageFilter.ProgressiveBlur): ImageBitmap {
     if (width <= 0 || height <= 0) return this
+    if (premultiplied) return toStraight().progressiveBlurBitmap(filter)
     val maxSigma = filter.radiusSpec.maxRadius().value * filter.density
     if (maxSigma <= 0f) return this
     // Sampling several uniform blur levels keeps the variable-radius pass
@@ -273,7 +277,7 @@ private fun ImageBitmap.progressiveBlurBitmap(filter: ImageFilter.ProgressiveBlu
             output[row + x] = pixel
         }
     }
-    return ImageBitmap(width, height, output)
+    return ImageBitmap(width, height, output, config, colorSpace, premultiplied = false)
 }
 
 private fun blendPixels(first: Int, second: Int, fraction: Float): Int {

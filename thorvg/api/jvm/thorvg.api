@@ -66,6 +66,7 @@ public final class cn/enaium/compencil/thorvg/ThorVgImageDecoder : cn/enaium/com
 	public static final field INSTANCE Lcn/enaium/compencil/thorvg/ThorVgImageDecoder;
 	public fun animationInfo (Lcn/enaium/compencil/graphics/ImageSource;)Lcn/enaium/compencil/graphics/ImageAnimationInfo;
 	public fun decode (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public fun decodeAsync (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun decodeFrame (Lcn/enaium/compencil/graphics/ImageSource;ILjava/lang/Integer;Ljava/lang/Integer;)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public fun getName ()Ljava/lang/String;
 	public fun supports (Lcn/enaium/compencil/graphics/ImageSource;)Z

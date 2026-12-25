@@ -55,6 +55,9 @@ internal class RememberSlot(
     val key3: Any?,
     val keys: List<Any?>?,
     var value: Any?,
+    var pendingRemembered: Boolean = false,
+    var remembered: Boolean = false,
+    var forgotten: Boolean = false,
 )
 
 internal class PendingSite(
@@ -281,7 +284,16 @@ internal class SlotTable internal constructor(
 }
 
 private fun RememberSlot.forget() {
-    (value as? RememberObserver)?.onForgotten()
+    if (forgotten) return
+    forgotten = true
+    val observer = value as? RememberObserver ?: return
+    if (pendingRemembered) {
+        pendingRemembered = false
+        observer.onAbandoned()
+    } else if (remembered) {
+        remembered = false
+        observer.onForgotten()
+    }
 }
 
 /**
@@ -295,6 +307,7 @@ class Composer internal constructor(
 ) {
 
     private val tables = ArrayList<SlotTable>(4)
+    private val pendingObservers = ArrayList<RememberSlot>(2)
     private var topTable: SlotTable
     private val pendingSites = ArrayList<PendingSite>(2)
     private val groupMaterialized = ArrayList<Boolean>(8)
@@ -403,7 +416,39 @@ class Composer internal constructor(
         } else {
             slots.add(slot)
         }
+        if (slot.value is RememberObserver) {
+            slot.pendingRemembered = true
+            pendingObservers.add(slot)
+        }
         table.index = position + 1
+    }
+
+    /** Delivers onRemembered after the current composition pass has applied. */
+    internal fun notifyRemembered() {
+        if (pendingObservers.isEmpty()) return
+        val pending = pendingObservers.toList()
+        pendingObservers.clear()
+        for (slot in pending) {
+            if (!slot.pendingRemembered || slot.forgotten) continue
+            slot.pendingRemembered = false
+            slot.remembered = true
+            (slot.value as? RememberObserver)?.onRemembered()
+        }
+    }
+
+    /** Abandons values remembered during a composition that failed or was cancelled. */
+    internal fun abandonPendingObservers() {
+        if (pendingObservers.isEmpty()) return
+        val pending = pendingObservers.toList()
+        pendingObservers.clear()
+        for (slot in pending) {
+            if (!slot.pendingRemembered) continue
+            slot.pendingRemembered = false
+            if (!slot.forgotten) {
+                slot.forgotten = true
+                (slot.value as? RememberObserver)?.onAbandoned()
+            }
+        }
     }
 
     internal fun pushKey(key: List<Any?>) {
@@ -501,8 +546,11 @@ class Composer internal constructor(
         val locals = ActiveComposition.locals
         val unchanged = skipWhenInputsUnchanged && child.emissionTracker === tracker &&
             !child.firstComposition && !child.scheduled &&
-            holder.inputs?.contentEquals(inputs) == true && child.locals.sameBindings(locals)
-        if (unchanged && (tracker == null || holder.emissions?.let(tracker::replay) == true)) return
+            holder.inputs?.contentEquals(inputs) == true && child.locals.sameDynamicBindings(locals)
+        if (unchanged) {
+            if (!child.locals.sameAllBindings(locals)) child.locals = locals
+            if (tracker == null || holder.emissions?.let(tracker::replay) == true) return
+        }
 
         val start = tracker?.begin() ?: 0
         holder.emissions = null
@@ -533,7 +581,7 @@ private class RestartCall(val scope: RecomposeScope) : RememberObserver {
     override fun onForgotten() = scope.dispose()
 }
 
-private fun CompositionLocalContext.sameBindings(other: CompositionLocalContext): Boolean =
+private fun CompositionLocalContext.sameAllBindings(other: CompositionLocalContext): Boolean =
     this === other || values.size == other.values.size && values.all { (key, value) ->
         other.values.containsKey(key) && other.values[key] == value
     }
@@ -760,10 +808,13 @@ class RecomposeScope internal constructor(
         ActiveComposition.locals = locals
         SnapshotObservation.readObserver = readObserver
         SnapshotObservation.writeObserver = writeObserver
+        var rememberSettled = false
         try {
             firstComposition = true
             content()
             composer.finishPass()
+            composer.notifyRemembered()
+            rememberSettled = true
             val reads = readBuffer
             val writes = writtenBuffer
             val previousReads = readStates
@@ -780,6 +831,7 @@ class RecomposeScope internal constructor(
             firstComposition = false
             if (unstable) invalidate()
         } finally {
+            if (!rememberSettled) composer.abandonPendingObservers()
             this.previousWriteObserver = null
             SnapshotObservation.readObserver = previousReadObserver
             SnapshotObservation.writeObserver = previousWriteObserver
@@ -1054,7 +1106,7 @@ class Composition(
     val saveableStateRegistry: SaveableStateRegistry = SaveableStateRegistry(),
 ) : AutoCloseable {
 
-    private val root = recomposer.createScope()
+    private val root = recomposer.createHeadlessScope()
 
     fun setContent(content: @Composable () -> Unit) {
         val locals = CompositionLocalContext.Empty.withProvided(LocalSaveableStateRegistry provides saveableStateRegistry)

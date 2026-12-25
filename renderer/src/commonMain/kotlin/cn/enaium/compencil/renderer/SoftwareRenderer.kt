@@ -28,6 +28,7 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.BlurEffect
 import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
@@ -39,6 +40,7 @@ import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.compositeBlend
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.sampleBrush
 import cn.enaium.compencil.graphics.text.TextDecoration
@@ -156,27 +158,31 @@ private class Rasterizer(
     fun draw(displayList: DisplayList) {
         for (command in displayList.commands) {
             when (command) {
-                is DrawCommand.DrawRect -> drawRect(command.rect, command.brush, command.alpha)
+                is DrawCommand.DrawRect -> drawRect(
+                    command.rect, command.brush, command.alpha, command.blendMode,
+                )
                 is DrawCommand.DrawRoundRect -> drawRoundRect(
-                    command.rect, command.cornerRadius, command.brush, command.alpha,
+                    command.rect, command.cornerRadius, command.brush, command.alpha, command.blendMode,
                 )
                 is DrawCommand.DrawCircle -> drawCircle(
-                    command.center, command.radius, command.brush, command.alpha,
+                    command.center, command.radius, command.brush, command.alpha, command.blendMode,
                 )
                 is DrawCommand.DrawPath -> drawPath(
-                    command.path, command.brush, command.alpha, command.fillType,
+                    command.path, command.brush, command.alpha, command.fillType, command.blendMode,
                 )
                 is DrawCommand.DrawLine -> drawLine(
-                    command.from, command.to, command.color, command.width, command.alpha,
+                    command.from, command.to, command.color, command.width, command.alpha, command.blendMode,
                 )
                 is DrawCommand.DrawBorder -> drawBorder(
                     command.rect, command.cornerRadius, command.color, command.width, command.alpha,
+                    command.blendMode,
                 )
                 is DrawCommand.DrawText -> drawText(
-                    command.origin, command.layout, command.color, command.alpha,
+                    command.origin, command.layout, command.color, command.alpha, command.blendMode,
                 )
                 is DrawCommand.DrawImage -> drawImage(
                     command.image, command.source, command.destination, command.alpha, command.filterQuality,
+                    command.blendMode,
                 )
                 is DrawCommand.DrawShadow -> drawShadow(
                     command.rect,
@@ -187,6 +193,7 @@ private class Rasterizer(
                     command.offsetX,
                     command.offsetY,
                     command.alpha,
+                    command.blendMode,
                 )
                 is DrawCommand.DrawLayer -> drawLayer(command)
                 is DrawCommand.DrawBackdropBlur -> drawBackdropBlur(command)
@@ -223,9 +230,14 @@ private class Rasterizer(
         }
     }
 
-    private fun drawRect(rect: Rect, brush: Brush, commandAlpha: Float) {
+    private fun drawRect(
+        rect: Rect,
+        brush: Brush,
+        commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         if (!matrix.isIdentity) {
-            drawPath(Path().addRect(rect), brush, commandAlpha, PathFillType.NonZero)
+            drawPath(Path().addRect(rect), brush, commandAlpha, PathFillType.NonZero, blendMode)
             return
         }
         val bounds = rect.intersect(clipBounds()).intersect(surface)
@@ -239,18 +251,24 @@ private class Rasterizer(
                 val coverage = rectCoverage(rect, x, y) * clipCoverage(x, y) * multiplier
                 if (coverage <= 0f) continue
                 val color = sampleColor(brush, x + 0.5f, y + 0.5f)
-                blend(row + x, color, coverage)
+                blend(row + x, color, coverage, blendMode)
             }
         }
     }
 
-    private fun drawRoundRect(rect: Rect, corners: CornerRadius, brush: Brush, commandAlpha: Float) {
+    private fun drawRoundRect(
+        rect: Rect,
+        corners: CornerRadius,
+        brush: Brush,
+        commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         if (!matrix.isIdentity) {
-            drawPath(Path().addRoundRect(rect, corners), brush, commandAlpha, PathFillType.NonZero)
+            drawPath(Path().addRoundRect(rect, corners), brush, commandAlpha, PathFillType.NonZero, blendMode)
             return
         }
         if (corners.isZero) {
-            drawRect(rect, brush, commandAlpha)
+            drawRect(rect, brush, commandAlpha, blendMode)
             return
         }
         val radius = corners.clampedTo(rect)
@@ -265,15 +283,21 @@ private class Rasterizer(
                 val coverage = roundRectCoverage(rect, radius, x, y) * clipCoverage(x, y) * multiplier
                 if (coverage <= 0f) continue
                 val color = sampleColor(brush, x + 0.5f, y + 0.5f)
-                blend(row + x, color, coverage)
+                blend(row + x, color, coverage, blendMode)
             }
         }
     }
 
-    private fun drawCircle(center: Offset, radius: Float, brush: Brush, commandAlpha: Float) {
+    private fun drawCircle(
+        center: Offset,
+        radius: Float,
+        brush: Brush,
+        commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         if (radius <= 0f) return
         if (!matrix.isIdentity) {
-            drawPath(Path().addCircle(center, radius), brush, commandAlpha, PathFillType.NonZero)
+            drawPath(Path().addCircle(center, radius), brush, commandAlpha, PathFillType.NonZero, blendMode)
             return
         }
         val rect = Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
@@ -292,7 +316,7 @@ private class Rasterizer(
                 val coverage = clipCoverage(x, y) * multiplier
                 if (coverage <= 0f) continue
                 val color = sampleColor(brush, x + 0.5f, y + 0.5f)
-                blend(row + x, color, coverage)
+                blend(row + x, color, coverage, blendMode)
             }
         }
     }
@@ -302,6 +326,7 @@ private class Rasterizer(
         brush: Brush,
         commandAlpha: Float,
         fillType: PathFillType,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         val flattened = path.flatten(0.3f)
         if (flattened.isEmpty()) return
@@ -402,7 +427,7 @@ private class Rasterizer(
                 val total = coverage * multiplier * clipCoverage(x, y)
                 if (total <= 0f) continue
                 val color = sampleColor(brush, x + 0.5f, y + 0.5f)
-                blend(row + x, color, total)
+                blend(row + x, color, total, blendMode)
             }
         }
     }
@@ -413,13 +438,14 @@ private class Rasterizer(
         color: Color,
         lineWidth: Float,
         commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (lineWidth <= 0f) return
         val dx = to.x - from.x
         val dy = to.y - from.y
         val length = sqrt(dx * dx + dy * dy)
         if (length <= 0.0001f) {
-            drawCircle(from, lineWidth * 0.5f, Brush.Solid(color), commandAlpha)
+            drawCircle(from, lineWidth * 0.5f, Brush.Solid(color), commandAlpha, blendMode)
             return
         }
         val nx = -dy / length * lineWidth * 0.5f
@@ -431,7 +457,7 @@ private class Rasterizer(
             lineTo(from.x - nx, from.y - ny)
             close()
         }
-        drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.NonZero)
+        drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.NonZero, blendMode)
     }
 
     private fun drawBorder(
@@ -440,6 +466,7 @@ private class Rasterizer(
         color: Color,
         borderWidth: Float,
         commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         val radius = corners.clampedTo(rect)
         val innerRect = Rect(
@@ -449,7 +476,7 @@ private class Rasterizer(
             rect.bottom - borderWidth,
         )
         if (innerRect.isEmpty) {
-            drawRoundRect(rect, radius, Brush.Solid(color), commandAlpha)
+            drawRoundRect(rect, radius, Brush.Solid(color), commandAlpha, blendMode)
             return
         }
         val innerRadius = CornerRadius(
@@ -461,10 +488,10 @@ private class Rasterizer(
         if (!matrix.isIdentity) {
             val path = Path().addRoundRect(rect, radius)
             if (innerRect.isEmpty) {
-                drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.NonZero)
+                drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.NonZero, blendMode)
             } else {
                 path.addRoundRect(innerRect, innerRadius)
-                drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.EvenOdd)
+                drawPath(path, Brush.Solid(color), commandAlpha, PathFillType.EvenOdd, blendMode)
             }
             return
         }
@@ -483,12 +510,18 @@ private class Rasterizer(
                 val inner = roundRectCoverage(innerRect, innerRadius, x, y)
                 val coverage = (outer - inner).coerceAtLeast(0f) * multiplier * clipCoverage(x, y)
                 if (coverage <= 0f) continue
-                blend(row + x, color, coverage)
+                blend(row + x, color, coverage, blendMode)
             }
         }
     }
 
-    private fun drawText(origin: Offset, layout: TextLayout, color: Color, commandAlpha: Float) {
+    private fun drawText(
+        origin: Offset,
+        layout: TextLayout,
+        color: Color,
+        commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         val mask = layout.mask
         val translationOnly = matrix.isIdentity || isTranslation(matrix)
         val localOrigin = if (translationOnly) {
@@ -521,7 +554,7 @@ private class Rasterizer(
                             if (maskAlpha <= 0f) continue
                             val coverage = maskAlpha * multiplier * clipCoverage(x, y)
                             if (coverage <= 0f) continue
-                            blend(row + x, color, coverage)
+                            blend(row + x, color, coverage, blendMode)
                         }
                     }
                 }
@@ -552,7 +585,7 @@ private class Rasterizer(
                                 if (maskAlpha <= 0f) continue
                                 val coverage = maskAlpha * multiplier * clipCoverage(x, y)
                                 if (coverage <= 0f) continue
-                                blend(row + x, color, coverage)
+                                blend(row + x, color, coverage, blendMode)
                             }
                         }
                     }
@@ -560,7 +593,7 @@ private class Rasterizer(
             }
         }
         if (layout.decoration != TextDecoration.None) {
-            drawTextDecoration(localOrigin.x, localOrigin.y, layout, color, commandAlpha)
+            drawTextDecoration(localOrigin.x, localOrigin.y, layout, color, commandAlpha, blendMode)
         }
     }
 
@@ -570,6 +603,7 @@ private class Rasterizer(
         layout: TextLayout,
         color: Color,
         commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         val thickness = max(1f, layout.lineHeight / 14f)
         layout.lines.forEach { line ->
@@ -590,6 +624,7 @@ private class Rasterizer(
                 Brush.Solid(color),
                 commandAlpha,
                 PathFillType.NonZero,
+                blendMode,
             )
         }
     }
@@ -600,10 +635,12 @@ private class Rasterizer(
         destination: Rect,
         commandAlpha: Float,
         filterQuality: FilterQuality,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
+        val sourceImage = if (image.premultiplied) image.toStraight() else image
         val src = source?.intersect(
-            Rect(0f, 0f, image.width.toFloat(), image.height.toFloat()),
-        ) ?: Rect(0f, 0f, image.width.toFloat(), image.height.toFloat())
+            Rect(0f, 0f, sourceImage.width.toFloat(), sourceImage.height.toFloat()),
+        ) ?: Rect(0f, 0f, sourceImage.width.toFloat(), sourceImage.height.toFloat())
         if (src.isEmpty || destination.width <= 0f || destination.height <= 0f) return
         val inverse = if (matrix.isIdentity) Matrix.Identity else matrix.inverted() ?: return
         val bounds = destination.transformedBounds(matrix).intersect(clipBounds()).intersect(surface)
@@ -627,18 +664,18 @@ private class Rasterizer(
                 val sourceX = src.left + u * src.width
                 val sourceY = src.top + v * src.height
                 val argb = if (filterQuality == FilterQuality.Nearest || filterQuality == FilterQuality.None) {
-                    image.pixel(
-                        sourceX.toInt().coerceIn(0, image.width - 1),
-                        sourceY.toInt().coerceIn(0, image.height - 1),
+                    sourceImage.pixel(
+                        sourceX.toInt().coerceIn(0, sourceImage.width - 1),
+                        sourceY.toInt().coerceIn(0, sourceImage.height - 1),
                     )
                 } else {
-                    sampleBilinear(image, sourceX - 0.5f, sourceY - 0.5f)
+                    sampleBilinear(sourceImage, sourceX - 0.5f, sourceY - 0.5f)
                 }
                 val sourceAlpha = ((argb ushr 24) and 0xFF) / 255f
                 if (sourceAlpha <= 0f) continue
                 val coverage = sourceAlpha * multiplier * clipCoverage(x, y)
                 if (coverage <= 0f) continue
-                blend(row + x, Color.fromArgb(argb), coverage)
+                blend(row + x, Color.fromArgb(argb), coverage, blendMode)
             }
         }
     }
@@ -718,6 +755,7 @@ private class Rasterizer(
                 Rect(renderLeft.toFloat(), renderTop.toFloat(), renderRight.toFloat(), renderBottom.toFloat()),
                 layer.alpha,
                 FilterQuality.Low,
+                layer.blendMode,
             )
             return
         }
@@ -735,7 +773,7 @@ private class Rasterizer(
                 if ((pixel ushr 24) == 0) continue
                 val coverage = clipCoverage(x, y)
                 if (coverage <= 0f) continue
-                blend(row + x, Color.fromArgb(pixel), layerAlpha * coverage)
+                blend(row + x, Color.fromArgb(pixel), layerAlpha * coverage, layer.blendMode)
             }
         }
     }
@@ -752,7 +790,17 @@ private class Rasterizer(
         }
 
         return when (filter) {
-            null, is ImageFilter.Color -> LayerPadding(0, 0, 0, 0)
+            null, is ImageFilter.Color, is ImageFilter.Offset -> LayerPadding(0, 0, 0, 0)
+            is ImageFilter.Chain -> {
+                val inner = layerPadding(filter.inner)
+                val outer = layerPadding(filter.outer)
+                LayerPadding(
+                    inner.left + outer.left,
+                    inner.right + outer.right,
+                    inner.top + outer.top,
+                    inner.bottom + outer.bottom,
+                )
+            }
             is ImageFilter.Blur -> forBlur(filter.sigmaX, filter.sigmaY, filter.tileMode)
             is ImageFilter.ProgressiveBlur -> {
                 val radius = when (val spec = filter.radiusSpec) {
@@ -789,6 +837,7 @@ private class Rasterizer(
         offsetX: Float,
         offsetY: Float,
         commandAlpha: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         val layers = 6
         if (commandAlpha <= 0f || color.alpha == 0) return
@@ -804,7 +853,7 @@ private class Rasterizer(
             )
             val weight = commandAlpha * (1f - fraction) * 0.35f
             if (weight <= 0f) continue
-            drawRoundRect(layerRect, layerRadius, Brush.Solid(color), weight.coerceIn(0f, 1f))
+            drawRoundRect(layerRect, layerRadius, Brush.Solid(color), weight.coerceIn(0f, 1f), blendMode)
         }
     }
 
@@ -956,8 +1005,18 @@ private class Rasterizer(
         return sampleBrush(brush, local.x, local.y)
     }
 
-    private fun blend(index: Int, color: Color, coverage: Float) {
+    private fun blend(
+        index: Int,
+        color: Color,
+        coverage: Float,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         if (coverage <= 0f) return
+        if (blendMode != BlendMode.SrcOver) {
+            val destination = Color.fromArgb(pixels[index])
+            pixels[index] = compositeBlend(color, destination, blendMode, coverage).toArgb()
+            return
+        }
         val sourceAlpha = color.alpha / 255f * coverage.coerceIn(0f, 1f)
         if (sourceAlpha <= 0f) return
         val destination = pixels[index]

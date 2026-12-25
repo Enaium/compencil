@@ -8,6 +8,7 @@ public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/c
 	public final fun dispatchBackCommitted (Lkotlin/jvm/functions/Function1;)Z
 	public final fun dispatchBackProgressed (Lcn/enaium/compencil/ui/BackEvent;)Z
 	public final fun dispatchBackStarted (Lcn/enaium/compencil/ui/BackEvent;)Z
+	public final fun getAccessibilityTree ()Lcn/enaium/compencil/platform/SemanticsAccessibilityTree;
 	public final fun getActiveRendererName ()Ljava/lang/String;
 	public final fun getOnRendererReady ()Lkotlin/jvm/functions/Function1;
 	public final fun readPixels ()Lcn/enaium/compencil/platform/sdl/SdlFramePixels;
@@ -20,6 +21,7 @@ public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/c
 }
 
 public final class cn/enaium/compencil/platform/sdl/SdlApplicationKt {
+	public static final fun activeSdlAccessibilityTree ()Lcn/enaium/compencil/platform/SemanticsAccessibilityTree;
 	public static final fun dispatchActiveSdlBackBlocking ()Z
 	public static final fun updateActiveSdlDensity (FF)V
 	public static final fun updateActiveSdlWindowInsets (Lcn/enaium/compencil/ui/WindowInsets;)V
@@ -65,5 +67,18 @@ public final class cn/enaium/compencil/platform/sdl/SdlRendererPreference : java
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;
 	public static fun values ()[Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;
+}
+
+public final class cn/enaium/compencil/platform/sdl/SdlWindowHost : cn/enaium/compencil/platform/ApplicationHost, cn/enaium/compencil/platform/WindowHost {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun accessibilityTree (J)Lcn/enaium/compencil/platform/SemanticsAccessibilityTree;
+	public fun close ()V
+	public fun closeAll ()V
+	public fun getWindows ()Ljava/util/List;
+	public fun openWindow (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/platform/WindowSession;
+	public final fun requestExit ()V
+	public fun run (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)V
 }
 

@@ -29,6 +29,7 @@ import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
 import cn.enaium.compencil.platform.ApplicationHost
 import cn.enaium.compencil.platform.PlatformBackBridge
+import cn.enaium.compencil.platform.SemanticsAccessibilityTree
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.BackEvent
@@ -88,6 +89,14 @@ internal fun wheelPixelsPerStep(precise: Boolean, density: Float): Float =
 /** Dispatches a back event to the active SDL application from a host UI thread. */
 fun dispatchActiveSdlBackBlocking(): Boolean =
     SdlApplication.activeInstance?.dispatchBackBlocking() == true
+
+/**
+ * Returns the active SDL window's in-process accessibility tree when its host
+ * uses the shared fallback bridge, or null when a native bridge is active or
+ * no window is running.
+ */
+fun activeSdlAccessibilityTree(): SemanticsAccessibilityTree? =
+    SdlApplication.activeInstance?.accessibilityTree
 
 /** Publishes the host's latest system-bar, IME and cutout insets to the active SDL composition. */
 fun updateActiveSdlWindowInsets(insets: WindowInsets) {
@@ -198,6 +207,13 @@ class SdlApplication(
 
     @Volatile
     private var activeComposition: UiComposition? = null
+
+    @Volatile
+    private var activeAccessibility: SdlAccessibilityBridge? = null
+
+    /** Retained in-process accessibility tree for hosts without a native accessibility API. */
+    val accessibilityTree: SemanticsAccessibilityTree?
+        get() = activeAccessibility?.inProcessTree
 
     @Volatile
     private var running = false
@@ -384,6 +400,7 @@ class SdlApplication(
                 it.setActionDispatcher { action -> accessibilityActions.trySend(action) }
                 resources.own(it)
             }
+            activeAccessibility = accessibility
             val clock = TimeSource.Monotonic.markNow()
             val frameDelay = frameDelayFor(window)
             val windowId = window.id
@@ -706,6 +723,7 @@ class SdlApplication(
                 flushSaveRequests(ui)
                 running = false
                 if (activeComposition === ui) activeComposition = null
+                if (activeAccessibility === accessibility) activeAccessibility = null
                 backgroundRender = false
             }
             renderError?.let { throw it }

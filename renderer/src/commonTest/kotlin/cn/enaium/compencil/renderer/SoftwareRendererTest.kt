@@ -29,11 +29,15 @@ import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.ColorMatrix
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.TileMode
+import cn.enaium.compencil.graphics.compositeBlend
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextMeasurer
@@ -300,6 +304,129 @@ class SoftwareRendererTest {
         }.build())
         assertTrue(scaled.pixel(20, 10).red < 140, "scaled gradient started late: ${scaled.pixel(20, 10)}")
         assertTrue(scaled.pixel(90, 10).red > 200, "scaled gradient ended early: ${scaled.pixel(90, 10)}")
+    }
+
+    @Test
+    fun perDrawBlendModesMatchReferenceComposition() {
+        val backdrop = Color.fromArgb(0xFF804020.toInt())
+        val source = Color.fromArgb(0xFF2060C0.toInt())
+        val modes = listOf(
+            BlendMode.Clear,
+            BlendMode.Src,
+            BlendMode.Dst,
+            BlendMode.SrcIn,
+            BlendMode.DstIn,
+            BlendMode.SrcOut,
+            BlendMode.DstOut,
+            BlendMode.SrcAtop,
+            BlendMode.DstAtop,
+            BlendMode.Xor,
+            BlendMode.Plus,
+            BlendMode.Modulate,
+            BlendMode.Multiply,
+            BlendMode.Screen,
+            BlendMode.Overlay,
+            BlendMode.Darken,
+            BlendMode.Lighten,
+            BlendMode.ColorDodge,
+            BlendMode.ColorBurn,
+            BlendMode.HardLight,
+            BlendMode.SoftLight,
+            BlendMode.Difference,
+            BlendMode.Exclusion,
+            BlendMode.Hue,
+            BlendMode.Saturation,
+            BlendMode.Color,
+            BlendMode.Luminosity,
+        )
+        val rendered = modes.associateWith { mode ->
+            val renderer = renderer(8, 8)
+            renderer.render(DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 8f, 8f), Brush.Solid(backdrop))
+                drawRect(Rect(0f, 0f, 8f, 8f), Brush.Solid(source), blendMode = mode)
+            }.build())
+            renderer.pixel(4, 4)
+        }
+        for (mode in modes) {
+            val expected = compositeBlend(source, backdrop, mode)
+            assertEquals(expected.toArgb(), rendered.getValue(mode).toArgb(), "mode $mode diverged")
+        }
+        assertTrue(
+            rendered.getValue(BlendMode.Multiply).toArgb() != rendered.getValue(BlendMode.Screen).toArgb(),
+            "Multiply and Screen produced identical pixels",
+        )
+        assertTrue(
+            rendered.getValue(BlendMode.Multiply).toArgb() != compositeBlend(source, backdrop, BlendMode.SrcOver).toArgb(),
+            "Multiply silently behaved like SrcOver",
+        )
+    }
+
+    @Test
+    fun layerBlendModeCompositesTheWholeSubtree() {
+        val renderer = renderer(8, 8)
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 8f, 8f), Brush.Solid(Color.Blue))
+            drawRect(Rect(0f, 0f, 4f, 8f), Brush.Solid(Color.Red))
+        }.build()
+        renderer.render(DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 8f, 8f), Brush.Solid(Color(0xFF808080)))
+            drawLayer(Rect(0f, 0f, 8f, 8f), content, alpha = 1f, blendMode = BlendMode.Multiply)
+        }.build())
+        // Blue multiply over mid-gray yields a darker blue; red multiply yields a darker red.
+        assertTrue(renderer.pixel(6, 4).blue < 200 && renderer.pixel(6, 4).red < 10)
+        assertTrue(renderer.pixel(2, 4).red < 200 && renderer.pixel(2, 4).blue < 10)
+        val sourceOver = renderer(8, 8)
+        sourceOver.render(DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 8f, 8f), Brush.Solid(Color(0xFF808080)))
+            drawLayer(Rect(0f, 0f, 8f, 8f), content)
+        }.build())
+        assertTrue(
+            renderer.pixel(6, 4).toArgb() != sourceOver.pixel(6, 4).toArgb(),
+            "layer blend mode was ignored",
+        )
+    }
+
+    @Test
+    fun colorMatrixOffsetAndChainFiltersApplyToLayers() {
+        val swapRedBlue = ColorMatrix(
+            floatArrayOf(
+                0f, 0f, 1f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                1f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 4f, 4f), Brush.Solid(Color.Red))
+        }.build()
+
+        val matrixRenderer = renderer(10, 10)
+        matrixRenderer.render(DisplayListBuilder().apply {
+            drawLayer(Rect(0f, 0f, 10f, 10f), content, ImageFilter.color(ColorFilter.colorMatrix(swapRedBlue)))
+        }.build())
+        assertEquals(Color.Blue, matrixRenderer.pixel(1, 1))
+
+        val offsetRenderer = renderer(10, 10)
+        offsetRenderer.render(DisplayListBuilder().apply {
+            drawLayer(Rect(0f, 0f, 10f, 10f), content, ImageFilter.offset(3f, 0f))
+        }.build())
+        assertEquals(Color.Transparent, offsetRenderer.pixel(1, 1))
+        assertEquals(Color.Red, offsetRenderer.pixel(4, 1))
+        assertEquals(Color.Transparent, offsetRenderer.pixel(8, 1))
+
+        val chainRenderer = renderer(10, 10)
+        chainRenderer.render(DisplayListBuilder().apply {
+            drawLayer(
+                Rect(0f, 0f, 10f, 10f),
+                content,
+                ImageFilter.chain(
+                    outer = ImageFilter.color(ColorFilter.colorMatrix(swapRedBlue)),
+                    inner = ImageFilter.offset(2f, 1f),
+                ),
+            )
+        }.build())
+        assertEquals(Color.Transparent, chainRenderer.pixel(1, 2))
+        assertEquals(Color.Blue, chainRenderer.pixel(3, 2))
     }
 
     @Test

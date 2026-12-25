@@ -202,6 +202,74 @@ class AnimationVector4D(
     override fun toString(): String = "AnimationVector4D($v1, $v2, $v3, $v4)"
 }
 
+/**
+ * An arbitrary-dimensional [MutableAnimationVector] backed by a float array.
+ *
+ * Dimensions greater than four are represented with this vector, so any
+ * [TwoWayConverter] can map a value type to as many coordinates as it needs.
+ */
+class AnimationVectorND(values: FloatArray) : MutableAnimationVector {
+
+    private var values: FloatArray = values
+
+    constructor(size: Int) : this(FloatArray(size))
+    constructor(values: List<Float>) : this(values.toFloatArray())
+
+    override val size: Int get() = values.size
+
+    override fun get(index: Int): Float = values[index]
+
+    override fun set(index: Int, value: Float) {
+        values[index] = value
+    }
+
+    override fun reset() {
+        values.fill(0f)
+    }
+
+    override fun copy(): MutableAnimationVector = AnimationVectorND(values.copyOf())
+
+    /** Returns a copy of the underlying coordinates. */
+    fun toFloatArray(): FloatArray = values.copyOf()
+
+    override fun equals(other: Any?): Boolean = other is AnimationVectorND && other.values.contentEquals(values)
+
+    override fun hashCode(): Int = values.contentHashCode()
+
+    override fun toString(): String = "AnimationVectorND(${values.joinToString(", ")})"
+
+    companion object {
+
+        /** Creates a vector from the supplied coordinates. */
+        fun of(vararg values: Float): AnimationVectorND = AnimationVectorND(values)
+
+        /** Creates a vector from the supplied coordinates. */
+        operator fun invoke(vararg values: Float): AnimationVectorND = AnimationVectorND(values)
+
+        /** Creates a zero-initialized vector with [size] dimensions. */
+        fun zero(size: Int): AnimationVectorND = AnimationVectorND(size)
+    }
+}
+
+/** Immutable snapshot of an arbitrary-dimensional animation value. */
+class ImmutableAnimationVectorND(private val values: FloatArray) : AnimationVector {
+
+    constructor(values: List<Float>) : this(values.toFloatArray())
+
+    override val size: Int get() = values.size
+
+    override fun get(index: Int): Float = values[index]
+
+    fun toFloatArray(): FloatArray = values.copyOf()
+
+    override fun equals(other: Any?): Boolean =
+        other is ImmutableAnimationVectorND && other.values.contentEquals(values)
+
+    override fun hashCode(): Int = values.contentHashCode()
+
+    override fun toString(): String = "ImmutableAnimationVectorND(${values.joinToString(", ")})"
+}
+
 /** Immutable one-dimensional snapshot of an animation value. */
 data class ImmutableAnimationVector1D(val value: Float) : AnimationVector {
     override val size: Int get() = 1
@@ -268,8 +336,49 @@ internal fun createMutableVector(size: Int): MutableAnimationVector = when (size
     2 -> AnimationVector2D()
     3 -> AnimationVector3D()
     4 -> AnimationVector4D()
-    else -> throw IllegalArgumentException("Unsupported animation vector dimension: $size")
+    else -> {
+        require(size > 0) { "Animation vector dimension must be positive: $size" }
+        AnimationVectorND(size)
+    }
 }
+
+/** Copies the vector coordinates into a newly allocated list. */
+fun AnimationVector.toList(): List<Float> = List(size) { get(it) }
+
+/** Copies the vector coordinates into a newly allocated array. */
+fun AnimationVector.toFloatArray(): FloatArray = FloatArray(size) { get(it) }
+
+/** Converts [FloatArray] values to an [AnimationVectorND]. */
+val FloatArrayVectorConverter: TwoWayConverter<FloatArray, AnimationVectorND> =
+    TwoWayConverter(
+        convertToVector = { AnimationVectorND(it.copyOf()) },
+        convertFromVector = { it.toFloatArray() },
+    )
+
+/** Converts `List<Float>` values to an [AnimationVectorND]. */
+val FloatListVectorConverter: TwoWayConverter<List<Float>, AnimationVectorND> =
+    TwoWayConverter(
+        convertToVector = { AnimationVectorND(it.toFloatArray()) },
+        convertFromVector = { it.toList() },
+    )
+
+/** Builds an arbitrary-dimensional converter from coordinate callbacks. */
+fun <T> floatArrayConverter(
+    toFloatArray: (T) -> FloatArray,
+    fromFloatArray: (FloatArray) -> T,
+): TwoWayConverter<T, AnimationVectorND> = TwoWayConverter(
+    convertToVector = { AnimationVectorND(toFloatArray(it)) },
+    convertFromVector = { fromFloatArray(it.toFloatArray()) },
+)
+
+/** Builds an arbitrary-dimensional converter from list callbacks. */
+fun <T> floatListConverter(
+    toFloatList: (T) -> List<Float>,
+    fromFloatList: (List<Float>) -> T,
+): TwoWayConverter<T, AnimationVectorND> = TwoWayConverter(
+    convertToVector = { AnimationVectorND(toFloatList(it).toFloatArray()) },
+    convertFromVector = { fromFloatList(it.toList()) },
+)
 
 internal fun AnimationVector.copyToMutable(): MutableAnimationVector {
     val out = createMutableVector(size)

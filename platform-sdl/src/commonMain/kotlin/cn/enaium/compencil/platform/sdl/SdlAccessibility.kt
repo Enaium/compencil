@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import cn.enaium.compencil.platform.SemanticsAccessibilityTree
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.sdl.SDLWindow
 
@@ -32,10 +33,37 @@ internal interface SdlAccessibilityBridge : AutoCloseable {
     /** Returns true once after a previously inactive host requested its first tree. */
     fun consumeSyncRequest(): Boolean = false
 
+    /** The retained in-process tree for fallback bridges, or null for native system bridges. */
+    val inProcessTree: SemanticsAccessibilityTree? get() = null
+
     fun sync(root: SemanticsNode?, pixelWidth: Int, pixelHeight: Int)
 
     /** Routes accessibility actions onto the composition's UI thread. */
     fun setActionDispatcher(dispatcher: (() -> Unit) -> Unit) {}
+}
+
+/**
+ * Hosts without a native accessibility API retain the latest semantics tree
+ * in-process. Actions still dispatch onto the SDL UI thread through the
+ * registered dispatcher; system assistive technologies cannot discover this
+ * tree because it is not published to the platform accessibility service.
+ */
+internal class InProcessSdlAccessibilityBridge : SdlAccessibilityBridge {
+    private val tree = SemanticsAccessibilityTree()
+
+    override val inProcessTree: SemanticsAccessibilityTree get() = tree
+
+    override fun sync(root: SemanticsNode?, pixelWidth: Int, pixelHeight: Int) {
+        tree.update(root, pixelWidth, pixelHeight)
+    }
+
+    override fun setActionDispatcher(dispatcher: (() -> Unit) -> Unit) {
+        tree.setActionDispatcher(dispatcher)
+    }
+
+    override fun close() {
+        tree.clear()
+    }
 }
 
 internal expect fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge?

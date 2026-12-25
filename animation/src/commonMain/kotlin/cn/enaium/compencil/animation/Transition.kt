@@ -52,7 +52,37 @@ fun <S> updateTransition(targetState: S, label: String = "Transition"): Transiti
     return transition
 }
 
-class Transition<S> internal constructor(initialState: S, private val scope: CoroutineScope) {
+/**
+ * Creates a [Transition] driven by [transitionState] instead of frame-clock
+ * playback. Child animations are retargeted by composition and sampled whenever
+ * [SeekableTransitionState.seekTo], [SeekableTransitionState.animateTo] or
+ * [SeekableTransitionState.snapTo] updates the progress.
+ */
+@Composable
+fun <S> updateTransition(
+    transitionState: SeekableTransitionState<S>,
+    label: String = "Transition",
+): Transition<S> {
+    val scope = rememberCoroutineScope()
+    val transition = remember(transitionState) {
+        Transition(transitionState.currentState, scope, transitionState)
+    }
+    DisposableEffect(transition, transitionState) {
+        transitionState.attach(transition)
+        onDispose {
+            transitionState.detach(transition)
+            transition.dispose()
+        }
+    }
+    transition.update(transitionState.targetState)
+    return transition
+}
+
+class Transition<S> internal constructor(
+    initialState: S,
+    private val scope: CoroutineScope,
+    private val seekable: SeekableTransitionState<S>? = null,
+) {
     /** The last state reached by all participating properties. */
     var currentState: S by mutableStateOf(initialState)
         private set
@@ -247,8 +277,52 @@ class Transition<S> internal constructor(initialState: S, private val scope: Cor
         return child
     }
 
+    internal fun totalDurationNanos(): Long =
+        children.maxOfOrNull { it.durationNanos() } ?: 0L
+
+    /**
+     * Samples child animations at [fraction] of the transition's total
+     * duration. When this transition is seekable, the state's fraction and
+     * displayed state stay in sync.
+     */
+    fun seekTo(fraction: Float) {
+        require(fraction in 0f..1f) { "Expecting fraction between 0 and 1. Got $fraction" }
+        if (seekable != null) seekable.applyFractionFromTransition(fraction)
+        seekChildren(fraction)
+    }
+
+    internal fun seekChildren(fraction: Float) {
+        if (disposed) return
+        val clamped = fraction.coerceIn(0f, 1f)
+        val total = totalDurationNanos()
+        if (total <= 0L) {
+            for (child in children) child.seekSample(0L)
+            if (clamped >= 1f || targetState != currentState) {
+                currentState = targetState
+                isRunning = false
+            }
+            return
+        }
+        val elapsed = if (clamped >= 1f) total else (clamped * total).toLong()
+        for (child in children) child.seekSample(elapsed)
+        if (clamped >= 1f) {
+            currentState = targetState
+            isRunning = false
+        } else {
+            if (seekable != null) currentState = seekable.currentState
+            isRunning = targetState != currentState
+        }
+    }
+
     private fun reconcile() {
         if (disposed) return
+        val seekable = seekable
+        if (seekable != null) {
+            job?.cancel()
+            job = null
+            seekChildren(seekable.fraction)
+            return
+        }
         if (children.none { it.running }) {
             job?.cancel()
             job = null
@@ -274,6 +348,7 @@ class Transition<S> internal constructor(initialState: S, private val scope: Cor
 
     internal fun dispose() {
         disposed = true
+        seekable?.detach(this)
         job?.cancel()
         job = null
         isRunning = false
@@ -298,6 +373,8 @@ internal class PropertyAnimation<T : Any>(
     private var start = initial
     private var startTime: Long? = null
     private var animation: VectorAnimation? = null
+    private var keyframesSpec: KeyframesSpec<T>? = null
+    private var resolvedKeyframes: List<Keyframe<T>>? = null
     private val scalarOut = AnimationVector1D()
 
     fun retarget(end: T, animationSpec: AnimationSpec, constrainedStart: T? = null): Boolean {
@@ -308,10 +385,34 @@ internal class PropertyAnimation<T : Any>(
         startTime = null
         if (start == end) {
             animation = null
+            keyframesSpec = null
+            resolvedKeyframes = null
             running = false
             value = end
             return true
         }
+        @Suppress("UNCHECKED_CAST")
+        val targetKeyframes = animationSpec as? KeyframesSpec<T>
+        if (targetKeyframes != null) {
+            keyframesSpec = targetKeyframes
+            resolvedKeyframes = resolveKeyframeList(
+                targetKeyframes.keyframes,
+                start,
+                end,
+                targetKeyframes.durationMillis,
+            )
+            animation = null
+            val duration = durationNanos()
+            running = duration > 0L
+            value = if (running) {
+                start
+            } else {
+                valueAtElapsed(0L)
+            }
+            return true
+        }
+        keyframesSpec = null
+        resolvedKeyframes = null
         val created = createVectorAnimation(
             animationSpec,
             AnimationVector1D(0f),
@@ -325,6 +426,49 @@ internal class PropertyAnimation<T : Any>(
         return true
     }
 
+    fun durationNanos(): Long {
+        val keyframes = keyframesSpec
+        if (keyframes != null) {
+            return (keyframes.delayMillis.toLong() + keyframes.durationMillis.toLong()) * 1_000_000L
+        }
+        return animation?.durationNanos ?: 0L
+    }
+
+    private fun valueAtElapsed(elapsedNanos: Long): T {
+        val keyframes = keyframesSpec
+        if (keyframes != null) {
+            val resolved = resolvedKeyframes ?: return target
+            return keyframes.valueAtElapsed(elapsedNanos, start, target, interpolate, resolved)
+        }
+        val current = animation ?: return target
+        val elapsed = elapsedNanos.coerceAtLeast(0L)
+        return if (current.isFinished(elapsed)) {
+            if (current.finalValueIsEnd) {
+                target
+            } else {
+                current.finalValue(scalarOut)
+                interpolate(start, target, scalarOut.value)
+            }
+        } else {
+            current.valueAt(elapsed, scalarOut)
+            interpolate(start, target, scalarOut.value)
+        }
+    }
+
+    /** Samples the timeline at [elapsedNanos] without advancing wall-clock state. */
+    fun seekSample(elapsedNanos: Long) {
+        if (start == target) {
+            value = target
+            return
+        }
+        value = valueAtElapsed(elapsedNanos.coerceAtLeast(0L))
+    }
+
+    /** Samples the very end of the timeline, including zero-duration specs. */
+    fun seekSampleToEnd() {
+        value = if (start == target) target else valueAtElapsed(durationNanos())
+    }
+
     fun advance(now: Long) {
         if (!running) return
         val first = startTime
@@ -332,25 +476,9 @@ internal class PropertyAnimation<T : Any>(
             startTime = now
             return
         }
-        val elapsed = now - first
-        val current = animation
-        if (current == null) {
-            value = target
-            running = false
-            return
-        }
-        if (current.isFinished(elapsed)) {
-            value = if (current.finalValueIsEnd) {
-                target
-            } else {
-                current.finalValue(scalarOut)
-                interpolate(start, target, scalarOut.value)
-            }
-            running = false
-        } else {
-            current.valueAt(elapsed.coerceAtLeast(0L), scalarOut)
-            value = interpolate(start, target, scalarOut.value)
-        }
+        val elapsed = (now - first).coerceAtLeast(0L)
+        value = valueAtElapsed(elapsed)
+        if (elapsed >= durationNanos()) running = false
     }
 }
 

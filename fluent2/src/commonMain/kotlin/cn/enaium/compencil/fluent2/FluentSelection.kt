@@ -136,7 +136,7 @@ private fun SelectionLayout(
     indicator: @Composable () -> Unit,
 ) {
     Row(modifier, verticalAlignment = Alignment.TopStart) {
-        Box(Modifier.padding(8.dp), Alignment.Center, indicator)
+        Box(Modifier.padding(8.dp), Alignment.Center) { indicator() }
         if (label != null) {
             val vertical = (indicatorHeight - 4.dp) / 2f
             Text(label, Modifier.padding(start = 4.dp, end = 8.dp, top = vertical, bottom = vertical),

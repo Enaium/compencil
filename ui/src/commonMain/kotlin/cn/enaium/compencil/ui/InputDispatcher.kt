@@ -69,6 +69,10 @@ internal class InputDispatcher(
     private class PointerTrack(
         var lastPosition: Offset = Offset.Zero,
     ) {
+        var lastPointerType: PointerType = PointerType.Mouse
+        var lastButton: PointerButton = PointerButton.Primary
+        var lastPressure: Float = 1f
+        var lastIsPrimary: Boolean = true
         var capturedPath: List<UiNode> = emptyList()
         var capturedBounds: Map<UiNode, List<Rect>> = emptyMap()
         var pressed: PressedState? = null
@@ -310,7 +314,13 @@ internal class InputDispatcher(
             PointerEventType.Enter -> handleEnter(event)
             PointerEventType.Exit -> handleExit(event)
         }
-        pointers.getOrPut(event.pointerId) { PointerTrack() }.lastPosition = event.position
+        pointers.getOrPut(event.pointerId) { PointerTrack() }.apply {
+            lastPosition = event.position
+            lastPointerType = event.pointerType
+            lastButton = event.button
+            lastPressure = event.pressure
+            lastIsPrimary = event.isPrimary
+        }
     }
 
     fun keyEvent(event: KeyEvent): Boolean {
@@ -895,6 +905,13 @@ internal class InputDispatcher(
         return snapshot ?: emptyMap()
     }
 
+    private class PointerDispatchTarget(
+        val node: UiNode,
+        val runtime: PointerInputRuntime?,
+        val syncHandler: ((PointerInputChange) -> Unit)?,
+        val changes: List<PointerInputChange>,
+    )
+
     private fun dispatchPointerInput(
         path: List<UiNode>,
         event: PointerEvent,
@@ -902,77 +919,157 @@ internal class InputDispatcher(
         track: PointerTrack,
         boundsSnapshot: Map<UiNode, List<Rect>> = track.capturedBounds,
     ): UiNode? {
+        if (path.isEmpty()) return null
         val previous = track.lastPosition
         val previousPressed = when (event.type) {
             PointerEventType.Press -> false
             PointerEventType.Release -> true
             else -> pressed
         }
+        val consumption = HashMap<Int, PointerConsumption>()
+        val includeOthers = event.type == PointerEventType.Press ||
+            event.type == PointerEventType.Release ||
+            event.type == PointerEventType.Scroll || pressed
+        val otherEntries = if (includeOthers) {
+            pointers.entries
+                .filter { (id, other) -> id != event.pointerId && other.capturedPath.isNotEmpty() }
+                .sortedBy { it.key }
+        } else {
+            emptyList()
+        }
+        val groups = ArrayList<Pair<UiNode, ArrayList<PointerDispatchTarget>>>(path.size)
         for (node in path) {
+            val targets = ArrayList<PointerDispatchTarget>()
             var pointerOrdinal = 0
             for (handler in node.modifierElements) {
                 when (handler) {
                     is PointerInputElement -> {
                         val bounds = boundsSnapshot[node]?.getOrNull(pointerOrdinal) ?: node.boundsAt(handler)
                         pointerOrdinal++
-                        val change = PointerInputChange(
-                            position = event.position,
-                            previousPosition = previous,
-                            pressed = pressed,
-                            type = event.type,
-                            size = IntSize(bounds.width.toInt(), bounds.height.toInt()),
-                            localPosition = event.position - bounds.topLeft,
-                            uptimeMillis = event.uptimeMillis,
-                            coroutineScope = composition.pointerScope,
-                            id = event.pointerId,
-                            previousPressed = previousPressed,
-                            pointerType = event.pointerType,
-                            localPreviousPosition = previous - bounds.topLeft,
-                            button = event.button,
-                            pressure = event.pressure,
-                            isPrimary = event.isPrimary,
+                        val changes = buildPointerChanges(
+                            node, bounds, pointerOrdinal - 1, event, pressed, track,
+                            previous, previousPressed, otherEntries, consumption, handler,
                         )
-                        handler.handler(change)
-                        if (change.consumed) return node
+                        targets.add(PointerDispatchTarget(node, null, handler.handler, changes))
                     }
                     is SuspendPointerInputElement -> {
                         val runtime = ensureRuntime(node, handler)
                         val bounds = boundsSnapshot[node]?.getOrNull(pointerOrdinal) ?: node.boundsAt(handler)
                         pointerOrdinal++
-                        val size = IntSize(bounds.width.toInt(), bounds.height.toInt())
-                        runtime.updateSize(size)
-                        val change = PointerInputChange(
-                            position = event.position,
-                            previousPosition = previous,
-                            pressed = pressed,
-                            type = event.type,
-                            size = size,
-                            localPosition = event.position - bounds.topLeft,
-                            uptimeMillis = event.uptimeMillis,
-                            coroutineScope = composition.pointerScope,
-                            id = event.pointerId,
-                            previousPressed = previousPressed,
-                            pointerType = event.pointerType,
-                            localPreviousPosition = previous - bounds.topLeft,
-                            button = event.button,
-                            pressure = event.pressure,
-                            isPrimary = event.isPrimary,
+                        runtime.updateSize(IntSize(bounds.width.toInt(), bounds.height.toInt()))
+                        val changes = buildPointerChanges(
+                            node, bounds, pointerOrdinal - 1, event, pressed, track,
+                            previous, previousPressed, otherEntries, consumption, handler,
                         )
-                        runtime.send(
+                        targets.add(PointerDispatchTarget(node, runtime, null, changes))
+                    }
+                }
+            }
+            if (targets.isNotEmpty()) groups.add(node to targets)
+        }
+        if (groups.isEmpty()) return null
+
+        var firstConsumer: UiNode? = null
+        for (pass in PointerEventPass.values()) {
+            val ordered = if (pass == PointerEventPass.Main) groups else groups.asReversed()
+            var stopPass = false
+            for ((_, targets) in ordered) {
+                if (stopPass) break
+                for (target in targets) {
+                    if (pass != PointerEventPass.Main && target.runtime == null) continue
+                    val consumedBefore = target.changes.any { it.isConsumed }
+                    if (target.runtime == null) {
+                        target.syncHandler?.invoke(target.changes.first())
+                    } else {
+                        target.runtime.sendPass(
                             PointerInputEvent(
-                                changes = listOf(change),
+                                changes = target.changes,
                                 type = event.type,
                                 button = event.button,
                                 uptimeMillis = event.uptimeMillis,
-                                pass = PointerEventPass.Main,
+                                pass = pass,
                             ),
+                            pass,
                         )
-                        if (change.consumed) return node
+                    }
+                    val consumedNow = target.changes.any { it.isConsumed }
+                    if (!consumedBefore && consumedNow) {
+                        if (firstConsumer == null) firstConsumer = target.node
+                        // Match PointerInputElement dispatch semantics: once a
+                        // handler claims the event, later handlers in the same
+                        // pass do not receive it. Later passes still deliver the
+                        // consumed state so handlers can observe it.
+                        stopPass = true
+                        break
                     }
                 }
             }
         }
-        return null
+        return firstConsumer
+    }
+
+    private fun buildPointerChanges(
+        node: UiNode,
+        bounds: Rect,
+        ordinal: Int,
+        event: PointerEvent,
+        pressed: Boolean,
+        track: PointerTrack,
+        previous: Offset,
+        previousPressed: Boolean,
+        otherEntries: List<Map.Entry<Int, PointerTrack>>,
+        consumption: MutableMap<Int, PointerConsumption>,
+        handler: ModifierElement,
+    ): List<PointerInputChange> {
+        val size = IntSize(bounds.width.toInt(), bounds.height.toInt())
+        val result = ArrayList<PointerInputChange>(1 + otherEntries.size)
+        val currentConsumption = consumption.getOrPut(event.pointerId) { PointerConsumption() }
+        result.add(
+            PointerInputChange(
+                position = event.position,
+                previousPosition = previous,
+                pressed = pressed,
+                type = event.type,
+                size = size,
+                localPosition = event.position - bounds.topLeft,
+                uptimeMillis = event.uptimeMillis,
+                coroutineScope = composition.pointerScope,
+                id = event.pointerId,
+                previousPressed = previousPressed,
+                pointerType = event.pointerType,
+                localPreviousPosition = previous - bounds.topLeft,
+                button = event.button,
+                pressure = event.pressure,
+                isPrimary = event.isPrimary,
+            ).also { it.consumption = currentConsumption },
+        )
+        for ((id, other) in otherEntries) {
+            if (!other.capturedPath.contains(node)) continue
+            val otherBounds = other.capturedBounds[node]?.getOrNull(ordinal) ?: node.boundsAt(handler)
+            val otherSize = IntSize(otherBounds.width.toInt(), otherBounds.height.toInt())
+            val position = other.lastPosition
+            val otherConsumption = consumption.getOrPut(id) { PointerConsumption() }
+            result.add(
+                PointerInputChange(
+                    position = position,
+                    previousPosition = position,
+                    pressed = true,
+                    type = PointerEventType.Move,
+                    size = otherSize,
+                    localPosition = position - otherBounds.topLeft,
+                    uptimeMillis = event.uptimeMillis,
+                    coroutineScope = composition.pointerScope,
+                    id = id,
+                    previousPressed = true,
+                    pointerType = other.lastPointerType,
+                    localPreviousPosition = position - otherBounds.topLeft,
+                    button = other.lastButton,
+                    pressure = other.lastPressure,
+                    isPrimary = other.lastIsPrimary,
+                ).also { it.consumption = otherConsumption },
+            )
+        }
+        return result
     }
 
     private fun ensureRuntime(node: UiNode, element: SuspendPointerInputElement): PointerInputRuntime {

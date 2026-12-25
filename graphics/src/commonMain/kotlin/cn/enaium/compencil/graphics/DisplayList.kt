@@ -49,6 +49,7 @@ sealed interface DrawCommand {
         val rect: Rect,
         val brush: Brush,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawRoundRect(
@@ -56,6 +57,7 @@ sealed interface DrawCommand {
         val cornerRadius: CornerRadius,
         val brush: Brush,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawCircle(
@@ -63,6 +65,7 @@ sealed interface DrawCommand {
         val radius: Float,
         val brush: Brush,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawPath(
@@ -70,6 +73,7 @@ sealed interface DrawCommand {
         val brush: Brush,
         val alpha: Float = 1f,
         val fillType: PathFillType = PathFillType.NonZero,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawLine(
@@ -78,6 +82,7 @@ sealed interface DrawCommand {
         val color: Color,
         val width: Float = 1f,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawBorder(
@@ -86,6 +91,7 @@ sealed interface DrawCommand {
         val color: Color,
         val width: Float = 1f,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawText(
@@ -93,6 +99,7 @@ sealed interface DrawCommand {
         val layout: TextLayout,
         val color: Color,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawImage(
@@ -101,6 +108,7 @@ sealed interface DrawCommand {
         val destination: Rect,
         val alpha: Float = 1f,
         val filterQuality: FilterQuality = FilterQuality.Bilinear,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class DrawShadow(
@@ -112,6 +120,7 @@ sealed interface DrawCommand {
         val offsetX: Float = 0f,
         val offsetY: Float = 0f,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
     data class PushClip(
@@ -143,12 +152,13 @@ sealed interface DrawCommand {
         val tileMode: TileMode = TileMode.Clamp,
     ) : DrawCommand
 
-    /** An offscreen layer: [content] is composited through [filter] and [alpha]. */
+    /** An offscreen layer: [content] is composited through [filter], [alpha], and [blendMode]. */
     data class DrawLayer(
         val bounds: Rect,
         val content: DisplayList,
         val filter: ImageFilter? = null,
         val alpha: Float = 1f,
+        val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 }
 
@@ -282,23 +292,37 @@ class DisplayListBuilder {
         compact = false
     }
 
-    fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f || brush.isInvisible()) return
-        if (compact && alpha == 1f && brush is Brush.Solid) {
+    fun drawRect(
+        rect: Rect,
+        brush: Brush,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        if (rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f && blendMode == BlendMode.SrcOver) return
+        if (blendMode == BlendMode.SrcOver && brush.isInvisible()) return
+        if (compact && alpha == 1f && blendMode == BlendMode.SrcOver && brush is Brush.Solid) {
             addSolid(rect, brush.color)
         } else {
             endCompact()
-            commands.add(DrawCommand.DrawRect(rect, brush, alpha.coerceIn(0f, 1f)))
+            commands.add(DrawCommand.DrawRect(rect, brush, alpha.coerceIn(0f, 1f), blendMode))
         }
     }
 
-    fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
-        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f || color.isTransparent) return
-        if (compact && alpha == 1f) {
+    fun drawRect(
+        rect: Rect,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        if (rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f && blendMode == BlendMode.SrcOver) return
+        if (blendMode == BlendMode.SrcOver && color.isTransparent) return
+        if (compact && alpha == 1f && blendMode == BlendMode.SrcOver) {
             addSolid(rect, color)
         } else {
             endCompact()
-            commands.add(DrawCommand.DrawRect(rect, Brush.Solid(color), alpha.coerceIn(0f, 1f)))
+            commands.add(DrawCommand.DrawRect(rect, Brush.Solid(color), alpha.coerceIn(0f, 1f), blendMode))
         }
     }
 
@@ -307,20 +331,31 @@ class DisplayListBuilder {
         cornerRadius: CornerRadius,
         brush: Brush,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f || brush.isInvisible()) return
+        if (rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f && blendMode == BlendMode.SrcOver) return
+        if (blendMode == BlendMode.SrcOver && brush.isInvisible()) return
         if (cornerRadius.isZero) {
-            drawRect(rect, brush, alpha)
+            drawRect(rect, brush, alpha, blendMode)
         } else {
             endCompact()
-            commands.add(DrawCommand.DrawRoundRect(rect, cornerRadius, brush, alpha.coerceIn(0f, 1f)))
+            commands.add(
+                DrawCommand.DrawRoundRect(rect, cornerRadius, brush, alpha.coerceIn(0f, 1f), blendMode),
+            )
         }
     }
 
-    fun drawCircle(center: Offset, radius: Float, brush: Brush, alpha: Float = 1f) {
+    fun drawCircle(
+        center: Offset,
+        radius: Float,
+        brush: Brush,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         if (alpha <= 0f || radius <= 0f) return
         endCompact()
-        commands.add(DrawCommand.DrawCircle(center, radius, brush, alpha.coerceIn(0f, 1f)))
+        commands.add(DrawCommand.DrawCircle(center, radius, brush, alpha.coerceIn(0f, 1f), blendMode))
     }
 
     fun drawPath(
@@ -328,10 +363,11 @@ class DisplayListBuilder {
         brush: Brush,
         alpha: Float = 1f,
         fillType: PathFillType = PathFillType.NonZero,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (alpha <= 0f || path.isEmpty) return
         endCompact()
-        commands.add(DrawCommand.DrawPath(path, brush, alpha.coerceIn(0f, 1f), fillType))
+        commands.add(DrawCommand.DrawPath(path, brush, alpha.coerceIn(0f, 1f), fillType, blendMode))
     }
 
     fun drawLine(
@@ -340,10 +376,11 @@ class DisplayListBuilder {
         color: Color,
         width: Float = 1f,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (alpha <= 0f || width <= 0f) return
         endCompact()
-        commands.add(DrawCommand.DrawLine(from, to, color, width, alpha.coerceIn(0f, 1f)))
+        commands.add(DrawCommand.DrawLine(from, to, color, width, alpha.coerceIn(0f, 1f), blendMode))
     }
 
     fun drawBorder(
@@ -352,10 +389,13 @@ class DisplayListBuilder {
         color: Color,
         width: Float = 1f,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        if (alpha <= 0f || width <= 0f || rect.width <= 0f || rect.height <= 0f || color.isTransparent) return
+        if (width <= 0f || rect.width <= 0f || rect.height <= 0f) return
+        if (alpha <= 0f && blendMode == BlendMode.SrcOver) return
+        if (blendMode == BlendMode.SrcOver && color.isTransparent) return
         endCompact()
-        commands.add(DrawCommand.DrawBorder(rect, cornerRadius, color, width, alpha.coerceIn(0f, 1f)))
+        commands.add(DrawCommand.DrawBorder(rect, cornerRadius, color, width, alpha.coerceIn(0f, 1f), blendMode))
     }
 
     fun drawText(
@@ -363,10 +403,11 @@ class DisplayListBuilder {
         layout: TextLayout,
         color: Color,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (alpha <= 0f || layout.isEmpty) return
         endCompact()
-        commands.add(DrawCommand.DrawText(origin, layout, color, alpha.coerceIn(0f, 1f)))
+        commands.add(DrawCommand.DrawText(origin, layout, color, alpha.coerceIn(0f, 1f), blendMode))
     }
 
     fun drawImage(
@@ -375,10 +416,14 @@ class DisplayListBuilder {
         source: Rect? = null,
         alpha: Float = 1f,
         filterQuality: FilterQuality = FilterQuality.Bilinear,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        if (alpha <= 0f || destination.width <= 0f || destination.height <= 0f) return
+        if (destination.width <= 0f || destination.height <= 0f) return
+        if (alpha <= 0f && blendMode == BlendMode.SrcOver) return
         endCompact()
-        commands.add(DrawCommand.DrawImage(image, source, destination, alpha.coerceIn(0f, 1f), filterQuality))
+        commands.add(
+            DrawCommand.DrawImage(image, source, destination, alpha.coerceIn(0f, 1f), filterQuality, blendMode),
+        )
     }
 
     fun drawBackdropBlur(
@@ -397,10 +442,11 @@ class DisplayListBuilder {
         content: DisplayList,
         filter: ImageFilter? = null,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (content.isEmpty || alpha <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
         endCompact()
-        commands.add(DrawCommand.DrawLayer(bounds, content, filter, alpha.coerceIn(0f, 1f)))
+        commands.add(DrawCommand.DrawLayer(bounds, content, filter, alpha.coerceIn(0f, 1f), blendMode))
     }
 
     fun drawShadow(
@@ -412,12 +458,13 @@ class DisplayListBuilder {
         offsetX: Float = 0f,
         offsetY: Float = 0f,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (alpha <= 0f || rect.width <= 0f || rect.height <= 0f) return
         endCompact()
         commands.add(
             DrawCommand.DrawShadow(
-                rect, cornerRadius, color, blurRadius, spread, offsetX, offsetY, alpha.coerceIn(0f, 1f),
+                rect, cornerRadius, color, blurRadius, spread, offsetX, offsetY, alpha.coerceIn(0f, 1f), blendMode,
             ),
         )
     }

@@ -50,6 +50,12 @@ function gpuScene(canvas, device, context, pipeline, format) {
         vertex: {module: backdropModule, entryPoint: 'vs'},
         fragment: {module: backdropModule, entryPoint: 'copy', targets: [{format}]},
     });
+    const filterModule = device.createShaderModule({code: filterShader});
+    const filterPipeline = device.createRenderPipeline({
+        layout: 'auto', primitive: {topology: 'triangle-strip'},
+        vertex: {module: filterModule, entryPoint: 'vs'},
+        fragment: {module: filterModule, entryPoint: 'fs', targets: [{format}]},
+    });
     const backdropParamsStride = 256;
     let backdropParams = null;
     let backdropParamCapacity = 0;
@@ -239,6 +245,46 @@ function gpuScene(canvas, device, context, pipeline, format) {
         pass.draw(4);
         pass.end();
     }
+    function filterParamsGroup(width, height, layer) {
+        const index = paramCursor++;
+        ensureBackdropParams(index + 1);
+        const data = new Float32Array(28);
+        data[0] = layer.offsetX || 0;
+        data[1] = layer.offsetY || 0;
+        data[2] = width;
+        data[3] = height;
+        const matrix = layer.matrix;
+        data[4] = matrix ? 1 : 0;
+        if (matrix) {
+            data[8] = matrix[0]; data[9] = matrix[1]; data[10] = matrix[2]; data[11] = matrix[3];
+            data[12] = matrix[5]; data[13] = matrix[6]; data[14] = matrix[7]; data[15] = matrix[8];
+            data[16] = matrix[10]; data[17] = matrix[11]; data[18] = matrix[12]; data[19] = matrix[13];
+            data[20] = matrix[15]; data[21] = matrix[16]; data[22] = matrix[17]; data[23] = matrix[18];
+            data[24] = matrix[4]; data[25] = matrix[9]; data[26] = matrix[14]; data[27] = matrix[19];
+        }
+        device.queue.writeBuffer(backdropParams, index * backdropParamsStride, data);
+        return device.createBindGroup({
+            layout: filterPipeline.getBindGroupLayout(1),
+            entries: [{binding: 0, resource: {buffer: backdropParams, offset: index * backdropParamsStride, size: 112}}],
+        });
+    }
+    function filterPass(encoder, source, destination, width, height, layer) {
+        const sourceGroup = device.createBindGroup({
+            layout: filterPipeline.getBindGroupLayout(0),
+            entries: [
+                {binding: 0, resource: source.view},
+                {binding: 1, resource: backdropSampler},
+            ],
+        });
+        const pass = encoder.beginRenderPass({colorAttachments: [{
+            view: destination.view, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
+        }]});
+        pass.setPipeline(filterPipeline);
+        pass.setBindGroup(0, sourceGroup);
+        pass.setBindGroup(1, filterParamsGroup(width, height, layer));
+        pass.draw(4);
+        pass.end();
+    }
     function renderLayer(encoder, layer, usedLayers) {
         const entry = ensureLayerTargets(layer);
         usedLayers.add(layer.id);
@@ -247,7 +293,11 @@ function gpuScene(canvas, device, context, pipeline, format) {
             if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
             blurPass(encoder, entry.base, entry.scratch, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
             blurPass(encoder, entry.scratch, entry.base, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
-            entry.output = entry.base;
+        }
+        if (layer.matrix || layer.offsetX || layer.offsetY) {
+            if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
+            filterPass(encoder, entry.base, entry.scratch, entry.width, entry.height, layer);
+            entry.output = entry.scratch;
         } else {
             entry.output = entry.base;
         }

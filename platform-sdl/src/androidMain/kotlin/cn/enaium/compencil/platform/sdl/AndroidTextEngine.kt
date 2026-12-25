@@ -34,13 +34,17 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.os.LocaleList
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.text.FontFamily
 import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.TextAlign
+import cn.enaium.compencil.graphics.text.TextCluster
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutMetadata
 import cn.enaium.compencil.graphics.text.TextLine
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.graphics.text.TextOverflow
+import cn.enaium.compencil.graphics.text.TextSegmentation
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -57,7 +61,7 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
     private var cachedPixels = 0L
     private val advanceCache = java.util.LinkedHashMap<TextMeasureRequest, Float>(128, 0.75f, true)
     private val paints = HashMap<PaintKey, TextPaint>()
-    private val typefaces = HashMap<Int, Typeface>()
+    private val typefaces = HashMap<TypefaceKey, Typeface>()
     private val scratch = ScratchBitmap(Bitmap.Config.ARGB_8888)
     private val emojiScratch = ScratchBitmap(Bitmap.Config.ARGB_8888)
     private val rasterScratch = ThreadLocal.withInitial {
@@ -111,14 +115,26 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
         val italic = style.fontStyle == FontStyle.Italic
         val weight = style.fontWeight.value
         val letterSpacingPx = with(density) { style.letterSpacing.toPx() }
-        val key = PaintKey(fontPx, weight, italic, letterSpacingPx)
+        val family = familyName(style.fontFamily)
+        val key = PaintKey(fontPx, weight, italic, letterSpacingPx, family)
         paints[key]?.let { return it }
-        val typefaceKey = (weight shl 1) or if (italic) 1 else 0
+        val typefaceKey = TypefaceKey(family, weight, italic)
         val typeface = typefaces.getOrPut(typefaceKey) {
-            if (Build.VERSION.SDK_INT >= 28) {
-                Typeface.create(Typeface.DEFAULT, weight, italic)
+            val base = if (family != null) {
+                try {
+                    Typeface.create(family, Typeface.NORMAL)
+                } catch (_: RuntimeException) {
+                    Typeface.DEFAULT
+                }
             } else {
-                Typeface.create(Typeface.DEFAULT, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
+                Typeface.DEFAULT
+            }
+            if (Build.VERSION.SDK_INT >= 28) {
+                Typeface.create(base, weight, italic)
+            } else {
+                val androidStyle = (if (weight >= 600) Typeface.BOLD else Typeface.NORMAL) or
+                    (if (italic) Typeface.ITALIC else Typeface.NORMAL)
+                Typeface.create(base, androidStyle)
             }
         }
         val created = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -130,6 +146,15 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
         }
         paints[key] = created
         return created
+    }
+
+    private fun familyName(family: FontFamily?): String? = when (family) {
+        null, FontFamily.Default -> null
+        FontFamily.SansSerif -> "sans-serif"
+        FontFamily.Serif -> "serif"
+        FontFamily.Monospace -> "monospace"
+        FontFamily.Cursive -> "cursive"
+        is FontFamily.Custom -> family.fonts.firstOrNull { !it.identity.startsWith("font-resource:") }?.identity
     }
 
     private fun layoutUncached(request: TextMeasureRequest): TextLayout {
@@ -190,6 +215,8 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
         val layout = builder.build()
         val lineCount = layout.lineCount
         val textLines = ArrayList<TextLine>(lineCount)
+        val lineClusters = ArrayList<List<TextCluster>>(lineCount)
+        val ellipsizedLines = HashSet<Int>()
         var measuredMaxLine = 0
         for (i in 0 until lineCount) {
             val lineStart = layout.getLineStart(i)
@@ -227,6 +254,8 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
                     sourceEnd = visibleEnd,
                 ),
             )
+            if (layout.getEllipsisCount(i) > 0) ellipsizedLines.add(i)
+            lineClusters.add(buildClusters(layout, i, text, lineStart, visibleEnd))
         }
 
         val alignToConstraint = constrainedWidth && (
@@ -287,6 +316,18 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
                 decoration = style.decoration,
                 maxLineWidth = measuredMaxLine,
                 colorMask = colorPixels?.let { ImageBitmap(layoutWidth, layoutHeight, it) },
+                metadata = TextLayoutMetadata(
+                    sourceText = text,
+                    style = style,
+                    maxWidth = request.maxWidth,
+                    maxHeight = request.maxHeight,
+                    isRtl = request.layoutDirection.isRtl,
+                    ellipsizedLines = ellipsizedLines,
+                    lineClusters = lineClusters,
+                    didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && measuredMaxLine > request.maxWidth,
+                    didOverflowHeight = ellipsizedLines.isNotEmpty() ||
+                        (request.maxHeight in 1 until Int.MAX_VALUE && layout.height > request.maxHeight),
+                ),
             )
         }
         // Rasterize the alpha mask on first draw. The mask starts warming on a
@@ -313,8 +354,54 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
                     }
                 }
             },
+            metadata = TextLayoutMetadata(
+                sourceText = text,
+                style = style,
+                maxWidth = request.maxWidth,
+                maxHeight = request.maxHeight,
+                isRtl = request.layoutDirection.isRtl,
+                ellipsizedLines = ellipsizedLines,
+                lineClusters = lineClusters,
+                didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && measuredMaxLine > request.maxWidth,
+                didOverflowHeight = ellipsizedLines.isNotEmpty() ||
+                    (request.maxHeight in 1 until Int.MAX_VALUE && layout.height > request.maxHeight),
+            ),
         )
         enqueueTextMaskWarmup(result)
+        return result
+    }
+
+    private fun buildClusters(
+        layout: StaticLayout,
+        lineIndex: Int,
+        text: String,
+        lineStart: Int,
+        visibleEnd: Int,
+    ): List<TextCluster> {
+        if (visibleEnd <= lineStart) return emptyList()
+        val boundaries = TextSegmentation.graphemeBoundaries(text, lineStart, visibleEnd)
+        if (boundaries.size < 2) return emptyList()
+        val rtlParagraph = layout.getParagraphDirection(lineIndex) == Layout.DIR_RIGHT_TO_LEFT
+        val result = ArrayList<TextCluster>(boundaries.size - 1)
+        for (index in 0 until boundaries.size - 1) {
+            val start = boundaries[index]
+            val end = boundaries[index + 1]
+            val x1 = layout.getPrimaryHorizontal(start)
+            val x2 = layout.getPrimaryHorizontal(end)
+            result.add(
+                TextCluster(
+                    start = start,
+                    end = end,
+                    left = minOf(x1, x2),
+                    right = maxOf(x1, x2),
+                    rtl = when {
+                        x1 > x2 -> true
+                        x1 < x2 -> false
+                        else -> rtlParagraph
+                    },
+                ),
+            )
+        }
         return result
     }
 }
@@ -333,6 +420,13 @@ private data class PaintKey(
     val weight: Int,
     val italic: Boolean,
     val letterSpacingPx: Float,
+    val family: String?,
+)
+
+private data class TypefaceKey(
+    val family: String?,
+    val weight: Int,
+    val italic: Boolean,
 )
 
 private class ScratchBitmap(private val config: Bitmap.Config) : AutoCloseable {

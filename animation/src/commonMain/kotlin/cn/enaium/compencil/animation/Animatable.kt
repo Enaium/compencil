@@ -124,7 +124,14 @@ class Animatable<T, V : AnimationVector>(
         val startVector = converter.convertToVector(valueState.value)
         val endVector = converter.convertToVector(targetValue)
         val initialVelocityVector = converter.convertToVector(initialVelocity)
-        val animation = createVectorAnimation(animationSpec, startVector, endVector, initialVelocityVector, threshold)
+        val animation = createVectorAnimation(
+            animationSpec,
+            startVector,
+            endVector,
+            initialVelocityVector,
+            threshold,
+            keyframeConverter = { value -> converter.convertToVector(value as T) },
+        )
         targetState.value = targetValue
         val out = startVector.copyToMutable()
         val velocityOut = createMutableVector(dimension)

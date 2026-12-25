@@ -24,6 +24,7 @@ package cn.enaium.compencil.animation
 
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -31,12 +32,17 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.alpha
+import cn.enaium.compencil.ui.clipToBounds
 import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.scale
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** Receiver passed to the content of [AnimatedContent]. */
 class AnimatedContentScope
@@ -45,9 +51,42 @@ class AnimatedContentScope
 data class ContentTransform(
     val enter: EnterTransition,
     val exit: ExitTransition,
+    val sizeTransform: SizeTransform? = null,
 )
 
 infix fun EnterTransition.togetherWith(exit: ExitTransition): ContentTransform = ContentTransform(this, exit)
+
+/** Replaces the [SizeTransform] of this content transform. */
+infix fun ContentTransform.using(sizeTransform: SizeTransform?): ContentTransform =
+    copy(sizeTransform = sizeTransform)
+
+/**
+ * Defines how [AnimatedContent] resizes its container between content sizes.
+ *
+ * [clip] clips content to the animated container bounds. [createAnimationSpec]
+ * receives the initial and target content sizes and returns the spec used for
+ * the size animation.
+ */
+interface SizeTransform {
+
+    val clip: Boolean
+
+    fun createAnimationSpec(initialSize: IntSize, targetSize: IntSize): AnimationSpec
+}
+
+/** Creates a [SizeTransform] with a configurable clip flag and animation spec factory. */
+fun SizeTransform(
+    clip: Boolean = true,
+    sizeAnimationSpec: (initialSize: IntSize, targetSize: IntSize) -> AnimationSpec =
+        { _, _ -> AnimatedContentDefaults.SizeAnimationSpec },
+): SizeTransform = object : SizeTransform {
+    override val clip: Boolean = clip
+
+    override fun createAnimationSpec(initialSize: IntSize, targetSize: IntSize): AnimationSpec =
+        sizeAnimationSpec(initialSize, targetSize)
+
+    override fun toString(): String = "SizeTransform(clip=$clip)"
+}
 
 /** Receiver used by [AnimatedContent]'s transition specification. */
 class AnimatedContentTransitionScope<S>(
@@ -74,15 +113,72 @@ fun <S> AnimatedContent(
 ) {
     val scope = AnimatedContentScope()
     val animation = remember { AnimatedContentAnimation(targetState) }
+    val sizeController = remember { AnimatedContentSizeController() }
     val latestTransitionSpec = rememberUpdatedState(transitionSpec)
     LaunchedEffect(targetState, animationSpec) {
         val previous = animation.currentTarget
         val transform = latestTransitionSpec.value?.let { spec ->
             AnimatedContentTransitionScope(previous, targetState).spec()
         } ?: ContentTransform(fadeIn(animationSpec), fadeOut(animationSpec))
-        animation.animateTo(targetState, transform)
+        val sizeTransform = transform.sizeTransform
+        if (previous != targetState) {
+            if (sizeTransform != null) {
+                val fromSize = sizeController.lastLayoutSize
+                val targetSize = sizeController.begin(sizeTransform, fromSize)
+                coroutineScope {
+                    launch {
+                        animateContentSize(sizeController, sizeTransform, fromSize, targetSize)
+                    }
+                    animation.animateTo(targetState, transform)
+                }
+                sizeController.clear()
+            } else {
+                sizeController.clear()
+                animation.animateTo(targetState, transform)
+            }
+        } else {
+            animation.animateTo(targetState, transform)
+        }
     }
-    Box(modifier, contentAlignment = contentAlignment) {
+    val layerStates = animation.layers.map { it.state }
+    val targetLayerState = animation.currentTarget
+    val clip = sizeController.clip
+    Layout(
+        modifier = modifier.then(if (clip) Modifier.clipToBounds() else Modifier),
+        measurePolicy = { layoutScope, measurables, constraints ->
+            val placeables = measurables.map { it.measure(constraints) }
+            var naturalWidth = constraints.minWidth
+            var naturalHeight = constraints.minHeight
+            for (placeable in placeables) {
+                if (placeable.width > naturalWidth) naturalWidth = placeable.width
+                if (placeable.height > naturalHeight) naturalHeight = placeable.height
+            }
+            val targetIndex = layerStates.indexOfLast { it == targetLayerState }
+            val targetPlaceable = placeables.getOrNull(targetIndex)
+            val measuredTarget = if (targetPlaceable != null) {
+                IntSize(targetPlaceable.width, targetPlaceable.height)
+            } else {
+                IntSize(naturalWidth, naturalHeight)
+            }
+            sizeController.reportTarget(measuredTarget)
+            val overrideSize = sizeController.overrideSize
+            val width = constraints.constrainWidth(overrideSize?.width ?: naturalWidth)
+            val height = constraints.constrainHeight(overrideSize?.height ?: naturalHeight)
+            sizeController.lastLayoutSize = IntSize(width, height)
+            layoutScope.layout(width, height) { originX, originY ->
+                val container = IntSize(width, height)
+                for (index in placeables.indices) {
+                    val placeable = placeables[index]
+                    val offset = contentAlignment.align(
+                        IntSize(placeable.width, placeable.height),
+                        container,
+                        layoutScope.layoutDirection,
+                    )
+                    placeable.place(originX + offset.x, originY + offset.y)
+                }
+            }
+        },
+    ) {
         for (layer in animation.layers) {
             key(contentKey(layer.state)) {
                 val total = animation.totalDurationMillis
@@ -106,8 +202,76 @@ fun <S> AnimatedContent(
 
 /** Default transform used when an [AnimatedContent] caller requests one. */
 object AnimatedContentDefaults {
+    /** Default animation used by [SizeTransform]. */
+    val SizeAnimationSpec: AnimationSpec
+        get() = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.5f)
+
+    /** Default [SizeTransform] used when constructing one without a custom spec. */
+    val SizeTransform: SizeTransform
+        get() = SizeTransform()
+
     val ContentTransform: ContentTransform
         get() = ContentTransform(fadeIn(), fadeOut())
+}
+
+private class AnimatedContentSizeController {
+
+    var overrideSize: IntSize? by mutableStateOf(null)
+        private set
+    var clip: Boolean by mutableStateOf(false)
+        private set
+    var lastLayoutSize: IntSize = IntSize.Zero
+    private var pendingTarget: CompletableDeferred<IntSize>? = null
+
+    fun begin(transform: SizeTransform, from: IntSize): CompletableDeferred<IntSize> {
+        clip = transform.clip
+        overrideSize = from
+        return CompletableDeferred<IntSize>().also { pendingTarget = it }
+    }
+
+    fun reportTarget(size: IntSize) {
+        val pending = pendingTarget ?: return
+        if (!pending.isCompleted) {
+            pending.complete(size)
+            pendingTarget = null
+        }
+    }
+
+    fun update(size: IntSize) {
+        overrideSize = size
+    }
+
+    fun clear() {
+        pendingTarget = null
+        overrideSize = null
+        clip = false
+    }
+}
+
+private suspend fun animateContentSize(
+    controller: AnimatedContentSizeController,
+    transform: SizeTransform,
+    from: IntSize,
+    targetSize: CompletableDeferred<IntSize>,
+) {
+    val target = targetSize.await()
+    if (from == target) {
+        controller.update(target)
+        return
+    }
+    val spec = transform.createAnimationSpec(from, target)
+    val animation = TargetBasedAnimation(spec, IntSize.VectorConverter, from, target)
+    if (animation.durationNanos <= 0L) {
+        controller.update(animation.getValueFromNanos(0L))
+        return
+    }
+    val startTime = withFrameNanos { it }
+    while (true) {
+        val elapsed = (withFrameNanos { it } - startTime).coerceAtLeast(0L)
+        if (elapsed >= animation.durationNanos) break
+        controller.update(animation.getValueFromNanos(elapsed))
+    }
+    controller.update(target)
 }
 
 private data class ContentLayer<S>(

@@ -124,6 +124,7 @@ data class SpanStyle(
     val lineHeight: Sp = Sp.Unspecified,
     val textDecoration: TextDecoration? = null,
     val fontFamily: FontFamily? = null,
+    val fontSynthesis: FontSynthesis? = null,
 ) {
 
     fun merge(other: SpanStyle?): SpanStyle {
@@ -138,6 +139,7 @@ data class SpanStyle(
             lineHeight = if (other.lineHeight.isSpecified) other.lineHeight else lineHeight,
             textDecoration = other.textDecoration ?: textDecoration,
             fontFamily = other.fontFamily ?: fontFamily,
+            fontSynthesis = other.fontSynthesis ?: fontSynthesis,
         )
     }
 
@@ -173,6 +175,7 @@ fun TextStyle.merge(spanStyle: SpanStyle): TextStyle = copy(
     decoration = spanStyle.textDecoration ?: decoration,
     fontFamily = spanStyle.fontFamily ?: fontFamily,
     color = spanStyle.color ?: color,
+    fontSynthesis = spanStyle.fontSynthesis ?: fontSynthesis,
 )
 
 /** Applies a [ParagraphStyle] over this text style. */

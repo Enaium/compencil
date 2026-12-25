@@ -148,3 +148,52 @@ struct Params { texel: vec2f, radius: vec2f };
     return textureSample(source, sourceSampler, v.uv);
 }
 `;
+
+const filterShader = `
+struct VSOut {
+    @builtin(position) pos: vec4f,
+    @location(0) uv: vec2f,
+};
+@vertex fn vs(@builtin(vertex_index) index: u32) -> VSOut {
+    var positions = array<vec2f, 4>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(1, 1));
+    let p = positions[index];
+    var out: VSOut;
+    out.pos = vec4f(p, 0, 1);
+    out.uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+    return out;
+}
+struct FilterParams {
+    offset: vec2f,
+    size: vec2f,
+    kind: f32,
+    p0: f32,
+    p1: f32,
+    p2: f32,
+    r0: vec4f,
+    r1: vec4f,
+    r2: vec4f,
+    r3: vec4f,
+    bias: vec4f,
+};
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var sourceSampler: sampler;
+@group(1) @binding(0) var<uniform> params: FilterParams;
+@fragment fn fs(v: VSOut) -> @location(0) vec4f {
+    let sampleUv = v.uv + vec2f(-params.offset.x / params.size.x, -params.offset.y / params.size.y);
+    if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) {
+        return vec4f(0.0);
+    }
+    let texel = textureSample(source, sourceSampler, sampleUv);
+    if (params.kind < 0.5) { return texel; }
+    let a = texel.a;
+    let straight = select(vec3f(0.0), texel.rgb / max(a, 0.0001), a > 0.0001);
+    let c = vec4f(straight, a);
+    let outColor = clamp(vec4f(
+        dot(params.r0, c) + params.bias.x,
+        dot(params.r1, c) + params.bias.y,
+        dot(params.r2, c) + params.bias.z,
+        dot(params.r3, c) + params.bias.w
+    ), vec4f(0.0), vec4f(1.0));
+    return vec4f(outColor.rgb * outColor.a, outColor.a);
+}
+`;

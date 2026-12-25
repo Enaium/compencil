@@ -73,3 +73,29 @@ annotation class ReadOnlyComposable
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER)
 @Retention(AnnotationRetention.BINARY)
 annotation class NonRestartableComposable
+
+/** Marks an annotation as declaring a composable content target. */
+@Target(AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.BINARY)
+annotation class ComposableTargetMarker(val description: String = "")
+
+/**
+ * Declares which applier/content target a composable emits into.
+ * [applier] is the target key and [applierName] is its human-readable name.
+ */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.TYPE)
+@Retention(AnnotationRetention.BINARY)
+annotation class ComposableTarget(
+    val applier: String,
+    val applierName: String = "",
+)
+
+/** Declares that a composable accepts content for any applier target. */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER)
+@Retention(AnnotationRetention.BINARY)
+annotation class ComposableOpenTarget(val applier: String = "<any>")
+
+/** Declares that a composable target is inferred from its composable arguments. */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER)
+@Retention(AnnotationRetention.BINARY)
+annotation class ComposableInferredTarget(val applier: String = "<inferred>")

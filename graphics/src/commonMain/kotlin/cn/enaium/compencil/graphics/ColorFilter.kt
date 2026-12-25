@@ -292,6 +292,163 @@ private fun applyTint(argb: Int, tint: Color, blendMode: BlendMode): Int {
 }
 
 
+/**
+ * Composites [source] over [backdrop] using [blendMode] with straight-alpha
+ * channels. [coverage] interpolates the full blend against the backdrop in
+ * premultiplied space, which models anti-aliased shape edges.
+ */
+fun compositeBlend(
+    source: Color,
+    backdrop: Color,
+    blendMode: BlendMode = BlendMode.SrcOver,
+    coverage: Float = 1f,
+): Color {
+    val alphaCoverage = if (coverage.isNaN()) 0f else coverage.coerceIn(0f, 1f)
+    if (alphaCoverage <= 0f) return backdrop
+    val srcA = source.alpha / 255f
+    val dstA = backdrop.alpha / 255f
+    val sr = source.red / 255f
+    val sg = source.green / 255f
+    val sb = source.blue / 255f
+    val dr = backdrop.red / 255f
+    val dg = backdrop.green / 255f
+    val db = backdrop.blue / 255f
+    var outA: Float
+    var r: Float
+    var g: Float
+    var b: Float
+    when (blendMode) {
+        BlendMode.Clear -> {
+            outA = 0f
+            r = 0f
+            g = 0f
+            b = 0f
+        }
+        BlendMode.Dst -> {
+            outA = dstA
+            r = dstA * dr
+            g = dstA * dg
+            b = dstA * db
+        }
+        BlendMode.Src -> {
+            outA = srcA
+            r = srcA * sr
+            g = srcA * sg
+            b = srcA * sb
+        }
+        BlendMode.SrcOver -> {
+            outA = srcA + dstA - srcA * dstA
+            r = srcA * sr + dstA * dr * (1f - srcA)
+            g = srcA * sg + dstA * dg * (1f - srcA)
+            b = srcA * sb + dstA * db * (1f - srcA)
+        }
+        BlendMode.DstOver -> {
+            outA = srcA + dstA - srcA * dstA
+            r = dstA * dr + srcA * sr * (1f - dstA)
+            g = dstA * dg + srcA * sg * (1f - dstA)
+            b = dstA * db + srcA * sb * (1f - dstA)
+        }
+        BlendMode.SrcIn -> {
+            outA = srcA * dstA
+            r = srcA * sr * dstA
+            g = srcA * sg * dstA
+            b = srcA * sb * dstA
+        }
+        BlendMode.DstIn -> {
+            outA = dstA * srcA
+            r = dstA * dr * srcA
+            g = dstA * dg * srcA
+            b = dstA * db * srcA
+        }
+        BlendMode.SrcOut -> {
+            outA = srcA * (1f - dstA)
+            r = srcA * sr * (1f - dstA)
+            g = srcA * sg * (1f - dstA)
+            b = srcA * sb * (1f - dstA)
+        }
+        BlendMode.DstOut -> {
+            outA = dstA * (1f - srcA)
+            r = dstA * dr * (1f - srcA)
+            g = dstA * dg * (1f - srcA)
+            b = dstA * db * (1f - srcA)
+        }
+        BlendMode.SrcAtop -> {
+            outA = dstA
+            r = srcA * sr * dstA + dstA * dr * (1f - srcA)
+            g = srcA * sg * dstA + dstA * dg * (1f - srcA)
+            b = srcA * sb * dstA + dstA * db * (1f - srcA)
+        }
+        BlendMode.DstAtop -> {
+            outA = srcA
+            r = dstA * dr * srcA + srcA * sr * (1f - dstA)
+            g = dstA * dg * srcA + srcA * sg * (1f - dstA)
+            b = dstA * db * srcA + srcA * sb * (1f - dstA)
+        }
+        BlendMode.Xor -> {
+            outA = srcA * (1f - dstA) + dstA * (1f - srcA)
+            r = srcA * sr * (1f - dstA) + dstA * dr * (1f - srcA)
+            g = srcA * sg * (1f - dstA) + dstA * dg * (1f - srcA)
+            b = srcA * sb * (1f - dstA) + dstA * db * (1f - srcA)
+        }
+        BlendMode.Plus -> {
+            outA = (srcA + dstA).coerceAtMost(1f)
+            r = (srcA * sr + dstA * dr).coerceAtMost(1f)
+            g = (srcA * sg + dstA * dg).coerceAtMost(1f)
+            b = (srcA * sb + dstA * db).coerceAtMost(1f)
+        }
+        BlendMode.Modulate -> {
+            outA = srcA * dstA
+            r = srcA * sr * dstA * dr
+            g = srcA * sg * dstA * dg
+            b = srcA * sb * dstA * db
+        }
+        BlendMode.Multiply,
+        BlendMode.Screen,
+        BlendMode.Overlay,
+        BlendMode.Darken,
+        BlendMode.Lighten,
+        BlendMode.ColorDodge,
+        BlendMode.ColorBurn,
+        BlendMode.HardLight,
+        BlendMode.SoftLight,
+        BlendMode.Difference,
+        BlendMode.Exclusion,
+        -> {
+            outA = srcA + dstA - srcA * dstA
+            r = blendColor(blendMode, sr, dr, srcA, dstA)
+            g = blendColor(blendMode, sg, dg, srcA, dstA)
+            b = blendColor(blendMode, sb, db, srcA, dstA)
+        }
+        BlendMode.Hue,
+        BlendMode.Saturation,
+        BlendMode.Color,
+        BlendMode.Luminosity,
+        -> {
+            val blended = blendNonSeparable(blendMode, sr, sg, sb, dr, dg, db)
+            outA = srcA + dstA - srcA * dstA
+            r = (1f - dstA) * srcA * sr + (1f - srcA) * dstA * dr + srcA * dstA * blended[0]
+            g = (1f - dstA) * srcA * sg + (1f - srcA) * dstA * dg + srcA * dstA * blended[1]
+            b = (1f - dstA) * srcA * sb + (1f - srcA) * dstA * db + srcA * dstA * blended[2]
+        }
+    }
+    if (alphaCoverage < 1f) {
+        val dstPremulR = dstA * dr
+        val dstPremulG = dstA * dg
+        val dstPremulB = dstA * db
+        outA = dstA + (outA - dstA) * alphaCoverage
+        r = dstPremulR + (r - dstPremulR) * alphaCoverage
+        g = dstPremulG + (g - dstPremulG) * alphaCoverage
+        b = dstPremulB + (b - dstPremulB) * alphaCoverage
+    }
+    if (outA <= 0f) return Color.Transparent
+    val alpha = (outA * 255f).roundToInt().coerceIn(0, 255)
+    if (alpha == 0) return Color.Transparent
+    val red = (r / outA).coerceIn(0f, 1f).times(255f).roundToInt()
+    val green = (g / outA).coerceIn(0f, 1f).times(255f).roundToInt()
+    val blue = (b / outA).coerceIn(0f, 1f).times(255f).roundToInt()
+    return Color.fromArgb((alpha shl 24) or (red shl 16) or (green shl 8) or blue)
+}
+
 private fun blendColor(mode: BlendMode, source: Float, backdrop: Float, srcA: Float, dstA: Float): Float {
     val blend = when (mode) {
         BlendMode.Multiply -> source * backdrop
@@ -391,9 +548,10 @@ private fun clipColor(color: FloatArray) {
 /** Applies a filter to every pixel, preserving the source dimensions. */
 fun ImageBitmap.colorFiltered(filter: ColorFilter?): ImageBitmap {
     if (filter == null) return this
+    if (premultiplied) return toStraight().colorFiltered(filter)
     val output = IntArray(pixels.size)
     for (index in pixels.indices) output[index] = filter.apply(pixels[index])
-    return ImageBitmap(width, height, output)
+    return ImageBitmap(width, height, output, config, colorSpace, premultiplied = false)
 }
 
 /** Applies a color filter to every solid or gradient stop. */

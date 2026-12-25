@@ -255,6 +255,100 @@ class SharedTransitionTest {
         }
     }
 
+    @Test
+    fun sharedBoundsHonorsBoundsTransformAndClip() {
+        val visible = mutableStateOf(true)
+        val offsetX = mutableStateOf(0)
+        lateinit var sharedState: SharedContentState
+        UiComposition().use { ui ->
+            ui.setContent {
+                SharedTransitionLayout {
+                    val state = rememberSharedContentState("bounds")
+                    sharedState = state
+                    Row {
+                        if (offsetX.value > 0) Spacer(Modifier.size(offsetX.value.dp, 12.dp))
+                        if (visible.value) {
+                            Box(
+                                Modifier
+                                    .sharedBounds(
+                                        state,
+                                        "bounds",
+                                        boundsTransform = { _, _ -> tween(100, LinearEasing) },
+                                        clip = true,
+                                    ) {
+                                        Box(Modifier.size(16.dp).background(Color.Red)) {}
+                                    }
+                                    .size(16.dp)
+                                    .background(Color.Blue),
+                            ) {}
+                        }
+                    }
+                }
+            }
+            ui.draw()
+            visible.value = false
+            ui.draw()
+            offsetX.value = 40
+            visible.value = true
+            ui.draw()
+            ui.draw(0)
+            ui.draw(50)
+            val middle = ui.draw(100)
+            assertEquals(Rect(20f, 0f, 36f, 16f), sharedState.currentBounds)
+            assertEquals(0.5f, sharedState.progress, absoluteTolerance = 0.01f)
+            assertEquals(Color.Red, middle.pixel(25, 8))
+            assertEquals(Color.White, middle.pixel(4, 8))
+            val finished = ui.draw(150)
+            assertEquals(Rect(40f, 0f, 56f, 16f), sharedState.bounds)
+            assertFalse(sharedState.isMatchFound)
+            assertEquals(Color.Blue, finished.pixel(44, 8))
+        }
+    }
+
+    @Test
+    fun animateBoundsInterpolatesNodeWithoutOverlayContent() {
+        val visible = mutableStateOf(true)
+        val offsetX = mutableStateOf(0)
+        lateinit var sharedState: SharedContentState
+        UiComposition().use { ui ->
+            ui.setContent {
+                SharedTransitionLayout {
+                    val state = rememberSharedContentState("self")
+                    sharedState = state
+                    Row {
+                        if (offsetX.value > 0) Spacer(Modifier.size(offsetX.value.dp, 12.dp))
+                        if (visible.value) {
+                            Box(
+                                Modifier
+                                    .animateBounds(
+                                        state,
+                                        boundsTransform = { _, _ -> tween(100, LinearEasing) },
+                                    )
+                                    .size(16.dp)
+                                    .background(Color.Blue),
+                            ) {}
+                        }
+                    }
+                }
+            }
+            ui.draw()
+            visible.value = false
+            ui.draw()
+            offsetX.value = 40
+            visible.value = true
+            ui.draw()
+            ui.draw(0)
+            ui.draw(50)
+            val middle = ui.draw(100)
+            assertEquals(Rect(20f, 0f, 36f, 16f), sharedState.currentBounds)
+            assertEquals(Color.Blue, middle.pixel(24, 8))
+            assertEquals(Color.White, middle.pixel(4, 8))
+            val finished = ui.draw(150)
+            assertEquals(Color.Blue, finished.pixel(44, 8))
+            assertEquals(Color.White, finished.pixel(24, 8))
+        }
+    }
+
     private fun UiComposition.draw(millis: Long? = null): SoftwareRenderer {
         if (millis != null) sendFrame(millis * 1_000_000L)
         val renderer = SoftwareRenderer(100, 60, Color.White)

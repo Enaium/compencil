@@ -19,7 +19,8 @@ function openGl(canvas) {
         for (const entry of layerCache.values()) deleteLayerTargets(entry);
         layerCache.clear();
         deleteBackdropTargets(); if (backdropProgram) gl.deleteProgram(backdropProgram);
-        if (copyProgram) gl.deleteProgram(copyProgram); if (fullscreen) gl.deleteBuffer(fullscreen);
+        if (copyProgram) gl.deleteProgram(copyProgram); if (filterProgram) gl.deleteProgram(filterProgram);
+        if (fullscreen) gl.deleteBuffer(fullscreen);
     }
     function textureParameters(filter, wrap) {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
@@ -51,7 +52,8 @@ function openGl(canvas) {
         }
         return result;
     }
-    let backdropProgram, copyProgram, fullscreen, backdropProgramSource, backdropProgramTexel, backdropProgramRadius, copyProgramSource;
+    let backdropProgram, copyProgram, filterProgram, fullscreen, backdropProgramSource, backdropProgramTexel, backdropProgramRadius, copyProgramSource;
+    let filterProgramSource, filterProgramTexel, filterProgramOffset, filterProgramKind, filterProgramRows, filterProgramBias;
     let backdropFramebuffer = 0, backdropTexture = null, captureTexture = null, backdropWidth = 0, backdropHeight = 0;
     function deleteBackdropTargets() {
         if (backdropFramebuffer) gl.deleteFramebuffer(backdropFramebuffer);
@@ -155,6 +157,13 @@ function openGl(canvas) {
         upload(0, 1, 1, new Uint8Array([255, 255, 255, 255]));
         backdropProgram = compileProgram(backdropVertex, backdropFragment);
         copyProgram = compileProgram(backdropVertex, copyFragment);
+        filterProgram = compileProgram(backdropVertex, filterFragment);
+        filterProgramSource = gl.getUniformLocation(filterProgram, 'source');
+        filterProgramTexel = gl.getUniformLocation(filterProgram, 'texel');
+        filterProgramOffset = gl.getUniformLocation(filterProgram, 'offset');
+        filterProgramKind = gl.getUniformLocation(filterProgram, 'kind');
+        filterProgramRows = [0, 1, 2, 3].map(i => gl.getUniformLocation(filterProgram, 'rows[' + i + ']'));
+        filterProgramBias = gl.getUniformLocation(filterProgram, 'bias');
         backdropProgramSource = gl.getUniformLocation(backdropProgram, 'source');
         backdropProgramTexel = gl.getUniformLocation(backdropProgram, 'texel');
         backdropProgramRadius = gl.getUniformLocation(backdropProgram, 'radius');
@@ -214,6 +223,31 @@ function openGl(canvas) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
+    function filterPass(source, destination, width, height, layer) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
+        gl.viewport(0, 0, width, height);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, source.texture);
+        textureParameters(gl.LINEAR);
+        gl.useProgram(filterProgram);
+        gl.uniform1i(filterProgramSource, 0);
+        gl.uniform2f(filterProgramTexel, 1 / width, 1 / height);
+        gl.uniform2f(filterProgramOffset, layer.offsetX || 0, layer.offsetY || 0);
+        const matrix = layer.matrix;
+        gl.uniform1f(filterProgramKind, matrix ? 1 : 0);
+        if (matrix) {
+            gl.uniform4f(filterProgramRows[0], matrix[0], matrix[1], matrix[2], matrix[3]);
+            gl.uniform4f(filterProgramRows[1], matrix[5], matrix[6], matrix[7], matrix[8]);
+            gl.uniform4f(filterProgramRows[2], matrix[10], matrix[11], matrix[12], matrix[13]);
+            gl.uniform4f(filterProgramRows[3], matrix[15], matrix[16], matrix[17], matrix[18]);
+            gl.uniform4f(filterProgramBias, matrix[4], matrix[9], matrix[14], matrix[19]);
+        }
+        drawFullscreen(filterProgram);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
     function renderLayer(layer, usedLayers) {
         const entry = ensureLayerTargets(layer);
         usedLayers.add(layer.id);
@@ -222,7 +256,11 @@ function openGl(canvas) {
             if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
             blurPass(entry.base, entry.scratch, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
             blurPass(entry.scratch, entry.base, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
-            entry.output = entry.base;
+        }
+        if (layer.matrix || layer.offsetX || layer.offsetY) {
+            if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
+            filterPass(entry.base, entry.scratch, entry.width, entry.height, layer);
+            entry.output = entry.scratch;
         } else {
             entry.output = entry.base;
         }

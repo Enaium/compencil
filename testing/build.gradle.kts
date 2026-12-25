@@ -20,7 +20,10 @@
  * SOFTWARE.
  */
 
-plugins { id("cn.enaium.compencil.kmp") }
+plugins {
+    id("cn.enaium.compencil.kmp")
+    id("cn.enaium.compencil.compiler")
+}
 kotlin {
     sourceSets {
         commonMain.dependencies {

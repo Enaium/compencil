@@ -256,9 +256,14 @@ internal class OpenGlRenderer private constructor(
 
     override fun render(displayList: DisplayList) {
         if (width<=0 || height<=0) return
+        val effective = if (displayList.requiresSoftwareBlend()) {
+            displayList.rasterizedFallback(width, height, Color.White)
+        } else {
+            displayList
+        }
         sourceTextures.beginFrame()
         try {
-            renderFrame(displayList, framebuffer, width, height, Color.White, FrameContext())
+            renderFrame(effective, framebuffer, width, height, Color.White, FrameContext())
         } finally {
             gl.checkError("display-list draw")
             sourceTextures.endFrame()

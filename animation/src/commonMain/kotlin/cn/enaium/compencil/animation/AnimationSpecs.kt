@@ -51,37 +51,49 @@ data class SnapSpec(
 
 fun snap(delayMillis: Int = 0): AnimationSpec = SnapSpec(delayMillis)
 
-/** A single keyframe. [value] is a normalized progress fraction (0 = start, 1 = end). */
-data class Keyframe(
-    val value: Float,
+/**
+ * A single keyframe at [timeMillis] (milliseconds from the start of the active
+ * duration) whose animation value is [value]. [easing] applies to the interval
+ * that starts at this keyframe, matching Compose's keyframes semantics.
+ */
+data class Keyframe<T>(
+    val value: T,
     val timeMillis: Int,
     val easing: Easing = LinearEasing,
 )
 
-/** DSL receiver for [keyframes]. */
-class KeyframesSpecConfig {
+/** DSL receiver for [keyframes]. Keyframe values are target values of type [T]. */
+class KeyframesSpecConfig<T> {
 
-    var durationMillis: Int = 300
+    var durationMillis: Int = AnimationConstants.DefaultDurationMillis
 
-    internal val frames = ArrayList<Keyframe>()
+    /** Time waited before the keyframe curve starts. */
+    var delayMillis: Int = 0
 
-    /** Places [this] progress fraction at [timeMillis]. */
-    infix fun Float.at(timeMillis: Int): Keyframe {
-        val frame = Keyframe(this, timeMillis)
-        frames.removeAll { it.timeMillis == timeMillis }
+    internal val frames = ArrayList<Keyframe<T>>()
+
+    /** Places the receiver target value at [timeMillis] milliseconds. */
+    infix fun T.at(timeMillis: Int): Keyframe<T> {
+        val clamped = timeMillis.coerceAtLeast(0)
+        val frame = Keyframe(this, clamped)
+        frames.removeAll { it.timeMillis == clamped }
         frames.add(frame)
         return frame
     }
 
-    /** Places [this] progress fraction at a fraction of the total duration. */
-    infix fun Float.atFraction(fraction: Float): Keyframe =
-        this.at((fraction.coerceIn(0f, 1f) * durationMillis).roundToInt())
+    /** Places the receiver target value at [fraction] of [durationMillis]. */
+    infix fun T.atFraction(fraction: Float): Keyframe<T> =
+        at((fraction.coerceIn(0f, 1f) * durationMillis.coerceAtLeast(0)).roundToInt())
 
-    /** Places [this] progress fraction at a fractional position in `0..1` of the duration. */
-    infix fun Float.at(timeFraction: Float): Keyframe = atFraction(timeFraction)
+    /** Legacy fractional timestamp placement using the receiver target value. */
+    @Deprecated("Use atFraction for a fraction of the duration", ReplaceWith("atFraction(timeFraction)"))
+    infix fun T.at(timeFraction: Float): Keyframe<T> = atFraction(timeFraction)
 
-    /** Changes the easing used to reach this keyframe. */
-    infix fun Keyframe.using(easing: Easing): Keyframe {
+    /**
+     * Applies [easing] to the interval that starts at this keyframe. The final
+     * keyframe's easing is unused because no interval starts there.
+     */
+    infix fun Keyframe<T>.using(easing: Easing): Keyframe<T> {
         val updated = copy(easing = easing)
         val index = frames.indexOf(this)
         if (index >= 0) frames[index] = updated else frames.add(updated)
@@ -89,69 +101,135 @@ class KeyframesSpecConfig {
     }
 }
 
-/** Piecewise animation through normalized keyframes. */
-class KeyframesSpec(
+/**
+ * Piecewise animation between target-value keyframes.
+ *
+ * Keyframes are defined at millisecond timestamps. If no keyframe exists at
+ * time `0` or [durationMillis], the animation's initial and target values are
+ * used for those endpoints. The easing stored on a keyframe applies to the
+ * interval starting at that keyframe. The optional [delayMillis] delays the
+ * start of the curve without changing [durationMillis].
+ */
+class KeyframesSpec<T>(
     override val durationMillis: Int,
-    rawKeyframes: List<Keyframe>,
+    rawKeyframes: List<Keyframe<T>>,
+    val delayMillis: Int = 0,
 ) : AnimationSpec {
 
-    val keyframes: List<Keyframe> = normalizeKeyframes(durationMillis, rawKeyframes)
+    init {
+        require(durationMillis >= 0) { "durationMillis must be non-negative" }
+        require(delayMillis >= 0) { "delayMillis must be non-negative" }
+    }
 
-    /** Evaluates the piecewise curve at [timeMillis]. */
+    /** Explicit keyframes, sorted by time and clamped to the active duration. */
+    val keyframes: List<Keyframe<T>> = normalizeKeyframes(durationMillis, rawKeyframes)
+
+    /**
+     * Legacy normalized evaluation for Float keyframes. The target values act
+     * as normalized progress values between implicit `0f` and `1f` endpoints.
+     */
+    @Suppress("UNCHECKED_CAST")
     fun fractionAt(timeMillis: Float): Float {
-        if (durationMillis <= 0 || keyframes.isEmpty()) return 1f
-        val clamped = timeMillis.coerceIn(0f, durationMillis.toFloat())
-        var index = 0
-        while (index < keyframes.size - 1 && keyframes[index + 1].timeMillis <= clamped) index++
-        val from = keyframes[index]
-        if (index >= keyframes.size - 1) return from.value
-        val to = keyframes[index + 1]
-        val span = (to.timeMillis - from.timeMillis).toFloat()
-        if (span <= 0f) return to.value
-        val local = ((clamped - from.timeMillis) / span).coerceIn(0f, 1f)
-        return from.value + (to.value - from.value) * to.easing.transform(local)
+        if (durationMillis <= 0) return 1f
+        val floatKeyframes = keyframes as List<Keyframe<Float>>
+        val resolved = resolveKeyframeList(floatKeyframes, 0f, 1f, durationMillis)
+        return evaluateKeyframes(resolved, durationMillis, timeMillis) { from, to, fraction ->
+            from + (to - from) * fraction
+        }
     }
 
     override fun ease(fraction: Float): Float {
-        if (durationMillis <= 0) return 1f
-        return fractionAt(fraction.coerceIn(0f, 1f) * durationMillis)
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (keyframes.all { it.value is Float }) {
+            return fractionAt(clamped * durationMillis)
+        }
+        // Non-Float keyframes only define value-domain curves; progress-based
+        // consumers such as crossfades keep their linear timing.
+        return if (durationMillis <= 0) 1f else clamped
     }
 
     override fun equals(other: Any?): Boolean =
-        other is KeyframesSpec && other.durationMillis == durationMillis && other.keyframes == keyframes
+        other is KeyframesSpec<*> &&
+            other.durationMillis == durationMillis &&
+            other.delayMillis == delayMillis &&
+            other.keyframes == keyframes
 
-    override fun hashCode(): Int = 31 * durationMillis + keyframes.hashCode()
+    override fun hashCode(): Int =
+        31 * (31 * durationMillis + delayMillis) + keyframes.hashCode()
 
-    override fun toString(): String = "KeyframesSpec(durationMillis=$durationMillis, keyframes=$keyframes)"
+    override fun toString(): String =
+        "KeyframesSpec(durationMillis=$durationMillis, delayMillis=$delayMillis, keyframes=$keyframes)"
 }
 
-private fun normalizeKeyframes(durationMillis: Int, input: List<Keyframe>): List<Keyframe> {
-    if (durationMillis <= 0) {
-        return listOf(Keyframe(0f, 0), Keyframe(1f, 0))
-    }
-    val byTime = LinkedHashMap<Int, Keyframe>()
+internal fun <T> normalizeKeyframes(durationMillis: Int, input: List<Keyframe<T>>): List<Keyframe<T>> {
+    if (durationMillis <= 0) return input.map { it.copy(timeMillis = 0) }
+    val byTime = LinkedHashMap<Int, Keyframe<T>>()
     for (frame in input) {
         val time = frame.timeMillis.coerceIn(0, durationMillis)
         byTime[time] = frame.copy(timeMillis = time)
     }
-    if (!byTime.containsKey(0)) byTime[0] = Keyframe(0f, 0)
-    if (!byTime.containsKey(durationMillis)) byTime[durationMillis] = Keyframe(1f, durationMillis)
     return byTime.values.sortedBy { it.timeMillis }
 }
 
-/** Builds a keyframes animation. [KeyframesSpecConfig.durationMillis] sets the length. */
-fun keyframes(block: KeyframesSpecConfig.() -> Unit): KeyframesSpec {
-    val config = KeyframesSpecConfig().apply(block)
-    return KeyframesSpec(config.durationMillis, config.frames.toList())
+internal fun <T> resolveKeyframeList(
+    keyframes: List<Keyframe<T>>,
+    start: T,
+    end: T,
+    durationMillis: Int,
+): List<Keyframe<T>> {
+    if (durationMillis <= 0) {
+        val explicitAtZero = keyframes.lastOrNull { it.timeMillis <= 0 }
+        return listOf(explicitAtZero ?: Keyframe(end, 0))
+    }
+    val byTime = LinkedHashMap<Int, Keyframe<T>>()
+    for (frame in keyframes) {
+        val time = frame.timeMillis.coerceIn(0, durationMillis)
+        byTime[time] = frame.copy(timeMillis = time)
+    }
+    if (!byTime.containsKey(0)) byTime[0] = Keyframe(start, 0)
+    if (!byTime.containsKey(durationMillis)) byTime[durationMillis] = Keyframe(end, durationMillis)
+    return byTime.values.sortedBy { it.timeMillis }
+}
+
+internal fun <T> evaluateKeyframes(
+    resolved: List<Keyframe<T>>,
+    durationMillis: Int,
+    timeMillis: Float,
+    interpolate: (T, T, Float) -> T,
+): T {
+    if (resolved.isEmpty()) {
+        throw IllegalStateException("Keyframes must contain at least one resolved keyframe")
+    }
+    if (durationMillis <= 0) return resolved.last().value
+    val clamped = timeMillis.coerceIn(0f, durationMillis.toFloat())
+    if (clamped <= 0f) return resolved.first().value
+    if (clamped >= durationMillis) return resolved.last().value
+    for (frame in resolved) {
+        if (frame.timeMillis.toFloat() == clamped) return frame.value
+    }
+    var index = 0
+    while (index < resolved.size - 1 && resolved[index + 1].timeMillis.toFloat() <= clamped) index++
+    val from = resolved[index]
+    val to = resolved[index + 1]
+    val span = (to.timeMillis - from.timeMillis).toFloat()
+    if (span <= 0f) return to.value
+    val local = ((clamped - from.timeMillis) / span).coerceIn(0f, 1f)
+    return interpolate(from.value, to.value, from.easing.transform(local))
+}
+
+/** Builds a target-value keyframes animation. */
+fun <T> keyframes(block: KeyframesSpecConfig<T>.() -> Unit): KeyframesSpec<T> {
+    val config = KeyframesSpecConfig<T>().apply(block)
+    return KeyframesSpec(config.durationMillis, config.frames.toList(), config.delayMillis)
 }
 
 /** Compatibility overload that supplies the duration before the builder runs. */
-fun keyframes(durationMillis: Int, block: KeyframesSpecConfig.() -> Unit): KeyframesSpec {
-    val config = KeyframesSpecConfig().apply {
+fun <T> keyframes(durationMillis: Int, block: KeyframesSpecConfig<T>.() -> Unit): KeyframesSpec<T> {
+    val config = KeyframesSpecConfig<T>().apply {
         this.durationMillis = durationMillis
         block()
     }
-    return KeyframesSpec(config.durationMillis, config.frames.toList())
+    return KeyframesSpec(config.durationMillis, config.frames.toList(), config.delayMillis)
 }
 
 enum class RepeatMode {
@@ -163,12 +241,15 @@ data class RepeatableSpec(
     val iterations: Int,
     val animation: AnimationSpec,
     val repeatMode: RepeatMode = RepeatMode.Restart,
+    val initialStartOffset: StartOffset = StartOffset(),
 ) : AnimationSpec {
 
     override val durationMillis: Int
-        get() = (animation.durationMillis.toLong() * iterations.coerceAtLeast(0))
-            .coerceAtMost(Int.MAX_VALUE.toLong())
-            .toInt()
+        get() = RepeatableTimeline.totalDurationMillis(
+            iterations = iterations,
+            animation = animation,
+            initialStartOffset = initialStartOffset,
+        )
 
     override fun ease(fraction: Float): Float {
         if (iterations <= 0) return 1f
@@ -184,9 +265,28 @@ fun repeatable(
     iterations: Int,
     animation: AnimationSpec,
     repeatMode: RepeatMode = RepeatMode.Restart,
+    initialStartOffset: StartOffset = StartOffset(),
 ): RepeatableSpec {
     require(iterations > 0) { "iterations must be positive" }
-    return RepeatableSpec(iterations, animation, repeatMode)
+    return RepeatableSpec(iterations, animation, repeatMode, initialStartOffset)
+}
+
+/** Shared duration math for finite repeatable animations. */
+internal object RepeatableTimeline {
+
+    fun totalDurationMillis(
+        iterations: Int,
+        animation: AnimationSpec,
+        initialStartOffset: StartOffset,
+    ): Int {
+        val repeatMillis = animation.totalDurationMillis().toLong() * iterations.coerceAtLeast(0)
+        val offset = initialStartOffset.offsetMillis.coerceAtLeast(0).toLong()
+        val total = when (initialStartOffset.offsetType) {
+            StartOffsetType.Delay -> repeatMillis + offset
+            StartOffsetType.FastForward -> (repeatMillis - offset).coerceAtLeast(0L)
+        }
+        return total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
 }
 
 enum class StartOffsetType {

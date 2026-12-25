@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.platform.sdl
 
+import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
@@ -956,10 +957,15 @@ internal class SdlGpuRenderer private constructor(
         check(!closed)
         val win = window ?: return SdlGpuWindowFrame.Fallback
         if (frameWidth <= 0 || frameHeight <= 0) return SdlGpuWindowFrame.Fallback
+        val effective = if (displayList.requiresSoftwareBlend()) {
+            displayList.rasterizedFallback(frameWidth, frameHeight, Color.White)
+        } else {
+            displayList
+        }
         // Vulkan/Metal swapchain textures are valid render targets but are not
         // guaranteed to be copy sources. Keep backdrop capture on the offscreen
         // target path.
-        if (containsBackdrop(displayList)) return SdlGpuWindowFrame.Fallback
+        if (containsBackdrop(effective)) return SdlGpuWindowFrame.Fallback
         flushCompletedFrames()
         val previousLast = pendingFrames.lastOrNull()
         val retirements = ArrayList<() -> Unit>()
@@ -986,8 +992,8 @@ internal class SdlGpuRenderer private constructor(
                     owned = false
                     return SdlGpuWindowFrame.Unavailable
                 }
-                val compact = displayList.solidRects != null
-                val solid = if (compact) encodeCompactSolidRects(displayList.solidRects!!) else encodeSolidRects(displayList)
+                val compact = effective.solidRects != null
+                val solid = if (compact) encodeCompactSolidRects(effective.solidRects!!) else encodeSolidRects(effective)
                 if (solid) {
                     val batch = solidRectBatch!!
                     val slot = frameSlot
@@ -1005,7 +1011,7 @@ internal class SdlGpuRenderer private constructor(
                     val context = FrameContext(slot)
                     context.commandBuffer = cmd
                     try {
-                        renderFrame(displayList, swapTexture, frameWidth, frameHeight, DefaultClearColor, context, 0)
+                        renderFrame(effective, swapTexture, frameWidth, frameHeight, DefaultClearColor, context, 0)
                     } finally {
                         sourceTextures.endFrame()
                         val pending = context.commandBuffer
@@ -1016,7 +1022,7 @@ internal class SdlGpuRenderer private constructor(
                 }
                 attachRetirements(retirements, previousLast)
                 hasRendered = true
-                lastWindowDisplayList = displayList
+                lastWindowDisplayList = effective
                 offscreenValid = false
                 frameRetirements = null
                 return SdlGpuWindowFrame.Presented
@@ -1039,11 +1045,16 @@ internal class SdlGpuRenderer private constructor(
         check(!closed)
         flushCompletedFrames()
         val target = target ?: return
+        val effective = if (displayList.requiresSoftwareBlend()) {
+            displayList.rasterizedFallback(width, height, Color.White)
+        } else {
+            displayList
+        }
         val previousLast = pendingFrames.lastOrNull()
         val retirements = ArrayList<() -> Unit>()
         frameRetirements = retirements
         try {
-            if (renderSolidRects(displayList)) {
+            if (renderSolidRects(effective)) {
                 attachRetirements(retirements, previousLast)
                 lastWindowDisplayList = null
                 offscreenValid = true
@@ -1056,7 +1067,7 @@ internal class SdlGpuRenderer private constructor(
             context.commandBuffer = device.beginCommandBuffer() ?: deviceFailure("SDL_GPU command acquisition")
             try {
                 try {
-                    renderFrame(displayList, target, width, height, DefaultClearColor, context, 0)
+                    renderFrame(effective, target, width, height, DefaultClearColor, context, 0)
                 } finally {
                     sourceTextures.endFrame()
                 }

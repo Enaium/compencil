@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.platform.web
 
+import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint8Array
 import org.w3c.dom.HTMLCanvasElement
 
@@ -41,6 +42,8 @@ internal external interface BrowserGpu {
     fun clipPathEdge(x1: Float, y1: Float, x2: Float, y2: Float)
     fun popClip()
     fun layerBegin(x: Float, y: Float, width: Float, height: Float, filter: Int, sigmaX: Float, sigmaY: Float, tile: Int, alpha: Float)
+    fun layerMatrix(matrix: Float32Array)
+    fun layerOffset(x: Float, y: Float)
     fun layerEnd()
     fun solid(argb: Int, alpha: Float)
     fun gradient(kind: Int, x: Float, y: Float, dx: Float, dy: Float, tile: Int, alpha: Float)

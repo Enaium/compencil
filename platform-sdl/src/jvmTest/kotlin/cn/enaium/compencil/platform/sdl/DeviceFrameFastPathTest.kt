@@ -24,12 +24,15 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.ColorMatrix
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
+import cn.enaium.compencil.graphics.LinearGradientShader
 import cn.enaium.compencil.graphics.Shader
 import cn.enaium.compencil.graphics.ShaderBrush
 import kotlin.test.Test
@@ -121,6 +124,50 @@ class DeviceFrameFastPathTest {
         }
         val layer = assertNotNull(frame.draws.single().layer)
         assertNull(layer.filter)
+    }
+
+    @Test
+    fun colorMatrixOffsetAndChainFiltersStayOnTheGpuLayerPath() {
+        val swapRedBlue = ColorMatrix(
+            floatArrayOf(
+                0f, 0f, 1f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                1f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
+        }.build()
+        val frame = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f),
+                content,
+                ImageFilter.chain(
+                    outer = ImageFilter.color(ColorFilter.colorMatrix(swapRedBlue)),
+                    inner = ImageFilter.offset(2f, 1f),
+                ),
+            )
+        }
+        val layer = assertNotNull(frame.draws.single().layer)
+        assertNull(layer.filter)
+        val matrix = assertNotNull(layer.colorMatrix)
+        assertEquals(1f, matrix[2])
+        assertEquals(2f, layer.offsetX)
+        assertEquals(1f, layer.offsetY)
+    }
+
+    @Test
+    fun builtInGradientShaderUsesTheNativeGradientPipeline() {
+        val frame = frame {
+            drawRect(
+                Rect(0f, 0f, 100f, 100f),
+                ShaderBrush(LinearGradientShader(Offset.Zero, Offset(100f, 0f), listOf(Color.Black, Color.White))),
+            )
+        }
+        val draw = frame.draws.single()
+        assertNull(draw.imageFast)
+        assertNotNull(draw.gradient)
     }
 
     @Test

@@ -166,7 +166,7 @@ fun TableRow(
         Row(
             Modifier.fillMaxWidth().height(44.dp),
             verticalAlignment = Alignment.Center,
-            content = content,
+            content = { content() },
         )
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.neutralStroke2)) {}
     }

@@ -29,7 +29,6 @@ import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.compositionLocalOf
-import cn.enaium.compencil.runtime.staticCompositionLocalOf
 
 /** A category of window inset that can be selected or excluded. */
 enum class WindowInsetsType {
@@ -278,10 +277,10 @@ private fun subtract(a: InsetsPx, b: InsetsPx): InsetsPx = InsetsPx(
 )
 
 /** The window insets most recently published by the platform host. */
-val LocalWindowInsets = staticCompositionLocalOf { WindowInsets() }
+val LocalWindowInsets = compositionLocalOf { WindowInsets() }
 
 /** The current surface size in physical pixels, updated before each recomposition. */
-val LocalWindowSize = staticCompositionLocalOf { IntSize.Zero }
+val LocalWindowSize = compositionLocalOf { IntSize.Zero }
 
 /** Focus and visibility information about the host window. */
 data class WindowInfo(

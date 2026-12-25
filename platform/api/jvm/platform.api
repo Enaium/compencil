@@ -1,9 +1,89 @@
+public abstract interface class cn/enaium/compencil/platform/AccessibilityAction {
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$Click : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$Click;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$Custom : cn/enaium/compencil/platform/AccessibilityAction {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcn/enaium/compencil/platform/AccessibilityAction$Custom;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/platform/AccessibilityAction$Custom;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/platform/AccessibilityAction$Custom;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$Dismiss : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$Dismiss;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$Focus : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$Focus;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$LongClick : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$LongClick;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$ScrollBy : cn/enaium/compencil/platform/AccessibilityAction {
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lcn/enaium/compencil/platform/AccessibilityAction$ScrollBy;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/platform/AccessibilityAction$ScrollBy;FFILjava/lang/Object;)Lcn/enaium/compencil/platform/AccessibilityAction$ScrollBy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()F
+	public final fun getY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$SetText : cn/enaium/compencil/platform/AccessibilityAction {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcn/enaium/compencil/platform/AccessibilityAction$SetText;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/platform/AccessibilityAction$SetText;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/platform/AccessibilityAction$SetText;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class cn/enaium/compencil/platform/ApplicationHost {
 	public abstract fun run (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)V
 }
 
 public abstract interface class cn/enaium/compencil/platform/PlatformBackBridge {
 	public abstract fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;Lkotlin/jvm/functions/Function1;)Z
+}
+
+public final class cn/enaium/compencil/platform/SemanticsAccessibilityTree {
+	public fun <init> ()V
+	public final fun clear ()V
+	public final fun findNode (J)Lcn/enaium/compencil/ui/SemanticsNode;
+	public final fun findNodeByTestTag (Ljava/lang/String;)Lcn/enaium/compencil/ui/SemanticsNode;
+	public final fun getPixelHeight ()I
+	public final fun getPixelWidth ()I
+	public final fun getRoot ()Lcn/enaium/compencil/ui/SemanticsNode;
+	public final fun nodes ()Ljava/util/List;
+	public final fun performAction (JLcn/enaium/compencil/platform/AccessibilityAction;)Z
+	public final fun setActionDispatcher (Lkotlin/jvm/functions/Function1;)V
+	public final fun update (Lcn/enaium/compencil/ui/SemanticsNode;II)V
 }
 
 public final class cn/enaium/compencil/platform/WindowConfig {
@@ -22,5 +102,25 @@ public final class cn/enaium/compencil/platform/WindowConfig {
 	public final fun getWidth ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/platform/WindowHost : java/lang/AutoCloseable {
+	public fun close ()V
+	public abstract fun closeAll ()V
+	public abstract fun getWindows ()Ljava/util/List;
+	public abstract fun openWindow (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/platform/WindowSession;
+}
+
+public final class cn/enaium/compencil/platform/WindowHost$DefaultImpls {
+	public static fun close (Lcn/enaium/compencil/platform/WindowHost;)V
+}
+
+public abstract interface class cn/enaium/compencil/platform/WindowSession : java/lang/AutoCloseable {
+	public abstract fun close ()V
+	public abstract fun getConfig ()Lcn/enaium/compencil/platform/WindowConfig;
+	public abstract fun getId ()J
+	public abstract fun isOpen ()Z
+	public abstract fun setContent (Lkotlin/jvm/functions/Function0;)V
+	public abstract fun updateConfig (Lcn/enaium/compencil/platform/WindowConfig;)V
 }
 

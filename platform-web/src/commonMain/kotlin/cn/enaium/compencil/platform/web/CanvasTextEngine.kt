@@ -61,10 +61,25 @@ class CanvasTextEngine private constructor(
         val style = request.style
         val size = with(request.density) { style.fontSize.toPx().coerceAtLeast(1f) }
         val italic = if (style.fontStyle == FontStyle.Italic) "italic" else "normal"
-        context.font = "$italic ${style.fontWeight.value} ${size}px $fontFamily"
+        context.font = "$italic ${style.fontWeight.value} ${size}px ${fontStack(style.fontFamily)}"
         context.direction = if (request.layoutDirection.isRtl) CanvasDirection.RTL else CanvasDirection.LTR
         context.textAlign = CanvasTextAlign.LEFT
         setCanvasLetterSpacing(context, with(request.density) { style.letterSpacing.toPx() }.toDouble())
+    }
+
+    private fun fontStack(family: FontFamily?): String = when (family) {
+        null, FontFamily.Default -> fontFamily
+        FontFamily.SansSerif -> "sans-serif, $fontFamily"
+        FontFamily.Serif -> "serif, $fontFamily"
+        FontFamily.Monospace -> "monospace, $fontFamily"
+        FontFamily.Cursive -> "cursive, $fontFamily"
+        is FontFamily.Custom -> {
+            val custom = family.fonts
+                .map { it.identity }
+                .filter { it.isNotBlank() && !it.startsWith("font-resource:") }
+                .joinToString(", ") { "\"${it.replace("\"", "")}\"" }
+            if (custom.isEmpty()) fontFamily else "$custom, $fontFamily"
+        }
     }
 
     override fun measureAdvance(request: TextMeasureRequest): Float {
@@ -88,6 +103,7 @@ class CanvasTextEngine private constructor(
         data class Line(val text: String, val start: Int, val end: Int)
         val wrapped = ArrayList<Line>()
         var truncated = false
+        var ellipsizedLine = -1
         fun width(text: String) = context.measureText(text).width
         fun fits(text: String) = width(text) <= widthLimit
         fun addLine(text: String, start: Int): Boolean {
@@ -146,6 +162,7 @@ class CanvasTextEngine private constructor(
             while (count > 0 && !fits(line.text.substring(0, ends[count - 1]) + "…")) count--
             val kept = if (count == 0) 0 else ends[count - 1]
             wrapped[wrapped.lastIndex] = Line(line.text.substring(0, kept) + "…", line.start, line.start + kept)
+            ellipsizedLine = wrapped.lastIndex
         }
         val advances = IntArray(wrapped.size) { ceil(width(wrapped[it].text)).toInt() }
         val longest = advances.maxOrNull() ?: 0
@@ -204,6 +221,16 @@ class CanvasTextEngine private constructor(
             style.decoration,
             longest,
             colorPixels?.let { ImageBitmap(maskWidth, maskHeight, it) },
+            metadata = TextLayoutMetadata(
+                sourceText = request.text,
+                style = style,
+                maxWidth = request.maxWidth,
+                maxHeight = request.maxHeight,
+                isRtl = rtl,
+                ellipsizedLines = if (ellipsizedLine >= 0) setOf(ellipsizedLine) else emptySet(),
+                didOverflowWidth = widthLimit in 1 until Int.MAX_VALUE && longest > widthLimit,
+                didOverflowHeight = truncated || (request.maxHeight in 1 until Int.MAX_VALUE && wrapped.size * stride > request.maxHeight),
+            ),
         )
     }
 }
@@ -234,7 +261,10 @@ private fun graphemeEnds(text: String): List<Int> {
     var index = 0
     while (index < text.length) {
         index += if (segments != null) segments.containing(index).segment.length
-            else if (text[index].isHighSurrogate() && text.getOrNull(index + 1)?.isLowSurrogate() == true) 2 else 1
+            else {
+                val boundary = TextSegmentation.nextGraphemeBoundary(text, index)
+                (boundary - index).coerceAtLeast(1)
+            }
         result.add(index)
     }
     return result

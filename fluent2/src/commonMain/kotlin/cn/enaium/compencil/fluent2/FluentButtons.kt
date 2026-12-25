@@ -211,7 +211,7 @@ fun IconButton(
     content: @Composable () -> Unit,
 ) {
     ActionButton(onClick, modifier, enabled, FluentButtonAppearance.Subtle, iconOnly = true) {
-        Box(Modifier.size(20.dp), Alignment.Center, content)
+        Box(Modifier.size(20.dp), Alignment.Center) { content() }
     }
 }
 

@@ -25,10 +25,12 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.text.FontFamily
 import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.TextAlign
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
+import cn.enaium.compencil.graphics.text.TextLayoutMetadata
 import cn.enaium.compencil.graphics.text.TextLine
 import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.graphics.text.TextOverflow
@@ -253,6 +255,17 @@ class AppleTextEngine : TextEngine {
                 )
                 val layoutWidth = if (alignToConstraint) ceil(pathWidth).toInt() else max(1, measuredMaxLine)
                 val layoutHeight = ceil(pathHeight).toInt().coerceAtLeast(1)
+                val ellipsizedLines = HashSet<Int>()
+                if (style.overflow == TextOverflow.Ellipsis && textLines.isNotEmpty()) {
+                    val lastEnd = textLines.last().sourceEnd
+                    val requestedEnd = request.text.length
+                    val trimmedEnd = request.text.trimEnd('\r', '\n').length
+                    val limited = style.maxLines != Int.MAX_VALUE && textLines.size >= style.maxLines
+                    val shortHeight = request.maxHeight in 1 until Int.MAX_VALUE && ceil(pathHeight).toInt() >= request.maxHeight
+                    if (lastEnd < trimmedEnd || (limited || shortHeight) && lastEnd < requestedEnd) {
+                        ellipsizedLines.add(textLines.lastIndex)
+                    }
+                }
                 val rasterized = rasterize(frame, layoutWidth, layoutHeight)
                 TextLayout(
                     width = layoutWidth,
@@ -263,6 +276,17 @@ class AppleTextEngine : TextEngine {
                     decoration = style.decoration,
                     maxLineWidth = measuredMaxLine,
                     colorMask = rasterized.colorPixels?.let { ImageBitmap(layoutWidth, layoutHeight, it) },
+                    metadata = TextLayoutMetadata(
+                        sourceText = request.text,
+                        style = style,
+                        maxWidth = request.maxWidth,
+                        maxHeight = request.maxHeight,
+                        isRtl = request.layoutDirection.isRtl,
+                        ellipsizedLines = ellipsizedLines,
+                        didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && measuredMaxLine > request.maxWidth,
+                        didOverflowHeight = ellipsizedLines.isNotEmpty() ||
+                            (request.maxHeight in 1 until Int.MAX_VALUE && ceil(pathHeight).toInt() > request.maxHeight),
+                    ),
                 )
             } finally {
                 CFRelease(frame)
@@ -280,6 +304,18 @@ class AppleTextEngine : TextEngine {
 private fun font(request: TextMeasureRequest): UIFont {
     val style = request.style
     val fontPx = with(request.density) { style.fontSize.toPx() }.coerceAtLeast(1f).toDouble()
+    val familyFont = when (val family = style.fontFamily) {
+        null, FontFamily.Default, FontFamily.SansSerif -> null
+        FontFamily.Serif -> UIFont.fontWithName("TimesNewRomanPSMT", fontPx)
+        FontFamily.Monospace -> UIFont.fontWithName("Menlo-Regular", fontPx)
+        FontFamily.Cursive -> UIFont.fontWithName("SnellRoundhand", fontPx)
+        is FontFamily.Custom -> family.fonts
+            .asSequence()
+            .map { it.identity }
+            .filter { it.isNotBlank() && !it.startsWith("font-resource:") }
+            .mapNotNull { identity -> UIFont.fontWithName(identity, fontPx) }
+            .firstOrNull()
+    }
     val weight = when (style.fontWeight.value) {
         in 0..149 -> UIFontWeightUltraLight
         in 150..249 -> UIFontWeightThin
@@ -291,8 +327,8 @@ private fun font(request: TextMeasureRequest): UIFont {
         in 750..849 -> UIFontWeightHeavy
         else -> UIFontWeightBlack
     }
-    val base = UIFont.systemFontOfSize(fontPx, weight)
-    if (style.fontStyle != FontStyle.Italic) return base
+    val base = familyFont ?: UIFont.systemFontOfSize(fontPx, weight)
+    if (style.fontStyle != FontStyle.Italic || !style.fontSynthesis.allowsStyle) return base
     val descriptor = base.fontDescriptor.fontDescriptorWithSymbolicTraits(UIFontDescriptorTraitItalic) ?: return base
     return UIFont.fontWithDescriptor(descriptor, fontPx)
 }

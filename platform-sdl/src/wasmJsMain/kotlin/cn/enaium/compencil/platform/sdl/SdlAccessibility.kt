@@ -24,4 +24,5 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.sdl.SDLWindow
 
-internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? = null
+internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? =
+    InProcessSdlAccessibilityBridge()

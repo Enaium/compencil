@@ -158,3 +158,33 @@ uniform sampler2D source;
 in vec2 uv;
 out vec4 pixel;
 void main() { pixel = texture(source, uv); }`;
+
+const filterFragment = `#version 300 es
+precision highp float;
+uniform sampler2D source;
+uniform vec2 texel;
+uniform vec2 offset;
+uniform float kind;
+uniform vec4 rows[4];
+uniform vec4 bias;
+in vec2 uv;
+out vec4 pixel;
+void main() {
+    vec2 sampleUv = uv + vec2(-offset.x * texel.x, offset.y * texel.y);
+    if (any(lessThan(sampleUv, vec2(0.0))) || any(greaterThan(sampleUv, vec2(1.0)))) {
+        pixel = vec4(0.0);
+        return;
+    }
+    vec4 texelColor = texture(source, sampleUv);
+    if (kind < 0.5) { pixel = texelColor; return; }
+    float a = texelColor.a;
+    vec3 straight = a > 0.0001 ? texelColor.rgb / a : vec3(0.0);
+    vec4 c = vec4(straight, a);
+    vec4 outColor = clamp(vec4(
+        dot(rows[0], c) + bias.x,
+        dot(rows[1], c) + bias.y,
+        dot(rows[2], c) + bias.z,
+        dot(rows[3], c) + bias.w
+    ), 0.0, 1.0);
+    pixel = vec4(outColor.rgb * outColor.a, outColor.a);
+}`;

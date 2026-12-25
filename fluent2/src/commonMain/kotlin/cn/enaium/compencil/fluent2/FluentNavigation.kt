@@ -144,7 +144,7 @@ fun Accordion(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier.fillMaxWidth(), content = content)
+    Column(modifier.fillMaxWidth(), content = { content() })
 }
 
 /**
@@ -341,7 +341,7 @@ fun Breadcrumb(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Row(modifier.height(32.dp), verticalAlignment = Alignment.Center, content = content)
+    Row(modifier.height(32.dp), verticalAlignment = Alignment.Center, content = { content() })
 }
 
 /** A horizontal breadcrumb segment that vertically centres its content. */
@@ -350,7 +350,7 @@ fun BreadcrumbItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Row(modifier.height(32.dp), verticalAlignment = Alignment.Center, content = content)
+    Row(modifier.height(32.dp), verticalAlignment = Alignment.Center, content = { content() })
 }
 
 /**
@@ -460,7 +460,7 @@ fun TabList(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Row(modifier, horizontalArrangement = HorizontalArrangement.Start, content = content)
+    Row(modifier, horizontalArrangement = HorizontalArrangement.Start) { content() }
 }
 
 /**
@@ -575,7 +575,7 @@ fun Toolbar(
         modifier.fillMaxWidth().height(40.dp).padding(horizontal = 4.dp),
         horizontalArrangement = HorizontalArrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Center,
-        content = content,
+        content = { content() },
     )
 }
 
@@ -839,7 +839,7 @@ fun DrawerBody(
     Column(
         modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = VerticalArrangement.Top,
-        content = content,
+        content = { content() },
     )
 }
 
@@ -852,7 +852,7 @@ fun Nav(
     Column(
         modifier.fillMaxWidth(),
         verticalArrangement = VerticalArrangement.spacedBy(2.dp),
-        content = content,
+        content = { content() },
     )
 }
 
@@ -1019,7 +1019,7 @@ fun NavCategory(
             Column(
                 Modifier.fillMaxWidth().padding(start = 26.dp),
                 verticalArrangement = VerticalArrangement.spacedBy(2.dp),
-                content = content,
+                content = { content() },
             )
         }
     }

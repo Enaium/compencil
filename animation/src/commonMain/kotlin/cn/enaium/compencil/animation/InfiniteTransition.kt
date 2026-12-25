@@ -233,6 +233,7 @@ private class InfiniteVectorValue<T, V : AnimationVector>(
         zero,
         spec,
         DefaultVisibilityThreshold,
+        keyframeConverter = { value -> converter.convertToVector(value as T) },
     )
     private val out = startVector.copyToMutable()
     private val mutableState = mutableStateOf(initialValue).also { state ->

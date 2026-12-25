@@ -93,6 +93,9 @@ interface PointerInputScope : Density {
 
     val viewConfiguration: ViewConfiguration
 
+    /** Additional touch padding outside this node used by gesture detectors. */
+    val extendedTouchPadding: Float get() = viewConfiguration.touchSlop
+
     /** Runs [block] with access to pointer events for this node. */
     suspend fun <R> awaitPointerEventScope(block: suspend AwaitPointerEventScope.() -> R): R
 }
@@ -103,6 +106,9 @@ interface AwaitPointerEventScope : Density {
     val size: IntSize
 
     val viewConfiguration: ViewConfiguration
+
+    /** Additional touch padding outside this node used by gesture detectors. */
+    val extendedTouchPadding: Float get() = viewConfiguration.touchSlop
 
     /** The most recently received event, if any. */
     val currentEvent: PointerInputEvent?
@@ -157,7 +163,11 @@ internal class PointerInputRuntime(
     var element: SuspendPointerInputElement,
 ) {
 
-    val channel = Channel<PointerInputEvent>(Channel.UNLIMITED)
+    private val channels: Map<PointerEventPass, Channel<PointerInputEvent>> =
+        PointerEventPass.values().associateWith { Channel<PointerInputEvent>(Channel.UNLIMITED) }
+
+    /** The pass currently awaited by the handler coroutine, or null while it is processing. */
+    internal var awaitingPass: PointerEventPass? = null
 
     var job: Job? = null
 
@@ -171,13 +181,31 @@ internal class PointerInputRuntime(
             try {
                 initial.block(PointerInputScopeImpl(this@PointerInputRuntime))
             } finally {
-                channel.close()
+                channels.values.forEach { it.close() }
             }
         }
     }
 
+    /**
+     * Delivers [event] only to the pass the handler is currently waiting for.
+     * Handlers that only consume Main events never accumulate Initial/Final
+     * backlog entries.
+     */
+    fun sendPass(event: PointerInputEvent, pass: PointerEventPass) {
+        if (awaitingPass == pass) channels.getValue(pass).trySend(event)
+    }
+
     fun send(event: PointerInputEvent) {
-        channel.trySend(event)
+        sendPass(event, event.pass)
+    }
+
+    internal suspend fun receive(pass: PointerEventPass): PointerInputEvent {
+        awaitingPass = pass
+        return try {
+            channels.getValue(pass).receive()
+        } finally {
+            if (awaitingPass == pass) awaitingPass = null
+        }
     }
 
     fun sendCancel(pointerId: Int) {
@@ -191,13 +219,14 @@ internal class PointerInputRuntime(
             uptimeMillis = 0L,
             pressure = 0f,
         )
+        val pass = awaitingPass ?: PointerEventPass.Main
         val event = PointerInputEvent(
             changes = listOf(change),
             type = PointerEventType.Release,
-            pass = PointerEventPass.Main,
+            pass = pass,
         )
         event.isCancelled = true
-        send(event)
+        channels.getValue(pass).trySend(event)
     }
 
     fun updateSize(next: IntSize) {
@@ -207,7 +236,7 @@ internal class PointerInputRuntime(
     fun cancel() {
         job?.cancel()
         job = null
-        channel.close()
+        channels.values.forEach { it.close() }
     }
 }
 
@@ -246,13 +275,9 @@ private class AwaitPointerEventScopeImpl(
         private set
 
     override suspend fun awaitPointerEvent(pass: PointerEventPass): PointerInputEvent {
-        val event = runtime.channel.receive()
+        val event = runtime.receive(pass)
         currentEvent = event
-        return if (event.pass == pass) {
-            event
-        } else {
-            event.copy(pass = pass).also { it.isCancelled = event.isCancelled }
-        }
+        return event
     }
 }
 

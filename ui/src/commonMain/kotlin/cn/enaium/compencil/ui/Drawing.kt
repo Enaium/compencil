@@ -34,6 +34,7 @@ import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.geometry.CornerRadius as GfxCornerRadius
@@ -108,32 +109,82 @@ open class DrawScope internal constructor(
     /** Font scale of this drawing surface, matching the host density. */
     val fontScale: Float get() = density.fontScale
 
-    fun drawRect(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        builder.drawRect(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), translate(brush), alpha)
+    fun drawRect(
+        rect: Rect,
+        brush: Brush,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawRect(
+            if (origin.x == 0f && origin.y == 0f) rect else translate(rect),
+            translate(brush),
+            alpha,
+            blendMode,
+        )
     }
 
-    fun drawRect(rect: Rect, color: Color, alpha: Float = 1f) {
-        builder.drawRect(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), color, alpha)
+    fun drawRect(
+        rect: Rect,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawRect(
+            if (origin.x == 0f && origin.y == 0f) rect else translate(rect),
+            color,
+            alpha,
+            blendMode,
+        )
     }
 
-    fun drawRect(color: Color, topLeft: Offset = Offset.Zero, size: Size = this.size, alpha: Float = 1f) {
-        drawRect(Rect.fromOffsetSize(topLeft, size), color, alpha)
+    fun drawRect(
+        color: Color,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), color, alpha, blendMode)
     }
 
-    fun drawRect(brush: Brush, topLeft: Offset = Offset.Zero, size: Size = this.size, alpha: Float = 1f) {
-        drawRect(Rect.fromOffsetSize(topLeft, size), brush, alpha)
+    fun drawRect(
+        brush: Brush,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), brush, alpha, blendMode)
     }
 
-    fun drawRect(topLeft: Offset, size: Size, color: Color, alpha: Float = 1f) {
-        drawRect(Rect.fromOffsetSize(topLeft, size), color, alpha)
+    fun drawRect(
+        topLeft: Offset,
+        size: Size,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), color, alpha, blendMode)
     }
 
-    fun drawRect(topLeft: Offset, size: Size, brush: Brush, alpha: Float = 1f) {
-        drawRect(Rect.fromOffsetSize(topLeft, size), brush, alpha)
+    fun drawRect(
+        topLeft: Offset,
+        size: Size,
+        brush: Brush,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawRect(Rect.fromOffsetSize(topLeft, size), brush, alpha, blendMode)
     }
 
-    fun drawRect(rect: Rect, color: Color, cornerRadius: GfxCornerRadius, alpha: Float = 1f) {
-        builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha)
+    fun drawRect(
+        rect: Rect,
+        color: Color,
+        cornerRadius: GfxCornerRadius,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha, blendMode)
     }
 
     /** Draws a rounded rectangular ring inside [rect] without flattening it into a path. */
@@ -143,13 +194,27 @@ open class DrawScope internal constructor(
         color: Color,
         width: Float,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (width <= 0f || rect.width <= 0f || rect.height <= 0f) return
-        builder.drawBorder(if (origin.x == 0f && origin.y == 0f) rect else translate(rect), cornerRadius, color, width, alpha)
+        builder.drawBorder(
+            if (origin.x == 0f && origin.y == 0f) rect else translate(rect),
+            cornerRadius,
+            color,
+            width,
+            alpha,
+            blendMode,
+        )
     }
 
-    fun drawRect(rect: Rect, brush: Brush, cornerRadius: GfxCornerRadius, alpha: Float = 1f) {
-        builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha)
+    fun drawRect(
+        rect: Rect,
+        brush: Brush,
+        cornerRadius: GfxCornerRadius,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha, blendMode)
     }
 
     fun drawRoundRect(
@@ -157,12 +222,14 @@ open class DrawScope internal constructor(
         cornerRadius: Float,
         color: Color,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         builder.drawRoundRect(
             translate(rect),
             GfxCornerRadius.all(cornerRadius),
             Brush.Solid(color),
             alpha,
+            blendMode,
         )
     }
 
@@ -171,8 +238,15 @@ open class DrawScope internal constructor(
         cornerRadius: Float,
         brush: Brush,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        builder.drawRoundRect(translate(rect), GfxCornerRadius.all(cornerRadius), translate(brush), alpha)
+        builder.drawRoundRect(
+            translate(rect),
+            GfxCornerRadius.all(cornerRadius),
+            translate(brush),
+            alpha,
+            blendMode,
+        )
     }
 
     fun drawRoundRect(
@@ -180,8 +254,9 @@ open class DrawScope internal constructor(
         cornerRadius: GfxCornerRadius,
         color: Color,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha)
+        builder.drawRoundRect(translate(rect), cornerRadius, Brush.Solid(color), alpha, blendMode)
     }
 
     fun drawRoundRect(
@@ -189,8 +264,9 @@ open class DrawScope internal constructor(
         cornerRadius: GfxCornerRadius,
         brush: Brush,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha)
+        builder.drawRoundRect(translate(rect), cornerRadius, translate(brush), alpha, blendMode)
     }
 
     fun drawRoundRect(
@@ -199,8 +275,9 @@ open class DrawScope internal constructor(
         cornerRadius: GfxCornerRadius,
         color: Color,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        drawRoundRect(Rect.fromOffsetSize(topLeft, size), cornerRadius, color, alpha)
+        drawRoundRect(Rect.fromOffsetSize(topLeft, size), cornerRadius, color, alpha, blendMode)
     }
 
     fun drawRoundRect(
@@ -209,24 +286,47 @@ open class DrawScope internal constructor(
         cornerRadius: GfxCornerRadius,
         brush: Brush,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        drawRoundRect(Rect.fromOffsetSize(topLeft, size), cornerRadius, brush, alpha)
+        drawRoundRect(Rect.fromOffsetSize(topLeft, size), cornerRadius, brush, alpha, blendMode)
     }
 
-    fun drawCircle(center: Offset, radius: Float, color: Color, alpha: Float = 1f) {
-        builder.drawCircle(translate(center), radius, Brush.Solid(color), alpha)
+    fun drawCircle(
+        center: Offset,
+        radius: Float,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawCircle(translate(center), radius, Brush.Solid(color), alpha, blendMode)
     }
 
-    fun drawCircle(center: Offset, radius: Float, brush: Brush, alpha: Float = 1f) {
-        builder.drawCircle(translate(center), radius, translate(brush), alpha)
+    fun drawCircle(
+        center: Offset,
+        radius: Float,
+        brush: Brush,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawCircle(translate(center), radius, translate(brush), alpha, blendMode)
     }
 
-    fun drawOval(rect: Rect, color: Color, alpha: Float = 1f) {
-        drawPath(Path().addOval(rect), color, alpha, PathFillType.NonZero)
+    fun drawOval(
+        rect: Rect,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawPath(Path().addOval(rect), color, alpha, PathFillType.NonZero, blendMode)
     }
 
-    fun drawOval(rect: Rect, brush: Brush, alpha: Float = 1f) {
-        drawPath(Path().addOval(rect), brush, alpha, PathFillType.NonZero)
+    fun drawOval(
+        rect: Rect,
+        brush: Brush,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawPath(Path().addOval(rect), brush, alpha, PathFillType.NonZero, blendMode)
     }
 
     fun drawOval(
@@ -234,8 +334,9 @@ open class DrawScope internal constructor(
         topLeft: Offset = Offset.Zero,
         size: Size = this.size,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        drawOval(Rect.fromOffsetSize(topLeft, size), color, alpha)
+        drawOval(Rect.fromOffsetSize(topLeft, size), color, alpha, blendMode)
     }
 
     fun drawOval(
@@ -243,8 +344,9 @@ open class DrawScope internal constructor(
         topLeft: Offset = Offset.Zero,
         size: Size = this.size,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        drawOval(Rect.fromOffsetSize(topLeft, size), brush, alpha)
+        drawOval(Rect.fromOffsetSize(topLeft, size), brush, alpha, blendMode)
     }
 
     fun drawArc(
@@ -255,12 +357,14 @@ open class DrawScope internal constructor(
         topLeft: Offset = Offset.Zero,
         size: Size = this.size,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         drawPath(
             Path().addArc(Rect.fromOffsetSize(topLeft, size), startAngle, sweepAngle, useCenter),
             color,
             alpha,
             PathFillType.NonZero,
+            blendMode,
         )
     }
 
@@ -272,17 +376,25 @@ open class DrawScope internal constructor(
         topLeft: Offset = Offset.Zero,
         size: Size = this.size,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         drawPath(
             Path().addArc(Rect.fromOffsetSize(topLeft, size), startAngle, sweepAngle, useCenter),
             brush,
             alpha,
             PathFillType.NonZero,
+            blendMode,
         )
     }
 
-    fun drawPath(path: Path, color: Color, alpha: Float = 1f, fillType: PathFillType = path.fillType) {
-        drawTranslatedPath(path, Brush.Solid(color), alpha, fillType)
+    fun drawPath(
+        path: Path,
+        color: Color,
+        alpha: Float = 1f,
+        fillType: PathFillType = path.fillType,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        drawTranslatedPath(path, Brush.Solid(color), alpha, fillType, blendMode)
     }
 
     fun drawPath(
@@ -290,8 +402,9 @@ open class DrawScope internal constructor(
         brush: Brush,
         alpha: Float = 1f,
         fillType: PathFillType = path.fillType,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        drawTranslatedPath(path, brush, alpha, fillType)
+        drawTranslatedPath(path, brush, alpha, fillType, blendMode)
     }
 
     /**
@@ -299,16 +412,22 @@ open class DrawScope internal constructor(
      * the transform stack. This preserves path identity across frames, which
      * lets renderers reuse rasterized vector masks while the node moves.
      */
-    private fun drawTranslatedPath(path: Path, brush: Brush, alpha: Float, fillType: PathFillType) {
+    private fun drawTranslatedPath(
+        path: Path,
+        brush: Brush,
+        alpha: Float,
+        fillType: PathFillType,
+        blendMode: BlendMode,
+    ) {
         if (origin.x != 0f || origin.y != 0f) {
             builder.pushTransform(Matrix.translation(origin.x, origin.y))
             try {
-                builder.drawPath(path, brush, alpha, fillType)
+                builder.drawPath(path, brush, alpha, fillType, blendMode)
             } finally {
                 builder.popTransform()
             }
         } else {
-            builder.drawPath(path, brush, alpha, fillType)
+            builder.drawPath(path, brush, alpha, fillType, blendMode)
         }
     }
 
@@ -319,9 +438,10 @@ open class DrawScope internal constructor(
         stroke: Stroke,
         alpha: Float = 1f,
         fillType: PathFillType = PathFillType.NonZero,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (stroke.width <= 0f || path.isEmpty) return
-        drawPath(StrokeOutlineCache.outline(path, stroke), color, alpha, fillType)
+        drawPath(StrokeOutlineCache.outline(path, stroke), color, alpha, fillType, blendMode)
     }
 
     /** Draws the stroked outline of [path] filled with [brush]. */
@@ -331,9 +451,10 @@ open class DrawScope internal constructor(
         stroke: Stroke,
         alpha: Float = 1f,
         fillType: PathFillType = PathFillType.NonZero,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (stroke.width <= 0f || path.isEmpty) return
-        drawPath(StrokeOutlineCache.outline(path, stroke), brush, alpha, fillType)
+        drawPath(StrokeOutlineCache.outline(path, stroke), brush, alpha, fillType, blendMode)
     }
 
     /** Runs [block] clipped to [rect] in this scope's local coordinates. */
@@ -375,13 +496,21 @@ open class DrawScope internal constructor(
         }
     }
 
-    fun drawLine(from: Offset, to: Offset, color: Color, width: Float = 1f, alpha: Float = 1f) {
+    fun drawLine(
+        from: Offset,
+        to: Offset,
+        color: Color,
+        width: Float = 1f,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         builder.drawLine(
             Offset(origin.x + from.x, origin.y + from.y),
             Offset(origin.x + to.x, origin.y + to.y),
             color,
             width,
             alpha,
+            blendMode,
         )
     }
 
@@ -392,14 +521,15 @@ open class DrawScope internal constructor(
         width: Float,
         cap: StrokeCap,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (width <= 0f) return
         if (cap == StrokeCap.Butt) {
-            drawLine(from, to, color, width, alpha)
+            drawLine(from, to, color, width, alpha, blendMode)
             return
         }
         val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
-        drawPath(path, color, Stroke(width = width, cap = cap, join = StrokeJoin.Round), alpha)
+        drawPath(path, color, Stroke(width = width, cap = cap, join = StrokeJoin.Round), alpha, blendMode = blendMode)
     }
 
     fun drawLine(
@@ -409,10 +539,11 @@ open class DrawScope internal constructor(
         width: Float = 1f,
         cap: StrokeCap = StrokeCap.Butt,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (width <= 0f) return
         val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
-        drawPath(path, brush, Stroke(width = width, cap = cap, join = StrokeJoin.Round), alpha)
+        drawPath(path, brush, Stroke(width = width, cap = cap, join = StrokeJoin.Round), alpha, blendMode = blendMode)
     }
 
     fun drawPoints(
@@ -422,20 +553,21 @@ open class DrawScope internal constructor(
         strokeWidth: Float = 1f,
         cap: StrokeCap = StrokeCap.Butt,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (points.isEmpty() || strokeWidth <= 0f) return
         when (pointMode) {
-            PointMode.Points -> points.forEach { drawPoint(it, color, strokeWidth, cap, alpha) }
+            PointMode.Points -> points.forEach { drawPoint(it, color, strokeWidth, cap, alpha, blendMode) }
             PointMode.Lines -> {
                 var index = 0
                 while (index + 1 < points.size) {
-                    drawPointSegment(points[index], points[index + 1], color, strokeWidth, cap, alpha)
+                    drawPointSegment(points[index], points[index + 1], color, strokeWidth, cap, alpha, blendMode)
                     index += 2
                 }
             }
             PointMode.Polygon -> {
                 for (index in 0 until points.size - 1) {
-                    drawPointSegment(points[index], points[index + 1], color, strokeWidth, cap, alpha)
+                    drawPointSegment(points[index], points[index + 1], color, strokeWidth, cap, alpha, blendMode)
                 }
             }
         }
@@ -448,40 +580,55 @@ open class DrawScope internal constructor(
         strokeWidth: Float = 1f,
         cap: StrokeCap = StrokeCap.Butt,
         alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (points.isEmpty() || strokeWidth <= 0f) return
         when (pointMode) {
-            PointMode.Points -> points.forEach { drawPoint(it, brush, strokeWidth, cap, alpha) }
+            PointMode.Points -> points.forEach { drawPoint(it, brush, strokeWidth, cap, alpha, blendMode) }
             PointMode.Lines -> {
                 var index = 0
                 while (index + 1 < points.size) {
-                    drawPointSegment(points[index], points[index + 1], brush, strokeWidth, cap, alpha)
+                    drawPointSegment(points[index], points[index + 1], brush, strokeWidth, cap, alpha, blendMode)
                     index += 2
                 }
             }
             PointMode.Polygon -> {
                 for (index in 0 until points.size - 1) {
-                    drawPointSegment(points[index], points[index + 1], brush, strokeWidth, cap, alpha)
+                    drawPointSegment(points[index], points[index + 1], brush, strokeWidth, cap, alpha, blendMode)
                 }
             }
         }
     }
 
-    private fun drawPoint(point: Offset, color: Color, strokeWidth: Float, cap: StrokeCap, alpha: Float) {
+    private fun drawPoint(
+        point: Offset,
+        color: Color,
+        strokeWidth: Float,
+        cap: StrokeCap,
+        alpha: Float,
+        blendMode: BlendMode,
+    ) {
         if (cap == StrokeCap.Round) {
-            drawCircle(point, strokeWidth * 0.5f, color, alpha)
+            drawCircle(point, strokeWidth * 0.5f, color, alpha, blendMode)
         } else {
             val half = strokeWidth * 0.5f
-            drawRect(Rect(point.x - half, point.y - half, point.x + half, point.y + half), color, alpha)
+            drawRect(Rect(point.x - half, point.y - half, point.x + half, point.y + half), color, alpha, blendMode)
         }
     }
 
-    private fun drawPoint(point: Offset, brush: Brush, strokeWidth: Float, cap: StrokeCap, alpha: Float) {
+    private fun drawPoint(
+        point: Offset,
+        brush: Brush,
+        strokeWidth: Float,
+        cap: StrokeCap,
+        alpha: Float,
+        blendMode: BlendMode,
+    ) {
         if (cap == StrokeCap.Round) {
-            drawCircle(point, strokeWidth * 0.5f, brush, alpha)
+            drawCircle(point, strokeWidth * 0.5f, brush, alpha, blendMode)
         } else {
             val half = strokeWidth * 0.5f
-            drawRect(Rect(point.x - half, point.y - half, point.x + half, point.y + half), brush, alpha)
+            drawRect(Rect(point.x - half, point.y - half, point.x + half, point.y + half), brush, alpha, blendMode)
         }
     }
 
@@ -492,12 +639,19 @@ open class DrawScope internal constructor(
         strokeWidth: Float,
         cap: StrokeCap,
         alpha: Float,
+        blendMode: BlendMode,
     ) {
         if (cap == StrokeCap.Butt) {
-            drawLine(from, to, color, strokeWidth, alpha)
+            drawLine(from, to, color, strokeWidth, alpha, blendMode)
         } else {
             val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
-            drawPath(path, color, Stroke(width = strokeWidth, cap = cap, join = StrokeJoin.Round), alpha)
+            drawPath(
+                path,
+                color,
+                Stroke(width = strokeWidth, cap = cap, join = StrokeJoin.Round),
+                alpha,
+                blendMode = blendMode,
+            )
         }
     }
 
@@ -508,26 +662,58 @@ open class DrawScope internal constructor(
         strokeWidth: Float,
         cap: StrokeCap,
         alpha: Float,
+        blendMode: BlendMode,
     ) {
         val path = Path().moveTo(from.x, from.y).lineTo(to.x, to.y)
-        drawPath(path, brush, Stroke(width = strokeWidth, cap = cap, join = StrokeJoin.Round), alpha)
+        drawPath(
+            path,
+            brush,
+            Stroke(width = strokeWidth, cap = cap, join = StrokeJoin.Round),
+            alpha,
+            blendMode = blendMode,
+        )
     }
 
-    fun drawText(layout: TextLayout, color: Color, alpha: Float = 1f) {
+    fun drawText(
+        layout: TextLayout,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         layout.colorMask?.let { colorLayer ->
             drawImage(
                 colorLayer,
                 destination = Rect(0f, 0f, colorLayer.width.toFloat(), colorLayer.height.toFloat()),
                 alpha = alpha,
+                blendMode = blendMode,
             )
         }
-        builder.drawText(origin, layout, color, alpha)
+        builder.drawText(origin, layout, color, alpha, blendMode)
     }
 
     /** Draws a text layout tinted by [color] at a local offset without rasterizing a tint bitmap. */
-    fun drawText(layout: TextLayout, topLeft: Offset, color: Color, alpha: Float = 1f) {
+    fun drawText(
+        layout: TextLayout,
+        topLeft: Offset,
+        color: Color,
+        alpha: Float = 1f,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
         if (alpha <= 0f || layout.isEmpty) return
-        builder.drawText(translate(topLeft), layout, color, alpha)
+        layout.colorMask?.let { colorLayer ->
+            drawImage(
+                colorLayer,
+                destination = Rect(
+                    topLeft.x,
+                    topLeft.y,
+                    topLeft.x + colorLayer.width,
+                    topLeft.y + colorLayer.height,
+                ),
+                alpha = alpha,
+                blendMode = blendMode,
+            )
+        }
+        builder.drawText(translate(topLeft), layout, color, alpha, blendMode)
     }
 
     fun drawImage(
@@ -536,8 +722,9 @@ open class DrawScope internal constructor(
         source: Rect? = null,
         alpha: Float = 1f,
         filterQuality: FilterQuality = FilterQuality.Bilinear,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
-        builder.drawImage(image, translate(destination), source, alpha, filterQuality)
+        builder.drawImage(image, translate(destination), source, alpha, filterQuality, blendMode)
     }
 
     fun drawImage(
@@ -547,9 +734,10 @@ open class DrawScope internal constructor(
         source: Rect? = null,
         alpha: Float = 1f,
         filterQuality: FilterQuality = FilterQuality.Bilinear,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         val drawable = if (colorFilter == null) image else image.colorFiltered(colorFilter)
-        builder.drawImage(drawable, translate(destination), source, alpha, filterQuality)
+        builder.drawImage(drawable, translate(destination), source, alpha, filterQuality, blendMode)
     }
 
     fun drawImage(
@@ -561,6 +749,7 @@ open class DrawScope internal constructor(
         alpha: Float = 1f,
         filterQuality: FilterQuality = FilterQuality.Bilinear,
         colorFilter: ColorFilter? = null,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (srcSize.width <= 0 || srcSize.height <= 0 || dstSize.width <= 0 || dstSize.height <= 0) return
         val source = Rect(
@@ -575,7 +764,7 @@ open class DrawScope internal constructor(
             (dstOffset.x + dstSize.width).toFloat(),
             (dstOffset.y + dstSize.height).toFloat(),
         )
-        drawImage(image, destination, colorFilter, source, alpha, filterQuality)
+        drawImage(image, destination, colorFilter, source, alpha, filterQuality, blendMode)
     }
 
     fun drawImage(
@@ -587,11 +776,12 @@ open class DrawScope internal constructor(
         alpha: Float = 1f,
         filterQuality: FilterQuality = FilterQuality.Bilinear,
         colorFilter: ColorFilter? = null,
+        blendMode: BlendMode = BlendMode.SrcOver,
     ) {
         if (srcSize.width <= 0f || srcSize.height <= 0f || dstSize.width <= 0f || dstSize.height <= 0f) return
         val source = Rect(srcOffset.x, srcOffset.y, srcOffset.x + srcSize.width, srcOffset.y + srcSize.height)
         val destination = Rect(dstOffset.x, dstOffset.y, dstOffset.x + dstSize.width, dstOffset.y + dstSize.height)
-        drawImage(image, destination, colorFilter, source, alpha, filterQuality)
+        drawImage(image, destination, colorFilter, source, alpha, filterQuality, blendMode)
     }
 
     /**
@@ -915,14 +1105,22 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 } else {
                     Matrix.Identity
                 }
-                val filter = when (val current = scope.filter) {
+                val renderFilter = when (val current = scope.filter) {
                     is cn.enaium.compencil.graphics.BlurEffect -> current.toBlur(node.density.density)
                     else -> current
                 }
+                val layerColorFilter = scope.colorFilter
+                val filter = when {
+                    layerColorFilter == null -> renderFilter
+                    renderFilter == null -> ImageFilter.Color(layerColorFilter)
+                    else -> ImageFilter.Chain(outer = renderFilter, inner = ImageFilter.Color(layerColorFilter))
+                }
+                val layerBlendMode = scope.blendMode
                 val shadowPx = with(node.density) { scope.shadowElevation.toPx() }
                 val needsGroupAlphaLayer = layerAlpha < 1f &&
                     scope.compositingStrategy != CompositingStrategy.ModulateAlpha
-                val canFlatten = filter == null && shadowPx <= 0f && !needsGroupAlphaLayer &&
+                val canFlatten = filter == null && layerBlendMode == BlendMode.SrcOver &&
+                    shadowPx <= 0f && !needsGroupAlphaLayer &&
                     scope.compositingStrategy != CompositingStrategy.Offscreen
                 if (canFlatten) {
                     if (layerAlpha < 1f) builder.pushAlpha(layerAlpha)
@@ -965,7 +1163,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 }
                 val layerBounds = contentBounds.intersect(clip)
                 if (layerBounds.isEmpty) return
-                if (filter == null && innerList.commands.size == 1) {
+                if (filter == null && layerBlendMode == BlendMode.SrcOver && innerList.commands.size == 1) {
                     // A single draw is mathematically identical with direct alpha and
                     // avoids allocating and compositing an offscreen GPU layer.
                     if (!transform.isIdentity) builder.pushTransform(transform)
@@ -974,7 +1172,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     return
                 }
                 val content = if (transform.isIdentity) innerList else innerList.transformed(transform)
-                builder.drawLayer(layerBounds, content, filter, layerAlpha)
+                builder.drawLayer(layerBounds, content, filter, layerAlpha, layerBlendMode)
                 return
             }
             is BorderElement -> {
@@ -1320,13 +1518,20 @@ internal fun UiNode.semanticsTree(clip: Rect): SemanticsNode? {
     val properties = if (clearAndSet != null) {
         clearAndSet.properties
     } else {
-        mergeSemanticsProperties(explicit, elementSemantics)
-            ?: field?.semanticsProperties
-            ?: when {
+        val declared = mergeSemanticsProperties(explicit, elementSemantics)
+        when {
+            declared == null -> field?.semanticsProperties ?: when {
                 this is TextNode -> SemanticsProperties(label = text, text = text)
                 modal -> SemanticsProperties(role = SemanticsRole.Dialog)
                 else -> null
             }
+            this is TextNode && declared.label == null && declared.text == null -> declared.copy(
+                label = text,
+                text = text,
+            )
+            modal && declared.role == null -> declared.copy(role = SemanticsRole.Dialog)
+            else -> declared
+        }
     }
     if (properties?.invisibleToUser == true || properties?.hideFromAccessibility == true) return null
     val mergeDescendants = clearAndSet != null || properties?.mergeDescendants == true
@@ -1477,5 +1682,40 @@ private fun SemanticsNode.accessibleLabel(): String? =
     properties.label ?: properties.contentDescription ?: properties.text
         ?: children.mapNotNull { it.accessibleLabel() }.joinToString(" ").ifEmpty { null }
 
+
+/** Composites the layer using [blendMode], equivalent to `graphicsLayer { this.blendMode = blendMode }`. */
+fun Modifier.graphicsLayer(
+    alpha: Float,
+    filter: ImageFilter?,
+    blendMode: BlendMode,
+): Modifier = then(
+    GraphicsLayerElement(
+        alpha = alpha.coerceIn(0f, 1f),
+        filter = filter,
+        block = { this.blendMode = blendMode },
+    ),
+)
+
+/** Composites the layer using [blendMode]. */
+fun Modifier.graphicsLayer(blendMode: BlendMode): Modifier = then(
+    GraphicsLayerElement(block = { this.blendMode = blendMode }),
+)
+
+/** Composites the layer using [colorFilter], [filter], and [blendMode]. */
+fun Modifier.graphicsLayer(
+    alpha: Float = 1f,
+    filter: ImageFilter? = null,
+    colorFilter: ColorFilter?,
+    blendMode: BlendMode = BlendMode.SrcOver,
+): Modifier = then(
+    GraphicsLayerElement(
+        alpha = alpha.coerceIn(0f, 1f),
+        filter = filter,
+        block = {
+            this.colorFilter = colorFilter
+            this.blendMode = blendMode
+        },
+    ),
+)
 
 internal fun DrawScope.roundToInt(value: Float): Int = value.roundToIntCompat()

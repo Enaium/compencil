@@ -73,7 +73,7 @@ internal suspend fun animateScrollPixels(
 }
 
 /** A scrollable position in pixels. */
-class ScrollState(initial: Int = 0) {
+class ScrollState(initial: Int = 0) : ScrollableState {
 
     var value by mutableStateOf(initial)
 
@@ -81,12 +81,22 @@ class ScrollState(initial: Int = 0) {
         internal set
     internal var measuredMaxValue = 0
 
+    /** Main-axis size of the scroll viewport in pixels. */
+    var viewportSizePx by mutableStateOf(0)
+        internal set
+
+    /** Main-axis size of the scrollable content in pixels. */
+    var contentSizePx by mutableStateOf(0)
+        internal set
+
+    private var animating by mutableStateOf(false)
+
     val canScrollForward: Boolean get() = value < maxValue
 
     val canScrollBackward: Boolean get() = value > 0
 
-    /** Whether a drag or fling is currently controlling this scroll position. */
-    val isScrollInProgress: Boolean get() = drag.isActive
+    /** Whether a drag, fling, or animation is currently controlling this scroll position. */
+    override val isScrollInProgress: Boolean get() = drag.isActive || animating
 
     private var animationGeneration = 0L
 
@@ -104,6 +114,19 @@ class ScrollState(initial: Int = 0) {
     internal fun scrollByConsuming(delta: Float): Float {
         stopFling()
         return consume(delta)
+    }
+
+    override fun consumeScrollDelta(delta: Float): Float = scrollByConsuming(delta)
+
+    override suspend fun scroll(block: suspend ScrollScope.() -> Unit) {
+        animating = true
+        try {
+            block(object : ScrollScope {
+                override fun scrollBy(pixels: Float): Float = scrollByConsuming(pixels)
+            })
+        } finally {
+            animating = false
+        }
     }
 
     private fun consume(delta: Float): Float {
@@ -144,13 +167,18 @@ class ScrollState(initial: Int = 0) {
         stopFling()
         val generation = animationGeneration
         val start = this.value.toLong()
-        animateScrollPixels(
-            start = start,
-            durationNanos = scrollAnimationDurationNanos(target - start),
-            interrupted = { drag.isActive || animationGeneration != generation },
-            target = { target.toLong() },
-            apply = { pixel -> applyScrollValue(pixel.toInt()) },
-        )
+        animating = true
+        try {
+            animateScrollPixels(
+                start = start,
+                durationNanos = scrollAnimationDurationNanos(target - start),
+                interrupted = { drag.isActive || animationGeneration != generation },
+                target = { target.toLong() },
+                apply = { pixel -> applyScrollValue(pixel.toInt()) },
+            )
+        } finally {
+            animating = false
+        }
         if (!drag.isActive && animationGeneration == generation) applyScrollValue(target)
     }
 }
@@ -185,6 +213,13 @@ private data class ScrollModifier(
         // not stretch to the full window when their content is shorter.
         val viewportWidth = constraints.constrainWidth(placeable.width)
         val viewportHeight = constraints.constrainHeight(placeable.height)
+        if (horizontal) {
+            state.contentSizePx = placeable.width
+            state.viewportSizePx = viewportWidth
+        } else {
+            state.contentSizePx = placeable.height
+            state.viewportSizePx = viewportHeight
+        }
         val maxScroll = if (horizontal) {
             max(0, placeable.width - viewportWidth)
         } else {
@@ -216,12 +251,20 @@ private data class ScrollModifier(
 
 internal class ScrollDrag(
     private val consume: (Float) -> Float,
+    private val onActiveChanged: (Boolean) -> Unit = {},
     private val onInteraction: () -> Unit = {},
 ) {
     private var job: Job? = null
     private var tracking = false
     private var dragging = false
     private var active by mutableStateOf(false)
+
+    private fun updateActive(value: Boolean) {
+        if (active != value) {
+            active = value
+            onActiveChanged(value)
+        }
+    }
     private var sampleTime = 0L
     private var pending = 0f
     private var velocity = 0f
@@ -231,6 +274,8 @@ internal class ScrollDrag(
 
     var reverseHorizontal: Boolean = false
 
+    var reverseVertical: Boolean = false
+
     internal val isActive: Boolean get() = active
 
     fun stop() {
@@ -239,7 +284,7 @@ internal class ScrollDrag(
         previous?.cancel()
         tracking = false
         dragging = false
-        active = false
+        updateActive(false)
         pending = 0f
         velocity = 0f
         pointerId = -1
@@ -271,14 +316,22 @@ internal class ScrollDrag(
                     dragging = true
                     val fromDown = if (horizontal) downX - change.position.x else downY - change.position.y
                     val overSlop = fromDown - if (fromDown > 0f) slop else -slop
-                    delta = if (horizontal && reverseHorizontal) -overSlop else overSlop
+                    delta = if ((horizontal && reverseHorizontal) || (!horizontal && reverseVertical)) {
+                        -overSlop
+                    } else {
+                        overSlop
+                    }
                 } else {
                     val raw = if (horizontal) change.previousPosition.x - change.position.x
                         else change.previousPosition.y - change.position.y
-                    delta = if (horizontal && reverseHorizontal) -raw else raw
+                    delta = if ((horizontal && reverseHorizontal) || (!horizontal && reverseVertical)) {
+                        -raw
+                    } else {
+                        raw
+                    }
                 }
                 val consumed = consume(delta)
-                if (consumed != 0f) active = true
+                if (consumed != 0f) updateActive(true)
                 // Once a scroll owns the pointer, keep consuming even at an edge so
                 // the same gesture cannot turn into a click.
                 if (consumed != 0f || active) change.consume()
@@ -301,7 +354,7 @@ internal class ScrollDrag(
                 if (wasActive && scope != null && change.uptimeMillis - sampleTime in 0..100 && abs(velocity) >= 40f) {
                     startFling(scope, velocity)
                 } else {
-                    active = false
+                    updateActive(false)
                 }
             }
             PointerEventType.Scroll -> {
@@ -334,12 +387,12 @@ internal class ScrollDrag(
             } finally {
                 if (job === started) {
                     job = null
-                    if (!tracking) active = false
+                    if (!tracking) updateActive(false)
                 }
             }
         }
         job = started
-        active = started.isActive
+        updateActive(started.isActive)
     }
 }
 

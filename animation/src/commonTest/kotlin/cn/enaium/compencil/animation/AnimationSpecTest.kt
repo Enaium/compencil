@@ -115,10 +115,8 @@ class AnimationSpecTest {
         val spec = keyframes {
             durationMillis = 100
             0f at 0
-            0.5f at 100
+            50f at 100
         }
-        assertEquals(0.5f, spec.fractionAt(100f), absoluteTolerance = 0.0001f)
-        assertEquals(0.5f, spec.ease(1f), absoluteTolerance = 0.0001f)
         val clock = BroadcastFrameClock()
         val animatable = Animatable(0f, Float.VectorConverter)
         val job = launch(clock) { animatable.animateTo(100f, spec) }
@@ -193,8 +191,8 @@ class AnimationSpecTest {
         val spec = keyframes {
             durationMillis = 200
             0f at 0
-            1.25f at 100
-            1f at 200
+            125f at 100
+            100f at 200
         }
         val job = launch(clock) { animatable.animateTo(100f, spec) }
         runCurrent()

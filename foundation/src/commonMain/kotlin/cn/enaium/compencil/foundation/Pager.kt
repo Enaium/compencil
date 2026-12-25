@@ -40,6 +40,20 @@ import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.width
 import kotlinx.coroutines.flow.collect
 
+/** Main-axis page sizing for [HorizontalPager] and [VerticalPager]. */
+sealed class PageSize {
+
+    /** Each page is sized to the pager's available main-axis space. */
+    data object Fill : PageSize()
+
+    /** Each page uses a fixed main-axis size. */
+    data class Fixed(val pageSize: Dp) : PageSize() {
+        init {
+            require(pageSize.value >= 0f) { "pageSize must be non-negative: $pageSize" }
+        }
+    }
+}
+
 /** Horizontal or vertical pager state backed by a lazy scrolling position. */
 class PagerState(
     initialPage: Int = 0,
@@ -48,6 +62,7 @@ class PagerState(
     internal val lazyState = LazyListState(initialPage.coerceAtLeast(0))
     internal var pageSizePx by mutableStateOf(0)
     internal var pageSpacingPx by mutableStateOf(0)
+    private var settledPageState by mutableStateOf(initialPage.coerceAtLeast(0))
 
     /** Number of pages in the pager. */
     val pageCount: Int get() = pageCountProvider().coerceAtLeast(0)
@@ -66,47 +81,82 @@ class PagerState(
             return candidate.coerceIn(0, pages - 1)
         }
 
-    /** Fractional offset from [currentPage], in the range (-0.5, 0.5]. */
+    /** Fractional offset from [currentPage], bounded to (-0.5, 0.5]. */
     val currentPageOffsetFraction: Float
         get() {
             val stride = pageStridePx
             val raw = lazyState.firstVisibleItemScrollOffset.toFloat() / stride
-            return if (raw > 0.5f) raw - 1f else raw
+            return (if (raw > 0.5f) raw - 1f else raw).coerceIn(-0.5f, 0.5f)
         }
 
-    /** The page most recently targetted by a scroll or animation. */
+    /** The page that was last settled before the current scroll or animation. */
+    val settledPage: Int
+        get() = if (lazyState.isScrollInProgress) {
+            settledPageState.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+        } else {
+            currentPage
+        }
+
+    /** The page most recently targeted by a scroll or animation. */
     var targetPage: Int by mutableStateOf(initialPage)
         private set
 
-    /** Whether a drag or fling is currently in progress. */
+    /** Whether a drag, fling, or animation is currently in progress. */
     val isScrollInProgress: Boolean get() = lazyState.isScrollInProgress
+
+    internal fun onScrollStarted() {
+        settledPageState = currentPage
+    }
+
+    internal fun onScrollSettled() {
+        settledPageState = currentPage
+    }
+
+    internal suspend fun animateToSettledPage(page: Int) {
+        val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+        targetPage = target
+        lazyState.animateScrollToItem(target)
+    }
 
     /** Smoothly scrolls by [delta] pixels and returns the consumed pixel delta. */
     suspend fun animateScrollBy(delta: Float): Float = lazyState.animateScrollBy(delta)
 
+    private fun scrollTarget(page: Int, fraction: Float): Pair<Int, Int> {
+        val stride = pageStridePx
+        val pages = pageCount
+        val maxPage = (pages - 1).coerceAtLeast(0)
+        val boundedFraction = fraction.coerceIn(-0.5f, 0.5f)
+        val raw = page.toDouble() * stride + boundedFraction * stride
+        val maxScroll = maxPage.toDouble() * stride
+        val pixel = raw.coerceIn(0.0, maxScroll).toFloat().roundToIntCompat()
+        val index = (pixel / stride).coerceIn(0, maxPage)
+        return index to (pixel - index * stride).coerceAtLeast(0)
+    }
+
     /** Smoothly scrolls to [page]. */
     suspend fun animateScrollToPage(page: Int, pageOffsetFraction: Float = 0f) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+        if (!lazyState.isScrollInProgress) settledPageState = currentPage
         targetPage = target
-        lazyState.animateScrollToItem(target, pageOffsetPx(pageOffsetFraction))
+        val (index, offset) = scrollTarget(target, pageOffsetFraction)
+        lazyState.animateScrollToItem(index, offset)
     }
 
     /** Scrolls to [page] without animation. */
     suspend fun scrollToPage(page: Int, pageOffsetFraction: Float = 0f) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         targetPage = target
-        lazyState.scrollToItem(target, pageOffsetPx(pageOffsetFraction))
+        val (index, offset) = scrollTarget(target, pageOffsetFraction)
+        lazyState.scrollToItem(index, offset)
     }
 
     /** Requests a scroll to [page] during the next measure pass. */
     fun requestScrollToPage(page: Int, pageOffsetFraction: Float = 0f) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         targetPage = target
-        lazyState.requestScrollToItem(target, pageOffsetPx(pageOffsetFraction))
+        val (index, offset) = scrollTarget(target, pageOffsetFraction)
+        lazyState.requestScrollToItem(index, offset)
     }
-
-    private fun pageOffsetPx(fraction: Float): Int =
-        (fraction.coerceIn(0f, 1f) * pageStridePx).roundToIntCompat()
 }
 
 /** Remembers a [PagerState] while keeping its page-count provider current. */
@@ -138,6 +188,8 @@ fun HorizontalPager(
     userScrollEnabled: Boolean = true,
     verticalAlignment: Alignment = Alignment.CenterStart,
     key: ((page: Int) -> Any?)? = null,
+    pageSize: PageSize = PageSize.Fill,
+    reverseLayout: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     Pager(
@@ -150,6 +202,8 @@ fun HorizontalPager(
         userScrollEnabled = userScrollEnabled,
         alignment = verticalAlignment,
         key = key,
+        pageSize = pageSize,
+        reverseLayout = reverseLayout,
         content = content,
     )
 }
@@ -165,6 +219,8 @@ fun VerticalPager(
     userScrollEnabled: Boolean = true,
     horizontalAlignment: Alignment = Alignment.TopStart,
     key: ((page: Int) -> Any?)? = null,
+    pageSize: PageSize = PageSize.Fill,
+    reverseLayout: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     Pager(
@@ -177,6 +233,8 @@ fun VerticalPager(
         userScrollEnabled = userScrollEnabled,
         alignment = horizontalAlignment,
         key = key,
+        pageSize = pageSize,
+        reverseLayout = reverseLayout,
         content = content,
     )
 }
@@ -192,13 +250,19 @@ private fun Pager(
     userScrollEnabled: Boolean,
     alignment: Alignment,
     key: ((page: Int) -> Any?)?,
+    pageSize: PageSize,
+    reverseLayout: Boolean,
     content: @Composable (page: Int) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         // Lazy layout sizes pages against the content area left after padding.
         val mainPadding = if (horizontal) contentPadding.horizontal else contentPadding.vertical
-        val pageMainSize = ((if (horizontal) maxWidth else maxHeight) - mainPadding).coerceAtLeast(Dp.Zero)
+        val availableMain = ((if (horizontal) maxWidth else maxHeight) - mainPadding).coerceAtLeast(Dp.Zero)
+        val pageMainSize = when (pageSize) {
+            PageSize.Fill -> availableMain
+            is PageSize.Fixed -> pageSize.pageSize.coerceAtLeast(Dp.Zero)
+        }
         val pageSizePx = with(density) { pageMainSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
         val spacingPx = with(density) { pageSpacing.toPx() }.roundToIntCompat().coerceAtLeast(0)
         state.pageSizePx = pageSizePx
@@ -217,7 +281,10 @@ private fun Pager(
         val latestContent = rememberUpdatedState(content)
         LaunchedEffect(state, count, pageSizePx) {
             var wasScrolling = false
-            snapshotFlow { lazy.isScrollInProgress }.collect { scrolling ->
+            snapshotFlow { lazy.isScrolling }.collect { scrolling ->
+                if (scrolling && !wasScrolling) {
+                    state.onScrollStarted()
+                }
                 if (wasScrolling && !scrolling) {
                     val index = lazy.firstVisibleItemIndex
                     val offset = lazy.firstVisibleItemScrollOffset
@@ -225,7 +292,8 @@ private fun Pager(
                     if (state.pageSizePx > 0) {
                         val next = (index + if (offset > stride / 2) 1 else 0)
                             .coerceIn(0, (count - 1).coerceAtLeast(0))
-                        if (next != index || offset != 0) lazy.animateScrollToItem(next)
+                        if (next != index || offset != 0) state.animateToSettledPage(next)
+                        state.onScrollSettled()
                     }
                 }
                 wasScrolling = scrolling
@@ -244,6 +312,7 @@ private fun Pager(
                 horizontalArrangement = HorizontalArrangement.spacedBy(pageSpacing),
                 userScrollEnabled = userScrollEnabled,
                 cacheWindow = cacheWindow,
+                reverseLayout = reverseLayout,
             ) {
                 items(count, key = key) { page ->
                     Box(Modifier.width(pageMainSize).fillMaxHeight()) {
@@ -260,6 +329,7 @@ private fun Pager(
                 verticalArrangement = VerticalArrangement.spacedBy(pageSpacing),
                 userScrollEnabled = userScrollEnabled,
                 cacheWindow = cacheWindow,
+                reverseLayout = reverseLayout,
             ) {
                 items(count, key = key) { page ->
                     Box(Modifier.height(pageMainSize).fillMaxWidth()) {

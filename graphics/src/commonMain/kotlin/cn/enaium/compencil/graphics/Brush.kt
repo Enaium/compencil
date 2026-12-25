@@ -116,6 +116,42 @@ fun radialGradient(
     tileMode: TileMode = TileMode.Clamp,
 ): Brush = Brush.Radial(center, radius, colors, stops, tileMode)
 
+/**
+ * Resolves a built-in shader brush into an equivalent solid or gradient brush
+ * so GPU renderers can shade it with their native brush pipelines instead of
+ * rasterizing the shape on the CPU. Custom lambda shaders are returned
+ * unchanged.
+ */
+fun Brush.Shader.toGradientBrush(): Brush {
+    val effectiveAlpha = if (alpha.isNaN()) 0f else alpha.coerceIn(0f, 1f)
+    fun colors(source: List<Color>): List<Color> {
+        if (effectiveAlpha >= 1f) return source
+        return source.map { color ->
+            val channel = (color.alpha * effectiveAlpha + 0.5f).toInt().coerceIn(0, 255)
+            color.withAlpha(channel)
+        }
+    }
+    fun solid(color: Color): Brush.Solid {
+        val channel = (color.alpha * effectiveAlpha + 0.5f).toInt().coerceIn(0, 255)
+        return Brush.Solid(color.withAlpha(channel))
+    }
+    fun convert(shader: cn.enaium.compencil.graphics.Shader): Brush? = when (shader) {
+        is SolidShader -> solid(shader.color)
+        is LinearGradientShader -> Brush.Linear(
+            shader.from, shader.to, colors(shader.colors), shader.colorStops.orEmpty(), shader.tileMode,
+        )
+        is RadialGradientShader -> Brush.Radial(
+            shader.center, shader.radius, colors(shader.colors), shader.colorStops.orEmpty(), shader.tileMode,
+        )
+        is SweepGradientShader -> Brush.Sweep(
+            shader.center, colors(shader.colors), shader.colorStops.orEmpty(), shader.startAngleDegrees, shader.tileMode,
+        )
+        is ColorFilteredShader -> convert(shader.shader)?.colorFiltered(shader.filter)
+        else -> null
+    }
+    return convert(shader) ?: this
+}
+
 /** Evaluates [brush] at the given device-space point. */
 fun sampleBrush(brush: Brush, x: Float, y: Float): Color = when (brush) {
     is Brush.Solid -> brush.color

@@ -57,6 +57,23 @@ class CompositionLocalContext internal constructor(
         return CompositionLocalContext(next)
     }
 
+    /**
+     * Compares only dynamic bindings. Static locals do not invalidate skipped
+     * child groups and are picked up the next time the child composes.
+     */
+    internal fun sameDynamicBindings(other: CompositionLocalContext): Boolean {
+        if (this === other) return true
+        for ((key, value) in values) {
+            if (key.isStatic) continue
+            if (!other.values.containsKey(key) || other.values[key] != value) return false
+        }
+        for ((key, value) in other.values) {
+            if (key.isStatic) continue
+            if (!values.containsKey(key) || values[key] != value) return false
+        }
+        return true
+    }
+
     companion object {
         val Empty = CompositionLocalContext(emptyMap())
     }
@@ -69,6 +86,7 @@ class CompositionLocalContext internal constructor(
  */
 abstract class CompositionLocal<T> internal constructor(
     private val defaultFactory: () -> T,
+    internal val isStatic: Boolean = false,
 ) {
 
     val defaultValue: T get() = defaultFactory()
@@ -88,7 +106,8 @@ abstract class CompositionLocal<T> internal constructor(
 /** A [CompositionLocal] whose value can be provided with [provides]. */
 class ProvidableCompositionLocal<T> internal constructor(
     defaultFactory: () -> T,
-) : CompositionLocal<T>(defaultFactory) {
+    isStatic: Boolean = false,
+) : CompositionLocal<T>(defaultFactory, isStatic) {
 
     infix fun provides(value: T): ProvidedValue<T> = ProvidedValue(this, value)
 }
@@ -99,11 +118,16 @@ class ProvidedValue<T> internal constructor(
     internal val value: T,
 )
 
+/** Creates a dynamic local whose reads invalidate the observing composition scope. */
 fun <T> compositionLocalOf(defaultFactory: () -> T): ProvidableCompositionLocal<T> =
-    ProvidableCompositionLocal(defaultFactory)
+    ProvidableCompositionLocal(defaultFactory, isStatic = false)
 
+/**
+ * Creates a static local. Changing a static local does not invalidate child
+ * restart groups; the new value is observed when the child composes again.
+ */
 fun <T> staticCompositionLocalOf(defaultFactory: () -> T): ProvidableCompositionLocal<T> =
-    ProvidableCompositionLocal(defaultFactory)
+    ProvidableCompositionLocal(defaultFactory, isStatic = true)
 
 /** The locals visible to the composition currently executing. */
 val currentCompositionLocalContext: CompositionLocalContext

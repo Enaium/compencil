@@ -294,7 +294,6 @@ private class GroupCalls(
     }
 
     private fun isRestartable(declaration: IrFunction): Boolean {
-        if (declaration.typeParameters.isNotEmpty()) return false
         if (declaration.returnType != context.irBuiltIns.unitType) return false
         if (declaration.isSuspend || declaration.isInline || declaration.body == null) return false
         if (declaration !is IrSimpleFunction || declaration.origin == IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA) return false

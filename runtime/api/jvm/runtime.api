@@ -1,3 +1,38 @@
+public abstract class cn/enaium/compencil/runtime/AbstractApplier : cn/enaium/compencil/runtime/Applier {
+	public fun <init> (Ljava/lang/Object;)V
+	public fun clear ()V
+	public fun down (Ljava/lang/Object;)V
+	public final fun getCurrent ()Ljava/lang/Object;
+	protected final fun getRoot ()Ljava/lang/Object;
+	public abstract fun insertBottomUp (ILjava/lang/Object;)V
+	public abstract fun insertTopDown (ILjava/lang/Object;)V
+	public abstract fun move (III)V
+	public fun onBeginChanges ()V
+	public fun onEndChanges ()V
+	public abstract fun remove (II)V
+	public fun up ()V
+}
+
+public abstract interface class cn/enaium/compencil/runtime/Applier {
+	public abstract fun clear ()V
+	public abstract fun down (Ljava/lang/Object;)V
+	public abstract fun getCurrent ()Ljava/lang/Object;
+	public fun insertBottomUp (ILjava/lang/Object;)V
+	public fun insertTopDown (ILjava/lang/Object;)V
+	public abstract fun move (III)V
+	public fun onBeginChanges ()V
+	public fun onEndChanges ()V
+	public abstract fun remove (II)V
+	public abstract fun up ()V
+}
+
+public final class cn/enaium/compencil/runtime/Applier$DefaultImpls {
+	public static fun insertBottomUp (Lcn/enaium/compencil/runtime/Applier;ILjava/lang/Object;)V
+	public static fun insertTopDown (Lcn/enaium/compencil/runtime/Applier;ILjava/lang/Object;)V
+	public static fun onBeginChanges (Lcn/enaium/compencil/runtime/Applier;)V
+	public static fun onEndChanges (Lcn/enaium/compencil/runtime/Applier;)V
+}
+
 public final class cn/enaium/compencil/runtime/BroadcastFrameClock : cn/enaium/compencil/runtime/MonotonicFrameClock {
 	public fun <init> ()V
 	public fun fold (Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
@@ -11,6 +46,23 @@ public final class cn/enaium/compencil/runtime/BroadcastFrameClock : cn/enaium/c
 }
 
 public abstract interface annotation class cn/enaium/compencil/runtime/Composable : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/ComposableInferredTarget : java/lang/annotation/Annotation {
+	public abstract fun applier ()Ljava/lang/String;
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/ComposableOpenTarget : java/lang/annotation/Annotation {
+	public abstract fun applier ()Ljava/lang/String;
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/ComposableTarget : java/lang/annotation/Annotation {
+	public abstract fun applier ()Ljava/lang/String;
+	public abstract fun applierName ()Ljava/lang/String;
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/ComposableTargetMarker : java/lang/annotation/Annotation {
+	public abstract fun description ()Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/runtime/Composer {
@@ -202,7 +254,7 @@ public final class cn/enaium/compencil/runtime/MutableLongState$DefaultImpls {
 public final class cn/enaium/compencil/runtime/MutableSnapshot : cn/enaium/compencil/runtime/Snapshot, java/lang/AutoCloseable {
 	public final fun apply ()Lcn/enaium/compencil/runtime/SnapshotApplyResult;
 	public fun close ()V
-	public final fun enter (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public fun enter (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/MutableState : cn/enaium/compencil/runtime/State {
@@ -282,7 +334,14 @@ public final class cn/enaium/compencil/runtime/RememberLambdaKt {
 }
 
 public abstract interface class cn/enaium/compencil/runtime/RememberObserver {
+	public fun onAbandoned ()V
 	public abstract fun onForgotten ()V
+	public fun onRemembered ()V
+}
+
+public final class cn/enaium/compencil/runtime/RememberObserver$DefaultImpls {
+	public static fun onAbandoned (Lcn/enaium/compencil/runtime/RememberObserver;)V
+	public static fun onRemembered (Lcn/enaium/compencil/runtime/RememberObserver;)V
 }
 
 public final class cn/enaium/compencil/runtime/SaveableStateHolder {
@@ -317,18 +376,26 @@ public final class cn/enaium/compencil/runtime/Saver {
 	public final fun getSave ()Lkotlin/jvm/functions/Function1;
 }
 
-public abstract class cn/enaium/compencil/runtime/Snapshot {
+public abstract class cn/enaium/compencil/runtime/Snapshot : java/lang/AutoCloseable {
 	public static final field Companion Lcn/enaium/compencil/runtime/Snapshot$Companion;
+	public fun close ()V
+	public fun enter (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/runtime/Snapshot$Companion {
 	public final fun getCurrent ()Lcn/enaium/compencil/runtime/Snapshot;
+	public final fun notifyObjectsInitialized ()V
 	public final fun observe (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/ObserverHandle;
 	public static synthetic fun observe$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/ObserverHandle;
 	public final fun registerApplyObserver (Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/runtime/ObserverHandle;
+	public final fun registerGlobalWriteObserver (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/ObserverHandle;
 	public final fun sendApplyNotifications ()V
 	public final fun takeMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/MutableSnapshot;
 	public static synthetic fun takeMutableSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public final fun takeNestedMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static synthetic fun takeNestedMutableSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public final fun takeSnapshot (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Snapshot;
+	public static synthetic fun takeSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/Snapshot;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/SnapshotApplyResult {
@@ -362,6 +429,11 @@ public final class cn/enaium/compencil/runtime/SnapshotKt {
 	public static final fun neverEqualPolicy ()Lcn/enaium/compencil/runtime/SnapshotMutationPolicy;
 	public static final fun referentialEqualityPolicy ()Lcn/enaium/compencil/runtime/SnapshotMutationPolicy;
 	public static final fun structuralEqualityPolicy ()Lcn/enaium/compencil/runtime/SnapshotMutationPolicy;
+	public static final fun takeMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static synthetic fun takeMutableSnapshot$default (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static final fun takeSnapshot (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Snapshot;
+	public static synthetic fun takeSnapshot$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/Snapshot;
+	public static final fun withMutableSnapshot (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/SnapshotMutationPolicy {
@@ -414,6 +486,19 @@ public final class cn/enaium/compencil/runtime/SnapshotStateMap : kotlin/collect
 	public fun putAll (Ljava/util/Map;)V
 	public fun remove (Ljava/lang/Object;)Ljava/lang/Object;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotStateObserver {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clear ()V
+	public final fun drainChanges ()V
+	public final fun hasPendingChanges ()Z
+	public final fun notifyObjectsInitialized ()V
+	public final fun observeReads (Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public final fun start ()V
+	public final fun stop ()V
 }
 
 public final class cn/enaium/compencil/runtime/SnapshotStateSet : kotlin/collections/AbstractMutableSet, cn/enaium/compencil/runtime/State {
