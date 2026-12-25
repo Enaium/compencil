@@ -266,6 +266,7 @@ internal class ScrollDrag(
         }
     }
     private var sampleTime = 0L
+    private var lastMoveTime = 0L
     private var pending = 0f
     private var velocity = 0f
     private var downX = 0f
@@ -287,6 +288,8 @@ internal class ScrollDrag(
         updateActive(false)
         pending = 0f
         velocity = 0f
+        sampleTime = 0L
+        lastMoveTime = 0L
         pointerId = -1
     }
 
@@ -300,6 +303,7 @@ internal class ScrollDrag(
                 downY = change.position.y
                 pointerId = change.id
                 sampleTime = change.uptimeMillis
+                lastMoveTime = change.uptimeMillis
             }
             PointerEventType.Move -> {
                 if (!tracking || !change.pressed || change.id != pointerId) return
@@ -307,6 +311,7 @@ internal class ScrollDrag(
                     stop()
                     return
                 }
+                lastMoveTime = change.uptimeMillis
                 val slop = touchSlop.coerceAtLeast(0f)
                 val delta: Float
                 if (!dragging) {
@@ -337,21 +342,28 @@ internal class ScrollDrag(
                 if (consumed != 0f || active) change.consume()
                 pending += consumed
                 val elapsed = change.uptimeMillis - sampleTime
-                if (elapsed > 0) {
-                    val sample = (pending * 1000f / elapsed).coerceIn(-12000f, 12000f)
-                    velocity = if (velocity == 0f || elapsed > 100 || sample * velocity <= 0f) sample
-                        else velocity * 0.3f + sample * 0.7f
-                    pending = 0f
-                    sampleTime = change.uptimeMillis
-                }
+                if (elapsed > 0) accumulateVelocity(change.uptimeMillis, elapsed)
             }
             PointerEventType.Release -> if (tracking && change.id == pointerId) {
                 val wasActive = active
                 tracking = false
                 dragging = false
                 pointerId = -1
+                // A fast sample batch can end on the same millisecond as the
+                // previous sample. Flush the final displacement so the finger's
+                // last movement still contributes to the fling velocity.
+                if (pending != 0f) {
+                    val elapsed = change.uptimeMillis - sampleTime
+                    if (elapsed > 0L) {
+                        accumulateVelocity(change.uptimeMillis, elapsed)
+                    } else if (elapsed == 0L) {
+                        accumulateVelocity(change.uptimeMillis, 1L)
+                    }
+                }
                 val scope = change.coroutineScope
-                if (wasActive && scope != null && change.uptimeMillis - sampleTime in 0..100 && abs(velocity) >= 40f) {
+                if (wasActive && scope != null && change.uptimeMillis - lastMoveTime in 0..100 &&
+                    abs(velocity) >= 40f
+                ) {
                     startFling(scope, velocity)
                 } else {
                     updateActive(false)
@@ -363,6 +375,18 @@ internal class ScrollDrag(
             }
             else -> Unit
         }
+    }
+
+    private fun accumulateVelocity(nowMillis: Long, elapsedMillis: Long) {
+        if (elapsedMillis <= 0L) return
+        val sample = (pending * 1000f / elapsedMillis).coerceIn(-12000f, 12000f)
+        velocity = if (velocity == 0f || elapsedMillis > 100 || sample * velocity <= 0f) {
+            sample
+        } else {
+            velocity * 0.3f + sample * 0.7f
+        }
+        pending = 0f
+        sampleTime = nowMillis
     }
 
     private fun startFling(scope: CoroutineScope, initialVelocity: Float) {

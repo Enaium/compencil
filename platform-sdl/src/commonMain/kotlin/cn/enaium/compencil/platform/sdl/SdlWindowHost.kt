@@ -34,7 +34,6 @@ import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.theme.SystemAppearance
 import cn.enaium.compencil.thorvg.installThorVgImageDecoder
 import cn.enaium.compencil.ui.PointerButton
-import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PointerType
 import cn.enaium.compencil.ui.UiComposition
@@ -422,14 +421,14 @@ class SdlWindowHost(
                     }
                     when (event.type) {
                         SDLWindowEventType.MOUSE_ENTER -> ui.pointerEvent(
-                            PointerEvent(
+                            event.toPointerEvent(
                                 PointerEventType.Enter,
                                 scaleMouse(lastMouseX, lastMouseY),
                                 pointerType = PointerType.Mouse,
                             ),
                         )
                         SDLWindowEventType.MOUSE_LEAVE -> ui.pointerEvent(
-                            PointerEvent(
+                            event.toPointerEvent(
                                 PointerEventType.Exit,
                                 scaleMouse(lastMouseX, lastMouseY),
                                 pointerType = PointerType.Mouse,
@@ -451,7 +450,7 @@ class SdlWindowHost(
                 is SDLEvent.MouseMotion -> {
                     lastMouseX = event.x
                     lastMouseY = event.y
-                    ui.pointerEvent(PointerEvent(PointerEventType.Move, scaleMouse(event.x, event.y)))
+                    ui.pointerEvent(event.toPointerEvent(PointerEventType.Move, scaleMouse(event.x, event.y)))
                 }
                 is SDLEvent.MouseButton -> {
                     lastMouseX = event.x
@@ -463,7 +462,7 @@ class SdlWindowHost(
                         else -> PointerButton.Primary
                     }
                     val position = scaleMouse(event.x, event.y)
-                    ui.pointerEvent(PointerEvent(type, position, button = button))
+                    ui.pointerEvent(event.toPointerEvent(type, position, button = button))
                     if (event.down && button == PointerButton.Primary) primaryPress = position
                 }
                 is SDLEvent.TouchFinger -> {
@@ -484,7 +483,7 @@ class SdlWindowHost(
                         }
                         if (type == PointerEventType.Press) primaryPress = position
                         ui.pointerEvent(
-                            PointerEvent(
+                            event.toPointerEvent(
                                 type,
                                 position,
                                 pointerId = pointerId,
@@ -506,18 +505,19 @@ class SdlWindowHost(
                         ui.density.density,
                     )
                     ui.pointerEvent(
-                        PointerEvent(
+                        event.toPointerEvent(
                             PointerEventType.Scroll,
                             scaleMouse(lastMouseX, lastMouseY),
                             scrollDelta = -event.y * pixelsPerStep,
                             scrollDeltaX = event.x * pixelsPerStep,
+                            isPreciseWheel = preciseWheel && cocoaWheelPrecision,
                         ),
                     )
                 }
                 is SDLEvent.Unknown -> if (event.type == SDL_EVENT_FINGER_CANCELED) {
                     for ((pointerId, position) in activeTouches) {
                         ui.pointerEvent(
-                            PointerEvent(
+                            event.toPointerEvent(
                                 PointerEventType.Release,
                                 position,
                                 pointerId = pointerId,
@@ -546,6 +546,7 @@ class SdlWindowHost(
                 ui.requestFrame()
                 updateDensity(output.x)
                 val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                ui.frameIntervalNanos = schedule.period
                 ui.sendFrame(frameClockNanos)
                 val displayList = ui.render(output.x, output.y)
                 if (accessibility?.requiresSync == true) {
@@ -621,6 +622,7 @@ class SdlWindowHost(
                 frameInProgress = true
                 try {
                     val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                    ui.frameIntervalNanos = schedule.period
                     ui.sendFrame(frameClockNanos)
                     val displayList = ui.render(output.x, output.y)
                     if (accessibility?.requiresSync == true) {

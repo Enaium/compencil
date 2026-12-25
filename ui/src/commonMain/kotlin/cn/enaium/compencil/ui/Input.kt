@@ -48,6 +48,8 @@ enum class PointerButton {
  * A platform-independent pointer event. Coordinates are relative to the
  * composition root in device pixels. The wheel deltas are also in device pixels,
  * with positive [scrollDelta] toward the bottom and [scrollDeltaX] toward the right.
+ * [isPreciseWheel] marks high-resolution trackpad/precise wheel deltas, which
+ * are smoothed and glide instead of jumping per event.
  */
 data class PointerEvent(
     val type: PointerEventType,
@@ -60,6 +62,7 @@ data class PointerEvent(
     val pointerId: Int = 0,
     val pressure: Float = 1f,
     val pointerType: PointerType = PointerType.Mouse,
+    val isPreciseWheel: Boolean = false,
 )
 
 /** The kind of device that produced a pointer event. */

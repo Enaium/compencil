@@ -97,6 +97,45 @@ class LazyColumnTest {
     }
 
     @Test
+    fun preciseWheelScrollsLazyColumnSmoothly() {
+        val state = LazyListState()
+        UiComposition().use { composition ->
+            composition.density = Density(1f, 1f)
+            composition.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state = state) {
+                    items(count = 100, key = { it }) { _ ->
+                        Box(Modifier.fillMaxWidth().height(50.dp)) {}
+                    }
+                }
+            }
+            composition.render(300, 400)
+            composition.render(300, 400)
+            fun offset(): Int = state.firstVisibleItemIndex * 50 + state.firstVisibleItemScrollOffset
+            composition.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(150f, 200f),
+                    scrollDelta = 120f,
+                    isPreciseWheel = true,
+                ),
+            )
+            assertEquals(0, offset(), "precise wheel must not jump before the next frame")
+            composition.sendFrame(16_000_000)
+            val first = offset()
+            assertTrue(first in 1..60, "precise wheel should ease into the delta: $first")
+            composition.sendFrame(32_000_000)
+            val second = offset()
+            assertTrue(second > first, "precise wheel stopped instead of gliding: $first -> $second")
+            var frameTime = 48_000_000L
+            repeat(30) {
+                composition.sendFrame(frameTime)
+                frameTime += 16_000_000L
+            }
+            assertTrue(offset() in 119..120, "precise wheel did not settle at the target: ${offset()}")
+        }
+    }
+
+    @Test
     fun lazyItemClickSurvivesJitterBelowTouchSlop() {
         UiComposition().use { composition ->
             composition.density = Density(1f, 1f)

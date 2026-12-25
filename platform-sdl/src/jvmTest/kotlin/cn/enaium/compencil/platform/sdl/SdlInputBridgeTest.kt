@@ -28,6 +28,7 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.*
 import cn.enaium.sdl.*
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -72,16 +73,28 @@ class SdlInputBridgeTest {
                         SdlJni.eventSetFloat(raw.ptr, 24, 0.5f)
                         SdlJni.eventSetFloat(raw.ptr, 28, -0.25f)
                         pushed = pushed && SDL.pushEvent(raw)
-                        withFrameNanos { }
+                        if (preciseScale == 10f) {
+                            // Cocoa precise deltas are smoothed and glide; wait for settle.
+                            repeat(30) { withFrameNanos { } }
+                        } else {
+                            withFrameNanos { }
+                        }
                     } finally { app.requestExit() }
                 }
             }
         } finally { ownedEvent?.close() }
         assertTrue(pushed)
         // Cocoa precise trackpad deltas are tenths of a point; other SDL
-        // backends report scroll steps directly.
-        assertEquals(48f + 0.5f * preciseScale, distanceX)
-        assertEquals(48f + 0.25f * preciseScale, distanceY)
+        // backends report scroll steps directly. Smoothing settles at the
+        // same total, within subpixel rounding.
+        assertTrue(
+            abs(distanceX - (48f + 0.5f * preciseScale)) <= 0.1f,
+            "horizontal wheel total was $distanceX",
+        )
+        assertTrue(
+            abs(distanceY - (48f + 0.25f * preciseScale)) <= 0.1f,
+            "vertical wheel total was $distanceY",
+        )
     }
 
     @Test

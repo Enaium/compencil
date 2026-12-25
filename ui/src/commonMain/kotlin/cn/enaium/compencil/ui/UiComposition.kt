@@ -253,6 +253,9 @@ class UiComposition(
     private var content: (@Composable () -> Unit)? = null
 
     private var frameInvalidated = true
+
+    /** Display refresh interval supplied by the host, used for the first animation step. */
+    var frameIntervalNanos: Long = 16_666_667L
     private var layoutDirty = true
     /** Whether the host window currently owns input focus. */
     var windowFocused by mutableStateOf(true)

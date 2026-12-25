@@ -355,4 +355,373 @@ class ScrollTest {
             assertEquals(120, state.value)
         } finally { ui.close() }
     }
+
+    @Test
+    fun releaseFlingIncludesPendingMovementWhenSamplesShareATimestamp() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 1000.dp)) {} }
+            }
+            ui.render(100, 100)
+            fun pointer(type: PointerEventType, y: Float, time: Long) =
+                ui.pointerEvent(PointerEvent(type, Offset(50f, y), uptimeMillis = time))
+            pointer(PointerEventType.Press, 90f, 0)
+            pointer(PointerEventType.Move, 70f, 20)
+            pointer(PointerEventType.Move, 50f, 20)
+            pointer(PointerEventType.Release, 50f, 24)
+            assertEquals(32, state.value)
+            ui.sendFrame(50_000_000)
+            ui.sendFrame(66_000_000)
+            assertTrue(
+                state.value > 70,
+                "pending final movement did not contribute to fling velocity: ${state.value}",
+            )
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun preciseWheelScrollEasesAndGlidesAfterInputStops() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 1000.dp)) {} }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(50f, 50f),
+                    scrollDelta = 120f,
+                    isPreciseWheel = true,
+                ),
+            )
+            assertEquals(0, state.value, "precise wheel must not jump before the next frame")
+            ui.sendFrame(16_000_000)
+            val first = state.value
+            assertTrue(first in 1..60, "precise wheel should ease into the delta: $first")
+            ui.sendFrame(32_000_000)
+            val second = state.value
+            assertTrue(second > first, "precise wheel stopped instead of gliding: $first -> $second")
+            var frameTime = 48_000_000L
+            repeat(30) {
+                ui.sendFrame(frameTime)
+                frameTime += 16_000_000L
+            }
+            assertTrue(state.value in 119..120, "precise wheel did not settle at the target: ${state.value}")
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun preciseWheelFasterInputMovesFasterThanSlowInput() {
+        fun run(secondInputTimeMillis: Long): Triple<Int, Int, Int> {
+            val state = ScrollState()
+            val ui = UiComposition()
+            try {
+                ui.setContent {
+                    Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 2000.dp)) {} }
+                }
+                ui.render(100, 100)
+                fun scroll(delta: Float, at: Long) = ui.pointerEvent(
+                    PointerEvent(
+                        PointerEventType.Scroll,
+                        Offset(50f, 50f),
+                        scrollDelta = delta,
+                        uptimeMillis = at,
+                        isPreciseWheel = true,
+                    ),
+                )
+                scroll(40f, 10_000L)
+                ui.sendFrame(16_000_000)
+                val before = state.value
+                scroll(40f, secondInputTimeMillis)
+                ui.sendFrame(32_000_000)
+                val after = state.value
+                var frame = 48_000_000L
+                repeat(80) {
+                    ui.sendFrame(frame)
+                    frame += 16_000_000L
+                }
+                return Triple(before, after, state.value)
+            } finally {
+                ui.close()
+            }
+        }
+        val slow = run(10_100L)
+        val fast = run(10_008L)
+        assertEquals(slow.first, fast.first)
+        assertTrue(
+            fast.second - fast.first > slow.second - slow.first,
+            "faster precise wheel input should move faster: slow=${slow.first}..${slow.second}, " +
+                "fast=${fast.first}..${fast.second}",
+        )
+        assertTrue(
+            fast.second - fast.first >= 40,
+            "instant precise wheel should respond much faster than slow input: " +
+                "fast=${fast.first}..${fast.second}",
+        )
+        assertTrue(slow.third > 150, "slow precise wheel should glide with inertia: ${slow.third}")
+        assertTrue(
+            fast.third > slow.third + 300,
+            "fast flick should glide much farther than slow input: slow=${slow.third}, fast=${fast.third}",
+        )
+        assertTrue(fast.third > 500, "fast flick did not carry enough inertia: ${fast.third}")
+    }
+
+    @Test
+    fun preciseWheelScrollsUpwardWithTheSameSmoothing() {
+        val state = ScrollState(initial = 500)
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 3000.dp)) {} }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(50f, 50f),
+                    scrollDelta = -120f,
+                    isPreciseWheel = true,
+                ),
+            )
+            assertEquals(500, state.value, "upward precise wheel must not jump before a frame")
+            ui.sendFrame(16_000_000)
+            val first = state.value
+            assertTrue(first in 440..499, "upward precise wheel did not move smoothly: $first")
+            ui.sendFrame(32_000_000)
+            val second = state.value
+            assertTrue(second < first, "upward precise wheel should keep animating: $first -> $second")
+            var frameTime = 48_000_000L
+            repeat(30) {
+                ui.sendFrame(frameTime)
+                frameTime += 16_000_000L
+            }
+            assertTrue(state.value in 380..381, "upward precise wheel did not settle: ${state.value}")
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun preciseWheelFramesStayContinuousThroughRelease() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 3000.dp)) {} }
+            }
+            ui.render(100, 100)
+            val positions = ArrayList<Int>()
+            val inputFrames = 15
+            var eventTime = 100_000L
+            var frameTime = 16_666_667L
+            repeat(inputFrames) {
+                repeat(2) {
+                    ui.pointerEvent(
+                        PointerEvent(
+                            PointerEventType.Scroll,
+                            Offset(50f, 50f),
+                            scrollDelta = 8f,
+                            uptimeMillis = eventTime,
+                            isPreciseWheel = true,
+                        ),
+                    )
+                    eventTime += 8L
+                }
+                ui.sendFrame(frameTime)
+                frameTime += 16_666_667L
+                positions.add(state.value)
+            }
+            repeat(80) {
+                ui.sendFrame(frameTime)
+                frameTime += 16_666_667L
+                positions.add(state.value)
+            }
+            val deltas = positions.zipWithNext { first, second -> second - first }
+            val postRelease = deltas.drop(inputFrames - 1)
+            val movingFrames = postRelease.count { it > 0 }
+            assertTrue(movingFrames >= 20, "flick should keep animating after input stops: $movingFrames")
+            assertTrue(
+                positions.last() > 240,
+                "flick should glide past the raw input distance: ${positions.last()}",
+            )
+            val steadyInputMax = deltas.drop(3).take(inputFrames - 3).max()
+            val releaseMax = postRelease.max()
+            assertTrue(
+                releaseMax <= steadyInputMax + 3,
+                "release should not spike after input stops: steady=$steadyInputMax, release=$releaseMax",
+            )
+            for (i in 1 until postRelease.size - 1) {
+                val previous = postRelease[i - 1]
+                val current = postRelease[i]
+                val next = postRelease[i + 1]
+                if (previous > 1) {
+                    assertTrue(
+                        current <= previous * 1.5f + 2f,
+                        "scroll frames are not continuous after release: " +
+                            "${postRelease.subList(maxOf(0, i - 2), minOf(postRelease.size, i + 3))}",
+                    )
+                }
+                assertTrue(
+                    !(previous > 3 && current * 100 < previous * 65 && next * 100 > previous * 115),
+                    "scroll velocity dipped and jumped back after release: " +
+                        "${postRelease.subList(maxOf(0, i - 2), minOf(postRelease.size, i + 3))}",
+                )
+            }
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun preciseWheelFlickGlidesAcrossFramesAfterRelease() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 3000.dp)) {} }
+            }
+            ui.render(100, 100)
+            fun scroll(delta: Float, at: Long) = ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(50f, 50f),
+                    scrollDelta = delta,
+                    uptimeMillis = at,
+                    isPreciseWheel = true,
+                ),
+            )
+            scroll(40f, 10_000L)
+            scroll(40f, 10_008L)
+            ui.sendFrame(16_000_000)
+            ui.sendFrame(32_000_000)
+            val positions = ArrayList<Int>()
+            var frame = 48_000_000L
+            repeat(80) {
+                ui.sendFrame(frame)
+                frame += 16_000_000L
+                positions.add(state.value)
+            }
+            val increasingFrames = positions.zipWithNext().count { (first, second) -> second > first }
+            assertTrue(increasingFrames >= 15, "flick should animate across frames: $increasingFrames")
+            val afterInput = positions.indexOfFirst { it > 80 }
+            assertTrue(afterInput >= 0, "flick did not cross the raw input distance: $positions")
+            val glideFrames = positions.drop(afterInput).zipWithNext().count { (first, second) -> second > first }
+            assertTrue(
+                glideFrames >= 5,
+                "flick should keep gliding after passing the input total instead of stopping immediately: $glideFrames",
+            )
+            assertTrue(positions.last() > 700, "flick did not travel far enough: ${positions.last()}")
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun preciseWheelInstantLargeDeltaRespondsImmediately() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 2000.dp)) {} }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(50f, 50f),
+                    scrollDelta = 120f,
+                    isPreciseWheel = true,
+                ),
+            )
+            assertEquals(0, state.value, "precise wheel must not jump before the next frame")
+            ui.sendFrame(16_000_000)
+            val first = state.value
+            assertTrue(first >= 25, "instant large precise wheel should move immediately: $first")
+            assertTrue(first < 60, "precise wheel should keep an eased first frame: $first")
+            ui.sendFrame(32_000_000)
+            val second = state.value
+            assertTrue(second > first, "large precise wheel should keep animating: $first -> $second")
+            assertTrue(second < 120, "large precise wheel should not finish in one frame: $second")
+            var frameTime = 48_000_000L
+            repeat(30) {
+                ui.sendFrame(frameTime)
+                frameTime += 16_000_000L
+            }
+            assertTrue(state.value in 119..120, "instant precise wheel did not settle: ${state.value}")
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun preciseWheelFallsBackToHorizontalScrollForOneAxisInput() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp, 100.dp).horizontalScroll(state)) {
+                    Row(Modifier.width(1000.dp).height(100.dp)) {}
+                }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(50f, 50f),
+                    scrollDelta = 90f,
+                    isPreciseWheel = true,
+                ),
+            )
+            assertEquals(0, state.value)
+            ui.sendFrame(16_000_000)
+            val first = state.value
+            assertTrue(first in 1..60, "horizontal precise wheel should ease into the delta: $first")
+            var frameTime = 32_000_000L
+            repeat(31) {
+                ui.sendFrame(frameTime)
+                frameTime += 16_000_000L
+            }
+            assertTrue(state.value in 89..90, "horizontal precise wheel did not settle: ${state.value}")
+        } finally {
+            ui.close()
+        }
+    }
+
+    @Test
+    fun touchPressCancelsPreciseWheelGlide() {
+        val state = ScrollState()
+        val ui = UiComposition()
+        try {
+            ui.setContent {
+                Box(Modifier.size(100.dp).verticalScroll(state)) { Box(Modifier.size(100.dp, 1000.dp)) {} }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(
+                PointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(50f, 50f),
+                    scrollDelta = 120f,
+                    isPreciseWheel = true,
+                ),
+            )
+            ui.sendFrame(16_000_000)
+            assertTrue(state.value > 0)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 50f)))
+            val pressed = state.value
+            ui.sendFrame(32_000_000)
+            ui.sendFrame(48_000_000)
+            assertEquals(pressed, state.value, "touch press should stop the wheel glide")
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(50f, 50f)))
+        } finally {
+            ui.close()
+        }
+    }
 }

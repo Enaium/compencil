@@ -35,7 +35,6 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.BackEvent
 import cn.enaium.compencil.ui.BackResult
 import cn.enaium.compencil.ui.PointerButton
-import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PointerType
 import cn.enaium.compencil.ui.UiComposition
@@ -440,6 +439,7 @@ class SdlApplication(
                 frameInProgress = true
                 try {
                     val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                    ui.frameIntervalNanos = schedule.period
                     ui.sendFrame(frameClockNanos)
                     val displayList = ui.render(outputWidth, outputHeight)
                     if (accessibility?.requiresSync == true) {
@@ -527,14 +527,14 @@ class SdlApplication(
                             if (event.type == SDLWindowEventType.DESTROYED) return
                             when (event.type) {
                                 SDLWindowEventType.MOUSE_ENTER -> ui.pointerEvent(
-                                    PointerEvent(
+                                    event.toPointerEvent(
                                         PointerEventType.Enter,
                                         scaleMouse(window, lastMouseX, lastMouseY),
                                         pointerType = PointerType.Mouse,
                                     ),
                                 )
                                 SDLWindowEventType.MOUSE_LEAVE -> ui.pointerEvent(
-                                    PointerEvent(
+                                    event.toPointerEvent(
                                         PointerEventType.Exit,
                                         scaleMouse(window, lastMouseX, lastMouseY),
                                         pointerType = PointerType.Mouse,
@@ -555,7 +555,7 @@ class SdlApplication(
                             lastMouseX = event.x
                             lastMouseY = event.y
                             ui.pointerEvent(
-                                PointerEvent(
+                                event.toPointerEvent(
                                     PointerEventType.Move,
                                     scaleMouse(window, event.x, event.y),
                                 ),
@@ -571,7 +571,7 @@ class SdlApplication(
                                 else -> PointerButton.Primary
                             }
                             val position = scaleMouse(window, event.x, event.y)
-                            ui.pointerEvent(PointerEvent(type, position, button = button))
+                            ui.pointerEvent(event.toPointerEvent(type, position, button = button))
                             if (event.down && button == PointerButton.Primary) primaryPress = position
                         }
                         is SDLEvent.TouchFinger -> {
@@ -592,7 +592,7 @@ class SdlApplication(
                                 }
                                 if (type == PointerEventType.Press) primaryPress = position
                                 ui.pointerEvent(
-                                    PointerEvent(
+                                    event.toPointerEvent(
                                         type,
                                         position,
                                         pointerId = pointerId,
@@ -614,11 +614,12 @@ class SdlApplication(
                                 ui.density.density,
                             )
                             ui.pointerEvent(
-                                PointerEvent(
+                                event.toPointerEvent(
                                     PointerEventType.Scroll,
                                     scaleMouse(window, lastMouseX, lastMouseY),
                                     scrollDelta = -event.y * pixelsPerStep,
                                     scrollDeltaX = event.x * pixelsPerStep,
+                                    isPreciseWheel = preciseWheel && cocoaWheelPrecision,
                                 ),
                             )
                         }
@@ -628,7 +629,7 @@ class SdlApplication(
                             // system-interrupted gesture cannot leave a pointer down.
                             for ((pointerId, position) in activeTouches) {
                                 ui.pointerEvent(
-                                    PointerEvent(
+                                    event.toPointerEvent(
                                         PointerEventType.Release,
                                         position,
                                         pointerId = pointerId,
@@ -733,6 +734,7 @@ class SdlApplication(
                 if (ui.hasFrameWork) {
                     if (renderFrames != null) {
                         val frameClockNanos = clock.elapsedNow().inWholeNanoseconds
+                        ui.frameIntervalNanos = schedule.period
                         ui.sendFrame(frameClockNanos)
                         val displayList = ui.render(output.x, output.y)
                         if (accessibility?.requiresSync == true) {

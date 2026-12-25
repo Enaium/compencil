@@ -31,7 +31,7 @@ import kotlin.math.roundToLong
 
 /** Keeps a steady sequence of deadlines across ordinary scheduler wake-up jitter. */
 internal class SdlFrameSchedule(refreshRate: Float, startNanos: Long) {
-    private val period = if (refreshRate.isFinite() && refreshRate >= 1f) {
+    internal val period = if (refreshRate.isFinite() && refreshRate >= 1f) {
         (1_000_000_000.0 / refreshRate).roundToLong().coerceAtLeast(1L)
     } else {
         16_666_667L // 60 Hz when the video driver reports no refresh rate.

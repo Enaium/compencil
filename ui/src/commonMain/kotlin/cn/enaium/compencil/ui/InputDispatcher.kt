@@ -26,12 +26,15 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.runtime.withFrameNanos
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 
 internal class PressedState(
     val node: UiNode,
@@ -52,6 +55,51 @@ internal class ClickTarget(
     val toggleableState: Boolean? = null,
     val onClickLabel: String? = null,
 )
+
+private const val WHEEL_SPEED_SMOOTH_TIME = 0.020
+private const val WHEEL_CORRECTION_TIME = 0.035
+private const val WHEEL_ACTIVE_GRACE_SECONDS = 0.040
+private const val WHEEL_COAST_TIME = 0.14
+private const val WHEEL_COAST_STOP_SPEED = 15.0
+private const val WHEEL_CLEAR_DISTANCE = 0.05f
+private const val WHEEL_INPUT_IDLE_MILLIS = 200L
+private const val WHEEL_INPUT_MIN_SAMPLE_MILLIS = 4L
+private const val WHEEL_INPUT_VELOCITY_BLEND = 0.65f
+
+/** Continuous scroll velocity state for one precise-wheel axis. */
+private class WheelAxisState {
+    var error = 0f
+    var speed = 0f
+    var idleSeconds = 0.0
+    var inputPending = false
+    var released = false
+    var coasting = false
+    var hadVelocity = false
+    var lastInputMillis = 0L
+    var pendingInput = 0f
+    var inputVelocity = 0f
+
+    fun resetInput() {
+        lastInputMillis = 0L
+        pendingInput = 0f
+        inputVelocity = 0f
+    }
+
+    fun clear() {
+        error = 0f
+        speed = 0f
+        idleSeconds = 0.0
+        inputPending = false
+        released = false
+        coasting = false
+        hadVelocity = false
+        resetInput()
+    }
+
+    fun hasWork(): Boolean =
+        error != 0f || speed != 0f || inputVelocity != 0f ||
+            inputPending || coasting || released
+}
 
 internal class InputDispatcher(
     private val composition: UiComposition,
@@ -144,6 +192,10 @@ internal class InputDispatcher(
     private var lastTextTapPosition: Offset = Offset.Zero
     private var pendingClickNode: UiNode? = null
     private var pendingClickJob: Job? = null
+    private var wheelJob: Job? = null
+    private var wheelPath: List<UiNode> = emptyList()
+    private val wheelAxisX = WheelAxisState()
+    private val wheelAxisY = WheelAxisState()
 
     private val placedModals = ArrayList<UiNode>()
     private data class ModalFocus(val node: UiNode, val previous: UiNode?)
@@ -612,6 +664,7 @@ internal class InputDispatcher(
     }
 
     private fun handlePress(event: PointerEvent) {
+        stopWheelScroll()
         val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
         resetPress(track, event.pointerId)
         val path = hitPath(event.position)
@@ -856,17 +909,265 @@ internal class InputDispatcher(
     private fun handleScroll(event: PointerEvent) {
         val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
         val path = hitPath(event.position)
-        var dx = event.scrollDeltaX
-        val dy = event.scrollDelta
-        if (dy != 0f && !scrollPath(path, dy, horizontal = false) && dx == 0f) {
-            // A one-axis wheel can still move a standalone horizontal container.
-            dx = dy
+        if (event.isPreciseWheel) {
+            handlePreciseScroll(event, path)
+        } else {
+            stopWheelScroll()
+            var dx = event.scrollDeltaX
+            val dy = event.scrollDelta
+            if (dy != 0f && !scrollPath(path, dy, horizontal = false).matched && dx == 0f) {
+                // A one-axis wheel can still move a standalone horizontal container.
+                dx = dy
+            }
+            if (dx != 0f) scrollPath(path, dx, horizontal = true)
         }
-        if (dx != 0f) scrollPath(path, dx, horizontal = true)
         dispatchPointerInput(path, event, pressed = false, track)
     }
 
-    private fun scrollPath(path: List<UiNode>, delta: Float, horizontal: Boolean): Boolean {
+    private fun handlePreciseScroll(event: PointerEvent, path: List<UiNode>) {
+        if (path.isEmpty()) return
+        if (wheelPath.isNotEmpty() && !sameWheelPath(wheelPath, path) && hasWheelWork()) {
+            stopWheelScroll()
+        }
+        wheelPath = path
+        var dx = event.scrollDeltaX.takeIf { it.isFinite() } ?: 0f
+        var dy = event.scrollDelta.takeIf { it.isFinite() } ?: 0f
+        if (dy != 0f && dx == 0f && !hasScrollElement(path, horizontal = false) &&
+            hasScrollElement(path, horizontal = true)
+        ) {
+            // A one-axis wheel can still move a standalone horizontal container.
+            dx = dy
+            dy = 0f
+        }
+        if (dx != 0f) applyWheelInput(dx, event.uptimeMillis, horizontal = true)
+        if (dy != 0f) applyWheelInput(dy, event.uptimeMillis, horizontal = false)
+        if (hasWheelWork()) ensureWheelAnimation()
+    }
+
+    private fun wheelAxis(horizontal: Boolean): WheelAxisState =
+        if (horizontal) wheelAxisX else wheelAxisY
+
+    private fun applyWheelInput(delta: Float, uptimeMillis: Long, horizontal: Boolean) {
+        val axis = wheelAxis(horizontal)
+        val inputVelocity = recordWheelInputVelocity(axis, delta, uptimeMillis)
+        val reanchor = axis.coasting || axis.released ||
+            axis.idleSeconds >= WHEEL_ACTIVE_GRACE_SECONDS
+        val retainedMomentum = abs(axis.speed) >= WHEEL_COAST_STOP_SPEED.toFloat()
+        axis.inputPending = true
+        axis.idleSeconds = 0.0
+        if (reanchor) {
+            axis.error = delta
+            axis.coasting = false
+            axis.released = false
+            axis.hadVelocity = inputVelocity != 0f || retainedMomentum
+        } else {
+            axis.error += delta
+            if (inputVelocity != 0f) axis.hadVelocity = true
+        }
+    }
+
+    /**
+     * Estimates precise wheel input velocity in pixels per second from event
+     * timestamps. The first sample establishes a baseline; later samples blend
+     * direction changes immediately and smooth same-direction jitter.
+     */
+    private fun recordWheelInputVelocity(
+        axis: WheelAxisState,
+        delta: Float,
+        uptimeMillis: Long,
+    ): Float {
+        if (!delta.isFinite() || uptimeMillis <= 0L) {
+            axis.resetInput()
+            return 0f
+        }
+        val lastTime = axis.lastInputMillis
+        if (lastTime == 0L || uptimeMillis < lastTime ||
+            uptimeMillis - lastTime > WHEEL_INPUT_IDLE_MILLIS
+        ) {
+            axis.lastInputMillis = uptimeMillis
+            axis.pendingInput = 0f
+            axis.inputVelocity = 0f
+            return 0f
+        }
+        val pending = axis.pendingInput + delta
+        val elapsed = uptimeMillis - lastTime
+        if (elapsed < WHEEL_INPUT_MIN_SAMPLE_MILLIS) {
+            axis.pendingInput = pending
+            return axis.inputVelocity
+        }
+        val instant = pending * 1000f / elapsed
+        if (!instant.isFinite()) {
+            axis.pendingInput = 0f
+            axis.inputVelocity = 0f
+            return 0f
+        }
+        val velocity = axis.inputVelocity
+        val next = if (velocity == 0f || velocity * instant < 0f) {
+            instant
+        } else {
+            velocity * (1f - WHEEL_INPUT_VELOCITY_BLEND) + instant * WHEEL_INPUT_VELOCITY_BLEND
+        }
+        axis.lastInputMillis = uptimeMillis
+        axis.pendingInput = 0f
+        axis.inputVelocity = next
+        return next
+    }
+
+    private fun sameWheelPath(first: List<UiNode>, second: List<UiNode>): Boolean {
+        if (first.size != second.size) return false
+        for (i in first.indices) if (first[i] !== second[i]) return false
+        return true
+    }
+
+    private fun hasScrollElement(path: List<UiNode>, horizontal: Boolean): Boolean {
+        for (node in path) {
+            for (element in node.modifierElements) {
+                if (element is ScrollElement && element.isHorizontal == horizontal) return true
+            }
+        }
+        return false
+    }
+
+    private fun hasWheelWork(): Boolean = wheelAxisX.hasWork() || wheelAxisY.hasWork()
+
+    private fun stopWheelScroll() {
+        val job = wheelJob
+        wheelJob = null
+        job?.cancel()
+        wheelPath = emptyList()
+        wheelAxisX.clear()
+        wheelAxisY.clear()
+    }
+
+    private fun ensureWheelAnimation() {
+        if (wheelJob?.isActive == true) return
+        var started: Job? = null
+        started = composition.pointerScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                var previousTime = 0L
+                while (hasWheelWork()) {
+                    val now = withFrameNanos { it }
+                    if (previousTime != 0L && now <= previousTime) continue
+                    val dt = if (previousTime == 0L) {
+                        (composition.frameIntervalNanos.coerceIn(1_000_000L, 100_000_000L) / 1_000_000_000.0)
+                    } else {
+                        ((now - previousTime) / 1_000_000_000.0).coerceAtMost(0.1)
+                    }
+                    previousTime = now
+                    if (dt > 0.0) {
+                        stepWheelAxis(dt, wheelAxisX, horizontal = true)
+                        stepWheelAxis(dt, wheelAxisY, horizontal = false)
+                    }
+                }
+            } finally {
+                if (wheelJob === started) wheelJob = null
+            }
+        }
+        wheelJob = started
+    }
+
+    /**
+     * Advances the continuous scroll controller for one axis.
+     *
+     * Input velocity is fed forward through a low-pass velocity stage so motion
+     * stays continuous between irregular event samples. Pending distance is
+     * corrected with the same stage instead of jumping per event. When input
+     * stops, the velocity coasts under exponential friction rather than snapping
+     * to a separately timed fling, so velocity never dips and jumps.
+     */
+    private fun stepWheelAxis(dt: Double, axis: WheelAxisState, horizontal: Boolean) {
+        if (!axis.hasWork()) return
+        if (axis.inputPending) {
+            axis.inputPending = false
+            axis.idleSeconds = 0.0
+        } else {
+            axis.idleSeconds += dt
+        }
+        if (!axis.released && !axis.coasting && axis.idleSeconds >= WHEEL_ACTIVE_GRACE_SECONDS) {
+            axis.released = true
+            val hadVelocity = axis.hadVelocity
+            axis.resetInput()
+            if (hadVelocity) axis.coasting = true
+        }
+
+        if (axis.coasting) {
+            val stopSpeed = WHEEL_COAST_STOP_SPEED.toFloat()
+            if (abs(axis.speed) < stopSpeed) {
+                finishWheelCoast(axis)
+                return
+            }
+            val decay = exp(-dt / WHEEL_COAST_TIME)
+            val step = (axis.speed * WHEEL_COAST_TIME * (1.0 - decay)).toFloat()
+            axis.speed = (axis.speed * decay).toFloat()
+            if (step != 0f && !applyWheelStep(axis, step, horizontal)) return
+            if (abs(axis.speed) < stopSpeed) finishWheelCoast(axis)
+            return
+        }
+
+        val correction = if (axis.error != 0f &&
+            (axis.inputVelocity == 0f || axis.error * axis.inputVelocity > 0f)
+        ) {
+            (axis.error / WHEEL_CORRECTION_TIME).toFloat()
+        } else {
+            0f
+        }
+        val desired = axis.inputVelocity + correction
+        val alpha = (1.0 - exp(-dt / WHEEL_SPEED_SMOOTH_TIME)).toFloat()
+        var speed = axis.speed + (desired - axis.speed) * alpha
+        val step: Float
+        if (axis.inputVelocity == 0f) {
+            if (axis.error > 0f) {
+                if (speed < 0f) speed = 0f
+                step = minOf((speed * dt).toFloat(), axis.error)
+            } else if (axis.error < 0f) {
+                if (speed > 0f) speed = 0f
+                step = maxOf((speed * dt).toFloat(), axis.error)
+            } else {
+                speed = 0f
+                step = 0f
+            }
+        } else {
+            step = (speed * dt).toFloat()
+        }
+        axis.speed = speed
+        if (step != 0f && !applyWheelStep(axis, step, horizontal)) return
+        if (axis.inputVelocity == 0f && !axis.hadVelocity &&
+            abs(axis.error) <= WHEEL_CLEAR_DISTANCE
+        ) {
+            axis.clear()
+        }
+    }
+
+    private fun applyWheelStep(axis: WheelAxisState, step: Float, horizontal: Boolean): Boolean {
+        val result = scrollPath(wheelPath, step, horizontal)
+        val tolerance = maxOf(0.05f, abs(step) * 0.01f)
+        if (!result.matched || abs(result.consumed - step) > tolerance) {
+            axis.clear()
+            return false
+        }
+        axis.error -= step
+        return true
+    }
+
+    private fun finishWheelCoast(axis: WheelAxisState) {
+        val speed = axis.speed
+        val remaining = axis.error
+        val needsFinish = abs(remaining) > WHEEL_CLEAR_DISTANCE &&
+            (speed == 0f || remaining * speed > 0f)
+        axis.speed = 0f
+        axis.coasting = false
+        axis.hadVelocity = false
+        axis.inputVelocity = 0f
+        if (!needsFinish) {
+            axis.clear()
+        } else {
+            axis.released = true
+        }
+    }
+
+    private data class ScrollPathResult(val matched: Boolean, val consumed: Float)
+
+    private fun scrollPath(path: List<UiNode>, delta: Float, horizontal: Boolean): ScrollPathResult {
         fun axis(value: Float): Offset = if (horizontal) Offset(value, 0f) else Offset(0f, value)
         fun Offset.axisValue(): Float = if (horizontal) x else y
 
@@ -883,7 +1184,7 @@ internal class InputDispatcher(
             }
             if (remaining == 0f) break
         }
-        if (remaining == 0f) return true
+        if (remaining == 0f) return ScrollPathResult(matched = true, consumed = delta)
 
         var matched = false
         var scrollConsumed = 0f
@@ -910,7 +1211,7 @@ internal class InputDispatcher(
                 connection.onPostScroll(consumed, available, NestedScrollSource.Wheel)
             }
         }
-        return matched || preConsumed != 0f
+        return ScrollPathResult(matched || preConsumed != 0f, delta - remaining)
     }
 
     private fun snapshotPointerBounds(path: List<UiNode>): Map<UiNode, List<Rect>> {
