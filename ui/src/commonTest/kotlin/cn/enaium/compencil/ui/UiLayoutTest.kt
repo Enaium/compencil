@@ -526,6 +526,22 @@ class UiLayoutTest {
     }
 
     @Test
+    fun clickableCancelsWhenPointerLeavesBoundsAndReturns() {
+        UiComposition().use { composition ->
+            var clicks = 0
+            composition.setContent {
+                Box(Modifier.size(50.dp).clickable { clicks++ }) {}
+            }
+            composition.render(100, 100)
+            composition.pointerEvent(PointerEvent(PointerEventType.Press, Offset(10f, 10f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Move, Offset(80f, 80f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Move, Offset(10f, 10f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Release, Offset(10f, 10f)))
+            assertEquals(0, clicks)
+        }
+    }
+
+    @Test
     fun clickableReceivesTap() {
         val composition = UiComposition()
         try {

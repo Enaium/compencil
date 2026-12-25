@@ -38,6 +38,7 @@ import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.size
@@ -92,6 +93,29 @@ class LazyColumnTest {
             assertTrue(scrolled.first().index > 0, "visible window did not move")
         } finally {
             composition.close()
+        }
+    }
+
+    @Test
+    fun lazyItemClickSurvivesJitterBelowTouchSlop() {
+        UiComposition().use { composition ->
+            composition.density = Density(1f, 1f)
+            val state = LazyListState()
+            var clicks = 0
+            composition.setContent {
+                LazyColumn(Modifier.fillMaxSize(), state = state) {
+                    items(20) {
+                        Box(Modifier.fillMaxWidth().height(50.dp).clickable { clicks++ }) {}
+                    }
+                }
+            }
+            composition.render(300, 400)
+            composition.render(300, 400)
+            composition.pointerEvent(PointerEvent(PointerEventType.Press, Offset(150f, 25f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Move, Offset(150f, 26f)))
+            composition.pointerEvent(PointerEvent(PointerEventType.Release, Offset(150f, 26f)))
+            assertEquals(1, clicks)
+            assertEquals(0, state.firstVisibleItemIndex)
         }
     }
 
@@ -320,7 +344,7 @@ class LazyColumnTest {
             ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 90f), uptimeMillis = 10))
             ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(50f, 30f), uptimeMillis = 40))
             ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(50f, 30f), uptimeMillis = 40))
-            assertEquals(3, state.firstVisibleItemIndex)
+            assertEquals(2, state.firstVisibleItemIndex)
             ui.sendFrame(50_000_000)
             ui.sendFrame(70_000_000)
             assertTrue(state.firstVisibleItemIndex > 3)

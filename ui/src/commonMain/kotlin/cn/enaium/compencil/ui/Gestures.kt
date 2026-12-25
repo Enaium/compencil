@@ -192,7 +192,7 @@ suspend fun PointerInputScope.detectTapGestures(
                             break
                         }
                         change.type == PointerEventType.Move && change.pressed -> {
-                            if (change.localPosition.distanceTo(downPosition) > touchSlop) moved = true
+                            if (change.localPosition.distanceTo(downPosition) >= touchSlop) moved = true
                         }
                     }
                 }
@@ -277,15 +277,27 @@ suspend fun PointerInputScope.detectDragGestures(
                 if (!dragging) {
                     val dx = change.position.x - downRootPosition.x
                     val dy = change.position.y - downRootPosition.y
-                    val axisDelta = when (orientationLock) {
-                        Orientation.Horizontal -> abs(dx)
-                        Orientation.Vertical -> abs(dy)
-                        null -> maxOf(abs(dx), abs(dy))
+                    val distance = sqrt(dx * dx + dy * dy)
+                    val overSlop = when (orientationLock) {
+                        Orientation.Horizontal -> {
+                            if (dx == 0f || abs(dx) < touchSlop) continue
+                            Offset(dx - if (dx > 0f) touchSlop else -touchSlop, 0f)
+                        }
+                        Orientation.Vertical -> {
+                            if (dy == 0f || abs(dy) < touchSlop) continue
+                            Offset(0f, dy - if (dy > 0f) touchSlop else -touchSlop)
+                        }
+                        null -> {
+                            if (distance <= 0f || distance < touchSlop) continue
+                            Offset(dx, dy) - Offset(dx, dy) * (touchSlop / distance)
+                        }
                     }
-                    if (axisDelta <= touchSlop) continue
                     dragging = true
-                    lastPosition = downRootPosition
+                    lastPosition = change.position
                     onDragStart(downPosition)
+                    onDrag(change, overSlop)
+                    change.consume()
+                    continue
                 }
                 val raw = change.position - lastPosition
                 lastPosition = change.position

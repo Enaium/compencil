@@ -40,6 +40,7 @@ import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.boundsInRoot
+import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
@@ -80,7 +81,7 @@ class ScrollTest {
             state.scrollTo(0)
             ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 10f)))
             ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(90f, 10f)))
-            assertEquals(40, state.value)
+            assertEquals(32, state.value)
             ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(90f, 10f)))
         } finally {
             renderer.close()
@@ -198,7 +199,7 @@ class ScrollTest {
             composition.pointerEvent(PointerEvent(PointerEventType.Press, Offset(100f, 120f)))
             composition.pointerEvent(PointerEvent(PointerEventType.Move, Offset(100f, 40f)))
             composition.pointerEvent(PointerEvent(PointerEventType.Release, Offset(100f, 40f)))
-            assertEquals(80, state.value)
+            assertEquals(72, state.value)
         } finally {
             composition.close()
         }
@@ -236,6 +237,92 @@ class ScrollTest {
     }
 
     @Test
+    fun jitterBelowTouchSlopDoesNotConsumeScrollableClicks() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val scroll = ScrollState()
+            var clicks = 0
+            ui.setContent {
+                Box(Modifier.size(100.dp, 100.dp).verticalScroll(scroll)) {
+                    Box(Modifier.size(100.dp, 300.dp)) {
+                        Box(Modifier.size(100.dp, 80.dp).clickable { clicks++ }) {}
+                    }
+                }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 40f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(50f, 41f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(50f, 41f)))
+            assertEquals(1, clicks)
+            assertEquals(0, scroll.value)
+        }
+    }
+
+    @Test
+    fun dragPastTouchSlopScrollsAndCancelsClick() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val scroll = ScrollState()
+            var clicks = 0
+            ui.setContent {
+                Box(Modifier.size(100.dp, 100.dp).verticalScroll(scroll)) {
+                    Box(Modifier.size(100.dp, 300.dp)) {
+                        Box(Modifier.size(100.dp, 200.dp).clickable { clicks++ }) {}
+                    }
+                }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 80f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(50f, 20f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(50f, 20f)))
+            assertEquals(0, clicks)
+            assertEquals(52, scroll.value)
+        }
+    }
+
+    @Test
+    fun draggingAtScrollEdgeStillCancelsClick() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val scroll = ScrollState()
+            var clicks = 0
+            ui.setContent {
+                Box(Modifier.size(100.dp, 100.dp).verticalScroll(scroll)) {
+                    Box(Modifier.size(100.dp, 100.dp).clickable { clicks++ }) {}
+                }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(50f, 50f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(50f, 70f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(50f, 70f)))
+            assertEquals(0, clicks)
+            assertEquals(0, scroll.value)
+        }
+    }
+
+    @Test
+    fun horizontalJitterDoesNotClaimVerticalScrollOrCancelClick() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val scroll = ScrollState()
+            var clicks = 0
+            ui.setContent {
+                Box(Modifier.size(100.dp, 100.dp).verticalScroll(scroll)) {
+                    Box(Modifier.size(100.dp, 300.dp)) {
+                        Box(Modifier.size(100.dp, 80.dp).clickable { clicks++ }) {}
+                    }
+                }
+            }
+            ui.render(100, 100)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(20f, 40f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(60f, 40f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(60f, 40f)))
+            assertEquals(1, clicks)
+            assertEquals(0, scroll.value)
+        }
+    }
+
+    @Test
     fun releaseFlingFollowsFramesAndNewInputStopsOrRestartsIt() {
         val state = ScrollState()
         val ui = UiComposition()
@@ -250,10 +337,10 @@ class ScrollTest {
             pointer(PointerEventType.Move, 70f, 20)
             pointer(PointerEventType.Move, 50f, 40)
             pointer(PointerEventType.Release, 50f, 45)
-            assertEquals(40, state.value)
+            assertEquals(32, state.value)
             ui.sendFrame(50_000_000)
             ui.sendFrame(70_000_000)
-            assertTrue(state.value in 57..60)
+            assertTrue(state.value in 48..49)
             val atPress = state.value
             pointer(PointerEventType.Press, 90f, 80)
             ui.sendFrame(100_000_000)

@@ -30,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 
 internal class PressedState(
@@ -50,9 +51,6 @@ internal class ClickTarget(
     val selected: Boolean? = null,
     val toggleableState: Boolean? = null,
 )
-
-private fun touchSlopFor(node: UiNode?): Float =
-    ViewConfiguration.Default.touchSlop * (node?.density?.density ?: 1f)
 
 internal class InputDispatcher(
     private val composition: UiComposition,
@@ -77,6 +75,7 @@ internal class InputDispatcher(
         var scrimPress: UiNode? = null
         var downPosition: Offset = Offset.Zero
         var downTime: Long = 0L
+        var pressBounds: Rect = Rect.Empty
         var moved: Boolean = false
         var longPressFired: Boolean = false
         var longPressJob: Job? = null
@@ -85,6 +84,7 @@ internal class InputDispatcher(
             pressed?.source?.setPressed(false)
             pressed = null
             scrimPress = null
+            pressBounds = Rect.Empty
             capturedPath = emptyList()
             capturedBounds = emptyMap()
             moved = false
@@ -527,7 +527,53 @@ internal class InputDispatcher(
         return result
     }
 
-    private fun longPressThreshold(): Long = ViewConfiguration.Default.longPressTimeoutMillis
+    private fun touchSlopFor(node: UiNode?): Float {
+        val configuration = composition.viewConfiguration
+        val density = node?.density?.density ?: 1f
+        return if (configuration === ViewConfiguration.Default && density != 1f) {
+            configuration.touchSlop * density
+        } else {
+            configuration.touchSlop
+        }
+    }
+
+    private fun longPressThreshold(): Long = composition.viewConfiguration.longPressTimeoutMillis
+
+    private fun cancelPress(track: PointerTrack) {
+        track.pressed?.source?.setPressed(false)
+        track.pressed = null
+        track.scrimPress = null
+        track.pressBounds = Rect.Empty
+        track.longPressJob?.cancel()
+        track.longPressJob = null
+    }
+
+    private fun UiNode.hasTransformedHitArea(): Boolean {
+        var current: UiNode? = this
+        while (current != null) {
+            if (!current.hitLayerTransform().isIdentity) return true
+            current = current.parent
+        }
+        return false
+    }
+
+    /**
+     * A scroll gesture owns movement past touch slop even when its content is
+     * already at an edge and cannot consume the delta. Clickable content must
+     * not fire a click for that gesture.
+     */
+    private fun scrollDragClaimed(track: PointerTrack, position: Offset): Boolean {
+        val dx = abs(position.x - track.downPosition.x)
+        val dy = abs(position.y - track.downPosition.y)
+        for (node in track.capturedPath) {
+            for (element in node.modifierElements) {
+                if (element !is ScrollElement) continue
+                val distance = if (element.isHorizontal) dx else dy
+                if (distance > 0f && distance >= touchSlopFor(node)) return true
+            }
+        }
+        return false
+    }
 
     private fun handlePress(event: PointerEvent) {
         val track = pointers.getOrPut(event.pointerId) { PointerTrack() }
@@ -536,7 +582,7 @@ internal class InputDispatcher(
         val target = path.firstOrNull { it.isFocusTarget() }
         if (target != null || modals.isEmpty()) focus(target)
         if (event.button == PointerButton.Primary && target is BasicTextFieldNode) {
-            val doubleTimeout = ViewConfiguration.Default.doubleTapTimeoutMillis
+            val doubleTimeout = composition.viewConfiguration.doubleTapTimeoutMillis
             val slop = touchSlopFor(target) * 4f
             val dx = event.position.x - lastTextTapPosition.x
             val dy = event.position.y - lastTextTapPosition.y
@@ -566,17 +612,22 @@ internal class InputDispatcher(
         ) {
             clickable.interactionSource.setPressed(true)
             track.pressed = PressedState(clickableNode, clickable.interactionSource)
+            track.pressBounds = if (clickableNode.hasTransformedHitArea()) {
+                Rect.Empty
+            } else {
+                clickableNode.visibleBounds()
+            }
             val pendingNode = pendingClickNode
             val previousTapTime = lastTapTime
             if (pendingNode != null) {
                 if (pendingNode !== clickableNode || previousTapTime == null ||
-                    event.uptimeMillis - previousTapTime > ViewConfiguration.Default.doubleTapTimeoutMillis
+                    event.uptimeMillis - previousTapTime > composition.viewConfiguration.doubleTapTimeoutMillis
                 ) {
                     flushPendingClick()
                 }
             }
             if (lastTapNode != null && lastTapNode !== clickableNode) resetTapState()
-            if (lastTapTime != null && event.uptimeMillis - lastTapTime!! > ViewConfiguration.Default.doubleTapTimeoutMillis) {
+            if (lastTapTime != null && event.uptimeMillis - lastTapTime!! > composition.viewConfiguration.doubleTapTimeoutMillis) {
                 resetTapState()
             }
             if (clickable.onLongClick != null) {
@@ -643,7 +694,7 @@ internal class InputDispatcher(
                 val dx = event.position.x - track.downPosition.x
                 val dy = event.position.y - track.downPosition.y
                 val slop = touchSlopFor(pressedNode)
-                if (dx * dx + dy * dy > slop * slop) {
+                if ((dx != 0f || dy != 0f) && dx * dx + dy * dy >= slop * slop) {
                     val wasMoved = track.moved
                     track.moved = true
                     track.longPressJob?.cancel()
@@ -666,14 +717,20 @@ internal class InputDispatcher(
                     cancelPointerInput(dropped, event.pointerId)
                     track.capturedPath = track.capturedPath.drop(index)
                 }
-                track.pressed?.source?.setPressed(false)
-                track.pressed = null
-                track.scrimPress = null
-                track.longPressJob?.cancel()
-                track.longPressJob = null
-            } else if (track.pressed == null) {
-                val editor = track.capturedPath.firstOrNull { it.isFocusTarget() } as? BasicTextFieldNode
-                if (editor === focusedNode) editor?.selectAt(event.position, extend = true)
+                cancelPress(track)
+            } else {
+                val pressed = track.pressed
+                if (pressed != null) {
+                    val bounds = track.pressBounds
+                    if ((!bounds.isEmpty && !bounds.contains(event.position)) ||
+                        scrollDragClaimed(track, event.position)
+                    ) {
+                        cancelPress(track)
+                    }
+                } else {
+                    val editor = track.capturedPath.firstOrNull { it.isFocusTarget() } as? BasicTextFieldNode
+                    if (editor === focusedNode) editor?.selectAt(event.position, extend = true)
+                }
             }
         } else {
             updateHover(event.position)
@@ -727,7 +784,7 @@ internal class InputDispatcher(
         upTime: Long,
         downPosition: Offset,
     ) {
-        val doubleTimeout = ViewConfiguration.Default.doubleTapTimeoutMillis
+        val doubleTimeout = composition.viewConfiguration.doubleTapTimeoutMillis
         val previousTime = lastTapTime
         val previousNode = lastTapNode
         val previousPosition = lastTapPosition

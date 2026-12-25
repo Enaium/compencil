@@ -23,13 +23,17 @@
 package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -57,6 +61,32 @@ class CarouselInteractionTest {
             ui.pointerEvent(PointerEvent(PointerEventType.Release, end))
             repeat(3) { ui.render(360, 232) }
             assertEquals(1, state.currentIndex)
+        }
+    }
+
+    @Test
+    fun smallJitterInsideCarouselDoesNotConsumeClicks() {
+        UiComposition().use { ui ->
+            val state = CarouselState(4)
+            var clicks = 0
+            ui.setContent {
+                MaterialTheme(lightColorScheme()) {
+                    HorizontalMultiBrowseCarousel(
+                        state = state,
+                        modifier = Modifier.size(360.dp, 232.dp),
+                    ) { index ->
+                        CarouselItem {
+                            Box(Modifier.fillMaxSize().clickable { if (index == 0) clicks++ }) {}
+                        }
+                    }
+                }
+            }
+            repeat(2) { ui.render(360, 232) }
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(80f, 100f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(81f, 100f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(81f, 100f)))
+            assertEquals(1, clicks)
+            assertEquals(0, state.currentIndex)
         }
     }
 

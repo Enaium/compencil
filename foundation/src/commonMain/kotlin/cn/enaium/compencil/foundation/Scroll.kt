@@ -29,7 +29,10 @@ import cn.enaium.compencil.ui.MeasureResult
 import cn.enaium.compencil.ui.MeasureScope
 import cn.enaium.compencil.ui.Measurable
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalViewConfiguration
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.ViewConfiguration
 import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.ScrollElement
 import cn.enaium.compencil.ui.clipToBounds
@@ -217,10 +220,14 @@ internal class ScrollDrag(
 ) {
     private var job: Job? = null
     private var tracking = false
+    private var dragging = false
     private var active by mutableStateOf(false)
     private var sampleTime = 0L
     private var pending = 0f
     private var velocity = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var pointerId = -1
 
     var reverseHorizontal: Boolean = false
 
@@ -231,26 +238,50 @@ internal class ScrollDrag(
         job = null
         previous?.cancel()
         tracking = false
+        dragging = false
         active = false
         pending = 0f
         velocity = 0f
+        pointerId = -1
     }
 
-    fun handle(change: PointerInputChange, horizontal: Boolean) {
+    fun handle(change: PointerInputChange, horizontal: Boolean, touchSlop: Float) {
         when (change.type) {
             PointerEventType.Press -> {
                 stop()
                 onInteraction()
                 tracking = true
-                active = true
+                downX = change.position.x
+                downY = change.position.y
+                pointerId = change.id
                 sampleTime = change.uptimeMillis
             }
-            PointerEventType.Move -> if (tracking && change.pressed) {
-                val raw = if (horizontal) change.previousPosition.x - change.position.x
-                    else change.previousPosition.y - change.position.y
-                val delta = if (horizontal && reverseHorizontal) -raw else raw
+            PointerEventType.Move -> {
+                if (!tracking || !change.pressed || change.id != pointerId) return
+                if (change.isConsumed) {
+                    stop()
+                    return
+                }
+                val slop = touchSlop.coerceAtLeast(0f)
+                val delta: Float
+                if (!dragging) {
+                    val displacement = if (horizontal) change.position.x - downX else change.position.y - downY
+                    val distance = abs(displacement)
+                    if (distance <= 0f || distance < slop) return
+                    dragging = true
+                    val fromDown = if (horizontal) downX - change.position.x else downY - change.position.y
+                    val overSlop = fromDown - if (fromDown > 0f) slop else -slop
+                    delta = if (horizontal && reverseHorizontal) -overSlop else overSlop
+                } else {
+                    val raw = if (horizontal) change.previousPosition.x - change.position.x
+                        else change.previousPosition.y - change.position.y
+                    delta = if (horizontal && reverseHorizontal) -raw else raw
+                }
                 val consumed = consume(delta)
-                if (consumed != 0f) change.consume()
+                if (consumed != 0f) active = true
+                // Once a scroll owns the pointer, keep consuming even at an edge so
+                // the same gesture cannot turn into a click.
+                if (consumed != 0f || active) change.consume()
                 pending += consumed
                 val elapsed = change.uptimeMillis - sampleTime
                 if (elapsed > 0) {
@@ -261,10 +292,13 @@ internal class ScrollDrag(
                     sampleTime = change.uptimeMillis
                 }
             }
-            PointerEventType.Release -> if (tracking) {
+            PointerEventType.Release -> if (tracking && change.id == pointerId) {
+                val wasActive = active
                 tracking = false
+                dragging = false
+                pointerId = -1
                 val scope = change.coroutineScope
-                if (scope != null && change.uptimeMillis - sampleTime in 0..100 && abs(velocity) >= 40f) {
+                if (wasActive && scope != null && change.uptimeMillis - sampleTime in 0..100 && abs(velocity) >= 40f) {
                     startFling(scope, velocity)
                 } else {
                     active = false
@@ -309,8 +343,16 @@ internal class ScrollDrag(
     }
 }
 
-internal fun Modifier.scrollDrag(drag: ScrollDrag, horizontal: Boolean): Modifier =
-    pointerInput { change -> drag.handle(change, horizontal) }
+internal fun Modifier.scrollDrag(drag: ScrollDrag, horizontal: Boolean): Modifier {
+    val viewConfiguration = LocalViewConfiguration.current
+    val density = LocalDensity.current.density
+    val touchSlop = if (viewConfiguration === ViewConfiguration.Default && density != 1f) {
+        viewConfiguration.touchSlop * density
+    } else {
+        viewConfiguration.touchSlop
+    }
+    return pointerInput { change -> drag.handle(change, horizontal, touchSlop) }
+}
 
 fun Modifier.verticalScroll(state: ScrollState): Modifier =
     clipToBounds().scrollDrag(state.drag, horizontal = false).then(ScrollModifier(state, horizontal = false))

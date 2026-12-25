@@ -35,9 +35,11 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalViewConfiguration
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PointerInputChange
+import cn.enaium.compencil.ui.ViewConfiguration
 import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.clipToBounds
 import cn.enaium.compencil.ui.fillMaxSize
@@ -45,6 +47,23 @@ import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.pointerInput
 import kotlin.math.abs
+
+private class AxisDragState {
+    var active = false
+    var dragging = false
+    var down = 0f
+}
+
+@Composable
+private fun touchSlopPx(): Float {
+    val configuration = LocalViewConfiguration.current
+    val density = LocalDensity.current.density
+    return if (configuration === ViewConfiguration.Default && density != 1f) {
+        configuration.touchSlop * density
+    } else {
+        configuration.touchSlop
+    }
+}
 
 /** The resting or dismissed position of a [SwipeToDismissBox]. */
 enum class SwipeToDismissBoxValue { StartToEnd, EndToStart, Settled }
@@ -134,26 +153,41 @@ fun SwipeToDismissBox(
     }
     val displayedOffset = if (animationTarget != null) settle.value.value else state.offset
     val widthDp = with(density) { displayedOffset.toDp() }
+    val touchSlop = touchSlopPx()
+    val drag = remember { AxisDragState() }
     Box(modifier.clipToBounds().onPlaced { state.containerWidth = it.size.width.toFloat() }) {
         Box(Modifier.fillMaxSize()) { backgroundContent() }
         Box(
             Modifier.offset(x = widthDp).pointerInput { change ->
                 when (change.type) {
                     PointerEventType.Press -> {
+                        drag.active = true
+                        drag.dragging = false
+                        drag.down = change.position.x
                         if (state.animationTarget != null) {
                             state.offset = settle.value.value
                             state.animationTarget = null
                         }
                     }
-                    PointerEventType.Move -> if (change.pressed) {
-                        val delta = change.position.x - change.previousPosition.x
+                    PointerEventType.Move -> if (drag.active && change.pressed) {
+                        val delta = if (!drag.dragging) {
+                            val dx = change.position.x - drag.down
+                            if (dx == 0f || abs(dx) < touchSlop) return@pointerInput
+                            drag.dragging = true
+                            dx - if (dx > 0f) touchSlop else -touchSlop
+                        } else {
+                            change.position.x - change.previousPosition.x
+                        }
                         val next = state.offset + delta
                         val startLimit = if (enableDismissFromStartToEnd) state.containerWidth else 0f
                         val endLimit = if (enableDismissFromEndToStart) -state.containerWidth else 0f
                         state.offset = next.coerceIn(endLimit, startLimit)
                         change.consume()
                     }
-                    PointerEventType.Release -> {
+                    PointerEventType.Release -> if (drag.active) {
+                        val wasDragging = drag.dragging
+                        drag.active = false
+                        drag.dragging = false
                         val threshold = state.containerWidth * 0.4f
                         val value = when {
                             state.offset > threshold && enableDismissFromStartToEnd -> SwipeToDismissBoxValue.StartToEnd
@@ -175,7 +209,7 @@ fun SwipeToDismissBox(
                         } else {
                             state.animationTarget = 0f
                         }
-                        change.consume()
+                        if (wasDragging) change.consume()
                     }
                     else -> Unit
                 }
@@ -211,21 +245,32 @@ fun PullToRefreshBox(
         tween(220)).value
     val distance = if (dragging.value) state.distance else animated
     val offsetDp = with(density) { distance.toDp() }
+    val touchSlop = touchSlopPx()
+    val drag = remember { AxisDragState() }
     Box(modifier.pointerInput { change ->
         when (change.type) {
             PointerEventType.Press -> {
                 state.startY = change.position.y
+                drag.active = true
+                drag.dragging = false
+                drag.down = change.position.y
                 dragging.value = true
             }
-            PointerEventType.Move -> if (change.pressed) {
-                val start = state.startY ?: change.position.y
-                val pull = change.position.y - start
-                state.distance = (if (pull > 0f) pull else 0f) * 0.55f
-                if (state.distance > 0f) change.consume()
+            PointerEventType.Move -> if (drag.active && change.pressed) {
+                val pull = change.position.y - drag.down
+                if (!drag.dragging) {
+                    if (pull <= 0f || pull < touchSlop) return@pointerInput
+                    drag.dragging = true
+                }
+                state.distance = (pull - touchSlop).coerceAtLeast(0f) * 0.55f
+                change.consume()
             }
-            PointerEventType.Release -> {
+            PointerEventType.Release -> if (drag.active) {
+                val wasDragging = drag.dragging
+                drag.active = false
+                drag.dragging = false
                 dragging.value = false
-                if (state.distance >= threshold) onRefresh()
+                if (wasDragging && state.distance >= threshold) onRefresh()
                 state.distance = 0f
                 state.startY = null
             }

@@ -236,14 +236,14 @@ class InputParityTest {
             pointer(PointerEventType.Move, 60f, 10f)
             pointer(PointerEventType.Release, 60f, 10f)
             assertEquals(10f, startX)
-            assertEquals(listOf(Offset(30f, 0f), Offset(20f, 0f)), deltas)
+            assertEquals(listOf(Offset(22f, 0f), Offset(20f, 0f)), deltas)
             assertEquals(1, ends)
 
             pointer(PointerEventType.Press, 10f, 50f)
             pointer(PointerEventType.Move, 30f, 50f)
             pointer(PointerEventType.Move, 50f, 50f)
             pointer(PointerEventType.Release, 50f, 50f)
-            assertEquals(40f, draggableTotal)
+            assertEquals(32f, draggableTotal)
         }
     }
 
@@ -542,7 +542,7 @@ class InputParityTest {
             pointer(PointerEventType.Release, 90f, 10f, 130)
             assertEquals(1, starts)
             assertEquals(listOf(Offset(70f, 10f)), startsAt)
-            assertEquals(listOf(Offset(10f, 0f), Offset(10f, 0f)), deltas)
+            assertEquals(listOf(Offset(2f, 0f), Offset(10f, 0f)), deltas)
             assertEquals(1, ends)
             assertEquals(0, cancels)
         }
@@ -724,7 +724,7 @@ class InputParityTest {
             pointer(PointerEventType.Release, 50f, 10f)
             assertEquals(2, startedAt)
             assertEquals(2, stoppedAt)
-            assertEquals(40f, dragTotal)
+            assertEquals(32f, dragTotal)
         }
     }
 }

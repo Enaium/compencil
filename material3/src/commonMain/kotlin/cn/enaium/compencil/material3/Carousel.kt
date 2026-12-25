@@ -38,10 +38,13 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.LocalContentColor
+import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalViewConfiguration
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Placeable
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.ViewConfiguration
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.clipToBounds
@@ -148,6 +151,15 @@ fun HorizontalMultiBrowseCarousel(
     val settling = remember { mutableStateOf(false) }
     val settleRequest = remember { mutableStateOf(0) }
     val settle = remember { AnimatableFloat(0f) }
+    val drag = remember { CarouselDragState() }
+    val touchSlop = LocalViewConfiguration.current.let { configuration ->
+        val density = LocalDensity.current.density
+        if (configuration === ViewConfiguration.Default && density != 1f) {
+            configuration.touchSlop * density
+        } else {
+            configuration.touchSlop
+        }
+    }
     val observedScroll = if (settling.value) settle.value.value else scroll.value
 
     LaunchedEffect(state.currentIndex, settleRequest.value, dragging.value) {
@@ -174,22 +186,39 @@ fun HorizontalMultiBrowseCarousel(
                     settling.value = false
                 }
                 dragging.value = true
+                drag.active = true
+                drag.dragging = false
+                drag.downX = change.position.x
                 if (scroll.value == null) scroll.value = metrics.rest(state.currentIndex)
             }
-            PointerEventType.Move -> if (dragging.value && change.pressed) {
-                val delta = change.position.x - change.previousPosition.x
+            PointerEventType.Move -> if (drag.active && change.pressed) {
+                val delta = if (!drag.dragging) {
+                    val dx = change.position.x - drag.downX
+                    if (dx == 0f || abs(dx) < touchSlop) return@pointerInput
+                    drag.dragging = true
+                    dx - if (dx > 0f) touchSlop else -touchSlop
+                } else {
+                    change.position.x - change.previousPosition.x
+                }
                 val current = scroll.value ?: metrics.rest(state.currentIndex)
                 scroll.value = metrics.clamp(current - delta)
                 change.consume()
             }
-            PointerEventType.Release -> if (dragging.value) {
-                val resolved = scroll.value ?: metrics.rest(state.currentIndex)
-                val target = metrics.nearest(resolved)
-                dragging.value = false
-                scroll.value = resolved
-                settleRequest.value += 1
-                state.scrollTo(target)
-                change.consume()
+            PointerEventType.Release -> if (drag.active) {
+                val wasDragging = drag.dragging
+                drag.active = false
+                drag.dragging = false
+                if (wasDragging) {
+                    val resolved = scroll.value ?: metrics.rest(state.currentIndex)
+                    val target = metrics.nearest(resolved)
+                    dragging.value = false
+                    scroll.value = resolved
+                    settleRequest.value += 1
+                    state.scrollTo(target)
+                    change.consume()
+                } else {
+                    dragging.value = false
+                }
             }
             else -> Unit
         }
@@ -250,6 +279,12 @@ fun HorizontalMultiBrowseCarousel(
     ) {
         for (index in 0 until state.itemCount) content(index)
     }
+}
+
+private class CarouselDragState {
+    var active = false
+    var dragging = false
+    var downX = 0f
 }
 
 private class CarouselMetrics {
