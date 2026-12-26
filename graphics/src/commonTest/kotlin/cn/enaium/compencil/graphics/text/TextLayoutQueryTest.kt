@@ -192,6 +192,32 @@ class TextLayoutQueryTest {
     }
 
     @Test
+    fun lazyLineClustersAreComputedOnlyOnFirstQuery() {
+        val clusters = listOf(listOf(TextCluster(0, 5, 0f, 55f)))
+        var computations = 0
+        val metadata = TextLayoutMetadata(
+            sourceText = "hello",
+            style = TextStyle(fontSize = 16.sp),
+            maxWidth = Int.MAX_VALUE,
+            maxHeight = Int.MAX_VALUE,
+            isRtl = false,
+            ellipsizedLines = emptySet(),
+            didOverflowWidth = false,
+            didOverflowHeight = false,
+            lineClustersProvider = {
+                computations++
+                clusters
+            },
+        )
+        assertEquals(0, computations)
+        assertEquals(1, metadata.lineClusters?.size)
+        assertEquals(clusters, metadata.lineClusters)
+        assertEquals(1, computations)
+        assertEquals(clusters, metadata.lineClusters)
+        assertEquals(1, computations)
+    }
+
+    @Test
     fun fallbackQueriesWorkWithoutEngineMetadata() {
         val mask = cn.enaium.compencil.graphics.ImageBitmap.transparent(30, 10)
         val layout = TextLayout(

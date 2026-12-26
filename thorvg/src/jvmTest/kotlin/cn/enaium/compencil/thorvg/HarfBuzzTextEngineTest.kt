@@ -34,6 +34,7 @@ import cn.enaium.compencil.graphics.text.sp
 import java.io.File
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -429,6 +430,27 @@ class HarfBuzzTextEngineTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun layoutQueriesBuildClustersLazilyAndRemainAccurate() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        val engine = HarfBuzzTextEngine(font.readBytes())
+        val layout = engine.layout(request("Item 123"))
+        engine.close()
+        val result = layout.asTextLayoutResult()
+        val clusters = assertNotNull(layout.metadata?.lineClusters?.single())
+        assertTrue(clusters.size > 1)
+        assertEquals(0, clusters.first().start)
+        assertEquals("Item 123".length, clusters.last().end)
+        assertTrue(result.getBoundingBox(0).width > 0f)
+        val caretX = result.getHorizontalPosition(3, usePrimaryDirection = true)
+        val y = (result.getLineTop(0) + result.getLineBottom(0)) * 0.5f
+        assertEquals(3, result.getOffsetForPosition(cn.enaium.compencil.geometry.Offset(caretX, y)))
     }
 
     @Test

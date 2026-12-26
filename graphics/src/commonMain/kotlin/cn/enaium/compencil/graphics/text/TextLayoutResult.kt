@@ -72,10 +72,56 @@ class TextLayoutMetadata(
     val maxHeight: Int = Int.MAX_VALUE,
     val isRtl: Boolean = false,
     val ellipsizedLines: Set<Int> = emptySet(),
-    val lineClusters: List<List<TextCluster>>? = null,
+    lineClusters: List<List<TextCluster>>? = null,
     val didOverflowWidth: Boolean? = null,
     val didOverflowHeight: Boolean? = null,
-)
+) {
+    private var suppliedLineClusters: List<List<TextCluster>>? = lineClusters
+    private var lineClustersLoader: (() -> List<List<TextCluster>>)? = null
+
+    /**
+     * Per-line shaped cluster bounds, or null when the engine did not supply
+     * them. Engines may provide these lazily so drawing-only layouts do not pay
+     * for query metadata until a [TextLayoutResult] is requested.
+     */
+    val lineClusters: List<List<TextCluster>>?
+        get() {
+            suppliedLineClusters?.let { return it }
+            val loader = lineClustersLoader ?: return null
+            val computed = loader()
+            suppliedLineClusters = computed
+            lineClustersLoader = null
+            return computed
+        }
+
+    /**
+     * Creates metadata whose [lineClusters] are computed on first access.
+     * Useful for engines that otherwise only need to render glyphs.
+     */
+    constructor(
+        sourceText: String,
+        style: TextStyle?,
+        maxWidth: Int,
+        maxHeight: Int,
+        isRtl: Boolean,
+        ellipsizedLines: Set<Int>,
+        didOverflowWidth: Boolean?,
+        didOverflowHeight: Boolean?,
+        lineClustersProvider: () -> List<List<TextCluster>>,
+    ) : this(
+        sourceText = sourceText,
+        style = style,
+        maxWidth = maxWidth,
+        maxHeight = maxHeight,
+        isRtl = isRtl,
+        ellipsizedLines = ellipsizedLines,
+        lineClusters = null,
+        didOverflowWidth = didOverflowWidth,
+        didOverflowHeight = didOverflowHeight,
+    ) {
+        lineClustersLoader = lineClustersProvider
+    }
+}
 
 /**
  * Compose-compatible query adapter over a [TextLayout].

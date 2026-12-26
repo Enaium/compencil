@@ -422,8 +422,14 @@ class HarfBuzzTextEngine(
                 allLines
             }
         }
-        val ellipsizedLines = visibleLines.mapIndexedNotNull { index, line -> if (line.ellipsized) index else null }.toSet()
-        val lineClusters = ArrayList<List<TextCluster>>(visibleLines.size)
+        val ellipsizedLines = if (visibleLines.any { it.ellipsized }) {
+            visibleLines.mapIndexedNotNull { index, line -> if (line.ellipsized) index else null }.toSet()
+        } else {
+            emptySet()
+        }
+        val lineLefts = FloatArray(visibleLines.size)
+        val lineShapes = arrayOfNulls<ShapedLine>(visibleLines.size)
+        var lineIndex = 0
 
         for (line in visibleLines) {
             val shaped = line.shaped ?: shapeLineCached(line.text, size, ordered, rtl, letterSpacing, style)
@@ -438,6 +444,9 @@ class HarfBuzzTextEngine(
             } else {
                 0f
             }
+            lineLefts[lineIndex] = left
+            lineShapes[lineIndex] = shaped
+            lineIndex++
             lines.add(
                 TextLine(
                     text = line.text,
@@ -449,9 +458,6 @@ class HarfBuzzTextEngine(
                     sourceEnd = line.end,
                 ),
             )
-            val keptLength = minOf(line.text.length, (line.end - line.start).coerceAtLeast(0))
-            val clusterStarts = shaped.glyphs.map { it.cluster }.filter { it in 0 until keptLength }.distinct().sorted()
-            val clusterMap = LinkedHashMap<Int, FloatArray>()
             var pen = left
             for ((index, glyph) in shaped.glyphs.withIndex()) {
                 val x = pen + glyph.xOffset
@@ -497,6 +503,93 @@ class HarfBuzzTextEngine(
                         maxInkBottom = maxOf(maxInkBottom, (top + mask.height).toFloat())
                     }
                 }
+                pen += glyph.xAdvance
+                if (index != shaped.glyphs.lastIndex) pen += letterSpacing
+            }
+            maxAdvance = maxOf(maxAdvance, shaped.advance)
+            y += lineHeight
+        }
+        val alignmentBox = rtl || style.textAlign != TextAlign.Start
+        val width = if (request.maxWidth == Int.MAX_VALUE || !alignmentBox) {
+            ceil(maxAdvance).toInt().coerceIn(1, request.maxWidth.coerceAtLeast(1))
+        } else {
+            request.maxWidth.coerceAtLeast(1)
+        }
+        val contentHeight = ceil(maxOf(y, maxInkBottom)).toInt().coerceAtLeast(1)
+        val height = if (request.maxHeight == Int.MAX_VALUE) contentHeight
+        else minOf(request.maxHeight, contentHeight).coerceAtLeast(1)
+        val glyphRun = TextGlyphRun(glyphImages, glyphLefts, glyphTops, glyphCount)
+        var useGlyphRun = !colorGlyphSeen
+        if (useGlyphRun) {
+            for (index in 0 until glyphCount) {
+                val image = glyphRun.imageAt(index)
+                val left = glyphRun.leftAt(index)
+                val top = glyphRun.topAt(index)
+                if (left < 0 || top < 0 ||
+                    left + image.width > width ||
+                    top + image.height > height
+                ) {
+                    useGlyphRun = false
+                    break
+                }
+            }
+        }
+        val colorCommands = colorBuilder?.build()
+        val clusterLines = visibleLines
+        return TextLayout.lazy(
+            width = width,
+            height = height,
+            lines = lines,
+            lineHeight = lineHeight,
+            decoration = style.decoration,
+            maxLineWidth = ceil(maxAdvance).toInt(),
+            mask = {
+                val maskPixels = IntArray(width * height)
+                for (index in 0 until glyphCount) blitGlyphMask(glyphRun, index, maskPixels, width, height)
+                ImageBitmap(width, height, maskPixels)
+            },
+            colorMask = colorCommands?.let { commands ->
+                {
+                    val colorRaster = SoftwareRenderer(width, height, Color.Transparent)
+                    colorRaster.render(commands)
+                    ImageBitmap(width, height, colorRaster.pixels).also { colorRaster.close() }
+                }
+            },
+            glyphs = if (useGlyphRun) glyphRun else null,
+            metadata = TextLayoutMetadata(
+                sourceText = request.text,
+                style = style,
+                maxWidth = request.maxWidth,
+                maxHeight = request.maxHeight,
+                isRtl = rtl,
+                ellipsizedLines = ellipsizedLines,
+                didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && maxAdvance > request.maxWidth,
+                didOverflowHeight = truncatedLines || (request.maxHeight in 1 until Int.MAX_VALUE && contentHeight > request.maxHeight),
+                lineClustersProvider = {
+                    buildLineClusters(clusterLines, lineShapes, lineLefts, letterSpacing)
+                },
+            ),
+        )
+    }
+
+    private fun buildLineClusters(
+        sourceLines: List<SourceLine>,
+        shapedLines: Array<ShapedLine?>,
+        lineLefts: FloatArray,
+        letterSpacing: Float,
+    ): List<List<TextCluster>> {
+        val result = ArrayList<List<TextCluster>>(sourceLines.size)
+        for (lineIndex in sourceLines.indices) {
+            val line = sourceLines[lineIndex]
+            val shaped = checkNotNull(shapedLines[lineIndex]) { "Missing shaped line for cluster query" }
+            val keptLength = minOf(line.text.length, (line.end - line.start).coerceAtLeast(0))
+            val clusterStarts = shaped.glyphs.map { it.cluster }
+                .filter { it in 0 until keptLength }
+                .distinct()
+                .sorted()
+            val clusterMap = LinkedHashMap<Int, FloatArray>()
+            var pen = lineLefts[lineIndex]
+            for ((index, glyph) in shaped.glyphs.withIndex()) {
                 if (glyph.cluster in 0 until keptLength) {
                     val advanceEnd = pen + glyph.xAdvance + if (index != shaped.glyphs.lastIndex) letterSpacing else 0f
                     val visualLeft = minOf(pen, advanceEnd)
@@ -527,68 +620,9 @@ class HarfBuzzTextEngine(
                 )
             }
             shapedLineClusters.sortBy { it.start }
-            lineClusters.add(shapedLineClusters)
-            maxAdvance = maxOf(maxAdvance, shaped.advance)
-            y += lineHeight
+            result.add(shapedLineClusters)
         }
-        val alignmentBox = rtl || style.textAlign != TextAlign.Start
-        val width = if (request.maxWidth == Int.MAX_VALUE || !alignmentBox) {
-            ceil(maxAdvance).toInt().coerceIn(1, request.maxWidth.coerceAtLeast(1))
-        } else {
-            request.maxWidth.coerceAtLeast(1)
-        }
-        val contentHeight = ceil(maxOf(y, maxInkBottom)).toInt().coerceAtLeast(1)
-        val height = if (request.maxHeight == Int.MAX_VALUE) contentHeight
-        else minOf(request.maxHeight, contentHeight).coerceAtLeast(1)
-        val glyphRun = TextGlyphRun(glyphImages, glyphLefts, glyphTops, glyphCount)
-        var useGlyphRun = !colorGlyphSeen
-        if (useGlyphRun) {
-            for (index in 0 until glyphCount) {
-                val image = glyphRun.imageAt(index)
-                val left = glyphRun.leftAt(index)
-                val top = glyphRun.topAt(index)
-                if (left < 0 || top < 0 ||
-                    left + image.width > width ||
-                    top + image.height > height
-                ) {
-                    useGlyphRun = false
-                    break
-                }
-            }
-        }
-        val colorCommands = colorBuilder?.build()
-        return TextLayout.lazy(
-            width = width,
-            height = height,
-            lines = lines,
-            lineHeight = lineHeight,
-            decoration = style.decoration,
-            maxLineWidth = ceil(maxAdvance).toInt(),
-            mask = {
-                val maskPixels = IntArray(width * height)
-                for (index in 0 until glyphCount) blitGlyphMask(glyphRun, index, maskPixels, width, height)
-                ImageBitmap(width, height, maskPixels)
-            },
-            colorMask = colorCommands?.let { commands ->
-                {
-                    val colorRaster = SoftwareRenderer(width, height, Color.Transparent)
-                    colorRaster.render(commands)
-                    ImageBitmap(width, height, colorRaster.pixels).also { colorRaster.close() }
-                }
-            },
-            glyphs = if (useGlyphRun) glyphRun else null,
-            metadata = TextLayoutMetadata(
-                sourceText = request.text,
-                style = style,
-                maxWidth = request.maxWidth,
-                maxHeight = request.maxHeight,
-                isRtl = rtl,
-                ellipsizedLines = ellipsizedLines,
-                lineClusters = lineClusters,
-                didOverflowWidth = request.maxWidth in 1 until Int.MAX_VALUE && maxAdvance > request.maxWidth,
-                didOverflowHeight = truncatedLines || (request.maxHeight in 1 until Int.MAX_VALUE && contentHeight > request.maxHeight),
-            ),
-        )
+        return result
     }
 
     private data class SourceLine(

@@ -121,11 +121,13 @@ private fun headless(warmup: Int, samples: Int, count: Int, preference: SdlRende
     val updates = LongArray(samples)
     val builds = LongArray(samples)
     val draws = LongArray(samples)
+    var drawPasses = 0
     UiComposition().use { ui ->
         SdlOffscreenWindow(Width.toInt(), Height.toInt(), preference).use { surface ->
             ui.density = Density(surface.width / Width, 1f)
             ui.setContent {
                 Canvas(Modifier.fillMaxSize().background(Color.fromArgb(Background))) {
+                    drawPasses++
                     val densityScale = density.density
                     for (index in 0 until count) {
                         val left = squares.x[index] * densityScale
@@ -139,13 +141,16 @@ private fun headless(warmup: Int, samples: Int, count: Int, preference: SdlRende
             }
             repeat(warmup) {
                 squares.update(1f / 60f)
+                ui.requestFrame()
                 surface.render(ui.render(surface.width, surface.height))
             }
+            check(drawPasses >= warmup) { "Canvas did not redraw during headless warmup" }
             for (index in 0 until samples) {
                 val start = nanoTime()
                 val updateStart = nanoTime()
                 squares.update(1f / 60f)
                 updates[index] = nanoTime() - updateStart
+                ui.requestFrame()
                 val buildStart = nanoTime()
                 val list = ui.render(surface.width, surface.height)
                 builds[index] = nanoTime() - buildStart
@@ -154,6 +159,7 @@ private fun headless(warmup: Int, samples: Int, count: Int, preference: SdlRende
                 draws[index] = nanoTime() - drawStart
                 frames[index] = nanoTime() - start
             }
+            check(drawPasses >= warmup + samples) { "Canvas draw was skipped during sampled frames" }
             // A single download after the measured frames waits for all submitted GPU work.
             surface.readPixels()
             println("configuration $count ${Width.toInt()} ${Height.toInt()} $Seed")
@@ -234,9 +240,11 @@ fun main(args: Array<String>) {
                             val start = nanoTime()
                             squares.update(if (previous == 0L) 0f else (now - previous) / 1_000_000_000f)
                             updates[sample] = nanoTime() - start
+                            ui.requestFrame()
                         } else {
                             sample = -1
                             squares.update(if (previous == 0L) 0f else (now - previous) / 1_000_000_000f)
+                            ui.requestFrame()
                         }
                         previous = now
                     }
@@ -251,6 +259,7 @@ fun main(args: Array<String>) {
     }
     failure?.let { throw it }
     check(completed) { "Window closed before the benchmark completed" }
+    check(paints.all { it > 0 }) { "Canvas draw was skipped during sampled frames" }
     println("configuration $count ${Width.toInt()} ${Height.toInt()} $Seed")
     println("renderer ${host.activeRendererName}")
     for (index in 0 until samples) {
