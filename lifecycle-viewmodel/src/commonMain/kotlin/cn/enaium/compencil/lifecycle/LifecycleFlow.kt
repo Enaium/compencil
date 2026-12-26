@@ -97,7 +97,7 @@ private class LifecycleCoroutineScopeImpl(
 ) : LifecycleCoroutineScope, LifecycleEventObserver {
 
     override val coroutineContext: CoroutineContext =
-        SupervisorJob() + defaultViewModelScopeContext()
+        defaultViewModelScopeContext() + SupervisorJob()
 
     init {
         if (lifecycle.currentState == LifecycleState.DESTROYED) {

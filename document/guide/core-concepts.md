@@ -194,7 +194,9 @@ fun Counter() {
 
 `viewModelScope` is cancelled with the ViewModel. It uses the main dispatcher when
 available and otherwise runs on the caller context; pass a `CoroutineScope`
-to the `ViewModel` constructor to provide a custom scope. Use
+to the `ViewModel` constructor to provide a custom scope. On Linux, Windows and
+Android Native, the SDL host installs a main dispatcher backed by its event loop;
+Apple native targets use the Darwin main queue. Use
 `SavedStateHandle` from creation extras when values must survive the host's
 save/restore cycle.
 

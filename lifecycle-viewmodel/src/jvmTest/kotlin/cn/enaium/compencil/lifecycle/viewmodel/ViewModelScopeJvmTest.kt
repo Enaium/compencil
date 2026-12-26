@@ -22,11 +22,21 @@
 
 package cn.enaium.compencil.lifecycle.viewmodel
 
+import kotlin.coroutines.ContinuationInterceptor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelScopeJvmTest {
 
     @Test
@@ -37,6 +47,29 @@ class ViewModelScopeJvmTest {
         viewModel.viewModelScope.launch { launched = true }.join()
 
         assertTrue(launched)
+    }
+
+    @Test
+    fun defaultScopeLeavesDispatcherUnsetWithoutMain() = runTest {
+        val viewModel = DefaultScopeViewModel()
+
+        assertNull(viewModel.viewModelScope.coroutineContext[ContinuationInterceptor])
+    }
+
+    @Test
+    fun defaultScopeUsesMainImmediateWhenMainIsInstalled() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val viewModel = DefaultScopeViewModel()
+
+            val dispatcher = viewModel.viewModelScope.coroutineContext[ContinuationInterceptor]
+
+            assertNotNull(dispatcher)
+            assertSame(Dispatchers.Main.immediate, dispatcher)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     private class DefaultScopeViewModel : ViewModel()

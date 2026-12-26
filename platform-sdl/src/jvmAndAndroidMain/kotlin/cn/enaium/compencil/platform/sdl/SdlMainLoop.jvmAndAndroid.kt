@@ -20,9 +20,6 @@
  * SOFTWARE.
  */
 
-package cn.enaium.compencil.lifecycle.viewmodel
+package cn.enaium.compencil.platform.sdl
 
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.Dispatchers
-
-internal actual fun defaultViewModelScopeContext(): CoroutineContext = Dispatchers.Default
+internal actual fun sdlMainLoop(): SdlMainLoop = NoopSdlMainLoop

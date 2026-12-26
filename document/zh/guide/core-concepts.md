@@ -165,6 +165,6 @@ fun Counter() {
 }
 ```
 
-`viewModelScope` 会随 ViewModel 取消。有主线程调度器时使用主线程，否则使用调用方上下文；可向 `ViewModel` 构造器传入自定义 `CoroutineScope`。需要跨宿主保存/恢复的值可通过 CreationExtras 交给 `SavedStateHandle`。
+`viewModelScope` 会随 ViewModel 取消。有主线程调度器时使用主线程，否则使用调用方上下文；在 Linux、Windows 和 Android Native 上，SDL 宿主会安装由事件循环驱动的主线程调度器；Apple Native 使用 Darwin 主队列。可向 `ViewModel` 构造器传入自定义 `CoroutineScope`。需要跨宿主保存/恢复的值可通过 CreationExtras 交给 `SavedStateHandle`。
 
 键盘、输入法和返回键参见[输入与返回键](/zh/guide/input-back)。

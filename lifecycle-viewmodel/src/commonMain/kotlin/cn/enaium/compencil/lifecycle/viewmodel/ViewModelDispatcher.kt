@@ -23,5 +23,26 @@
 package cn.enaium.compencil.lifecycle.viewmodel
 
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 
-internal expect fun defaultViewModelScopeContext(): CoroutineContext
+/**
+ * Matches AndroidX Lifecycle's `createViewModelScope()` dispatcher resolution:
+ * use `Dispatchers.Main.immediate` when the platform provides a Main dispatcher,
+ * and otherwise leave the dispatcher unset so coroutine builders fall back to
+ * their standard default behavior.
+ *
+ * Accessing `Dispatchers.Main.immediate` does not always fail for a missing
+ * implementation (JVM wraps it in `MissingMainCoroutineDispatcher`), so probe
+ * its dispatch decision to trigger initialization as well.
+ */
+internal fun defaultViewModelScopeContext(): CoroutineContext =
+    try {
+        val main = Dispatchers.Main.immediate
+        main.isDispatchNeeded(EmptyCoroutineContext)
+        main
+    } catch (_: NotImplementedError) {
+        EmptyCoroutineContext
+    } catch (_: IllegalStateException) {
+        EmptyCoroutineContext
+    }

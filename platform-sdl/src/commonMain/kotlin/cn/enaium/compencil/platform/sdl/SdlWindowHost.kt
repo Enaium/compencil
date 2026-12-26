@@ -79,6 +79,7 @@ class SdlWindowHost(
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
         require(contentDensity == null || contentDensity > 0f) { "contentDensity must be positive" }
         require(contentFontScale > 0f) { "contentFontScale must be positive" }
+        sdlMainLoop().install()
         installThorVgImageDecoder()
     }
 
@@ -138,14 +139,21 @@ class SdlWindowHost(
         if (SDL.getCurrentVideoDriver() == "cocoa") {
             SDL.setHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0")
         }
+        val mainLoop = sdlMainLoop()
+        mainLoop.install()
+        mainLoop.enter()
         try {
             loop()
         } finally {
-            exitRequested = true
-            for (session in sessions) session.closeRuntime()
-            sessions = emptyList()
-            loopActive = false
-            SDL.quit()
+            try {
+                exitRequested = true
+                for (session in sessions) session.closeRuntime()
+                sessions = emptyList()
+                loopActive = false
+                SDL.quit()
+            } finally {
+                mainLoop.leave()
+            }
         }
     }
 
@@ -154,13 +162,15 @@ class SdlWindowHost(
     }
 
     private fun loop() {
+        val mainLoop = sdlMainLoop()
         while (!exitRequested) {
+            mainLoop.drain()
             drainCommands()
             sessions.firstNotNullOfOrNull { it.failure }?.let { throw it }
             if (sessions.isEmpty()) break
             val runtimes = sessions.mapNotNull { it.runtime }
             if (runtimes.isEmpty()) {
-                delayWholeMillis(4_000_000L)
+                if (!mainLoop.hasPendingWork()) delayWholeMillis(4_000_000L)
                 continue
             }
             val byWindow = runtimes.associateBy { it.windowId }
@@ -174,7 +184,13 @@ class SdlWindowHost(
             }
             drainCommands()
             if (sessions.none { it.isOpen }) break
-            val wait = if (waitNanos == Long.MAX_VALUE) 16_000_000L else minOf(waitNanos, 16_000_000L)
+            val wait = if (mainLoop.hasPendingWork()) {
+                0L
+            } else if (waitNanos == Long.MAX_VALUE) {
+                16_000_000L
+            } else {
+                minOf(waitNanos, 16_000_000L)
+            }
             if (wait > 0L) delayWholeMillis(wait)
         }
     }

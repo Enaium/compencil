@@ -115,7 +115,7 @@ abstract class ViewModel private constructor(
                 return CoroutineScope(SupervisorJob()).also { it.cancel() }
             }
             val resolved = providedScope ?: CoroutineScope(
-                SupervisorJob() + defaultViewModelScopeContext(),
+                defaultViewModelScopeContext() + SupervisorJob(),
             )
             scope = resolved
             if (providedScope == null) {

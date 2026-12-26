@@ -20,9 +20,34 @@
  * SOFTWARE.
  */
 
-package cn.enaium.compencil.lifecycle.viewmodel
+package cn.enaium.compencil.platform.sdl
 
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.Dispatchers
+/**
+ * Hooks the SDL event loop into the platform's main coroutine dispatcher.
+ *
+ * JVM/Android hosts with a platform Main dispatcher, and browser targets, keep
+ * their existing dispatcher. On non-Darwin native targets Compencil installs an
+ * SDL-loop main dispatcher so `Dispatchers.Main.immediate` and `viewModelScope`
+ * run on the window loop thread instead of falling back to
+ * `Dispatchers.Default`.
+ */
+internal interface SdlMainLoop {
+    /** Installs the platform main dispatcher when the runtime lacks one. */
+    fun install() = Unit
 
-internal actual fun defaultViewModelScopeContext(): CoroutineContext = Dispatchers.Main.immediate
+    /** Marks the calling thread as the active SDL main-loop thread. */
+    fun enter() = Unit
+
+    /** Executes pending main-dispatcher tasks on the loop thread. */
+    fun drain(maxTasks: Int = 256) = Unit
+
+    /** Whether the loop should skip waiting to drain queued main tasks. */
+    fun hasPendingWork(): Boolean = false
+
+    /** Clears the main-loop thread marker when the loop exits. */
+    fun leave() = Unit
+}
+
+internal object NoopSdlMainLoop : SdlMainLoop
+
+internal expect fun sdlMainLoop(): SdlMainLoop

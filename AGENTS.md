@@ -173,7 +173,11 @@ while debug APKs intentionally carry all four for adb testing.
   `Composition` and `UiComposition` expose a registry for saving an entire tree.
 - The Paging Compose front end drains presenter changes through a frame-confined
   `FrameUiDispatcher`; direct `PagingDataPresenter` consumers must pass a context
-  confined to their UI thread because Compencil does not install `Dispatchers.Main`.
+  confined to their UI thread on hosts that do not provide `Dispatchers.Main`.
+- On Linux, Windows and Android Native, `platform-sdl` installs an SDL-loop-backed
+  `Dispatchers.Main` (`Main.immediate` executes inline on the loop thread) and
+  pumps it from `SdlApplication` and `SdlWindowHost`. Apple native targets keep
+  the Darwin main queue dispatcher.
 - The UI tree owns measure/place/draw passes, modifiers, pointer input, focus,
   keyboard input, text input, scrolling, nested-scroll propagation, and a
   semantics tree.

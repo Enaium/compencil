@@ -150,6 +150,7 @@ class SdlApplication(
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
         require(contentDensity == null || contentDensity > 0f) { "contentDensity must be positive" }
         require(contentFontScale > 0f) { "contentFontScale must be positive" }
+        sdlMainLoop().install()
         installThorVgImageDecoder()
     }
 
@@ -316,6 +317,8 @@ class SdlApplication(
 
     override fun run(config: WindowConfig, content: @Composable () -> Unit) {
         exitRequested = false
+        val mainLoop = sdlMainLoop()
+        mainLoop.install()
         SDL.setMainReady()
         // TouchFinger events are mapped directly below; disabling SDL's
         // synthetic touch-to-mouse stream prevents duplicate pointer events.
@@ -331,6 +334,7 @@ class SdlApplication(
             windowInsets = it
             pendingWindowInsets = null
         }
+        mainLoop.enter()
         try {
             SdlDeviceWindow.open(config, preference, deferPresentation = true).use { surface ->
                 activeRendererName = surface.rendererName
@@ -338,9 +342,13 @@ class SdlApplication(
                 runLoop(surface, content)
             }
         } finally {
-            lastFrame = null
-            if (activeInstance === this) activeInstance = null
-            SDL.quit()
+            try {
+                lastFrame = null
+                if (activeInstance === this) activeInstance = null
+                SDL.quit()
+            } finally {
+                mainLoop.leave()
+            }
         }
     }
 
@@ -368,6 +376,7 @@ class SdlApplication(
         content: @Composable () -> Unit,
     ) {
         val window = surface.window
+        val mainLoop = sdlMainLoop()
         DeviceResources().use { resources ->
             val ui = UiComposition(
                 externalViewModelStoreOwner = externalViewModelStoreOwner,
@@ -509,6 +518,7 @@ class SdlApplication(
             } else null
             try {
             while (!exitRequested) {
+                mainLoop.drain()
                 while (true) {
                     val action = accessibilityActions.tryReceive().getOrNull() ?: break
                     try {
@@ -701,7 +711,7 @@ class SdlApplication(
                         paused = true
                         schedule = SdlFrameSchedule(frameRate(focused), clock.elapsedNow().inWholeNanoseconds)
                     }
-                    SDL.delay(16)
+                    if (!mainLoop.hasPendingWork()) SDL.delay(16)
                     continue
                 }
                 if (paused) {
@@ -732,7 +742,7 @@ class SdlApplication(
 
                 val output = window.sizeInPixels
                 if (output.x <= 0 || output.y <= 0) {
-                    SDL.delay(8)
+                    if (!mainLoop.hasPendingWork()) SDL.delay(8)
                     continue
                 }
                 // Live resizing can change the drawable size faster than (or
@@ -771,7 +781,11 @@ class SdlApplication(
                 }
 
                 if (!exitRequested) {
-                    val waitNanos = schedule.delayAfterFrame(clock.elapsedNow().inWholeNanoseconds)
+                    val waitNanos = if (mainLoop.hasPendingWork()) {
+                        0L
+                    } else {
+                        schedule.delayAfterFrame(clock.elapsedNow().inWholeNanoseconds)
+                    }
                     if (waitNanos > 0) frameDelay.waitNanos(waitNanos)
                 }
             }
