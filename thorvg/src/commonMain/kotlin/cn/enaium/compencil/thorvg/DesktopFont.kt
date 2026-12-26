@@ -22,19 +22,68 @@
 
 package cn.enaium.compencil.thorvg
 
+import cn.enaium.compencil.graphics.text.FontStyle
+import cn.enaium.compencil.graphics.text.FontWeight
 import cn.enaium.thorvg.TvgException
+
+internal class DesktopFontData(
+    internal val faceSources: List<HarfBuzzFontSource>,
+    internal val italicSource: HarfBuzzFontSource? = null,
+    internal val monospaceSource: HarfBuzzFontSource? = null,
+) {
+    val primary: ByteArray get() = faceSources.first().bytes
+    val fallbacks: List<ByteArray> get() = faceSources.drop(1).map { it.bytes }
+    val italic: ByteArray? get() = italicSource?.bytes
+    val monospace: ByteArray? get() = monospaceSource?.bytes
+}
+
+private val macLegacyCjkFontPaths = listOf(
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "/System/Library/Fonts/STHeiti Light.ttc",
+)
+
+private val macBroadFontPaths = listOf(
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial.ttf",
+)
+
+private val macPrimaryFontPaths = listOf(
+    "/System/Library/Fonts/SFNS.ttf",
+    "/System/Library/Fonts/HelveticaNeue.ttc",
+    "/System/Library/Fonts/Helvetica.ttc",
+)
+
+private fun readFirst(paths: List<String>, read: (String) -> ByteArray?): ByteArray? =
+    readFirstWithPath(paths, read)?.second
+
+private fun readFirstWithPath(
+    paths: List<String>,
+    read: (String) -> ByteArray?,
+): Pair<String, ByteArray>? {
+    for (path in paths) {
+        val bytes = read(path)?.takeIf { it.isNotEmpty() }
+        if (bytes != null) return path to bytes
+    }
+    return null
+}
 
 internal fun loadDesktopFontCandidates(osName: String, windowsDirectory: String?, read: (String) -> ByteArray?): List<ByteArray> {
     if (osName.contains("Android", ignoreCase = true)) {
         return loadAndroidFontCandidates(read)
     }
-    val paths = when {
-        osName.startsWith("Mac", ignoreCase = true) -> listOf(
-            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-            "/System/Library/Fonts/Supplemental/Arial.ttf",
-            "/Library/Fonts/Arial.ttf",
-            "/System/Library/Fonts/PingFang.ttc",
+    if (osName.startsWith("Mac", ignoreCase = true)) {
+        // SF Pro covers Latin/Greek/Cyrillic, PingFang covers CJK, and
+        // Arial Unicode is the broad-script last resort. Read only the first
+        // available face in each group so startup does not load every CJK TTC.
+        return listOfNotNull(
+            readFirst(macPrimaryFontPaths, read),
+            readFirst(macLegacyCjkFontPaths, read),
+            readFirst(macBroadFontPaths, read),
         )
+    }
+    val paths = when {
         osName.startsWith("Linux", ignoreCase = true) -> listOf(
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/dejavu/DejaVuSans.ttf",
@@ -55,32 +104,53 @@ internal fun loadDesktopFontCandidates(osName: String, windowsDirectory: String?
 }
 
 /**
- * Android system fonts are large (the CJK faces are 20-32 MB), so avoid
- * reading every installed candidate. Prefer one face that contains CJK and
- * Latin, and fall back to a Latin face plus one CJK face only when necessary.
- * The color-emoji face is loaded separately and lazily by [HarfBuzzTextEngine].
+ * Loads the system UI face chain, keeping italic and monospace faces separate
+ * so the HarfBuzz engine can resolve them by text style instead of only using
+ * them as missing-glyph fallbacks. On macOS the primary face is SF Pro
+ * (`SFNS.ttf`), not Arial, so desktop text matches native applications.
  */
-internal fun loadAndroidFontCandidates(read: (String) -> ByteArray?): List<ByteArray> {
-    val full = listOf(
-        "/system/fonts/MiSansVF.ttf",
-        "/system/fonts/NotoSansCJK-Regular.ttc",
-        "/system/fonts/NotoSansCJKsc-Regular.otf",
-    ).firstNotNullOfOrNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
-    if (full != null) return listOf(full)
-
-    val latin = listOf(
-        "/system/fonts/Roboto-Regular.ttf",
-        "/system/fonts/MiSansLatinVF.ttf",
-        "/system/fonts/DroidSans.ttf",
-    ).firstNotNullOfOrNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
-    val cjkFallback = listOf(
-        "/system/fonts/DroidSansFallback.ttf",
-        "/system/fonts/NotoSansCJK-Regular.ttc",
-        "/system/fonts/MiSansVF.ttf",
-    ).firstNotNullOfOrNull { path -> read(path)?.takeIf { it.isNotEmpty() } }
-    return listOfNotNull(latin, cjkFallback)
+internal fun loadDesktopFontData(
+    osName: String,
+    windowsDirectory: String?,
+    extraCjkPaths: List<String> = emptyList(),
+    read: (String) -> ByteArray?,
+): DesktopFontData? {
+    if (osName.contains("Android", ignoreCase = true)) {
+        val sources = loadAndroidFontSources(read)
+        if (sources.isEmpty()) return null
+        return DesktopFontData(sources)
+    }
+    if (!osName.startsWith("Mac", ignoreCase = true)) {
+        val candidates = loadDesktopFontCandidates(osName, windowsDirectory, read)
+        if (candidates.isEmpty()) return null
+        return DesktopFontData(candidates.map { HarfBuzzFontSource(it) })
+    }
+    val primary = readFirst(macPrimaryFontPaths, read) ?: return null
+    val sources = ArrayList<HarfBuzzFontSource>(3)
+    sources.add(HarfBuzzFontSource(primary))
+    val cjk = readFirstWithPath(extraCjkPaths + macLegacyCjkFontPaths, read)
+    if (cjk != null) {
+        val pingFang = cjk.first.endsWith("/PingFang.ttc")
+        // PingFang collections order HK, MO, TC, SC per weight; SC Regular is
+        // index 3 and renders Simplified Chinese with system UI shapes.
+        sources.add(
+            HarfBuzzFontSource(
+                cjk.second,
+                index = if (pingFang) 3 else 0,
+                weight = FontWeight.Normal,
+                family = if (pingFang) "PingFang SC" else "",
+            ),
+        )
+    }
+    readFirst(macBroadFontPaths, read)?.let { sources.add(HarfBuzzFontSource(it)) }
+    val italic = read("/System/Library/Fonts/SFNSItalic.ttf")?.takeIf { it.isNotEmpty() }
+    val monospace = read("/System/Library/Fonts/SFNSMono.ttf")?.takeIf { it.isNotEmpty() }
+    return DesktopFontData(
+        faceSources = sources,
+        italicSource = italic?.let { HarfBuzzFontSource(it, style = FontStyle.Italic) },
+        monospaceSource = monospace?.let { HarfBuzzFontSource(it, family = "monospace") },
+    )
 }
-
 
 /** The preferred color-emoji font path for desktop fallback, or null when the platform has no known candidate. */
 internal fun loadDesktopColorFontPath(osName: String, windowsDirectory: String?): String? = when {

@@ -25,26 +25,6 @@ package cn.enaium.compencil.thorvg
 import java.io.File
 import java.io.IOException
 
-private val androidPrimaryFonts = listOf(
-    "Roboto-Regular.ttf",
-    "MiSansLatinVF.ttf",
-    "MiSansVF.ttf",
-    "NotoSansCJK-Regular.ttc",
-    "NotoSansCJKsc-Regular.otf",
-    "DroidSansFallback.ttf",
-)
-
-private val androidFallbackFonts = listOf(
-    "NotoSansCJK-Regular.ttc",
-    "NotoSansCJKsc-Regular.otf",
-    "NotoNaskhArabic-Regular.ttf",
-    "NotoNaskhArabicUI-Regular.ttf",
-    "NotoSansDevanagari-VF.ttf",
-    "NotoSansBengali-VF.ttf",
-    "NotoSansTamil-VF.ttf",
-    "DroidSansFallback.ttf",
-)
-
 /**
  * Opens a HarfBuzz text engine from Android system fonts. The platform Android
  * text engine remains the default backend because it also provides Typeface
@@ -53,11 +33,10 @@ private val androidFallbackFonts = listOf(
  */
 fun loadAndroidHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
     val directory = File("/system/fonts")
-    val available = directory.listFiles()?.associateBy { it.name } ?: emptyMap()
-    fun read(name: String): ByteArray? {
-        val file = available[name] ?: return null
+    fun read(path: String): ByteArray? {
+        val file = if (path.startsWith("/")) File(path) else File(directory, path)
         return try {
-            file.readBytes().takeIf { it.isNotEmpty() }
+            if (file.isFile) file.readBytes().takeIf { it.isNotEmpty() } else null
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
@@ -65,16 +44,11 @@ fun loadAndroidHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
         }
     }
 
-    val (primaryName, primary) = androidPrimaryFonts
-        .asSequence()
-        .mapNotNull { name -> read(name)?.let { name to it } }
-        .firstOrNull() ?: return null
-    val fallbacks = androidFallbackFonts
-        .asSequence()
-        .filter { it != primaryName }
-        .mapNotNull(::read)
-        .toList()
-    HarfBuzzTextEngine(primary, fallbacks)
+    val sources = loadAndroidFontSources(::read)
+    if (sources.isEmpty()) null else HarfBuzzTextEngine(
+        sources,
+        colorFontPath = "/system/fonts/NotoColorEmoji.ttf",
+    )
 } catch (_: LinkageError) {
     null
 }

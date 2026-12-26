@@ -33,14 +33,18 @@ actual fun loadDesktopTextEngine(): HarfBuzzTextEngine? = loadDesktopHarfBuzzTex
 
 @OptIn(ExperimentalForeignApi::class)
 fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
-    val candidates = loadDesktopFontCandidates("Windows", _wgetenv("SystemRoot".wcstr)?.toKString()) { path ->
+    val windowsDirectory = _wgetenv("SystemRoot".wcstr)?.toKString()
+    val fonts = loadDesktopFontData("Windows", windowsDirectory) { path ->
         readFont(_wfopen(path.wcstr, "rb".wcstr))
     }
-    if (candidates.isEmpty()) null else HarfBuzzTextEngine(
-        candidates.first(),
-        candidates.drop(1),
-        colorFontPath = loadDesktopColorFontPath("Windows", _wgetenv("SystemRoot".wcstr)?.toKString()),
-    )
+    fonts?.let {
+        HarfBuzzTextEngine(
+            it.faceSources,
+            colorFontPath = loadDesktopColorFontPath("Windows", windowsDirectory),
+            italicSource = it.italicSource,
+            monospaceSource = it.monospaceSource,
+        )
+    }
 } catch (_: Exception) {
     null
 }

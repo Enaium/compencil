@@ -33,6 +33,31 @@ import org.junit.Test
 
 class AndroidHarfBuzzTest {
     @Test
+    fun rendersColrv1ColorEmoji() {
+        val engine = loadAndroidHarfBuzzTextEngine()
+        assertNotNull("No supported Android system font was found", engine)
+        engine!!.use {
+            val layout = it.layout(
+                TextMeasureRequest(
+                    text = "😀 🚀 🎨 ✨",
+                    style = TextStyle(fontSize = 24.sp),
+                    maxWidth = Int.MAX_VALUE,
+                    maxHeight = Int.MAX_VALUE,
+                    density = Density.Default,
+                    layoutDirection = LayoutDirection.Ltr,
+                ),
+            )
+            val mask = layout.colorMask
+            assertNotNull("No color emoji mask", mask)
+            val colored = mask!!.pixels.count { pixel ->
+                (pixel ushr 24) != 0 &&
+                    ((pixel ushr 16) and 0xFF) != ((pixel ushr 8) and 0xFF)
+            }
+            assertTrue("Color emoji mask had no chromatic pixels: $colored", colored > 50)
+        }
+    }
+
+    @Test
     fun loadsSystemFontsAndRasterizesLatinAndCjk() {
         val engine = loadAndroidHarfBuzzTextEngine()
         assertNotNull("No supported Android system font was found", engine)

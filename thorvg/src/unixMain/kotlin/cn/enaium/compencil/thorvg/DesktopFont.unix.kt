@@ -23,23 +23,68 @@
 package cn.enaium.compencil.thorvg
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.pointed
+import kotlinx.cinterop.toKString
+import platform.posix.R_OK
+import platform.posix.access
+import platform.posix.closedir
 import platform.posix.fopen
+import platform.posix.opendir
+import platform.posix.readdir
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 actual fun loadDesktopTextEngine(): HarfBuzzTextEngine? = loadDesktopHarfBuzzTextEngine()
 
+@OptIn(ExperimentalForeignApi::class)
+private fun findMacFontAssets(fileName: String): List<String> {
+    val root = opendir("/System/Library/AssetsV2") ?: return emptyList()
+    val result = ArrayList<String>()
+    try {
+        while (true) {
+            val entry = readdir(root) ?: break
+            val familyName = entry.pointed.d_name.toKString()
+            if (!familyName.startsWith("com_apple_MobileAsset_Font")) continue
+            val familyPath = "/System/Library/AssetsV2/$familyName"
+            val familyDir = opendir(familyPath) ?: continue
+            try {
+                while (true) {
+                    val sub = readdir(familyDir) ?: break
+                    val assetName = sub.pointed.d_name.toKString()
+                    if (!assetName.endsWith(".asset")) continue
+                    val candidate = "$familyPath/$assetName/AssetData/$fileName"
+                    if (access(candidate, R_OK) == 0) result.add(candidate)
+                }
+            } finally {
+                closedir(familyDir)
+            }
+        }
+    } finally {
+        closedir(root)
+    }
+    return result
+}
+
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
-    val candidates = loadDesktopFontCandidates(Platform.osFamily.name, null) { path ->
+    val osName = Platform.osFamily.name
+    val extraCjk = if (osName.startsWith("Mac", ignoreCase = true)) {
+        findMacFontAssets("PingFang.ttc")
+    } else {
+        emptyList()
+    }
+    val fonts = loadDesktopFontData(osName, null, extraCjk) { path ->
         readFont(fopen(path, "rb"))
     }
-    if (candidates.isEmpty()) null else HarfBuzzTextEngine(
-        candidates.first(),
-        candidates.drop(1),
-        colorFontPath = loadDesktopColorFontPath(Platform.osFamily.name, null),
-    )
+    fonts?.let {
+        HarfBuzzTextEngine(
+            it.faceSources,
+            colorFontPath = loadDesktopColorFontPath(osName, null),
+            italicSource = it.italicSource,
+            monospaceSource = it.monospaceSource,
+        )
+    }
 } catch (_: Exception) {
     null
 }

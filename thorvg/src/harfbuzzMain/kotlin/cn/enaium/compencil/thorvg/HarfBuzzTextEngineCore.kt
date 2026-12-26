@@ -25,6 +25,7 @@ package cn.enaium.compencil.thorvg
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.graphics.Brush
@@ -51,10 +52,12 @@ import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.harfbuzz.HarfBuzz
 import cn.enaium.harfbuzz.HbBlob
 import cn.enaium.harfbuzz.HbBuffer
+import cn.enaium.harfbuzz.HbColor
 import cn.enaium.harfbuzz.HbDirection
 import cn.enaium.harfbuzz.HbFace
 import cn.enaium.harfbuzz.HbFont
 import cn.enaium.harfbuzz.HbGlyphExtents
+import cn.enaium.harfbuzz.HbOtVarAxis
 import cn.enaium.harfbuzz.HbPaintOp
 import cn.enaium.harfbuzz.HbPathCommand
 import cn.enaium.harfbuzz.HbVariation
@@ -62,6 +65,7 @@ import cn.enaium.harfbuzz.drawPath
 import cn.enaium.harfbuzz.hasColorPaint
 import cn.enaium.harfbuzz.hasColorSvg
 import cn.enaium.harfbuzz.otColorHasPng
+import cn.enaium.harfbuzz.otVarAxes
 import cn.enaium.harfbuzz.paintGlyph
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -75,11 +79,35 @@ import kotlin.time.TimeSource
  * supplies shaping and glyph outlines on the JVM without a JVM-side shaping
  * or TrueType outline reimplementation.
  */
-class HarfBuzzTextEngine(
-    primaryFont: ByteArray,
-    fallbackFonts: List<ByteArray> = emptyList(),
-    private val colorFontPath: String? = null,
+class HarfBuzzTextEngine private constructor(
+    private val fontSources: List<HarfBuzzFontSource>,
+    private val italicSource: HarfBuzzFontSource?,
+    private val monospaceSource: HarfBuzzFontSource?,
+    private val colorFontPath: String?,
 ) : TextEngine, AutoCloseable {
+
+    constructor(
+        primaryFont: ByteArray,
+        fallbackFonts: List<ByteArray> = emptyList(),
+        colorFontPath: String? = null,
+        italicFont: ByteArray? = null,
+        monospaceFont: ByteArray? = null,
+    ) : this(
+        buildList {
+            add(HarfBuzzFontSource(primaryFont))
+            fallbackFonts.forEach { add(HarfBuzzFontSource(it)) }
+        },
+        italicFont?.let { HarfBuzzFontSource(it, style = FontStyle.Italic) },
+        monospaceFont?.let { HarfBuzzFontSource(it, family = "monospace") },
+        colorFontPath,
+    )
+
+    internal constructor(
+        sources: List<HarfBuzzFontSource>,
+        colorFontPath: String? = null,
+        italicSource: HarfBuzzFontSource? = null,
+        monospaceSource: HarfBuzzFontSource? = null,
+    ) : this(sources, italicSource, monospaceSource, colorFontPath)
 
     private class Face(
         val blob: HbBlob,
@@ -92,11 +120,25 @@ class HarfBuzzTextEngine(
         val family: String,
         val weight: FontWeight,
         val style: FontStyle,
+        sourceWeightAxisValues: Map<Int, Float> = emptyMap(),
     ) : AutoCloseable {
+        private val variationAxes: List<HbOtVarAxis> =
+            runCatching { face.otVarAxes() }.getOrDefault(emptyList())
+        val weightAxis: HbOtVarAxis? = variationAxes.firstOrNull { it.tagString == "wght" }
+        val opticalSizeAxis: HbOtVarAxis? = variationAxes.firstOrNull { it.tagString == "opsz" }
+        val weightAxisValues: Map<Int, Float> = sourceWeightAxisValues
+
+        fun weightAxisValue(weight: Int): Float {
+            if (weightAxisValues.isEmpty()) return weight.toFloat()
+            weightAxisValues[weight]?.let { return it }
+            return weightAxisValues.minByOrNull { abs(it.key - weight) }?.value ?: weight.toFloat()
+        }
         var configuredScale: Int = -1
         var configuredPpem: Int = -1
         var configuredBold: Float = Float.NaN
         var configuredSlant: Float = Float.NaN
+        var configuredWeight: Int = -1
+        var configuredOpticalSize: Float = Float.NaN
         var configuredSettings: FontVariation.Settings? = null
         var configuredVariations: List<HbVariation> = emptyList()
         var ascent: Float = 0f
@@ -156,9 +198,11 @@ class HarfBuzzTextEngine(
         family: String,
         weight: FontWeight,
         style: FontStyle,
+        index: Int = 0,
+        weightAxisValues: Map<Int, Float> = emptyMap(),
     ): Face {
         val blob = HbBlob.fromBytes(bytes)
-        val face = HbFace.create(blob)
+        val face = HbFace.create(blob, index)
         val font = HbFont.create(face)
         val outlineFont = HbFont.create(face).apply {
             setScale(face.upem, face.upem)
@@ -176,16 +220,33 @@ class HarfBuzzTextEngine(
             family,
             weight,
             style,
+            weightAxisValues,
         )
     }
 
-    private val faces = (listOf(primaryFont) + fallbackFonts).mapIndexed { index, bytes ->
+    private val faces = fontSources.mapIndexed { index, source ->
         createFace(
-            bytes,
+            source.bytes,
             if (index == 0) "primary" else "fallback-$index",
-            "",
-            FontWeight.Normal,
-            FontStyle.Normal,
+            source.family,
+            source.weight,
+            source.style,
+            source.index,
+            source.weightAxisValues,
+        )
+    }
+    private val italicFace: Face? = italicSource?.let {
+        createFace(it.bytes, "italic", it.family, it.weight, it.style, it.index, it.weightAxisValues)
+    }
+    private val monospaceFace: Face? = monospaceSource?.let {
+        createFace(
+            it.bytes,
+            "monospace",
+            it.family.ifEmpty { "monospace" },
+            it.weight,
+            it.style,
+            it.index,
+            it.weightAxisValues,
         )
     }
     private val registryFaces = HashMap<String, Face>()
@@ -281,10 +342,23 @@ class HarfBuzzTextEngine(
         return created
     }
 
+    private fun baseFaces(style: TextStyle): List<Face> {
+        val primary = when {
+            style.fontFamily == FontFamily.Monospace -> monospaceFace
+            style.fontStyle == FontStyle.Italic -> italicFace
+            else -> null
+        } ?: return faces
+        val result = ArrayList<Face>(faces.size + 1)
+        result.add(primary)
+        for (face in faces) if (face !== primary) result.add(face)
+        return result
+    }
+
     private fun orderedFaces(style: TextStyle): List<Face> {
         syncRegistry()
-        val family = style.fontFamily ?: return faces
-        if (family == FontFamily.Default) return faces
+        val family = style.fontFamily
+        val base = baseFaces(style)
+        if (family == null || family == FontFamily.Default) return base
         val cacheKey = OrderedFacesKey(family, style.fontWeight, style.fontStyle)
         orderedFacesCache[cacheKey]?.let { return it }
         val preferred = ArrayList<Face>()
@@ -292,10 +366,14 @@ class HarfBuzzTextEngine(
             val face = ensureFace(candidate) ?: continue
             if (preferred.none { it === face }) preferred.add(face)
         }
-        if (preferred.isEmpty()) return faces
-        val result = ArrayList<Face>(preferred.size + faces.size)
-        result.addAll(preferred)
-        for (face in faces) if (result.none { it === face }) result.add(face)
+        val result = if (preferred.isEmpty()) {
+            base
+        } else {
+            val merged = ArrayList<Face>(preferred.size + base.size)
+            merged.addAll(preferred)
+            for (face in base) if (merged.none { it === face }) merged.add(face)
+            merged
+        }
         if (orderedFacesCache.size >= 32) {
             orderedFacesCache.keys.firstOrNull()?.let(orderedFacesCache::remove)
         }
@@ -327,6 +405,7 @@ class HarfBuzzTextEngine(
         lines: List<SourceLine>,
         maxLines: Int,
         maxWidth: Float,
+        opticalSize: Float,
         size: Float,
         ordered: List<Face>,
         rtl: Boolean,
@@ -336,7 +415,7 @@ class HarfBuzzTextEngine(
         val kept = lines.subList(0, maxLines).toMutableList()
         if (style.overflow == TextOverflow.Ellipsis) {
             val last = kept.last()
-            val truncated = ellipsize(last.text, maxWidth, size, ordered, rtl, letterSpacing, style)
+            val truncated = ellipsize(last.text, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style)
             kept[kept.lastIndex] = last.copy(
                 text = truncated.text,
                 end = last.start + truncated.keptLength,
@@ -370,8 +449,9 @@ class HarfBuzzTextEngine(
         var y = 0f
         val ordered = orderedFaces(style)
         val layout = selectFace(request.text, ordered) ?: return emptyLayout(request)
-        ordered.forEach { configure(it, size, style) }
-        colorFace()?.let { configure(it, size, style) }
+        val opticalSize = style.fontSize.value * request.density.fontScale
+        ordered.forEach { configure(it, size, opticalSize, style) }
+        colorFace()?.let { configure(it, size, opticalSize, style) }
         val ascent = layout.ascent.coerceAtLeast(1f)
         val descent = layout.descent.coerceAtLeast(0f)
         val gap = layout.lineGap
@@ -386,11 +466,11 @@ class HarfBuzzTextEngine(
         val visibleLines: List<SourceLine>
         if (sourceText.indexOf('\n') < 0) {
             val wrapped = if (sourceText.isEmpty()) emptyList()
-                else wrap(sourceText, maxWidth, size, ordered, rtl, letterSpacing, style)
+                else wrap(sourceText, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style)
             val initial = if (wrapped.isEmpty()) listOf(SourceLine("", 0, 0)) else wrapped
             truncatedLines = initial.size > maxLines
             visibleLines = if (truncatedLines) {
-                truncateLines(initial, maxLines, maxWidth, size, ordered, rtl, letterSpacing, style)
+                truncateLines(initial, maxLines, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style)
             } else {
                 initial
             }
@@ -398,7 +478,7 @@ class HarfBuzzTextEngine(
             val allLines = ArrayList<SourceLine>()
             var paragraphStart = 0
             for (paragraph in sourceText.split('\n')) {
-                val wrapped = wrap(paragraph, maxWidth, size, ordered, rtl, letterSpacing, style)
+                val wrapped = wrap(paragraph, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style)
                 if (wrapped.isEmpty()) {
                     allLines.add(SourceLine("", paragraphStart, paragraphStart))
                 } else {
@@ -417,7 +497,7 @@ class HarfBuzzTextEngine(
             }
             truncatedLines = allLines.size > maxLines
             visibleLines = if (truncatedLines) {
-                truncateLines(allLines, maxLines, maxWidth, size, ordered, rtl, letterSpacing, style)
+                truncateLines(allLines, maxLines, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style)
             } else {
                 allLines
             }
@@ -432,7 +512,7 @@ class HarfBuzzTextEngine(
         var lineIndex = 0
 
         for (line in visibleLines) {
-            val shaped = line.shaped ?: shapeLineCached(line.text, size, ordered, rtl, letterSpacing, style)
+            val shaped = line.shaped ?: shapeLineCached(line.text, opticalSize, size, ordered, rtl, letterSpacing, style)
             val alignWidth = if (maxWidth == Float.MAX_VALUE) shaped.advance else maxWidth
             val left = when (style.textAlign) {
                 TextAlign.Center -> ((alignWidth - shaped.advance) / 2f).coerceAtLeast(0f)
@@ -463,7 +543,7 @@ class HarfBuzzTextEngine(
                 val x = pen + glyph.xOffset
                 val glyphY = baseline - glyph.yOffset
                 val scale = size / glyph.face.outline.upem
-                val color = if (glyph.face.isColor) glyph.face.outline.color(glyph.glyphId) else null
+                val color = if (glyph.face.isColor) glyph.face.outline.color(glyph.glyphId, size) else null
                 if (color != null) {
                     colorGlyphSeen = true
                     val extents = color.extents
@@ -648,6 +728,7 @@ class HarfBuzzTextEngine(
 
     private data class ShapeCacheKey(
         val text: String,
+        val opticalSize: Float,
         val size: Float,
         val weight: FontWeight,
         val style: FontStyle,
@@ -660,6 +741,7 @@ class HarfBuzzTextEngine(
 
     private fun shapeLineCached(
         text: String,
+        opticalSize: Float,
         size: Float,
         availableFaces: List<Face>,
         rtl: Boolean,
@@ -669,6 +751,7 @@ class HarfBuzzTextEngine(
         if (text.isEmpty()) return ShapedLine(emptyList(), 0f)
         val key = ShapeCacheKey(
             text = text,
+            opticalSize = opticalSize,
             size = size,
             weight = style.fontWeight,
             style = style.fontStyle,
@@ -693,11 +776,13 @@ class HarfBuzzTextEngine(
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
         val ordered = orderedFaces(request.style)
         val face = selectFace(request.text, ordered) ?: return 0f to Unit
-        ordered.forEach { configure(it, size, request.style) }
-        colorFace()?.let { configure(it, size, request.style) }
+        val opticalSize = request.style.fontSize.value * request.density.fontScale
+        ordered.forEach { configure(it, size, opticalSize, request.style) }
+        colorFace()?.let { configure(it, size, opticalSize, request.style) }
         val letterSpacing = with(request.density) { request.style.letterSpacing.toPx() }
         val line = shapeLineCached(
             request.text.substringBefore('\n').substringBefore('\r'),
+            opticalSize,
             size,
             ordered,
             request.layoutDirection == LayoutDirection.Rtl,
@@ -707,34 +792,66 @@ class HarfBuzzTextEngine(
         return line.advance to Unit
     }
 
-    private fun configure(face: Face, size: Float, style: TextStyle) {
+    private fun buildVariations(face: Face, opticalSize: Float, style: TextStyle): List<HbVariation> {
+        val settings = style.fontVariationSettings
+        val explicitTags = HashSet<String>()
+        val result = ArrayList<HbVariation>(settings?.settings?.size?.plus(2) ?: 2)
+        settings?.settings.orEmpty().forEach { setting ->
+            explicitTags.add(setting.axisName)
+            val axis = "${setting.axisName}=${setting.value}"
+            val parsed = if (variationCache.containsKey(axis)) {
+                variationCache[axis]
+            } else {
+                runCatching { HbVariation.fromString(axis) }.getOrNull().also { variationCache[axis] = it }
+            }
+            if (parsed != null) result.add(parsed)
+        }
+        // System faces such as macOS SF Pro are variable fonts. Drive their
+        // real weight and optical-size axes instead of faking bold outlines;
+        // explicit FontVariationSettings still override these defaults.
+        face.weightAxis?.takeIf { "wght" !in explicitTags }?.let { axis ->
+            result.add(
+                HbVariation(
+                    axis.tag,
+                    face.weightAxisValue(style.fontWeight.value).coerceIn(axis.minValue, axis.maxValue),
+                ),
+            )
+        }
+        face.opticalSizeAxis?.takeIf { "opsz" !in explicitTags }?.let { axis ->
+            result.add(HbVariation(axis.tag, opticalSize.coerceIn(axis.minValue, axis.maxValue)))
+        }
+        return result
+    }
+
+    private fun configure(face: Face, size: Float, opticalSize: Float, style: TextStyle) {
         val scale = (size * 64f).roundToInt().coerceAtLeast(1)
         val ppem = size.roundToInt().coerceAtLeast(1)
         val settings = style.fontVariationSettings
-        val bold = if (style.fontSynthesis.allowsWeight) syntheticBold(style.fontWeight.value) else 0f
-        val slant = if (style.fontSynthesis.allowsStyle && style.fontStyle == FontStyle.Italic) 0.2f else 0f
+        val weight = style.fontWeight.value
+        val bold = if (face.weightAxis == null && style.fontSynthesis.allowsWeight && weight != face.weight.value) {
+            syntheticBold(weight)
+        } else {
+            0f
+        }
+        val slant = if (face.style == FontStyle.Italic) {
+            0f
+        } else if (style.fontSynthesis.allowsStyle && style.fontStyle == FontStyle.Italic) {
+            0.2f
+        } else {
+            0f
+        }
         if (face.configuredScale == scale && face.configuredPpem == ppem &&
             face.configuredBold == bold && face.configuredSlant == slant &&
+            face.configuredWeight == weight && face.configuredOpticalSize == opticalSize &&
             face.configuredSettings == settings
         ) return
-        val variations = if (face.configuredSettings == settings) {
-            face.configuredVariations
-        } else {
-            settings?.settings.orEmpty().mapNotNull { setting ->
-                val axis = "${setting.axisName}=${setting.value}"
-                if (variationCache.containsKey(axis)) {
-                    variationCache[axis]
-                } else {
-                    val parsed = runCatching { HbVariation.fromString(axis) }.getOrNull()
-                    variationCache[axis] = parsed
-                    parsed
-                }
-            }
-        }
+        val variations = buildVariations(face, opticalSize, style)
         face.configuredScale = scale
         face.configuredPpem = ppem
         face.configuredBold = bold
         face.configuredSlant = slant
+        face.configuredWeight = weight
+        face.configuredOpticalSize = opticalSize
         face.configuredSettings = settings
         face.configuredVariations = variations
         face.font.setScale(scale, scale)
@@ -779,6 +896,7 @@ class HarfBuzzTextEngine(
     private fun wrap(
         paragraph: String,
         maxWidth: Float,
+        opticalSize: Float,
         size: Float,
         availableFaces: List<Face>,
         rtl: Boolean,
@@ -790,14 +908,14 @@ class HarfBuzzTextEngine(
         if (maxWidth == Float.MAX_VALUE) return listOf(SourceLine(paragraph, 0, paragraph.length))
         val trimmed = paragraph.trimEnd()
         if (trimmed.isEmpty()) return emptyList()
-        val shaped = shapeLineCached(trimmed, size, availableFaces, rtl, letterSpacing, style)
+        val shaped = shapeLineCached(trimmed, opticalSize, size, availableFaces, rtl, letterSpacing, style)
         if (shaped.advance <= maxWidth) {
             return listOf(SourceLine(trimmed, 0, paragraph.length, shaped))
         }
         if (rtl || !hasMonotonicClusters(shaped.glyphs)) {
-            return wrapBinarySearch(paragraph, maxWidth, size, availableFaces, rtl, letterSpacing, style)
+            return wrapBinarySearch(paragraph, maxWidth, opticalSize, size, availableFaces, rtl, letterSpacing, style)
         }
-        return wrapFromShaped(paragraph, trimmed, shaped, maxWidth, size, availableFaces, rtl, letterSpacing, style)
+        return wrapFromShaped(paragraph, trimmed, shaped, maxWidth, opticalSize, size, availableFaces, rtl, letterSpacing, style)
     }
 
     private fun hasMonotonicClusters(glyphs: List<ShapedGlyph>): Boolean {
@@ -819,6 +937,7 @@ class HarfBuzzTextEngine(
         trimmed: String,
         shaped: ShapedLine,
         maxWidth: Float,
+        opticalSize: Float,
         size: Float,
         availableFaces: List<Face>,
         rtl: Boolean,
@@ -888,7 +1007,7 @@ class HarfBuzzTextEngine(
             var candidate = paragraph.substring(start, breakAt.coerceAtMost(paragraph.length)).trimEnd()
             var attempts = 0
             while (candidate.isNotEmpty() &&
-                shapeLineCached(candidate, size, availableFaces, rtl, letterSpacing, style).advance > maxWidth &&
+                shapeLineCached(candidate, opticalSize, size, availableFaces, rtl, letterSpacing, style).advance > maxWidth &&
                 attempts < 8
             ) {
                 val previous = previousScalar(paragraph, breakAt)
@@ -915,6 +1034,7 @@ class HarfBuzzTextEngine(
     private fun wrapBinarySearch(
         paragraph: String,
         maxWidth: Float,
+        opticalSize: Float,
         size: Float,
         availableFaces: List<Face>,
         rtl: Boolean,
@@ -927,7 +1047,7 @@ class HarfBuzzTextEngine(
             while (start < paragraph.length && paragraph[start] == ' ') start++
             if (start >= paragraph.length) break
             val fullText = paragraph.substring(start).trimEnd()
-            if (shapeLineCached(fullText, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
+            if (shapeLineCached(fullText, opticalSize, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
                 result.add(SourceLine(fullText, start, paragraph.length))
                 break
             }
@@ -944,7 +1064,7 @@ class HarfBuzzTextEngine(
             while (low <= high) {
                 val middle = (low + high) ushr 1
                 val candidate = paragraph.substring(start, boundaries[middle]).trimEnd()
-                if (shapeLineCached(candidate, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
+                if (shapeLineCached(candidate, opticalSize, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
                     best = boundaries[middle]
                     low = middle + 1
                 } else {
@@ -1010,6 +1130,7 @@ class HarfBuzzTextEngine(
     private fun ellipsize(
         text: String,
         maxWidth: Float,
+        opticalSize: Float,
         size: Float,
         availableFaces: List<Face>,
         rtl: Boolean,
@@ -1020,7 +1141,7 @@ class HarfBuzzTextEngine(
         var end = text.length
         while (end > 0) {
             val candidate = text.substring(0, end) + "…"
-            if (shapeLineCached(candidate, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
+            if (shapeLineCached(candidate, opticalSize, size, availableFaces, rtl, letterSpacing, style).advance <= maxWidth) {
                 return EllipsizedText(candidate, end)
             }
             end = previousScalar(text, end)
@@ -1318,6 +1439,8 @@ class HarfBuzzTextEngine(
         registryFaces.clear()
         dynamicFaces.values.forEach { it.close() }
         dynamicFaces.clear()
+        italicFace?.close()
+        monospaceFace?.close()
         colorFace?.close()
         colorFace = null
     }
@@ -1414,10 +1537,12 @@ private fun blitGlyphMask(
 
 private const val GLYPH_SUBSAMPLES = 8
 
+private data class ColorCacheKey(val glyph: Int, val size: Float)
+
 private class GlyphPaths(private val font: HbFont, private val isColor: Boolean) {
     val upem: Float = font.face.upem.toFloat().coerceAtLeast(1f)
     private val pathCaches = HashMap<GlyphStyleKey, HashMap<Int, Path?>>()
-    private val colorCaches = HashMap<GlyphStyleKey, HashMap<Int, ColorGlyphImage?>>()
+    private val colorCaches = HashMap<GlyphStyleKey, HashMap<ColorCacheKey, ColorGlyphImage?>>()
     private val maskCache = LinkedHashMap<GlyphMaskKey, CachedGlyphMask>()
     private var cachedMaskPixels = 0L
     private var styleKey = GlyphStyleKey(0f, 0f, emptyList())
@@ -1433,24 +1558,220 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         if (styleKey != key) styleKey = key
     }
 
-    fun color(glyph: Int): ColorGlyphImage? {
+    fun color(glyph: Int, size: Float): ColorGlyphImage? {
         if (!isColor || glyph < 0) return null
         val style = styleKey
         val colors = colorCaches.getOrPut(style) { HashMap() }
-        if (colors.containsKey(glyph)) return colors[glyph]
+        val key = ColorCacheKey(glyph, size)
+        if (colors.containsKey(key)) return colors[key]
         val result = try {
-            font.paintGlyph(glyph)
-                .filterIsInstance<HbPaintOp.Image>()
-                .firstOrNull()
-                ?.let { image ->
-                    val bitmap = ThorVg.renderImage(image.bytes, image.width, image.height)
-                    ColorGlyphImage(bitmap, image.extents ?: font.glyphExtents(glyph))
-                }
+            val ops = font.paintGlyph(glyph)
+            val image = ops.filterIsInstance<HbPaintOp.Image>().firstOrNull()
+            if (image != null) {
+                val bitmap = ThorVg.renderImage(image.bytes, image.width, image.height)
+                ColorGlyphImage(bitmap, image.extents ?: font.glyphExtents(glyph))
+            } else {
+                renderVectorColorGlyph(glyph, size, ops)
+            }
         } catch (_: Exception) {
             null
         }
-        colors[glyph] = result
+        if (colors.size >= 256) {
+            colors.keys.firstOrNull()?.let(colors::remove)
+        }
+        colors[key] = result
         return result
+    }
+
+    /**
+     * Rasterizes COLR/CPAL vector paint operations (for example Android's
+     * NotoColorEmoji) into the same bitmap contract used by bitmap color
+     * glyphs. HarfBuzz emits paint callbacks in font units; the display list
+     * applies font-unit -> bitmap-pixel transforms and clips in order.
+     */
+    private fun renderVectorColorGlyph(
+        glyph: Int,
+        size: Float,
+        ops: List<HbPaintOp>,
+    ): ColorGlyphImage? {
+        if (ops.isEmpty()) return null
+        val extents = font.glyphExtents(glyph) ?: return null
+        val boundsWidth = abs(extents.width).toFloat()
+        val boundsHeight = abs(extents.height).toFloat()
+        if (boundsWidth <= 0f || boundsHeight <= 0f) return null
+        val scale = (size / upem).coerceAtLeast(0.01f)
+        val bitmapWidth = ceil(boundsWidth * scale).toInt().coerceAtLeast(1)
+        val bitmapHeight = ceil(boundsHeight * scale).toInt().coerceAtLeast(1)
+        val builder = DisplayListBuilder()
+        val root = Matrix(
+            a = scale,
+            b = 0f,
+            c = 0f,
+            d = -scale,
+            tx = -extents.xBearing * scale,
+            ty = extents.yBearing * scale,
+        )
+        builder.pushTransform(root)
+        val transformStack = ArrayList<Boolean>()
+        val clipStack = ArrayList<ColorClip>()
+        var insideClipPath = false
+        var pendingClipPath: Path? = null
+        var currentBrush: Brush = Brush.Solid(Color.Black)
+        var colorGlyphPath: Path? = null
+
+        fun colorOf(color: HbColor): Color =
+            Color.fromArgb(color.alpha, color.red, color.green, color.blue)
+
+        fun paintCurrentClip(brush: Brush) {
+            val clip = clipStack.lastOrNull()
+            val clipPath = clip?.path
+            val clipRect = clip?.rect
+            if (clipPath != null) {
+                builder.drawPath(clipPath, brush, fillType = clip.fillType)
+            } else if (clipRect != null) {
+                builder.drawRect(clipRect, brush)
+            } else {
+                colorGlyphPath?.let { builder.drawPath(it, brush) }
+            }
+        }
+
+        for (op in ops) {
+            when (op) {
+                is HbPaintOp.PushTransform -> {
+                    val matrix = Matrix(op.xx, op.yx, op.xy, op.yy, op.dx, op.dy)
+                    if (!matrix.isIdentity) {
+                        builder.pushTransform(matrix)
+                        transformStack.add(true)
+                    } else {
+                        transformStack.add(false)
+                    }
+                }
+                HbPaintOp.PopTransform -> {
+                    if (transformStack.isNotEmpty() && transformStack.removeAt(transformStack.lastIndex)) {
+                        builder.popTransform()
+                    }
+                }
+                is HbPaintOp.PushClipGlyph -> {
+                    val clipPath = path(op.glyph)
+                    val pushed = clipPath != null && !clipPath.isEmpty
+                    clipStack.add(ColorClip(path = clipPath, pushed = pushed))
+                    if (pushed) builder.pushClipPath(clipPath)
+                }
+                is HbPaintOp.PushClipRectangle -> {
+                    val left = minOf(op.xMin, op.xMax)
+                    val right = maxOf(op.xMin, op.xMax)
+                    val top = minOf(op.yMin, op.yMax)
+                    val bottom = maxOf(op.yMin, op.yMax)
+                    val rect = Rect(left, top, right, bottom)
+                    val pushed = rect.width > 0f && rect.height > 0f
+                    clipStack.add(ColorClip(rect = rect, pushed = pushed))
+                    if (pushed) builder.pushClip(rect)
+                }
+                HbPaintOp.PushClipPathStart -> {
+                    insideClipPath = true
+                    pendingClipPath = Path()
+                }
+                HbPaintOp.PushClipPathEnd -> {
+                    insideClipPath = false
+                    val clipPath = pendingClipPath
+                    pendingClipPath = null
+                    val pushed = clipPath != null && !clipPath.isEmpty
+                    clipStack.add(ColorClip(path = clipPath, pushed = pushed))
+                    if (pushed) builder.pushClipPath(clipPath)
+                }
+                HbPaintOp.PopClip -> {
+                    if (clipStack.isNotEmpty()) {
+                        val clip = clipStack.removeAt(clipStack.lastIndex)
+                        if (clip.pushed) builder.popClip()
+                    }
+                }
+                is HbPaintOp.ColorGlyph -> {
+                    colorGlyphPath = path(op.glyph)
+                }
+                is HbPaintOp.FillGlyph -> {
+                    val fillPath = if (op.isForeground) colorGlyphPath else path(op.glyph)
+                    if (fillPath != null) {
+                        builder.drawPath(fillPath, Brush.Solid(colorOf(op.color)))
+                    }
+                }
+                is HbPaintOp.Color -> {
+                    currentBrush = Brush.Solid(colorOf(op.color))
+                    paintCurrentClip(currentBrush)
+                }
+                is HbPaintOp.LinearGradient -> {
+                    val colors = op.colorLine.stops.map { colorOf(it.color) }
+                    if (colors.isNotEmpty()) {
+                        currentBrush = Brush.Linear(
+                            start = Offset(op.x0, op.y0),
+                            end = Offset(op.x1, op.y1),
+                            colors = colors,
+                            stops = op.colorLine.stops.map { it.offset },
+                        )
+                        paintCurrentClip(currentBrush)
+                    }
+                }
+                is HbPaintOp.RadialGradient -> {
+                    val colors = op.colorLine.stops.map { colorOf(it.color) }
+                    if (colors.isNotEmpty()) {
+                        currentBrush = Brush.Radial(
+                            center = Offset(op.x1, op.y1),
+                            radius = op.r1.coerceAtLeast(0.01f),
+                            colors = colors,
+                            stops = op.colorLine.stops.map { it.offset },
+                        )
+                        paintCurrentClip(currentBrush)
+                    }
+                }
+                is HbPaintOp.SweepGradient -> {
+                    val colors = op.colorLine.stops.map { colorOf(it.color) }
+                    if (colors.isNotEmpty()) {
+                        currentBrush = Brush.Sweep(
+                            center = Offset(op.x0, op.y0),
+                            colors = colors,
+                            stops = op.colorLine.stops.map { it.offset },
+                        )
+                        paintCurrentClip(currentBrush)
+                    }
+                }
+                is HbPaintOp.DrawPath -> {
+                    val target = if (insideClipPath) {
+                        pendingClipPath ?: Path().also { pendingClipPath = it }
+                    } else {
+                        null
+                    }
+                    if (target != null) {
+                        when (val command = op.command) {
+                            is HbPathCommand.MoveTo -> target.moveTo(command.x, command.y)
+                            is HbPathCommand.LineTo -> target.lineTo(command.x, command.y)
+                            is HbPathCommand.QuadTo -> target.quadTo(command.controlX, command.controlY, command.x, command.y)
+                            is HbPathCommand.CubicTo -> target.cubicTo(
+                                command.control1X, command.control1Y,
+                                command.control2X, command.control2Y,
+                                command.x, command.y,
+                            )
+                            HbPathCommand.ClosePath -> target.close()
+                        }
+                    }
+                }
+                is HbPaintOp.Image,
+                HbPaintOp.PushGroup,
+                is HbPaintOp.PushGroupFor,
+                is HbPaintOp.PopGroup,
+                -> Unit
+            }
+        }
+        val list = builder.build()
+        if (list.isEmpty) return null
+        val renderer = SoftwareRenderer(bitmapWidth, bitmapHeight, Color.Transparent)
+        try {
+            renderer.render(list)
+            return ColorGlyphImage(
+                bitmap = ImageBitmap(bitmapWidth, bitmapHeight, renderer.pixels.copyOf()),
+                extents = extents,
+            )
+        } finally {
+            renderer.close()
+        }
     }
 
     fun path(glyph: Int): Path? {
@@ -1649,5 +1970,12 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         private val EMPTY_GLYPH_MASK = CachedGlyphMask(ByteArray(0), 0, 0, 0, 0)
     }
 }
+
+private class ColorClip(
+    val path: Path? = null,
+    val rect: Rect? = null,
+    val fillType: PathFillType = PathFillType.NonZero,
+    val pushed: Boolean = false,
+)
 
 private class ColorGlyphImage(val bitmap: ImageBitmap, val extents: HbGlyphExtents?)

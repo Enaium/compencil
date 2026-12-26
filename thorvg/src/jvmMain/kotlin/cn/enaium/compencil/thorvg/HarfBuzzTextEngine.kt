@@ -25,19 +25,39 @@ package cn.enaium.compencil.thorvg
 import java.io.File
 import java.io.IOException
 
+private val macPingFangAssetPaths: List<String> by lazy {
+    val root = File("/System/Library/AssetsV2")
+    if (!root.isDirectory) return@lazy emptyList()
+    val result = ArrayList<String>()
+    root.listFiles()?.forEach { familyDir ->
+        if (!familyDir.isDirectory || !familyDir.name.startsWith("com_apple_MobileAsset_Font")) return@forEach
+        familyDir.listFiles()?.forEach { asset ->
+            if (!asset.isDirectory || !asset.name.endsWith(".asset")) return@forEach
+            val candidate = File(File(asset, "AssetData"), "PingFang.ttc")
+            if (candidate.isFile) result.add(candidate.absolutePath)
+        }
+    }
+    result
+}
+
 /**
  * Opens the JVM desktop HarfBuzz engine from the first supported system font.
  * The engine tries the remaining candidates as explicit shaping fallbacks.
  */
 fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
-    val candidates = loadDesktopFontCandidates(System.getProperty("os.name"), System.getenv("SystemRoot")) { path ->
+    val osName = System.getProperty("os.name")
+    val extraCjk = if (osName.startsWith("Mac", ignoreCase = true)) macPingFangAssetPaths else emptyList()
+    val fonts = loadDesktopFontData(osName, System.getenv("SystemRoot"), extraCjk) { path ->
         try { File(path).readBytes() } catch (_: IOException) { null } catch (_: SecurityException) { null }
     }
-    if (candidates.isEmpty()) null else HarfBuzzTextEngine(
-        candidates.first(),
-        candidates.drop(1),
-        colorFontPath = loadDesktopColorFontPath(System.getProperty("os.name"), System.getenv("SystemRoot")),
-    )
+    fonts?.let {
+        HarfBuzzTextEngine(
+            it.faceSources,
+            colorFontPath = loadDesktopColorFontPath(osName, System.getenv("SystemRoot")),
+            italicSource = it.italicSource,
+            monospaceSource = it.monospaceSource,
+        )
+    }
 } catch (_: LinkageError) {
     null
 }

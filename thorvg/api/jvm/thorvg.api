@@ -3,8 +3,8 @@ public final class cn/enaium/compencil/thorvg/DesktopFont_jvmKt {
 }
 
 public final class cn/enaium/compencil/thorvg/HarfBuzzTextEngine : cn/enaium/compencil/graphics/text/TextEngine, java/lang/AutoCloseable {
-	public fun <init> ([BLjava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> ([BLjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> ([BLjava/util/List;Ljava/lang/String;[B[B)V
+	public synthetic fun <init> ([BLjava/util/List;Ljava/lang/String;[B[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
 	public fun layout (Lcn/enaium/compencil/graphics/text/TextMeasureRequest;)Lcn/enaium/compencil/graphics/text/TextLayout;
 	public fun measureAdvance (Lcn/enaium/compencil/graphics/text/TextMeasureRequest;)F
