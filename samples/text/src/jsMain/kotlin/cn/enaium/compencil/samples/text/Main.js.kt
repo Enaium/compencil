@@ -26,7 +26,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig(TextShowcaseTitle, 720, 860)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig(TextShowcaseTitle, 720, 860)) {
         TextShowcaseApp()
     }
 }

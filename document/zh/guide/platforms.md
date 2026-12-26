@@ -30,7 +30,7 @@ fun main() {
 
 ## 浏览器
 
-浏览器宿主将同一组合挂载到页面，转发 DOM 指针和组合事件，并通过 WebGPU、WebGL2 或 Canvas 2D 呈现。示例模块包含 JS 和 Wasm 浏览器目标。
+浏览器宿主将同一组合挂载到页面，转发 DOM 指针和组合事件，并通过 WebGPU、WebGL2 或 Canvas 2D 呈现。示例模块包含 JS 和 Wasm 浏览器目标。整页应用可使用 `WebApplicationHost(fillViewport = true)`，让画布尺寸跟随浏览器可视区域并在窗口大小变化时更新；仓库中的浏览器示例均使用此模式。
 
 浏览器历史返回和 Escape 都会进入窗口返回分发器。浏览器宿主安装历史保护逻辑，使启用的 `BackHandler` 或模态在历史退出前接收 `popstate`。SDL Wasm 还把语义树镜像到透明的 DOM 无障碍层，并在 SDL 画布上捕获 DOM 输入法组合事件。
 

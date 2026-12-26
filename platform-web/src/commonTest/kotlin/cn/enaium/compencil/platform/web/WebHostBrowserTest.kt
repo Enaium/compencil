@@ -40,9 +40,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.test.assertTrue
 import kotlinx.browser.document
 import kotlinx.browser.window
+import org.w3c.dom.HTMLCanvasElement
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.runTest
 import org.w3c.dom.events.Event
@@ -92,6 +95,39 @@ class WebHostBrowserTest {
         }
         assertNotNull(body)
         assertTrue(ImageDecoders.all().any { it === BrowserImageDecoder })
+    }
+
+    @Test
+    fun fillViewportCanvasTracksBrowserViewport() {
+        val host = WebApplicationHost(WebRenderBackend.Software, fillViewport = true)
+        try {
+            host.run(WindowConfig("Fill", 96, 64)) {
+                Box(Modifier.fillMaxSize()) {}
+            }
+            val surface = requireNotNull(document.body?.lastElementChild)
+            val canvas = requireNotNull(surface.querySelector("canvas") as? HTMLCanvasElement)
+            fun assertViewport() {
+                val expectedWidth = max(1, window.innerWidth)
+                val expectedHeight = max(1, window.innerHeight)
+                assertEquals("${expectedWidth}px", canvas.style.width)
+                assertEquals("${expectedHeight}px", canvas.style.height)
+                val dpr = min(window.devicePixelRatio.takeIf { it > 0.0 } ?: 1.0, 2.0)
+                assertEquals(max(1, (expectedWidth * dpr).toInt()), canvas.width)
+                assertEquals(max(1, (expectedHeight * dpr).toInt()), canvas.height)
+                val rect = canvas.getBoundingClientRect()
+                assertEquals(expectedWidth.toDouble(), rect.width)
+                assertEquals(expectedHeight.toDouble(), rect.height)
+            }
+            assertViewport()
+            host.windows.single().updateConfig(WindowConfig("Fill Updated", 300, 200))
+            assertEquals("Fill Updated", host.windows.single().config.title)
+            assertEquals(300, host.windows.single().config.width)
+            assertViewport()
+            window.dispatchEvent(Event("resize"))
+            assertViewport()
+        } finally {
+            host.closeAll()
+        }
     }
 
     @Test

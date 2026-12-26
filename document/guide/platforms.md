@@ -35,7 +35,10 @@ the main thread; JVM hosts on macOS need `-XstartOnFirstThread`.
 
 The browser host mounts the same composition into a page, forwards DOM pointer
 and composition events, and presents through WebGPU, WebGL2, or Canvas 2D. The
-sample modules include JS and Wasm browser targets.
+sample modules include JS and Wasm browser targets. For full-page applications,
+`WebApplicationHost(fillViewport = true)` sizes the canvas to the browser
+viewport and updates it on window resize; the bundled browser samples use this
+mode.
 
 Browser back history and Escape reach the window back dispatcher. The browser
 host installs a history guard so an enabled `BackHandler` or modal receives

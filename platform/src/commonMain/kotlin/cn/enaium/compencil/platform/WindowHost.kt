@@ -44,8 +44,9 @@ interface WindowSession : AutoCloseable {
 
     /**
      * Applies a new title, size, and resize hint to this open window. Web hosts
-     * treat the size as a logical canvas viewport capped by the browser window;
-     * SDL hosts resize the native window.
+     * treat the size as a logical canvas viewport capped by the browser window
+     * unless the host is configured to fill the viewport; SDL hosts resize the
+     * native window.
      */
     fun updateConfig(config: WindowConfig)
 

@@ -21,7 +21,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig("Compencil Paging", 900, 720)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig("Compencil Paging", 900, 720)) {
         PagingSample()
     }
 }

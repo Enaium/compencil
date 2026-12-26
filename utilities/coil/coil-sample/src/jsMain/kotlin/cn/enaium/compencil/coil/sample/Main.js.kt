@@ -21,7 +21,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig("Compencil Coil", 760, 680)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig("Compencil Coil", 760, 680)) {
         CoilSample()
     }
 }

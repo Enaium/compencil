@@ -26,7 +26,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig("Compencil Tiny", 480, 320)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig("Compencil Tiny", 480, 320)) {
         TinyApp()
     }
 }

@@ -21,7 +21,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig("Compencil Navigation", 720, 640)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig("Compencil Navigation", 720, 640)) {
         NavigationSample()
     }
 }

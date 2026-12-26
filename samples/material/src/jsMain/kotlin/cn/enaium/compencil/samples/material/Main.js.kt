@@ -26,7 +26,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig(MaterialGalleryTitle, 1100, 760)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig(MaterialGalleryTitle, 1100, 760)) {
         MaterialGalleryApp()
     }
 }

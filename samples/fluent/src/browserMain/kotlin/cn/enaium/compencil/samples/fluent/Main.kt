@@ -26,7 +26,7 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.web.WebApplicationHost
 
 fun main() {
-    WebApplicationHost().run(WindowConfig("Compencil · Fluent Gallery", 1600, 1000)) {
+    WebApplicationHost(fillViewport = true).run(WindowConfig("Compencil · Fluent Gallery", 1600, 1000)) {
         FluentGalleryApp()
     }
 }

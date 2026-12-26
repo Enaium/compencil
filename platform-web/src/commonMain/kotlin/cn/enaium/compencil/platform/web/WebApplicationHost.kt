@@ -54,10 +54,16 @@ import kotlin.math.min
  * opening one window; [openWindow] can create any number of additional windows.
  * Browser codecs are asynchronous, so the host installs [BrowserImageDecoder]
  * as the default [cn.enaium.compencil.graphics.ImageDecoders] implementation.
+ *
+ * When [fillViewport] is true, each canvas follows the browser's visible
+ * viewport instead of being capped by the [WindowConfig] dimensions. This is
+ * intended for full-page samples and applications; the configuration size is
+ * still validated and retained for fallback hosts.
  */
 class WebApplicationHost(
     private val backend: WebRenderBackend = WebRenderBackend.WebGPU,
     private val initialSavedState: cn.enaium.compencil.lifecycle.viewmodel.SavedState? = null,
+    private val fillViewport: Boolean = false,
 ) : ApplicationHost, WindowHost {
 
     private val sessions = mutableListOf<WebWindowSession>()
@@ -168,8 +174,18 @@ class WebApplicationHost(
             style.setProperty("background-color", "#ffffff")
         }
         private val surface: HTMLElement = (document.createElement("div") as HTMLElement).apply {
-            style.position = "relative"
-            style.display = "table"
+            if (fillViewport) {
+                style.position = "fixed"
+                style.display = "block"
+                style.top = "0"
+                style.left = "0"
+                style.right = "0"
+                style.bottom = "0"
+                style.setProperty("overflow", "hidden")
+            } else {
+                style.position = "relative"
+                style.display = "table"
+            }
             appendChild(canvas)
         }
         private val renderer = WebDisplayListRenderer(canvas, backend)
@@ -184,6 +200,41 @@ class WebApplicationHost(
 
         override var isOpen: Boolean = true
             private set
+
+        private fun viewportLogicalSize(): Pair<Int, Int> {
+            val viewportWidth = window.innerWidth
+            val viewportHeight = window.innerHeight
+            return if (fillViewport) {
+                max(1, viewportWidth) to max(1, viewportHeight)
+            } else {
+                min(currentConfig.width, max(320, viewportWidth)) to
+                    min(currentConfig.height, max(240, viewportHeight))
+            }
+        }
+
+        private fun applyViewport(logicalWidth: Int, logicalHeight: Int) {
+            val dpr = min(window.devicePixelRatio.takeIf { it > 0.0 } ?: 1.0, 2.0)
+            val nextWidth = max(1, (logicalWidth * dpr).toInt())
+            val nextHeight = max(1, (logicalHeight * dpr).toInt())
+            if (nextWidth == pixelWidth && nextHeight == pixelHeight &&
+                canvas.style.width == "${logicalWidth}px" &&
+                canvas.style.height == "${logicalHeight}px"
+            ) {
+                return
+            }
+            pixelWidth = nextWidth
+            pixelHeight = nextHeight
+            canvas.width = pixelWidth
+            canvas.height = pixelHeight
+            canvas.style.width = "${logicalWidth}px"
+            canvas.style.height = "${logicalHeight}px"
+            ui.density = Density(dpr.toFloat(), 1f)
+        }
+
+        private fun resizeToViewport() {
+            val (logicalWidth, logicalHeight) = viewportLogicalSize()
+            applyViewport(logicalWidth, logicalHeight)
+        }
 
         init {
             val body = document.body
@@ -206,34 +257,9 @@ class WebApplicationHost(
             appearanceQuery.addEventListener("change", appearanceListener)
             cleanups.add { appearanceQuery.removeEventListener("change", appearanceListener) }
 
-            fun applyViewport(logicalWidth: Int, logicalHeight: Int) {
-                val dpr = min(window.devicePixelRatio.takeIf { it > 0.0 } ?: 1.0, 2.0)
-                val nextWidth = max(1, (logicalWidth * dpr).toInt())
-                val nextHeight = max(1, (logicalHeight * dpr).toInt())
-                if (nextWidth == pixelWidth && nextHeight == pixelHeight &&
-                    canvas.style.width == "${logicalWidth}px" &&
-                    canvas.style.height == "${logicalHeight}px"
-                ) {
-                    return
-                }
-                pixelWidth = nextWidth
-                pixelHeight = nextHeight
-                canvas.width = pixelWidth
-                canvas.height = pixelHeight
-                canvas.style.width = "${logicalWidth}px"
-                canvas.style.height = "${logicalHeight}px"
-                ui.density = Density(dpr.toFloat(), 1f)
-            }
-
-            fun resizeToWindow() {
-                val logicalWidth = min(currentConfig.width, max(320, window.innerWidth.toInt()))
-                val logicalHeight = min(currentConfig.height, max(240, window.innerHeight.toInt()))
-                applyViewport(logicalWidth, logicalHeight)
-            }
-
-            resizeToWindow()
+            resizeToViewport()
             ui.setContent(content)
-            val resize: (org.w3c.dom.events.Event) -> Unit = { resizeToWindow() }
+            val resize: (org.w3c.dom.events.Event) -> Unit = { resizeToViewport() }
             window.addEventListener("resize", resize)
             cleanups.add { window.removeEventListener("resize", resize) }
 
@@ -382,18 +408,7 @@ class WebApplicationHost(
             currentConfig = config
             surface.title = config.title
             if (!isOpen) return
-            val dpr = min(window.devicePixelRatio.takeIf { it > 0.0 } ?: 1.0, 2.0)
-            val logicalWidth = min(config.width, max(320, window.innerWidth.toInt()))
-            val logicalHeight = min(config.height, max(240, window.innerHeight.toInt()))
-            val nextWidth = max(1, (logicalWidth * dpr).toInt())
-            val nextHeight = max(1, (logicalHeight * dpr).toInt())
-            pixelWidth = nextWidth
-            pixelHeight = nextHeight
-            canvas.width = nextWidth
-            canvas.height = nextHeight
-            canvas.style.width = "${logicalWidth}px"
-            canvas.style.height = "${logicalHeight}px"
-            ui.density = Density(dpr.toFloat(), 1f)
+            resizeToViewport()
             ui.requestFrame()
         }
 
