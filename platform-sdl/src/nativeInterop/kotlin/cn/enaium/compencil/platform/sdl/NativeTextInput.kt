@@ -27,6 +27,11 @@ package cn.enaium.compencil.platform.sdl
 import cn.enaium.sdl.SDLWindow
 import cn.enaium.sdl.nativePtr
 import sdl3.SDL_StartTextInputWithProperties
+import sdl3.SDL_StopTextInput
 
 internal actual fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): Boolean =
     withTextInputProperties(singleLine) { properties -> SDL_StartTextInputWithProperties(window.nativePtr, properties) }
+
+internal actual fun stopSdlTextInput(window: SDLWindow) {
+    SDL_StopTextInput(window.nativePtr)
+}

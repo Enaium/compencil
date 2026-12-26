@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform
 
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.ui.ScrollAxisRange
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.SemanticsProperties
 import cn.enaium.compencil.ui.SemanticsRole
@@ -136,6 +137,40 @@ class SemanticsAccessibilityTreeTest {
         assertTrue(tree.nodes().isEmpty())
         assertEquals(0, tree.pixelWidth)
         assertEquals(0, tree.pixelHeight)
+    }
+
+    @Test
+    fun scrollByFallsBackToAxisRangeCallbacks() {
+        val tree = SemanticsAccessibilityTree()
+        val vertical = mutableListOf<Float>()
+        val horizontal = mutableListOf<Float>()
+        val node = SemanticsNode(
+            "Scroll",
+            Rect(0f, 0f, 100f, 80f),
+            SemanticsProperties(
+                verticalScrollAxisRange = ScrollAxisRange(
+                    value = { 0f },
+                    maxValue = { 100f },
+                    scrollBy = { vertical.add(it) },
+                ),
+                horizontalScrollAxisRange = ScrollAxisRange(
+                    value = { 0f },
+                    maxValue = { 100f },
+                    scrollBy = { horizontal.add(it) },
+                ),
+            ),
+            id = 4,
+        )
+        tree.update(node, 100, 80)
+        assertTrue(tree.performAction(4, AccessibilityAction.ScrollBy(0f, 24f)))
+        assertEquals(listOf(24f), vertical)
+        assertTrue(horizontal.isEmpty())
+        assertTrue(tree.performAction(4, AccessibilityAction.ScrollBy(12f, 0f)))
+        assertEquals(listOf(12f), horizontal)
+        assertTrue(tree.performAction(4, AccessibilityAction.ScrollBy(3f, 4f)))
+        assertEquals(listOf(24f, 4f), vertical)
+        assertEquals(listOf(12f, 3f), horizontal)
+        assertFalse(tree.performAction(4, AccessibilityAction.ScrollBy(0f, 0f)))
     }
 
     @Test

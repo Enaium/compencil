@@ -30,9 +30,11 @@ package cn.enaium.compencil.samples.text
 import cn.enaium.compencil.platform.sdl.androidContentDensity
 import cn.enaium.compencil.platform.sdl.androidContentFontScale
 import cn.enaium.compencil.platform.sdl.dispatchActiveSdlBackBlocking
+import cn.enaium.compencil.platform.sdl.dispatchAndroidNativeAccessibilityAction
 import cn.enaium.compencil.platform.sdl.publishAndroidWindowInsets
 import cn.enaium.compencil.platform.sdl.restoreAndroidSavedState
 import cn.enaium.compencil.platform.sdl.saveActiveSdlStateToAndroidFile
+import cn.enaium.compencil.platform.sdl.setAndroidNativeAccessibilityEnabled
 import cn.enaium.compencil.platform.sdl.updateActiveSdlDensity
 import kotlin.native.CName
 import kotlinx.cinterop.ByteVar
@@ -43,6 +45,34 @@ import kotlinx.cinterop.COpaquePointer
 @CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeBack")
 fun nativeBack(env: COpaquePointer?, thiz: COpaquePointer?): Byte =
     if (dispatchActiveSdlBackBlocking()) 1 else 0
+
+@CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeBackPhase")
+fun nativeBackPhase(
+    env: COpaquePointer?,
+    thiz: COpaquePointer?,
+    phase: Int,
+    progress: Float,
+    edge: Int,
+    touchX: Float,
+    touchY: Float,
+): Byte = if (cn.enaium.compencil.platform.sdl.dispatchAndroidNativeBackPhase(
+    phase, progress, edge, touchX, touchY,
+)) 1 else 0
+
+@CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeAccessibilityEnabled")
+fun nativeAccessibilityEnabled(
+    env: COpaquePointer?,
+    thiz: COpaquePointer?,
+    enabled: Int,
+) = setAndroidNativeAccessibilityEnabled(enabled != 0)
+
+@CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeAccessibilityAction")
+fun nativeAccessibilityAction(
+    env: COpaquePointer?,
+    thiz: COpaquePointer?,
+    action: Int,
+    nodeId: Long,
+): Byte = if (dispatchAndroidNativeAccessibilityAction(action, nodeId)) 1 else 0
 
 @CName("Java_cn_enaium_compencil_platform_sdl_CompencilNativeActivity_nativeSaveState")
 fun nativeSaveState(env: COpaquePointer?, thiz: COpaquePointer?) {

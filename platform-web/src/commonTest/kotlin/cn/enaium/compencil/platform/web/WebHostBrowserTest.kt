@@ -28,6 +28,7 @@ import cn.enaium.compencil.graphics.ImageSource
 import cn.enaium.compencil.graphics.loadImageBitmap
 import cn.enaium.compencil.graphics.decode
 import cn.enaium.compencil.platform.WindowConfig
+import cn.enaium.compencil.ui.BackHandler
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Text
@@ -41,7 +42,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.browser.document
+import kotlinx.browser.window
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.runTest
+import org.w3c.dom.events.Event
+import kotlin.coroutines.resume
 
 @OptIn(ExperimentalEncodingApi::class)
 class WebHostBrowserTest {
@@ -87,6 +92,27 @@ class WebHostBrowserTest {
         }
         assertNotNull(body)
         assertTrue(ImageDecoders.all().any { it === BrowserImageDecoder })
+    }
+
+    @Test
+    fun browserPopStateDispatchesBackBeforeHistoryExits() = runTest {
+        val host = WebApplicationHost(WebRenderBackend.Software)
+        var backs = 0
+        try {
+            host.run(WindowConfig("Back", 96, 64)) {
+                BackHandler { backs++ }
+                Box(Modifier.fillMaxSize()) {}
+            }
+            suspendCancellableCoroutine<Unit> { continuation ->
+                window.requestAnimationFrame { continuation.resume(Unit) }
+            }
+            window.dispatchEvent(Event("popstate"))
+            assertEquals(1, backs)
+            assertEquals(1, host.windows.size)
+            assertEquals("Back", host.windows.single().config.title)
+        } finally {
+            host.closeAll()
+        }
     }
 
     @Test

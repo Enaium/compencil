@@ -22,7 +22,9 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.HorizontalArrangement
@@ -69,6 +71,70 @@ class FlowTest {
             assertEquals(70f, items.getValue("item6").top)
         } finally {
             composition.close()
+        }
+    }
+
+    @Test
+    fun flowRowAlignsEachItemWithinItsLine() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                FlowRow(
+                    modifier = Modifier.size(200.dp, 100.dp),
+                    itemVerticalAlignment = Alignment.BottomCenter,
+                ) {
+                    Box(Modifier.size(30.dp, 20.dp).semantics { label = "small" }) {}
+                    Box(Modifier.size(30.dp, 60.dp).semantics { label = "large" }) {}
+                }
+            }
+            ui.render(200, 100)
+            val items = semanticsItems(ui.semanticsTree())
+            // The 20px child aligns to the bottom of the 60px line.
+            assertEquals(40f, items.getValue("small").top)
+            assertEquals(0f, items.getValue("large").top)
+        }
+    }
+
+    @Test
+    fun flowColumnAlignsEachItemWithinItsColumn() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                FlowColumn(
+                    modifier = Modifier.size(200.dp, 100.dp),
+                    itemHorizontalAlignment = Alignment.CenterEnd,
+                ) {
+                    Box(Modifier.size(20.dp, 30.dp).semantics { label = "narrow" }) {}
+                    Box(Modifier.size(60.dp, 30.dp).semantics { label = "wide" }) {}
+                }
+            }
+            ui.render(200, 100)
+            val items = semanticsItems(ui.semanticsTree())
+            // The narrow child aligns to the end of the 60px column.
+            assertEquals(40f, items.getValue("narrow").left)
+            assertEquals(0f, items.getValue("wide").left)
+        }
+    }
+
+    @Test
+    fun flowColumnItemHorizontalAlignmentMirrorsInRtl() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.layoutDirection = LayoutDirection.Rtl
+            ui.setContent {
+                FlowColumn(
+                    modifier = Modifier.size(200.dp, 100.dp),
+                    itemHorizontalAlignment = Alignment.CenterStart,
+                ) {
+                    Box(Modifier.size(20.dp, 30.dp).semantics { label = "narrow" }) {}
+                    Box(Modifier.size(60.dp, 30.dp).semantics { label = "wide" }) {}
+                }
+            }
+            ui.render(200, 100)
+            val items = semanticsItems(ui.semanticsTree())
+            // Start is the right edge in RTL, so the narrow child mirrors.
+            assertEquals(40f, items.getValue("narrow").left)
+            assertEquals(0f, items.getValue("wide").left)
         }
     }
 

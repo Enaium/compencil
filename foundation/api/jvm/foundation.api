@@ -135,10 +135,10 @@ public final class cn/enaium/compencil/foundation/FlowKt {
 	public static synthetic fun ContextualFlowColumn$default (ILcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;IILkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public static final fun ContextualFlowRow (ILcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/ui/VerticalArrangement;IILkotlin/jvm/functions/Function2;)V
 	public static synthetic fun ContextualFlowRow$default (ILcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/ui/VerticalArrangement;IILkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static final fun FlowColumn (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;ILkotlin/jvm/functions/Function0;)V
-	public static synthetic fun FlowColumn$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public static final fun FlowRow (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/ui/VerticalArrangement;IILcn/enaium/compencil/foundation/FlowRowOverflow;Lkotlin/jvm/functions/Function0;)V
-	public static synthetic fun FlowRow$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/ui/VerticalArrangement;IILcn/enaium/compencil/foundation/FlowRowOverflow;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun FlowColumn (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/geometry/Alignment;ILkotlin/jvm/functions/Function0;)V
+	public static synthetic fun FlowColumn$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/geometry/Alignment;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun FlowRow (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/geometry/Alignment;IILcn/enaium/compencil/foundation/FlowRowOverflow;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun FlowRow$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/HorizontalArrangement;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/geometry/Alignment;IILcn/enaium/compencil/foundation/FlowRowOverflow;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 }
 
 public abstract interface class cn/enaium/compencil/foundation/FlowRowOverflow {

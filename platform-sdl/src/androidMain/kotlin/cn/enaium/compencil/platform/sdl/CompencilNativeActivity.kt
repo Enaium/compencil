@@ -46,7 +46,19 @@ class CompencilNativeActivity : SDLActivity() {
 
     private external fun nativeBack(): Boolean
 
+    private external fun nativeBackPhase(
+        phase: Int,
+        progress: Float,
+        edge: Int,
+        touchX: Float,
+        touchY: Float,
+    ): Boolean
+
     private external fun nativeSaveState()
+
+    private external fun nativeAccessibilityEnabled(enabled: Int)
+
+    private external fun nativeAccessibilityAction(action: Int, nodeId: Long): Boolean
 
     private external fun nativeDensity(density: Float, fontScale: Float)
 
@@ -69,9 +81,21 @@ class CompencilNativeActivity : SDLActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingSavedStateBytes: ByteArray? = null
     private lateinit var savedStateFile: File
+    private lateinit var accessibilitySnapshotFile: File
+    private lateinit var accessibilityActionFile: File
+    private var accessibilityController: AndroidNativeAccessibilityController? = null
 
     @Volatile
     private var backPending = false
+
+    @Volatile
+    private var predictiveProgress = 0f
+    @Volatile
+    private var predictiveEdge = 0
+    @Volatile
+    private var predictiveTouchX = 0f
+    @Volatile
+    private var predictiveTouchY = 0f
 
     override fun getLibraries(): Array<String> = arrayOf("main")
 
@@ -91,6 +115,18 @@ class CompencilNativeActivity : SDLActivity() {
         SDLActivity.nativeSetenv(
             "COMPENCIL_SAVED_STATE_PATH",
             savedStateFile.absolutePath,
+        )
+        accessibilitySnapshotFile = File(cacheDir, ACCESSIBILITY_SNAPSHOT_FILE)
+        accessibilityActionFile = File(cacheDir, ACCESSIBILITY_ACTION_FILE)
+        runCatching { accessibilitySnapshotFile.delete() }
+        runCatching { accessibilityActionFile.delete() }
+        SDLActivity.nativeSetenv(
+            "COMPENCIL_ACCESSIBILITY_PATH",
+            accessibilitySnapshotFile.absolutePath,
+        )
+        SDLActivity.nativeSetenv(
+            "COMPENCIL_ACCESSIBILITY_ACTION_PATH",
+            accessibilityActionFile.absolutePath,
         )
     }
 
@@ -117,6 +153,71 @@ class CompencilNativeActivity : SDLActivity() {
                 if (!consumed && !isFinishing && !isDestroyed) fallback()
             }
         }
+    }
+
+    private fun requestNativeBackPhase(
+        phase: Int,
+        progress: Float,
+        edge: Int,
+        touchX: Float,
+        touchY: Float,
+        fallback: (() -> Unit)? = null,
+    ) {
+        if (phase in 1..3) {
+            runCatching { nativeBackPhase(phase, progress, edge, touchX, touchY) }
+            return
+        }
+        if (backPending) return
+        backPending = true
+        backExecutor.execute {
+            val consumed = runCatching {
+                nativeBackPhase(phase, progress, edge, touchX, touchY)
+            }.getOrDefault(false)
+            mainHandler.post {
+                backPending = false
+                if (!consumed && fallback != null && !isFinishing && !isDestroyed) fallback()
+            }
+        }
+    }
+
+    @android.annotation.TargetApi(34)
+    private fun registerPredictiveBack() {
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            object : android.window.OnBackAnimationCallback {
+                override fun onBackStarted(backEvent: android.window.BackEvent) {
+                    predictiveProgress = backEvent.progress.coerceIn(0f, 1f)
+                    predictiveEdge = backEvent.swipeEdge
+                    predictiveTouchX = backEvent.touchX
+                    predictiveTouchY = backEvent.touchY
+                    requestNativeBackPhase(1, predictiveProgress, predictiveEdge, predictiveTouchX, predictiveTouchY)
+                }
+
+                override fun onBackProgressed(backEvent: android.window.BackEvent) {
+                    predictiveProgress = backEvent.progress.coerceIn(0f, 1f)
+                    predictiveEdge = backEvent.swipeEdge
+                    predictiveTouchX = backEvent.touchX
+                    predictiveTouchY = backEvent.touchY
+                    requestNativeBackPhase(2, predictiveProgress, predictiveEdge, predictiveTouchX, predictiveTouchY)
+                }
+
+                override fun onBackCancelled() {
+                    predictiveProgress = 0f
+                    requestNativeBackPhase(3, 0f, 0, 0f, 0f)
+                }
+
+                override fun onBackInvoked() {
+                    requestNativeBackPhase(
+                        4,
+                        1f,
+                        predictiveEdge,
+                        predictiveTouchX,
+                        predictiveTouchY,
+                        fallback = { superOnBackPressed() },
+                    )
+                }
+            },
+        )
     }
 
     private fun publishInsets(
@@ -199,7 +300,9 @@ class CompencilNativeActivity : SDLActivity() {
         super.onCreate(savedInstanceState)
         // Native samples draw edge-to-edge without an Activity-side inset bridge.
         // Hide the system bars rather than placing content underneath them.
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            registerPredictiveBack()
+        } else if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
             ) {
@@ -229,6 +332,23 @@ class CompencilNativeActivity : SDLActivity() {
                     android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         }
         installInsetsListener()
+        runCatching {
+            accessibilityController = AndroidNativeAccessibilityController(
+                activity = this,
+                parent = mLayout,
+                snapshotFile = accessibilitySnapshotFile,
+                actionFile = accessibilityActionFile,
+                enabledSink = { enabled ->
+                    nativeAccessibilityEnabled(if (enabled) 1 else 0)
+                    true
+                },
+                nativeAction = { action, nodeId ->
+                    nativeAccessibilityAction(action, nodeId)
+                },
+            ).also { it.start() }
+        }.onFailure { error ->
+            android.util.Log.e("CompencilNativeActivity", "accessibility host failed", error)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -244,7 +364,14 @@ class CompencilNativeActivity : SDLActivity() {
     }
 
     override fun onDestroy() {
+        accessibilityController?.stop()
+        accessibilityController = null
         backExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val ACCESSIBILITY_SNAPSHOT_FILE = "compencil-native-a11y.bin"
+        const val ACCESSIBILITY_ACTION_FILE = "compencil-native-a11y-action.txt"
     }
 }

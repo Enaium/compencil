@@ -40,13 +40,25 @@ import cn.enaium.compencil.runtime.staticCompositionLocalOf
  */
 interface Resources {
 
-    /** Returns the string registered for [id], formatted with [formatArgs]. */
-    fun getString(id: String, vararg formatArgs: Any?): String =
-        formatResourceString(id, formatArgs)
+    /** Returns the unformatted string for [id], or null when this provider has no entry. */
+    fun getStringOrNull(id: String): String? = null
+
+    /** Returns the unformatted string for integer [id], or null when absent. */
+    fun getStringOrNull(id: Int): String? = getStringOrNull(id.toString())
 
     /** Returns the string registered for [id], formatted with [formatArgs]. */
-    fun getString(id: Int, vararg formatArgs: Any?): String =
-        getString(id.toString(), *formatArgs)
+    fun getString(id: String, vararg formatArgs: Any?): String =
+        formatResourceString(getStringOrNull(id) ?: id, formatArgs)
+
+    /** Returns the string registered for [id], formatted with [formatArgs]. */
+    fun getString(id: Int, vararg formatArgs: Any?): String {
+        val template = getStringOrNull(id) ?: getStringOrNull(id.toString())
+        return if (template != null) {
+            formatResourceString(template, formatArgs)
+        } else {
+            getString(id.toString(), *formatArgs)
+        }
+    }
 
     /** Returns the image registered for [id], or `null` when absent. */
     fun getImageBitmap(id: Int): ImageBitmap? = null
@@ -72,6 +84,12 @@ object ResourceRegistry : Resources {
         installed = resources
     }
 
+    override fun getStringOrNull(id: String): String? =
+        installed?.getStringOrNull(id)
+
+    override fun getStringOrNull(id: Int): String? =
+        installed?.getStringOrNull(id)
+
     override fun getString(id: String, vararg formatArgs: Any?): String =
         installed?.getString(id, *formatArgs) ?: super<Resources>.getString(id, *formatArgs)
 
@@ -88,10 +106,142 @@ object ResourceRegistry : Resources {
 /** The [Resources] available to composables in this subtree. */
 val LocalResources = staticCompositionLocalOf<Resources> { ResourceRegistry }
 
+/**
+ * A language tag used by [LocalizedResources].
+ *
+ * Comparisons are case-insensitive. An empty region denotes a language-wide
+ * bundle; the language itself is normalized to lowercase and the region to
+ * uppercase (for example `zh-CN`).
+ */
+data class ResourceLocale(
+    val language: String,
+    val region: String = "",
+) {
+    internal val normalizedLanguage: String = language.trim().lowercase()
+    internal val normalizedRegion: String = region.trim().uppercase()
+
+    init {
+        require(normalizedLanguage.isNotEmpty()) { "Resource language must not be empty" }
+        require(normalizedLanguage.all { it in 'a'..'z' }) {
+            "Invalid resource language: $language"
+        }
+        require(normalizedRegion.all { it in 'A'..'Z' || it in '0'..'9' || it == '-' }) {
+            "Invalid resource region: $region"
+        }
+    }
+
+    /** Canonical BCP-47-style tag such as `zh-CN`. */
+    val languageTag: String
+        get() = if (normalizedRegion.isEmpty()) normalizedLanguage else "$normalizedLanguage-$normalizedRegion"
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ResourceLocale) return false
+        return normalizedLanguage == other.normalizedLanguage && normalizedRegion == other.normalizedRegion
+    }
+
+    override fun hashCode(): Int = 31 * normalizedLanguage.hashCode() + normalizedRegion.hashCode()
+
+    /** Candidate chain from this locale to its language-wide bundle. */
+    internal fun fallbackChain(): List<ResourceLocale> =
+        if (normalizedRegion.isEmpty()) listOf(this)
+        else listOf(this, ResourceLocale(normalizedLanguage))
+
+    override fun toString(): String = languageTag
+
+    companion object {
+        /** Parses `ll`, `ll-CC`, or `ll_CC`. */
+        fun parse(tag: String): ResourceLocale {
+            val parts = tag.trim().replace('_', '-').split('-').filter { it.isNotEmpty() }
+            require(parts.isNotEmpty()) { "Empty resource locale" }
+            return ResourceLocale(parts[0], parts.drop(1).joinToString("-"))
+        }
+    }
+}
+
+/** A simple in-memory resource bundle. */
+class MapResources(
+    private val strings: Map<String, String> = emptyMap(),
+    private val images: Map<Int, ImageBitmap> = emptyMap(),
+) : Resources {
+
+    override fun getStringOrNull(id: String): String? = strings[id]
+
+    override fun getString(id: String, vararg formatArgs: Any?): String =
+        formatResourceString(strings[id] ?: id, formatArgs)
+
+    override fun getImageBitmap(id: Int): ImageBitmap? = images[id]
+}
+
+/**
+ * Selects resources by [locale] with language and fallback resolution.
+ *
+ * Lookup order is exact locale, language-wide locale, the configured
+ * [fallbackLocale] chain, [fallbackResources], then the generic key fallback.
+ * Missing entries never fail layout; the key is returned unchanged.
+ */
+class LocalizedResources(
+    val locale: ResourceLocale,
+    resources: Map<ResourceLocale, Resources>,
+    val fallbackLocale: ResourceLocale = ResourceLocale("en"),
+    val fallbackResources: Resources? = null,
+) : Resources {
+
+    private val bundles: Map<String, Resources> = resources.entries.associate { (key, value) ->
+        ResourceLocale.parse(key.languageTag).languageTag to value
+    }
+
+    private fun candidates(): List<Resources> {
+        val result = ArrayList<Resources>(4)
+        val seen = HashSet<String>()
+        fun add(locale: ResourceLocale) {
+            for (candidate in locale.fallbackChain()) {
+                val tag = candidate.languageTag
+                if (seen.add(tag)) bundles[tag]?.let(result::add)
+            }
+        }
+        add(locale)
+        add(fallbackLocale)
+        fallbackResources?.let(result::add)
+        return result
+    }
+
+    override fun getStringOrNull(id: String): String? =
+        candidates().firstNotNullOfOrNull { it.getStringOrNull(id) }
+
+    override fun getString(id: String, vararg formatArgs: Any?): String =
+        formatResourceString(getStringOrNull(id) ?: id, formatArgs)
+
+    override fun getImageBitmap(id: Int): ImageBitmap? =
+        candidates().firstNotNullOfOrNull { it.getImageBitmap(id) }
+}
+
+/** A convenience map-backed localized bundle. */
+fun localizedResources(
+    locale: ResourceLocale,
+    bundles: Map<ResourceLocale, Map<String, String>>,
+    fallbackLocale: ResourceLocale = ResourceLocale("en"),
+    images: Map<Int, ImageBitmap> = emptyMap(),
+): LocalizedResources = LocalizedResources(
+    locale = locale,
+    resources = bundles.mapValues { (_, strings) -> MapResources(strings, images) },
+    fallbackLocale = fallbackLocale,
+)
+
 /** Resolves a string resource by integer id from [LocalResources]. */
 @Composable
 fun stringResource(id: Int, vararg formatArgs: Any?): String =
     LocalResources.current.getString(id, *formatArgs)
+
+/** Resolves an unformatted string resource, or null when it is absent. */
+@Composable
+fun stringResourceOrNull(id: String): String? =
+    LocalResources.current.getStringOrNull(id)
+
+/** Resolves an unformatted string resource by integer id, or null when absent. */
+@Composable
+fun stringResourceOrNull(id: Int): String? =
+    LocalResources.current.getStringOrNull(id)
 
 /** Resolves a string resource by key from [LocalResources]. */
 @Composable

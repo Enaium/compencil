@@ -132,6 +132,7 @@ Release verifier:
 
 ```bash
 ./gradlew jvmTest :compiler-contract:test apiCheck \
+  :benchmarks:compencil:performanceGate \
   :platform-web:wasmJsBrowserTest \
   :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
 ```
@@ -180,13 +181,15 @@ while debug APKs intentionally carry all four for adb testing.
   direction-aware prefetch, and frame-clock flings. Keyed items retain saveable
   state through eviction and regrouping.
 - `FlowRow` and `FlowColumn` provide wrapping layouts for tags, chips, and
-  toolbars.
+  toolbars, including per-item cross-axis alignment.
 - Back handling is window-scoped through `BackDispatcher`/`BackHandler`, with
-  modal priority, composition cleanup, an Android `OnBackInvokedDispatcher`
-  bridge, asynchronous delivery onto the SDL loop, and a reserved
-  `PredictiveBackHandler` event protocol. Android Native samples export a JNI
-  back entry, run it on a worker thread, and bound the wait before falling back
-  to the platform behavior. Browser history back is not wired.
+  modal priority, composition cleanup, asynchronous delivery onto the SDL loop,
+  and a `PredictiveBackHandler` event protocol. Android JVM forwards API 34
+  predictive phases through `OnBackAnimationCallback`; Android Native samples
+  export `nativeBack` and `nativeBackPhase` JNI entries and
+  `CompencilNativeActivity` forwards start/progress/cancel/commit phases.
+  `WebApplicationHost` installs a popstate guard so browser history back reaches
+  the dispatcher before history exits; desktop Escape uses the same dispatcher.
 - Android Native persists instance state across process death.
   `CompencilNativeActivity` writes a portable snapshot to the app cache and puts
   the bytes into the Activity Bundle; samples restore that snapshot before
@@ -194,9 +197,15 @@ while debug APKs intentionally carry all four for adb testing.
   `SavedStateRegistry` providers (including `SavedStateHandle`) with
   `rememberSaveable` fields, and `rememberSaveable` state is restored into the
   new composition.
-- The compiler currently skips top-level `Unit` composables with immutable
-  scalar inputs. Functions with richer inputs run on their owning scope's
-  recomposition.
+- Accessibility fallback bridges retain the semantics tree; hosts with a native
+  bridge publish it to Web DOM (JS/Wasm), SDL Wasm DOM, Android JVM virtual
+  nodes, macOS AppKit, and iOS/tvOS UIKit. Android Native serializes its tree to
+  a snapshot file consumed by `CompencilNativeActivity`'s virtual node overlay
+  and routes actions back by node id. JVM desktop, Linux, and Windows native
+  accessibility systems remain in-process only.
+- The compiler instruments top-level `Unit` composables with immutable scalar
+  inputs using restart scopes and input matching, so unchanged scalar inputs can
+  skip recomposition. Richer inputs run on their owning scope's recomposition.
 - Platform and native driver tests vary by host; `PLATFORM_MATRIX.md` is the
   source of truth for runtime, window, GPU, text, and accessibility evidence.
 
@@ -206,8 +215,9 @@ while debug APKs intentionally carry all four for adb testing.
   buffers, desktop OpenGL, or GLES 3. Auto tries Vulkan first. The reference
   software renderer is selectable.
 - JS and browser Wasm share WebGPU, WebGL2, and Canvas 2D software presentation.
-  Browser controls expose DOM accessibility and IME composition. Native Apple
-  SDL windows expose AppKit or UIKit elements.
+  Browser controls expose DOM accessibility and IME composition; SDL Wasm
+  publishes a DOM accessibility layer and captures DOM composition events over
+  its canvas. Native Apple SDL windows expose AppKit or UIKit elements.
 - `SdlApplication.activeRendererName` identifies the selected desktop renderer.
   The browser input canvas exposes `data-compencil-renderer`.
 - Windows, Linux, iOS-device, tvOS, and watchOS are compile-level only.
@@ -228,6 +238,7 @@ GitHub Actions runs three manual/automatic workflows:
   it to `gh-pages` on pushes that touch `document/` or the workflow.
 - `.github/workflows/test.yml` (`Test`, manual `workflow_dispatch`) has a
   Linux `verify` job for `jvmTest`, `:compiler-contract:test`, `apiCheck`,
+  `:benchmarks:compencil:performanceGate`,
   Android sample debug builds, JS/Wasm browser distributions, and targeted WASI
   checks. Its macOS `publish-local` job (currently on `macos-15-intel` while
   hosted arm64 capacity is constrained) compiles iOS/Linux/Windows sample
@@ -249,6 +260,7 @@ Run the release verifier locally before or without Actions:
 
 ```bash
 ./gradlew jvmTest :compiler-contract:test apiCheck \
+  :benchmarks:compencil:performanceGate \
   :platform-web:wasmJsBrowserTest \
   :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
 ```
@@ -276,10 +288,11 @@ Portal details. Never print signing keys, passwords, or tokens.
 
 ## Release status and remaining gates
 
-Latest developer-preview release: **0.1.5** (not production-ready). The 0.1.5
+Latest developer-preview release: **0.1.6** (not production-ready). The 0.1.6
 status addendum in `docs/RELEASE_QUALIFICATION.md` and the current release
-notes (`docs/RELEASE_NOTES_0.1.5.md`) are the evidence base; the 0.1.1
-qualification record is retained as historical evidence.
+notes (`docs/RELEASE_NOTES_0.1.6.md`) are the evidence base; the compatibility
+matrix is [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). The 0.1.5 and 0.1.1
+qualification records remain historical evidence.
 
 Before a stable/production release:
 
@@ -288,14 +301,15 @@ Before a stable/production release:
 3. Measure the 5k offscreen render gap, long-running allocation, GC, and
    GPU-resource behavior against the release gate.
 4. Exercise Windows/Linux/iOS-device window and input paths on hardware.
-5. Publish an explicit versioned Compose API/component compatibility matrix.
+5. Keep the versioned Compose API/component compatibility matrix current.
 
-Known gaps: snapshot multi-writer stress semantics; `BlendMode` draw/layer
-wiring and full GPU layer filter parity; resource and inline-text APIs; complete
-Material/Fluent conformance; nested-scroll prefetch policy; desktop JVM/Linux/
-Windows and Android Native accessibility; core Web image decoding; color-font
-painting; Windows/Linux/iOS-device runtime coverage; release provenance and
-long-soak evidence.
+Known gaps: complete Material/Fluent conformance and exhaustive parameter
+parity; nested-scroll prefetch policy; JVM desktop/Linux/Windows native
+accessibility systems; hardware verification for Windows, Linux, iOS device,
+tvOS, and watchOS; long-soak/GC/GPU-memory qualification; color-font painting
+beyond color masks; release provenance. Per-draw non-source-over blend modes
+use the explicit software reference; large/anisotropic/Progressive GPU layers
+use isolated CPU layer fallbacks.
 
 ## Benchmarks
 
@@ -326,6 +340,13 @@ Kotlin/Native runs produced:
 Both workloads stayed at 60 Hz. These are callback intervals, not scanout or
 photon latency. Full JVM/Vulkan/Metal artifacts and historical runs are under
 `benchmarks/`.
+
+ `./gradlew :benchmarks:compencil:performanceGate` runs the headless
+ composition/render gate for 192 animated cards and fails when the median frame
+ exceeds 16 ms or p95 exceeds 32 ms; `-PgateMedianMs`/`-PgateP95Ms` override the
+ budgets. The gate verifies every simulated frame actually recomposes and
+ produces 192 solid-card commands before timing it. See `benchmarks/README.md`
+ for the reported numbers and the measurement contract.
 
 `python3 benchmarks/scenarios.py` runs the multi-scenario suite
 (`layout`, `effects`, `text`, `shapes`, `lazy`) against equivalent GPUI 0.3.0

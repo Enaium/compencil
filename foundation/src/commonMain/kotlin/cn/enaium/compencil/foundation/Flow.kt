@@ -23,7 +23,9 @@
 package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
@@ -128,6 +130,7 @@ fun FlowRow(
     modifier: Modifier = Modifier,
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
+    itemVerticalAlignment: Alignment = Alignment.TopCenter,
     maxItemsInEachRow: Int = Int.MAX_VALUE,
     maxLines: Int = Int.MAX_VALUE,
     overflow: FlowRowOverflow = FlowRowOverflow.Clip,
@@ -140,6 +143,7 @@ fun FlowRow(
         val policy = flowRowOverflowPolicy(
             horizontalArrangement,
             verticalArrangement,
+            itemVerticalAlignment,
             maxItemsInEachRow,
             maxLines,
             indicator,
@@ -151,6 +155,7 @@ fun FlowRow(
     val policy = flowRowPolicy(
         horizontalArrangement,
         verticalArrangement,
+        itemVerticalAlignment,
         maxItemsInEachRow,
         maxLines,
         visibleOverflow = overflow is FlowRowOverflow.Visible,
@@ -167,11 +172,12 @@ fun FlowColumn(
     modifier: Modifier = Modifier,
     verticalArrangement: VerticalArrangement = VerticalArrangement.Top,
     horizontalArrangement: HorizontalArrangement = HorizontalArrangement.Start,
+    itemHorizontalAlignment: Alignment = Alignment.CenterStart,
     maxItemsInEachColumn: Int = Int.MAX_VALUE,
     content: @Composable () -> Unit,
 ) {
     require(maxItemsInEachColumn > 0) { "maxItemsInEachColumn must be positive" }
-    val policy = flowColumnPolicy(horizontalArrangement, verticalArrangement, maxItemsInEachColumn)
+    val policy = flowColumnPolicy(horizontalArrangement, verticalArrangement, itemHorizontalAlignment, maxItemsInEachColumn)
     val node = currentUiScope.obtainLayout("FlowColumn", policy)
     node.modifier = modifier
     node.composeChildren(content)
@@ -180,6 +186,7 @@ fun FlowColumn(
 private fun flowRowPolicy(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
+    itemVerticalAlignment: Alignment,
     maxItemsInEachRow: Int,
     maxLines: Int = Int.MAX_VALUE,
     visibleOverflow: Boolean = false,
@@ -217,7 +224,11 @@ private fun flowRowPolicy(
                     val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
                     val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
                     row.items.forEachIndexed { indexInRow, itemIndex ->
-                        placeables[itemIndex].place(originX + positions[indexInRow], originY + rowTop)
+                        val placeable = placeables[itemIndex]
+                        placeables[itemIndex].place(
+                            originX + positions[indexInRow],
+                            originY + rowTop + verticalOffset(itemVerticalAlignment, placeable.height, row.height),
+                        )
                     }
                 }
                 rowTop += row.height + verticalGap
@@ -254,6 +265,7 @@ private fun flowRowPolicy(
 private fun flowRowOverflowPolicy(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
+    itemVerticalAlignment: Alignment,
     maxItemsInEachRow: Int,
     maxLines: Int,
     indicator: @Composable FlowRowOverflowScope.() -> Unit,
@@ -265,6 +277,7 @@ private fun flowRowOverflowPolicy(
         contentMeasurables,
         horizontalArrangement,
         verticalArrangement,
+        itemVerticalAlignment,
         maxItemsInEachRow,
         maxLines,
         indicator,
@@ -277,6 +290,7 @@ private fun flowRowOverflowMeasure(
     contentMeasurables: List<Measurable>,
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
+    itemVerticalAlignment: Alignment,
     maxItemsInEachRow: Int,
     maxLines: Int,
     indicator: @Composable FlowRowOverflowScope.() -> Unit,
@@ -312,6 +326,7 @@ private fun flowRowOverflowMeasure(
             contentPlaceables,
             horizontalArrangement,
             verticalArrangement,
+            itemVerticalAlignment,
             horizontalGap,
             verticalGap,
             constraints,
@@ -375,7 +390,11 @@ private fun flowRowOverflowMeasure(
                 scope.density,
             )
             row.items.forEachIndexed { itemIndex, contentIndex ->
-                contentPlaceables[contentIndex].place(originX + positions[itemIndex], originY + rowTop)
+                val placeable = contentPlaceables[contentIndex]
+                placeable.place(
+                    originX + positions[itemIndex],
+                    originY + rowTop + verticalOffset(itemVerticalAlignment, placeable.height, row.height),
+                )
             }
             if (rowIndex == shownRows.lastIndex) {
                 indicatorPlaceable?.place(
@@ -394,6 +413,7 @@ private fun placeFlowRows(
     placeables: List<Placeable>,
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
+    itemVerticalAlignment: Alignment,
     horizontalGap: Int,
     verticalGap: Int,
     constraints: Constraints,
@@ -409,7 +429,11 @@ private fun placeFlowRows(
                 val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
                 val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
                 row.items.forEachIndexed { itemIndex, contentIndex ->
-                    placeables[contentIndex].place(originX + positions[itemIndex], originY + rowTop)
+                    val placeable = placeables[contentIndex]
+                    placeable.place(
+                        originX + positions[itemIndex],
+                        originY + rowTop + verticalOffset(itemVerticalAlignment, placeable.height, row.height),
+                    )
                 }
             }
             rowTop += row.height + verticalGap
@@ -482,6 +506,7 @@ private fun flowRowIntrinsicHeight(
 private fun flowColumnPolicy(
     horizontalArrangement: HorizontalArrangement,
     verticalArrangement: VerticalArrangement,
+    itemHorizontalAlignment: Alignment,
     maxItemsInEachColumn: Int,
 ): MeasurePolicy {
     val delegate = MeasurePolicy { scope, measurables, constraints ->
@@ -516,7 +541,16 @@ private fun flowColumnPolicy(
                     val sizes = IntArray(flowColumn.items.size) { placeables[flowColumn.items[it]].height }
                     val positions = verticalArrangement.arrange(height, sizes, scope.layoutDirection, scope.density)
                     flowColumn.items.forEachIndexed { indexInColumn, itemIndex ->
-                        placeables[itemIndex].place(originX + columnLeft, originY + positions[indexInColumn])
+                        val placeable = placeables[itemIndex]
+                        placeable.place(
+                            originX + columnLeft + horizontalOffset(
+                                itemHorizontalAlignment,
+                                placeable.width,
+                                flowColumn.width,
+                                scope.layoutDirection,
+                            ),
+                            originY + positions[indexInColumn],
+                        )
                     }
                 }
                 columnLeft += flowColumn.width + horizontalGap
@@ -597,6 +631,22 @@ private fun flowColumnIntrinsicWidth(
 
 private fun measureAll(measurables: List<Measurable>, constraints: Constraints): List<Placeable> =
     measurables.map { it.measure(constraints) }
+
+private fun verticalOffset(alignment: Alignment, childHeight: Int, lineHeight: Int): Int {
+    val free = (lineHeight - childHeight).coerceAtLeast(0)
+    return ((free * (alignment.verticalBias + 1f)) * 0.5f).roundToIntCompat()
+}
+
+private fun horizontalOffset(
+    alignment: Alignment,
+    childWidth: Int,
+    lineWidth: Int,
+    layoutDirection: LayoutDirection,
+): Int {
+    val free = (lineWidth - childWidth).coerceAtLeast(0)
+    val bias = if (layoutDirection == LayoutDirection.Rtl) -alignment.horizontalBias else alignment.horizontalBias
+    return ((free * (bias + 1f)) * 0.5f).roundToIntCompat()
+}
 
 private class FlowLine {
     val items = ArrayList<Int>()

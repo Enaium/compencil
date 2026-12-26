@@ -250,7 +250,13 @@ kotlin {
     }
 
     wasmJs {
-        browser()
+        browser {
+            testTask {
+                useKarma {
+                    useChromeHeadless()
+                }
+            }
+        }
         nodejs()
     }
 
@@ -295,6 +301,9 @@ kotlin {
         commonMain.get().kotlin.srcDir(embedDeviceShaders)
         jvmMain.get().resources.srcDir(generatedJniResources)
         listOf(jvmMain, androidMain, wasmJsMain).forEach { it.get().kotlin.srcDir("src/sdlEventImeMain/kotlin") }
+        wasmJsMain.get().dependencies {
+            implementation(libs.kotlinx.browser)
+        }
         jvmMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
         jvmTest.get().kotlin.srcDir("src/deviceTest/kotlin")
         androidMain.get().kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
@@ -326,6 +335,10 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     dependsOn(copyHostJni)
     environment("SDL_VIDEODRIVER", "dummy")
 }
+
+tasks.withType<org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest>()
+    .matching { it.name.endsWith("NodeTest") }
+    .configureEach { filter.excludeTestsMatching("*BrowserTest*") }
 
 val deviceProbeCompilation = kotlin.jvm().compilations.getByName("test")
 tasks.register<JavaExec>("deviceRendererProbe") {

@@ -37,14 +37,20 @@ The browser host mounts the same composition into a page, forwards DOM pointer
 and composition events, and presents through WebGPU, WebGL2, or Canvas 2D. The
 sample modules include JS and Wasm browser targets.
 
-Browser back history and Escape are separate inputs. Escape can reach the
-window back dispatcher; browser history integration is a host concern.
+Browser back history and Escape reach the window back dispatcher. The browser
+host installs a history guard so an enabled `BackHandler` or modal receives
+`popstate` before history exits. SDL Wasm also mirrors the semantics tree into
+a transparent DOM accessibility layer and captures DOM IME composition events
+over the SDL canvas.
 
 ## Android
 
 Use `SdlApplicationActivity` as the activity base and provide the window
 configuration and composable content. The activity forwards size, insets, IME,
-and system back events. The IME owns its dismissal before the UI back chain runs.
+and system back events, including API 34 predictive back phases. The IME owns
+its dismissal before the UI back chain runs. Android JVM exposes a virtual
+accessibility node provider; Android Native samples bridge their semantics
+snapshot through `CompencilNativeActivity`'s virtual node overlay.
 On background/foreground transitions the host keeps the composition alive and
 preserves the selected GPU renderer while SDL recreates the window surface; the
 first resumed frame waits for that surface before presenting.

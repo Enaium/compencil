@@ -227,6 +227,15 @@ class SdlApplication(
 
     private val backRequests = Channel<BackRequest>(Channel.UNLIMITED)
     private val accessibilityActions = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val accessibilitySyncRequests = Channel<Unit>(Channel.UNLIMITED)
+
+    /**
+     * Requests a fresh semantics snapshot on the next SDL frame. Hosts call this
+     * when a native accessibility service becomes enabled.
+     */
+    internal fun requestAccessibilitySync() {
+        accessibilitySyncRequests.trySend(Unit)
+    }
 
     private class SaveRequest(val result: CompletableDeferred<SavedState?>)
 
@@ -340,6 +349,15 @@ class SdlApplication(
         withTimeoutOrNull(1_500) {
             val result = CompletableDeferred<Boolean>()
             if (!dispatchBack(BackEvent()) { result.complete(it) }) return@withTimeoutOrNull false
+            result.await()
+        } ?: false
+    }
+
+    /** Commits a predictive back gesture from a non-SDL thread and waits for the result. */
+    internal fun dispatchBackCommittedBlocking(): Boolean = blockForResult {
+        withTimeoutOrNull(1_500) {
+            val result = CompletableDeferred<Boolean>()
+            if (!dispatchBackCommitted { result.complete(it) }) return@withTimeoutOrNull false
             result.await()
         } ?: false
     }
@@ -728,7 +746,8 @@ class SdlApplication(
                 updateDensity(ui, window, output.x)
                 ui.windowInsets = windowInsets
                 inputBridge.sync()
-                if (accessibility?.consumeSyncRequest() == true) ui.requestFrame()
+                val accessibilityEnabled = accessibilitySyncRequests.tryReceive().isSuccess
+                if (accessibilityEnabled || accessibility?.consumeSyncRequest() == true) ui.requestFrame()
                 renderError?.let { throw it }
                 if (resumeFrames > 0) ui.requestFrame()
                 if (ui.hasFrameWork) {

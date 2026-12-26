@@ -22,19 +22,25 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
+import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxSize
+import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class MaterialContainerGestureTest {
 
@@ -109,6 +115,77 @@ class MaterialContainerGestureTest {
             ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(100f, 180f)))
             ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(100f, 180f)))
             assertEquals(1, refreshes)
+        }
+    }
+
+    @Test
+    fun pullToRefreshExposesStateFractionAndCustomIndicator() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            var indicators = 0
+            var observedFraction = 0f
+            var refreshes = 0
+            val state = PullToRefreshState()
+            ui.setContent {
+                MaterialTheme(lightColorScheme()) {
+                    PullToRefreshBox(
+                        isRefreshing = false,
+                        onRefresh = { refreshes++ },
+                        modifier = Modifier.size(200.dp, 100.dp),
+                        state = state,
+                        indicator = {
+                            indicators++
+                            observedFraction = state.distanceFraction
+                            Box(Modifier.size(10.dp)) {}
+                        },
+                    ) {
+                        Box(Modifier.fillMaxSize()) {}
+                    }
+                }
+            }
+            ui.render(200, 100)
+            assertEquals(0f, state.distanceFraction)
+            val initialIndicators = indicators
+            assertEquals(0f, observedFraction)
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(100f, 10f)))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(100f, 110f)))
+            assertTrue(state.distanceFraction > 0f)
+            ui.render(200, 100)
+            assertTrue(indicators > initialIndicators)
+            assertTrue(observedFraction > 0f)
+            assertTrue(!state.isBeyondThreshold)
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(100f, 110f)))
+            assertEquals(0f, state.distanceFraction)
+            assertEquals(0, refreshes)
+        }
+    }
+
+    @Test
+    fun pullToRefreshHonorsContentAlignment() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                MaterialTheme(lightColorScheme()) {
+                    PullToRefreshBox(
+                        isRefreshing = false,
+                        onRefresh = {},
+                        modifier = Modifier.size(200.dp, 100.dp),
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        Box(Modifier.size(20.dp, 20.dp).semantics { label = "child" }) {}
+                    }
+                }
+            }
+            ui.render(200, 100)
+            var bounds: Rect? = null
+            fun visit(node: SemanticsNode) {
+                if (node.properties.label == "child") bounds = node.bounds
+                node.children.forEach(::visit)
+            }
+            ui.semanticsTree()?.let(::visit)
+            val placed = assertNotNull(bounds)
+            assertEquals(180f, placed.left)
+            assertEquals(80f, placed.top)
         }
     }
 

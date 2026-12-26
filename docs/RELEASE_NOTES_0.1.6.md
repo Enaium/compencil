@@ -1,0 +1,78 @@
+# Compencil 0.1.6 Developer Preview
+
+Compencil 0.1.6 follows the 0.1.5 preview and closes the stabilization work
+that remained after the 0.1.5 gallery and benchmark work: web/SDL accessibility
+and IME composition, localized resources, platform back phases, renderer
+fallback parity and performance acceptance, runtime concurrency verification,
+compiler restart coverage, component API alignment, and synchronized
+documentation.
+
+## Highlights
+
+- **Accessibility**: SDL Wasm now publishes the retained semantics tree to a
+  transparent DOM accessibility layer (roles, labels, states, collection
+  attributes, live regions, focus and click actions) instead of remaining
+  in-process only. `WasmAccessibilityBrowserTest` exercises the DOM projection and
+  action dispatch in ChromeHeadless. Android Native serializes the semantics
+  tree to an atomic snapshot while accessibility is enabled and feeds the same
+  virtual-node overlay used by Android JVM; actions route by node id through a
+  JNI entry back onto the SDL composition thread. `AccessibilityAction` also
+  covers `InsertTextAtCursor`, `Copy`, `Paste`, `Cut`, `SelectAll`, and
+  `ImeAction`.
+- **IME and fonts**: SDL Wasm forwards DOM `compositionstart`,
+  `compositionupdate`, and `compositionend` phases and suppresses the duplicate
+  committed SDL text event. Browser and native composition paths share the same
+  `TextEditEvent` contract. Android JVM keeps its platform text engine with
+  Typeface weight, italic, fallback, bidi, line-breaking, and color-emoji masks;
+  desktop JVM/Native use HarfBuzz shaping with system-font fallback and color
+  emoji layers.
+- **Localized resources**: `ResourceLocale`, `MapResources`,
+  `LocalizedResources`, `localizedResources`, and `stringResourceOrNull`
+  provide BCP-47-style locale resolution with exact-region, language,
+  fallback-locale, and fallback-provider ordering.
+- **Platform input and back**: browser history `popstate` is wired through
+  `WebApplicationHost` so `BackHandler` consumes browser back before history
+  exits; Android JVM uses `OnBackAnimationCallback`; Android Native samples now
+  export `nativeBackPhase` and `CompencilNativeActivity` forwards API 34
+  predictive start/progress/cancel/commit phases to `SdlApplication`.
+- **Rendering consistency and performance acceptance**:
+  `DisplayList.requiresSoftwareBlend()` routes non-source-over blend modes to the
+  explicit software reference on every GPU backend; new SDL and Web browser
+  tests verify identical Multiply pixels on that path. The new
+  `:benchmarks:compencil:performanceGate` headless gate asserts on each
+  iteration that the animated frame actually recomposes and builds 192 cards
+  while timing composition + frame send + render against 16 ms median / 32 ms
+  p95 budgets, and runs in the CI verify job.
+- **Runtime and compiler**: concurrent snapshot writers either apply atomically
+  or return `SnapshotApplyResult.Failure`; a multi-threaded stress test verifies
+  applied-count/version consistency. Top-level `Unit` composables with scalar
+  parameters get input-matching restart scopes and skip unchanged inputs; a
+  compiler-contract test verifies both skip and restart.
+- **Components and API**: `FlowRow` adds `itemVerticalAlignment`, `FlowColumn`
+  adds `itemHorizontalAlignment`, and `PullToRefreshBox` accepts a remembered
+  `PullToRefreshState`, content alignment, and an indicator slot with
+  `PullToRefreshDefaults.Indicator` and state distance fraction. The versioned
+  compatibility matrix lives in [`COMPATIBILITY.md`](COMPATIBILITY.md).
+
+## Artifacts
+
+Core libraries and `cn.enaium.compencil:compencil-compiler` use `0.1.6`.
+Utilities keep their independent versions (`navigationUtilities = 0.1.2`,
+`koinUtilities = 0.1.0`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.0`);
+the Gradle plugin remains `0.1.1`.
+
+## Known limitations
+
+This is still a developer preview. System accessibility integration is
+implemented for Web DOM, SDL Wasm DOM, Android JVM, Android Native, macOS
+AppKit, and iOS/tvOS UIKit; Android Native device TalkBack interaction remains
+to be exercised. JVM desktop (Cocoa/Windows/Linux) and Linux/Windows Native
+still expose only the in-process semantics tree because SDL3 has no
+cross-platform accessibility API; native UIA and AT-SPI bridges require
+platform-specific integration and hardware validation. Per-draw blend
+modes outside source-over still use the documented software reference, and
+large/anisotropic/Progressive layers use isolated CPU layer fallbacks. Hardware
+runtime coverage for Windows, Linux, iOS devices, tvOS, and watchOS and
+long-soak/GPU-memory qualification remain open. See
+[`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md) and
+[`COMPATIBILITY.md`](COMPATIBILITY.md).

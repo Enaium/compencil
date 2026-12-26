@@ -29,13 +29,16 @@ and spacing. Its layout follows the
 
 ## Status
 
-The 0.1.5 release is a **developer preview**. It delivers an end-to-end vertical
+The 0.1.6 release is a **developer preview**. It delivers an end-to-end vertical
 slice: Composition runtime, retained UI tree, layout, input, text, display
 lists, GPU and software rendering, Material 3 and Fluent 2 galleries, a
-dedicated text showcase, and desktop/mobile/web hosts. It also adds state-based
-text fields, Android touch and background-resume fixes, and GPU/scroll-path
-optimizations for the galleries. API and component parity with Jetpack Compose
-is not complete; see the [release notes](docs/RELEASE_NOTES_0.1.5.md) and
+dedicated text showcase, and desktop/mobile/web hosts. This revision adds DOM
+accessibility and IME composition for SDL Wasm, locale-aware resources,
+predictive-back phase forwarding on Android hosts, live-resize and continuous
+trackpad fixes, renderer fallback conformance tests, a headless performance gate,
+and expanded Flow/PullToRefresh APIs. API and component parity with Jetpack
+Compose is not complete; see the [release notes](docs/RELEASE_NOTES_0.1.6.md),
+[compatibility matrix](docs/COMPATIBILITY.md), and
 [platform matrix](PLATFORM_MATRIX.md).
 
 Supported library targets include JVM, Android, JS, Wasm, macOS, Linux, Windows,
@@ -224,7 +227,8 @@ for distribution so the store can split native libraries per ABI.
 
 - [User guide](https://compencil.enaium.cn)
 - [Utilities guide](document/guide/utilities.md)
-- [Release notes](docs/RELEASE_NOTES_0.1.5.md)
+- [Release notes](docs/RELEASE_NOTES_0.1.6.md)
+- [Compatibility matrix](docs/COMPATIBILITY.md)
 - [Platform matrix](PLATFORM_MATRIX.md)
 - [Architecture](ARCHITECTURE.md)
 - [Development and release guide](AGENTS.md)

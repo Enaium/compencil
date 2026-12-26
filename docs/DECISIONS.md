@@ -182,11 +182,14 @@ a process singleton.
 Platform hosts enqueue back through `PlatformBackBridge`; the actual
 composition mutation runs on the window event-loop thread. Android posts the
 default Activity behavior back to its UI thread only when the chain rejects the
-event. Browser history and Escape remain separate platform inputs.
+event. Browser history and Escape both route through the same back dispatcher.
 
 **Consequences.** A future navigation library registers one entry and needs no
 changes to the runtime. Handler lookup is bounded by the number of enabled
 handlers and biased toward the most recent entry; the current 1000-handler
 benchmark is sub-microsecond for a full rejection scan. Predictive back requires
-each platform bridge to forward start/progress/cancel/commit; no platform bridge
-currently emits those phases.
+each platform bridge to forward start/progress/cancel/commit. Android JVM uses
+`OnBackAnimationCallback`; Android Native samples export `nativeBackPhase` and
+`CompencilNativeActivity` forwards the four phases. `WebApplicationHost` wires
+browser `popstate` back through the dispatcher before allowing history to exit;
+desktop Escape continues to use the same chain.

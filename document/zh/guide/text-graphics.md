@@ -58,6 +58,27 @@ Text("Hello", style = TextStyle(fontFamily = bodyFont))
 
 `Font` 也可以直接携带字节（`Font(identity, data = bytes)`）或引用文本引擎中注册的字形。资源缺失时会回退到引擎的正常字体链。
 
+### 本地化资源
+
+字符串和图片资源无需平台资源编译器即可按语言区域选择：
+
+```kotlin
+val locale = ResourceLocale.parse("zh-CN")
+val resources = LocalizedResources(
+    locale = locale,
+    resources = mapOf(
+        ResourceLocale("en") to MapResources(mapOf("greeting" to "Hello")),
+        ResourceLocale("zh") to MapResources(mapOf("greeting" to "你好")),
+    ),
+    fallbackLocale = ResourceLocale("en"),
+)
+CompositionLocalProvider(LocalResources provides resources) {
+    Text(stringResource("greeting"))
+}
+```
+
+查找顺序为精确语言区域（例如 `zh-CN`）、仅语言资源包（`zh`）、回退语言区域，然后是任何回退的 `Resources` 提供者。资源缺失时，`stringResourceOrNull` 返回 null，而不是资源键。
+
 ## 选区
 
 使用 `SelectionContainer` 包裹可选文本：

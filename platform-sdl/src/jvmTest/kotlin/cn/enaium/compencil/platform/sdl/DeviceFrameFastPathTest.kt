@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.ColorMatrix
@@ -168,6 +169,21 @@ class DeviceFrameFastPathTest {
         val draw = frame.draws.single()
         assertNull(draw.imageFast)
         assertNotNull(draw.gradient)
+    }
+
+    @Test
+    fun unsupportedBlendModesUseTheExplicitSoftwareReference() {
+        val list = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Red))
+            drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Blue), blendMode = BlendMode.Multiply)
+        }.build()
+        assertTrue(list.requiresSoftwareBlend())
+        val fallback = list.rasterizedFallback(32, 32, Color.Transparent)
+        val image = assertNotNull(fallback.commands.filterIsInstance<cn.enaium.compencil.graphics.DrawCommand.DrawImage>().singleOrNull())
+        assertEquals(32, image.image.width)
+        assertEquals(32, image.image.height)
+        // The reference compositor must apply Multiply, not silently draw source-over.
+        assertEquals(0xFF000000.toInt(), image.image.pixel(16, 16))
     }
 
     @Test

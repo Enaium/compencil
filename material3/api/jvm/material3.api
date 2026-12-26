@@ -524,10 +524,11 @@ public final class cn/enaium/compencil/material3/MaterialExpressiveThemeKt {
 }
 
 public final class cn/enaium/compencil/material3/MaterialGesturesKt {
-	public static final fun PullToRefreshBox (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
-	public static synthetic fun PullToRefreshBox$default (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun PullToRefreshBox (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/material3/PullToRefreshState;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun PullToRefreshBox$default (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/material3/PullToRefreshState;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun SwipeToDismissBox (Lcn/enaium/compencil/material3/SwipeToDismissBoxState;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;ZZLkotlin/jvm/functions/Function0;)V
 	public static synthetic fun SwipeToDismissBox$default (Lcn/enaium/compencil/material3/SwipeToDismissBoxState;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;ZZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun rememberPullToRefreshState ()Lcn/enaium/compencil/material3/PullToRefreshState;
 	public static final fun rememberSwipeToDismissBoxState (Lcn/enaium/compencil/material3/SwipeToDismissBoxValue;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/material3/SwipeToDismissBoxState;
 	public static synthetic fun rememberSwipeToDismissBoxState$default (Lcn/enaium/compencil/material3/SwipeToDismissBoxValue;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/material3/SwipeToDismissBoxState;
 }
@@ -778,9 +779,17 @@ public final class cn/enaium/compencil/material3/OutlinedTextFieldDefaults {
 	public final fun getShape ()Lcn/enaium/compencil/graphics/Shape;
 }
 
+public final class cn/enaium/compencil/material3/PullToRefreshDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/material3/PullToRefreshDefaults;
+	public final fun Indicator-Rz0Fpms (Lcn/enaium/compencil/material3/PullToRefreshState;ZLcn/enaium/compencil/ui/Modifier;JJ)V
+	public static synthetic fun Indicator-Rz0Fpms$default (Lcn/enaium/compencil/material3/PullToRefreshDefaults;Lcn/enaium/compencil/material3/PullToRefreshState;ZLcn/enaium/compencil/ui/Modifier;JJILjava/lang/Object;)V
+}
+
 public final class cn/enaium/compencil/material3/PullToRefreshState {
 	public fun <init> ()V
 	public final fun getDistance ()F
+	public final fun getDistanceFraction ()F
+	public final fun isBeyondThreshold ()Z
 }
 
 public final class cn/enaium/compencil/material3/RadioButtonColors {

@@ -25,5 +25,15 @@ package cn.enaium.compencil.platform.sdl
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLWindow
 
-// The pinned Wasm binding exports SDL_StartTextInput only.
-internal actual fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): Boolean = SDL.startTextInput(window.id)
+// The pinned Wasm binding exports SDL_StartTextInput only. Composition phases
+// come from the DOM listeners installed by WasmDomTextInput.
+internal actual fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): Boolean {
+    val started = SDL.startTextInput(window.id)
+    if (started) WasmDomTextInput.bind(window.id)
+    return started
+}
+
+internal actual fun stopSdlTextInput(window: SDLWindow) {
+    SDL.stopTextInput(window.id)
+    WasmDomTextInput.unbind(window.id)
+}

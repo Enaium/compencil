@@ -1806,6 +1806,20 @@ public final class cn/enaium/compencil/ui/LiveRegionMode : java/lang/Enum {
 	public static fun values ()[Lcn/enaium/compencil/ui/LiveRegionMode;
 }
 
+public final class cn/enaium/compencil/ui/LocalizedResources : cn/enaium/compencil/ui/Resources {
+	public fun <init> (Lcn/enaium/compencil/ui/ResourceLocale;Ljava/util/Map;Lcn/enaium/compencil/ui/ResourceLocale;Lcn/enaium/compencil/ui/Resources;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/ui/ResourceLocale;Ljava/util/Map;Lcn/enaium/compencil/ui/ResourceLocale;Lcn/enaium/compencil/ui/Resources;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getFallbackLocale ()Lcn/enaium/compencil/ui/ResourceLocale;
+	public final fun getFallbackResources ()Lcn/enaium/compencil/ui/Resources;
+	public fun getImageBitmap (I)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public final fun getLocale ()Lcn/enaium/compencil/ui/ResourceLocale;
+	public fun getPainter (I)Lcn/enaium/compencil/ui/Painter;
+	public fun getString (I[Ljava/lang/Object;)Ljava/lang/String;
+	public fun getString (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public fun getStringOrNull (I)Ljava/lang/String;
+	public fun getStringOrNull (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/ui/LookaheadKt {
 	public static final fun LookaheadLayout (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/MeasurePolicy;Lkotlin/jvm/functions/Function1;)V
 	public static final fun LookaheadLayout (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)V
@@ -1843,6 +1857,18 @@ public abstract interface class cn/enaium/compencil/ui/LookaheadScope {
 public final class cn/enaium/compencil/ui/LookaheadScope$DefaultImpls {
 	public static fun getLookaheadHeight (Lcn/enaium/compencil/ui/LookaheadScope;)I
 	public static fun getLookaheadWidth (Lcn/enaium/compencil/ui/LookaheadScope;)I
+}
+
+public final class cn/enaium/compencil/ui/MapResources : cn/enaium/compencil/ui/Resources {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getImageBitmap (I)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public fun getPainter (I)Lcn/enaium/compencil/ui/Painter;
+	public fun getString (I[Ljava/lang/Object;)Ljava/lang/String;
+	public fun getString (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public fun getStringOrNull (I)Ljava/lang/String;
+	public fun getStringOrNull (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/ui/MatchParentSizeElement : cn/enaium/compencil/ui/ModifierElement {
@@ -2525,12 +2551,34 @@ public final class cn/enaium/compencil/ui/RequiredSizeElement : cn/enaium/compen
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
+public final class cn/enaium/compencil/ui/ResourceLocale {
+	public static final field Companion Lcn/enaium/compencil/ui/ResourceLocale$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcn/enaium/compencil/ui/ResourceLocale;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/ui/ResourceLocale;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/ui/ResourceLocale;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getLanguageTag ()Ljava/lang/String;
+	public final fun getRegion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/ui/ResourceLocale$Companion {
+	public final fun parse (Ljava/lang/String;)Lcn/enaium/compencil/ui/ResourceLocale;
+}
+
 public final class cn/enaium/compencil/ui/ResourceRegistry : cn/enaium/compencil/ui/Resources {
 	public static final field INSTANCE Lcn/enaium/compencil/ui/ResourceRegistry;
 	public fun getImageBitmap (I)Lcn/enaium/compencil/graphics/ImageBitmap;
 	public fun getPainter (I)Lcn/enaium/compencil/ui/Painter;
 	public fun getString (I[Ljava/lang/Object;)Ljava/lang/String;
 	public fun getString (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public fun getStringOrNull (I)Ljava/lang/String;
+	public fun getStringOrNull (Ljava/lang/String;)Ljava/lang/String;
 	public final fun install (Lcn/enaium/compencil/ui/Resources;)V
 	public final fun isInstalled ()Z
 }
@@ -2540,6 +2588,8 @@ public abstract interface class cn/enaium/compencil/ui/Resources {
 	public fun getPainter (I)Lcn/enaium/compencil/ui/Painter;
 	public fun getString (I[Ljava/lang/Object;)Ljava/lang/String;
 	public fun getString (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public fun getStringOrNull (I)Ljava/lang/String;
+	public fun getStringOrNull (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/ui/Resources$DefaultImpls {
@@ -2547,14 +2597,20 @@ public final class cn/enaium/compencil/ui/Resources$DefaultImpls {
 	public static fun getPainter (Lcn/enaium/compencil/ui/Resources;I)Lcn/enaium/compencil/ui/Painter;
 	public static fun getString (Lcn/enaium/compencil/ui/Resources;I[Ljava/lang/Object;)Ljava/lang/String;
 	public static fun getString (Lcn/enaium/compencil/ui/Resources;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public static fun getStringOrNull (Lcn/enaium/compencil/ui/Resources;I)Ljava/lang/String;
+	public static fun getStringOrNull (Lcn/enaium/compencil/ui/Resources;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/ui/ResourcesKt {
 	public static final fun getLocalResources ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun imageResource (I)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static final fun localizedResources (Lcn/enaium/compencil/ui/ResourceLocale;Ljava/util/Map;Lcn/enaium/compencil/ui/ResourceLocale;Ljava/util/Map;)Lcn/enaium/compencil/ui/LocalizedResources;
+	public static synthetic fun localizedResources$default (Lcn/enaium/compencil/ui/ResourceLocale;Ljava/util/Map;Lcn/enaium/compencil/ui/ResourceLocale;Ljava/util/Map;ILjava/lang/Object;)Lcn/enaium/compencil/ui/LocalizedResources;
 	public static final fun painterResource (I)Lcn/enaium/compencil/ui/Painter;
 	public static final fun stringResource (I[Ljava/lang/Object;)Ljava/lang/String;
 	public static final fun stringResource (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public static final fun stringResourceOrNull (I)Ljava/lang/String;
+	public static final fun stringResourceOrNull (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/ui/RichTextKt {

@@ -67,3 +67,16 @@ The existing focused benchmarks remain available: `compare.py` (layout only),
 `window_frames.py` (real-window callback cadence), `bouncing_squares.py`
 (5k/10k moving rectangles in a real window), and the `benchmarks:compencil`
 `bouncingComponents` / `graphicsModifiers` tasks.
+
+## Performance regression gate
+
+ `./gradlew :benchmarks:compencil:performanceGate` runs a deterministic headless
+ JVM gate for 192 animated cards in a 1280x800 surface with a fixed heap and
+ Serial GC. On every measured iteration it asserts that the frame actually
+ recomposes, produces a 192-card solid display list, and changes the animated
+ palette while timing `sendFrame` and `render`. It fails when the median exceeds 16 ms or p95 exceeds
+ 32 ms; override with `-PgateMedianMs` / `-PgateP95Ms`. The latest run (60 warmup
+ / 180 samples) reports `median=0.110 ms`, `p95=0.365 ms`, `PASS`. This is a
+ CPU/front-end and display-list build gate; GPU submission, presentation, and
+ scanout are measured by the dedicated benchmark harnesses instead. The CI
+ `verify` job runs the gate alongside `jvmTest`, compiler tests, and `apiCheck`.

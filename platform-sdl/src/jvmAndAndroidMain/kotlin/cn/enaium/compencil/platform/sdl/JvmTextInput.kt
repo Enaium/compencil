@@ -29,3 +29,7 @@ internal actual fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): B
     withTextInputProperties(singleLine) { properties ->
         SdlJni.startTextInputWithProperties(window.ptr, properties.toInt())
     } || SDL.startTextInput(window.id)
+
+internal actual fun stopSdlTextInput(window: SDLWindow) {
+    SDL.stopTextInput(window.id)
+}

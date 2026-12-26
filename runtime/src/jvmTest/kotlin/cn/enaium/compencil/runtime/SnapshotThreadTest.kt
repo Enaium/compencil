@@ -107,6 +107,49 @@ class SnapshotThreadTest {
     }
 
     @Test
+    fun concurrentSnapshotsApplyAtomicallyOrReportConflicts() {
+        val state = mutableIntStateOf(0)
+        val threads = 8
+        val iterations = 40
+        val ready = CountDownLatch(threads)
+        val start = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>()
+        val applied = java.util.concurrent.atomic.AtomicInteger()
+        val conflicted = java.util.concurrent.atomic.AtomicInteger()
+        val writers = List(threads) { writer ->
+            thread(name = "snapshot-writer-$writer") {
+                try {
+                    ready.countDown()
+                    assertTrue(start.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    repeat(iterations) { iteration ->
+                        val snapshot = Snapshot.takeMutableSnapshot()
+                        try {
+                            val value = (writer + 1) * 10_000 + iteration
+                            snapshot.enter { state.value = value }
+                            when (snapshot.apply()) {
+                                SnapshotApplyResult.Success -> applied.incrementAndGet()
+                                is SnapshotApplyResult.Failure -> conflicted.incrementAndGet()
+                            }
+                        } finally {
+                            snapshot.close()
+                        }
+                    }
+                } catch (error: Throwable) {
+                    failure.compareAndSet(null, error)
+                }
+            }
+        }
+        assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        start.countDown()
+        writers.forEach { it.join(15_000) }
+        assertNull(failure.get(), "concurrent snapshot writer failed")
+        assertEquals(threads * iterations, applied.get() + conflicted.get())
+        assertTrue(applied.get() > 0)
+        assertTrue(state.intValue > 0)
+        assertEquals(applied.get(), (state as SnapshotStateRecord).version)
+    }
+
+    @Test
     fun backgroundStateWriteInvalidatesTheOwningRecomposer() {
         val state = mutableIntStateOf(0)
         val recomposer = Recomposer()

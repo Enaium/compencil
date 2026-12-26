@@ -40,6 +40,24 @@ sealed interface AccessibilityAction {
     /** Replaces an editable node's text through its set-text action. */
     data class SetText(val text: String) : AccessibilityAction
 
+    /** Inserts text at the current caret. */
+    data class InsertTextAtCursor(val text: String) : AccessibilityAction
+
+    /** Copies the selection or node value. */
+    data object Copy : AccessibilityAction
+
+    /** Pastes the clipboard into an editable node. */
+    data object Paste : AccessibilityAction
+
+    /** Cuts the selection or node value. */
+    data object Cut : AccessibilityAction
+
+    /** Selects all text in an editable node. */
+    data object SelectAll : AccessibilityAction
+
+    /** Triggers the platform IME action of an editable node. */
+    data object ImeAction : AccessibilityAction
+
     /** Invokes a named custom accessibility action. */
     data class Custom(val label: String) : AccessibilityAction
 
@@ -58,7 +76,8 @@ sealed interface AccessibilityAction {
  * actions. This bridge is intentionally explicit about its scope: it is not a
  * native platform accessibility tree and assistive technologies cannot discover
  * these nodes from the operating system. Hosts with a real system API (macOS,
- * iOS/tvOS, Android JVM, Web DOM) keep using that native bridge.
+ * iOS/tvOS, Android JVM, Android Native, Web DOM, SDL Wasm DOM) keep using that
+ * native bridge.
  *
  * The tree is immutable per frame; [update] replaces the snapshot atomically.
  * Actions are validated against the snapshot and then delivered through the
@@ -168,13 +187,47 @@ class SemanticsAccessibilityTree {
                 val setText = properties.onSetText ?: return false
                 { setText(action.text) }
             }
+            is AccessibilityAction.InsertTextAtCursor -> {
+                val insert = properties.onInsertTextAtCursor ?: return false
+                { insert(action.text) }
+            }
+            AccessibilityAction.Copy -> {
+                val copy = properties.onCopy ?: return false
+                { copy() }
+            }
+            AccessibilityAction.Paste -> {
+                val paste = properties.onPaste ?: return false
+                { paste() }
+            }
+            AccessibilityAction.Cut -> {
+                val cut = properties.onCut ?: return false
+                { cut() }
+            }
+            AccessibilityAction.SelectAll -> {
+                val selectAll = properties.onSelectAll ?: return false
+                { selectAll() }
+            }
+            AccessibilityAction.ImeAction -> {
+                val ime = properties.onImeAction ?: return false
+                { ime() }
+            }
             is AccessibilityAction.Custom -> {
                 val custom = properties.customActions[action.label] ?: return false
                 { custom() }
             }
             is AccessibilityAction.ScrollBy -> {
-                val scrollBy = properties.onScrollBy ?: return false
-                { scrollBy(action.x, action.y) }
+                val direct = properties.onScrollBy
+                if (direct != null) {
+                    { direct(action.x, action.y) }
+                } else {
+                    val vertical = properties.verticalScrollAxisRange?.scrollBy?.takeIf { action.y != 0f }
+                    val horizontal = properties.horizontalScrollAxisRange?.scrollBy?.takeIf { action.x != 0f }
+                    if (vertical == null && horizontal == null) return false
+                    {
+                        vertical?.invoke(action.y)
+                        horizontal?.invoke(action.x)
+                    }
+                }
             }
             AccessibilityAction.Dismiss -> {
                 val dismiss = properties.onDismiss ?: return false

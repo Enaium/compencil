@@ -113,6 +113,22 @@ tasks.register<JavaExec>("graphicsModifiers") {
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 
+tasks.register<JavaExec>("performanceGate") {
+    group = "verification"
+    description = "Runs the headless composition/render performance regression gate."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.PerformanceGateKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
+            providers.gradleProperty("samples").orNull?.let { "--samples=$it" },
+            providers.gradleProperty("gateMedianMs").orNull?.let { "--median-budget-ms=$it" },
+            providers.gradleProperty("gateP95Ms").orNull?.let { "--p95-budget-ms=$it" },
+        ),
+    )
+    jvmArgs("-Xms256m", "-Xmx256m", "-XX:+UseSerialGC")
+}
+
 tasks.register<JavaExec>("scenarios") {
     group = "application"
     description = "Runs multi-scenario UI workloads (layout, effects, text, shapes, lazy)."

@@ -130,4 +130,4 @@ BackHandler(enabled = open) {
 
 ## 预测性返回
 
-`PredictiveBackHandler` 预留了手势进度、取消和提交回调。能够发出这些阶段的平台桥接可以驱动预览，而无需改变导航模型。普通返回按钮仍然可以使用 `BackHandler`。
+`PredictiveBackHandler` 预留了手势进度、取消和提交回调。Android JVM 通过平台返回动画回调转发 API 34 阶段；Android Native 示例通过 `CompencilNativeActivity` 的 `nativeBackPhase` 转发相同阶段。普通返回按钮仍然可以使用 `BackHandler`。浏览器历史返回会在历史退出前进入同一条处理链。

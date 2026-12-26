@@ -1,5 +1,66 @@
 # Compencil Release Qualification
 
+## 0.1.6 Developer Preview Status
+
+**Status:** CONDITIONAL PASS for a developer-preview (`0.1.6`) release.
+**Not approved:** production-ready / Compose-parity claim.
+**Date:** 2026-12-26.
+**Reference target:** Jetpack Compose public behavior where the API exists;
+Compose is a behavioral reference, not an ABI source.
+
+This addendum records the post-0.1.5 stabilization work. The 0.1.5 addendum and
+the 0.1.1 qualification record below are retained as historical evidence.
+
+### 0.1.6 verification evidence
+
+- Accessibility: SDL Wasm DOM accessibility projection and actions pass in
+  ChromeHeadless (`:platform-sdl:wasmJsBrowserTest`); Web DOM tests and browser
+  `popstate` back dispatch pass (`:platform-web:wasmJsBrowserTest`). Android
+  Native now publishes an atomic semantics snapshot while accessibility is
+  enabled, and `CompencilNativeActivity` feeds the virtual-node overlay and
+  routes actions back through JNI. The snapshot codec has a JVM round-trip and
+  malformed-input test (`AccessibilitySnapshotTest`); all eight Android Native
+  samples export the JNI entries. JVM desktop, Linux, and Windows native
+  accessibility systems remain in-process and are tracked as a remaining gap.
+- Text/IME/localization: SDL Wasm composition events pass
+  `WasmPreeditBrowserTest`; `ResourcesTest` covers exact-language, fallback,
+  missing-key and locale-selection behavior; Android Native/JVM text engines
+  retain CJK, weight, italic, fallback, bidi, line-breaking and emoji coverage.
+- Rendering/performance: `DisplayList.requiresSoftwareBlend()` and the explicit
+  software reference are covered by `DeviceFrameFastPathTest` and
+  `WebLayerClipBrowserTest`; `:benchmarks:compencil:performanceGate` passed with
+  `median=0.110 ms`, `p95=0.365 ms` against 16 ms/32 ms budgets.
+- Runtime/compiler: `SnapshotThreadTest` exercises concurrent snapshot writers
+  and verifies applied-count/version consistency; `CompilerParityTest` verifies
+  top-level scalar `Unit` composables restart on input change and skip unchanged
+  input.
+- Back/platform: Android Native predictive back phases and browser history back
+  are covered by the JNI forwarders, `CompencilNativeActivity`, `WebHostBrowserTest`,
+  and `:platform-sdl:compileKotlinAndroidNativeArm64`/`compileAndroidMain`.
+  The performance gate also runs in `.github/workflows/test.yml`'s `verify`
+  job.
+- Components: `FlowTest` covers `FlowRow.itemVerticalAlignment` and
+  `FlowColumn.itemHorizontalAlignment`; `MaterialContainerGestureTest` covers
+  `PullToRefreshBox` state, distanceFraction, custom indicator and content
+  alignment. The versioned matrix is in `docs/COMPATIBILITY.md`.
+- Documentation: README, AGENTS, PLATFORM_MATRIX, DECISIONS, the English/Chinese
+  guides, release notes, compatibility matrix and benchmark guide were updated
+  for this revision.
+
+### 0.1.6 remaining gates
+
+- Native accessibility systems for JVM desktop (Cocoa/Windows/Linux), Linux
+  AT-SPI, and Windows UIA remain unimplemented; Android Native TalkBack device
+  interaction is not yet exercised. SDL3 provides no cross-platform
+  accessibility API, so these require platform bridges and hardware validation.
+- Android Native samples need device runtime verification of the new
+  accessibility JNI entries; Windows/Linux/iOS-device/tvOS/watchOS hardware
+  runtime evidence remains open.
+- Long-soak GC/GPU-memory qualification and signed Central publication from a
+  separate consuming build remain production gates.
+- Exact Material 3/Fluent 2 parameter and pixel conformance is tracked in
+  `docs/COMPATIBILITY.md`; icons remain outside the core libraries.
+
 ## 0.1.5 Developer Preview Status
 
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.5`) release.

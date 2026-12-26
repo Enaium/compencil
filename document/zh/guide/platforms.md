@@ -32,11 +32,11 @@ fun main() {
 
 浏览器宿主将同一组合挂载到页面，转发 DOM 指针和组合事件，并通过 WebGPU、WebGL2 或 Canvas 2D 呈现。示例模块包含 JS 和 Wasm 浏览器目标。
 
-浏览器历史返回和 Escape 是不同输入。Escape 可以进入窗口返回分发器；浏览器历史集成属于宿主职责。
+浏览器历史返回和 Escape 都会进入窗口返回分发器。浏览器宿主安装历史保护逻辑，使启用的 `BackHandler` 或模态在历史退出前接收 `popstate`。SDL Wasm 还把语义树镜像到透明的 DOM 无障碍层，并在 SDL 画布上捕获 DOM 输入法组合事件。
 
 ## Android
 
-使用 `SdlApplicationActivity` 作为 Activity 基类，并提供窗口配置和组合内容。Activity 转发尺寸、插入区域、输入法和系统返回事件。输入法在 UI 返回链之前处理自己的关闭。应用进入后台再回到前台时，宿主保留组合状态和已选择的 GPU 渲染器，由 SDL 重建窗口表面；恢复后的第一帧会等待新表面后再呈现。
+使用 `SdlApplicationActivity` 作为 Activity 基类，并提供窗口配置和组合内容。Activity 转发尺寸、插入区域、输入法和系统返回事件，包括 API 34 预测性返回阶段。输入法在 UI 返回链之前处理自己的关闭。Android JVM 提供虚拟无障碍节点提供器；Android Native 示例通过 `CompencilNativeActivity` 的虚拟节点覆盖层桥接语义快照。应用进入后台再回到前台时，宿主保留组合状态和已选择的 GPU 渲染器，由 SDL 重建窗口表面；恢复后的第一帧会等待新表面后再呈现。
 
 ## iOS 与原生平台
 

@@ -34,6 +34,7 @@ import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.BoxScope
 import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.LocalViewConfiguration
 import cn.enaium.compencil.ui.Modifier
@@ -44,6 +45,7 @@ import cn.enaium.compencil.ui.align
 import cn.enaium.compencil.ui.clipToBounds
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.offset
+import cn.enaium.compencil.ui.size
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.pointerInput
 import kotlin.math.abs
@@ -222,39 +224,91 @@ fun SwipeToDismissBox(
 class PullToRefreshState {
     var distance by mutableStateOf(0f)
         internal set
-    internal var startY: Float? = null
+
+    /** Pull distance as a fraction of the 80dp refresh threshold. */
+    var distanceFraction by mutableStateOf(0f)
+        internal set
+
+    /** Whether a pull gesture currently exceeds the refresh threshold. */
+    val isBeyondThreshold: Boolean get() = distanceFraction >= 1f
+
+    internal var dragging: Boolean = false
+}
+
+/** Remembers a [PullToRefreshState]. */
+@Composable
+fun rememberPullToRefreshState(): PullToRefreshState = remember { PullToRefreshState() }
+
+/** Defaults and indicator for [PullToRefreshBox]. */
+object PullToRefreshDefaults {
+
+    /** Draws the default circular indicator above pull-to-refresh content. */
+    @Composable
+    fun Indicator(
+        state: PullToRefreshState,
+        isRefreshing: Boolean,
+        modifier: Modifier = Modifier,
+        color: cn.enaium.compencil.geometry.Color = MaterialTheme.colorScheme.primary,
+        containerColor: cn.enaium.compencil.geometry.Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        val density = LocalDensity.current
+        val threshold = with(density) { 80.dp.toPx() }
+        val animated = animateFloatAsState(
+            if (isRefreshing) threshold.coerceAtLeast(1f) else state.distance,
+            tween(220),
+        ).value
+        val pull = if (state.dragging) state.distance else animated
+        if (!isRefreshing && pull <= 0.001f) return
+        val y = with(density) { (pull - threshold * 0.55f).coerceAtLeast(0f).toDp() }
+        Box(
+            modifier.offset(y = y).size(40.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(28.dp),
+                color = color,
+                trackColor = containerColor,
+            )
+        }
+    }
 }
 
 /**
  * A Material 3 pull-to-refresh container. Dragging down accumulates distance;
  * releasing beyond 80dp invokes [onRefresh]. The content translates with the
- * gesture and a small progress indicator is revealed above it.
+ * gesture and the [indicator] slot is composed above it.
  */
 @Composable
 fun PullToRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    state: PullToRefreshState = rememberPullToRefreshState(),
+    contentAlignment: Alignment = Alignment.TopStart,
+    indicator: @Composable BoxScope.() -> Unit = {
+        PullToRefreshDefaults.Indicator(
+            state = state,
+            isRefreshing = isRefreshing,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+    },
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val state = remember { PullToRefreshState() }
-    val dragging = remember { mutableStateOf(false) }
     val threshold = with(density) { 80.dp.toPx() }
     val animated = animateFloatAsState(if (isRefreshing) threshold.coerceAtLeast(1f) else state.distance,
         tween(220)).value
-    val distance = if (dragging.value) state.distance else animated
+    val distance = if (state.dragging) state.distance else animated
     val offsetDp = with(density) { distance.toDp() }
     val touchSlop = touchSlopPx()
     val drag = remember { AxisDragState() }
     Box(modifier.pointerInput { change ->
         when (change.type) {
             PointerEventType.Press -> {
-                state.startY = change.position.y
                 drag.active = true
                 drag.dragging = false
                 drag.down = change.position.y
-                dragging.value = true
+                state.dragging = true
             }
             PointerEventType.Move -> if (drag.active && change.pressed) {
                 val pull = change.position.y - drag.down
@@ -262,29 +316,27 @@ fun PullToRefreshBox(
                     if (pull <= 0f || pull < touchSlop) return@pointerInput
                     drag.dragging = true
                 }
-                state.distance = (pull - touchSlop).coerceAtLeast(0f) * 0.55f
-                change.consume()
+                 state.distance = (pull - touchSlop).coerceAtLeast(0f) * 0.55f
+                 state.distanceFraction = (state.distance / threshold).coerceAtLeast(0f)
+                 change.consume()
             }
             PointerEventType.Release -> if (drag.active) {
                 val wasDragging = drag.dragging
                 drag.active = false
                 drag.dragging = false
-                dragging.value = false
-                if (wasDragging && state.distance >= threshold) onRefresh()
-                state.distance = 0f
-                state.startY = null
+                state.dragging = false
+                 if (wasDragging && state.distance >= threshold) onRefresh()
+                 state.distance = 0f
+                 state.distanceFraction = 0f
             }
             else -> Unit
         }
     }) {
         Box(
             Modifier.fillMaxSize().offset(y = offsetDp),
+            contentAlignment = contentAlignment,
         ) { content() }
-        if (distance > 0.5f) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.TopCenter).offset(y = (offsetDp - 44.dp).coerceAtLeast(0.dp)),
-            )
-        }
+        indicator()
     }
 }
 

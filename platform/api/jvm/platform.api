@@ -8,6 +8,13 @@ public final class cn/enaium/compencil/platform/AccessibilityAction$Click : cn/e
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/platform/AccessibilityAction$Copy : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$Copy;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/platform/AccessibilityAction$Custom : cn/enaium/compencil/platform/AccessibilityAction {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -15,6 +22,13 @@ public final class cn/enaium/compencil/platform/AccessibilityAction$Custom : cn/
 	public static synthetic fun copy$default (Lcn/enaium/compencil/platform/AccessibilityAction$Custom;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/platform/AccessibilityAction$Custom;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$Cut : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$Cut;
+	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -33,8 +47,33 @@ public final class cn/enaium/compencil/platform/AccessibilityAction$Focus : cn/e
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/platform/AccessibilityAction$ImeAction : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$ImeAction;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$InsertTextAtCursor : cn/enaium/compencil/platform/AccessibilityAction {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcn/enaium/compencil/platform/AccessibilityAction$InsertTextAtCursor;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/platform/AccessibilityAction$InsertTextAtCursor;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/platform/AccessibilityAction$InsertTextAtCursor;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/platform/AccessibilityAction$LongClick : cn/enaium/compencil/platform/AccessibilityAction {
 	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$LongClick;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$Paste : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$Paste;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -49,6 +88,13 @@ public final class cn/enaium/compencil/platform/AccessibilityAction$ScrollBy : c
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getX ()F
 	public final fun getY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/platform/AccessibilityAction$SelectAll : cn/enaium/compencil/platform/AccessibilityAction {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/AccessibilityAction$SelectAll;
+	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

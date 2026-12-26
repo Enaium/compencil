@@ -109,7 +109,42 @@ private fun parityObjectChild(input: ParityMutableObject) {
     probe.objectSeen = input.value
 }
 
+private var topLevelScalarRuns = 0
+private var topLevelScalarValue = -1
+
+@Composable
+private fun topLevelScalarChild(value: Int) {
+    topLevelScalarRuns++
+    topLevelScalarValue = value
+}
+
 class CompilerParityTest {
+
+    @Test
+    fun topLevelUnitComposablesWithScalarParametersRestartAndSkip() {
+        topLevelScalarRuns = 0
+        val trigger = mutableIntStateOf(0)
+        val input = mutableIntStateOf(1)
+        UiComposition().use { ui ->
+            ui.setContent {
+                trigger.intValue
+                topLevelScalarChild(input.intValue)
+            }
+            repeat(2) { ui.render(100, 100) }
+            val baseline = topLevelScalarRuns
+            assertTrue(baseline >= 1)
+            assertEquals(1, topLevelScalarValue)
+
+            trigger.intValue++
+            ui.render(100, 100)
+            assertEquals(baseline, topLevelScalarRuns, "stable scalar input should skip the top-level child")
+
+            input.intValue = 5
+            ui.render(100, 100)
+            assertEquals(baseline + 1, topLevelScalarRuns, "changed scalar input should restart the top-level child")
+            assertEquals(5, topLevelScalarValue)
+        }
+    }
 
     @Test
     fun stableParametersAndMemoizedLambdasSkipButStateAndInputsRestart() {

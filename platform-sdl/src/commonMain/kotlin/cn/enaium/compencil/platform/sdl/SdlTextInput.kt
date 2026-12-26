@@ -28,6 +28,8 @@ import cn.enaium.sdl.SDLWindow
 
 internal expect fun startSdlTextInput(window: SDLWindow, singleLine: Boolean): Boolean
 
+internal expect fun stopSdlTextInput(window: SDLWindow)
+
 internal inline fun withTextInputProperties(singleLine: Boolean, start: (UInt) -> Boolean): Boolean {
     val properties = SDLProperties.create()
     if (properties == 0uL) return false

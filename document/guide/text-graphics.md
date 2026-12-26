@@ -66,6 +66,31 @@ Text("Hello", style = TextStyle(fontFamily = bodyFont))
 a face registered with the selected text engine. A missing resource falls back
 to the engine's normal font chain.
 
+### Localized resources
+
+String and image resources can be selected by locale without a platform
+resource compiler:
+
+```kotlin
+val locale = ResourceLocale.parse("zh-CN")
+val resources = LocalizedResources(
+    locale = locale,
+    resources = mapOf(
+        ResourceLocale("en") to MapResources(mapOf("greeting" to "Hello")),
+        ResourceLocale("zh") to MapResources(mapOf("greeting" to "你好")),
+    ),
+    fallbackLocale = ResourceLocale("en"),
+)
+CompositionLocalProvider(LocalResources provides resources) {
+    Text(stringResource("greeting"))
+}
+```
+
+Resolution checks the exact locale (for example `zh-CN`), the language-wide
+bundle (`zh`), the fallback locale, and then any fallback `Resources` provider.
+`stringResourceOrNull` returns null instead of the key when a resource is
+missing.
+
 ## Selection
 
 Wrap selectable text in `SelectionContainer`:

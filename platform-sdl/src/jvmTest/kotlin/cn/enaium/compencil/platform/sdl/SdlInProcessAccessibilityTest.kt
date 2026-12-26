@@ -88,4 +88,54 @@ class SdlInProcessAccessibilityTest {
             SDL.quit()
         }
     }
+
+    @Test
+    fun textEditingAccessibilityActionsDispatchWithoutLosingSemantics() {
+        SDL.setHint("SDL_VIDEODRIVER", "dummy")
+        assertTrue(SDL.init(SDLInitFlags.VIDEO), SDL.error())
+        try {
+            SDL.createWindow("Accessibility text", 160, 100, SDLWindowFlags.HIDDEN).use { window ->
+                var inserted = ""
+                var copied = 0
+                var pasted = 0
+                var cut = 0
+                var selected = 0
+                var ime = 0
+                val field = SemanticsNode(
+                    "Field",
+                    Rect(0f, 0f, 100f, 30f),
+                    SemanticsProperties(
+                        role = SemanticsRole.TextField,
+                        editableText = "hello",
+                        onInsertTextAtCursor = { inserted = it; true },
+                        onCopy = { copied++; true },
+                        onPaste = { pasted++; true },
+                        onCut = { cut++; true },
+                        onSelectAll = { selected++; true },
+                        onImeAction = { ime++; true },
+                    ),
+                    id = 3,
+                )
+                val bridge = assertNotNull(createSdlAccessibilityBridge(window))
+                val tree = assertNotNull(bridge.inProcessTree)
+                bridge.setActionDispatcher { it() }
+                bridge.sync(field, 100, 30)
+                assertTrue(tree.performAction(3, AccessibilityAction.InsertTextAtCursor("!")))
+                assertTrue(tree.performAction(3, AccessibilityAction.Copy))
+                assertTrue(tree.performAction(3, AccessibilityAction.Paste))
+                assertTrue(tree.performAction(3, AccessibilityAction.Cut))
+                assertTrue(tree.performAction(3, AccessibilityAction.SelectAll))
+                assertTrue(tree.performAction(3, AccessibilityAction.ImeAction))
+                assertEquals("!", inserted)
+                assertEquals(1, copied)
+                assertEquals(1, pasted)
+                assertEquals(1, cut)
+                assertEquals(1, selected)
+                assertEquals(1, ime)
+                bridge.close()
+            }
+        } finally {
+            SDL.quit()
+        }
+    }
 }

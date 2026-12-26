@@ -25,6 +25,7 @@ package cn.enaium.compencil.platform.web
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.DisplayListBuilder
@@ -186,6 +187,30 @@ class WebLayerClipBrowserTest {
             assertEquals(listOf(255, 0, 0, 255), rgba(pixels, 32, 8, 20))
             val composite = rgba(pixels, 32, 20, 20)
             assertTrue(composite[0] in 253..255 && composite[1] in 125..129, "WebGPU layer composite: $composite")
+        } finally {
+            renderer.close()
+            container.remove()
+        }
+    }
+
+    @Test
+    fun nonSourceOverBlendUsesSoftwareReferenceWithMatchingPixels() = runTest {
+        val container = document.createElement("div")
+        val canvas = document.createElement("canvas") as HTMLCanvasElement
+        container.appendChild(canvas)
+        document.body!!.appendChild(container)
+        val renderer = WebDisplayListRenderer(canvas, WebRenderBackend.WebGL2)
+        try {
+            canvas.width = 32
+            canvas.height = 32
+            val list = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Red))
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Blue), blendMode = BlendMode.Multiply)
+            }.build()
+            renderer.render(list)
+            assertEquals("software", canvas.getAttribute("data-compencil-renderer"))
+            val pixels = renderPixels(renderer, canvas, container, list)
+            assertEquals(listOf(0, 0, 0, 255), rgba(pixels, 32, 16, 16))
         } finally {
             renderer.close()
             container.remove()

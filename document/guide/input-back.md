@@ -166,5 +166,8 @@ falls back to the Activity default only when nothing consumes it.
 ## Predictive back
 
 `PredictiveBackHandler` reserves callbacks for gesture progress, cancellation,
-and commit. Platform bridges that emit these phases can drive a preview without
-changing the navigation model. A normal back button can still use `BackHandler`.
+and commit. Android JVM forwards API 34 phases through the platform back
+animation callback; Android Native samples forward the same phases from
+`CompencilNativeActivity` through `nativeBackPhase`. A normal back button can
+still use `BackHandler`. Browser history back is delivered to the same chain
+before history exits.

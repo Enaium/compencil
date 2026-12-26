@@ -61,19 +61,28 @@ composition effects. Real hardware failure was outside this test.
 | `ThorVgTextEngine` | JVM, Native, Wasm (ThorVG-kmp coverage) | Native and Wasm fallback; JVM keeps the class available for explicit selection. Applications can provide font bytes. |
 | `HarfBuzzTextEngine` | JVM, Android JVM, Native desktop, Android Native | `cn.enaium.harfbuzz:harfbuzz-kmp` shaping, OpenType features and a platform face fallback chain; HarfBuzz draw outlines (TrueType and CFF) are rasterized into the shared coverage mask, and color emoji paint images become a separate RGBA layer. JVM, native desktop, and Android Native use `loadDesktopTextEngine()`; Android JVM can opt in through `loadAndroidHarfBuzzTextEngine()`, while `AndroidTextEngine` remains the default there. |
 | Browser system fonts | JS, browser Wasm | Canvas 2D shapes whole runs using the browser font stack and supplies glyph masks to all browser renderers. |
-| IME composition | DOM, SDL Native, SDL JVM, iOS, Android | DOM composition events preserve provisional text until commit. Native and JVM SDL copy text from the raw event while it is valid. iOS forwards UIKit marked text and cancellation; Android LatinIME provisional and committed edits matched Compose. The SDL-Wasm binding only exposes committed text. |
+| IME composition | DOM, SDL Native, SDL JVM, SDL Wasm, iOS, Android | DOM composition events preserve provisional text until commit. Native and JVM SDL copy text from the raw event while it is valid. SDL Wasm installs DOM `compositionstart`/`compositionupdate`/`compositionend` capture listeners over SDL's hidden textarea and suppresses the duplicate SDL commit; `WasmPreeditBrowserTest` verifies the sequence in ChromeHeadless. iOS forwards UIKit marked text and cancellation; Android LatinIME provisional and committed edits matched Compose. |
 | IME candidate placement | DOM, SDL Native, SDL JVM, iOS, Android | The browser anchors the editor to the laid-out caret. Native SDL and the bundled macOS JVM library passed candidate rectangle and cursor-offset readbacks. Mobile hosts place the whole decorated field inside the candidate rect when it fits, otherwise the caret. iOS and Android emulators kept fixed and scrollable bottom fields above the software keyboard. |
 
 ## Accessibility
 
 DOM controls expose stable names, roles, checked state, collection attributes,
-errors, focus and actions in both browser targets. Android JVM exposes virtual
-`AccessibilityNodeProvider` nodes, including collection and text-editing
-actions. Native macOS uses AppKit and native iOS/tvOS use UIKit. AppKit
-automation and an iOS simulator exercised actual native elements. JVM desktop,
-Linux, Windows (UI Automation), Android Native, and the SDL Wasm accessibility
-bridges are not implemented; VoiceOver/TalkBack interaction, physical Apple
-mobile hardware, and Linux AT-SPI remain unverified.
+errors, focus and actions in both browser targets. SDL Wasm publishes the
+retained semantics tree to a transparent DOM layer with ARIA roles, labels,
+states, collection attributes, live regions and click/focus actions; the
+`platform-sdl:wasmJsBrowserTest` verifies DOM publication and actions in
+ChromeHeadless. Android JVM exposes virtual `AccessibilityNodeProvider` nodes,
+including collection and text-editing actions. Android Native serializes the
+semantics tree to an atomic snapshot file while accessibility is enabled;
+`CompencilNativeActivity` polls it into the same virtual-node overlay and routes
+actions back through `nativeAccessibilityAction` onto the SDL composition thread.
+The snapshot codec has a JVM round-trip test and all eight samples export the JNI
+entries, but TalkBack interaction on an Android Native device is not yet verified.
+Native macOS uses AppKit and native iOS/tvOS use UIKit. AppKit automation and an
+iOS simulator exercised actual native elements. JVM desktop, Linux, and Windows
+(UI Automation) still use the in-process semantics tree; those hosts need native
+UIA/AT-SPI bridges and hardware validation. VoiceOver/TalkBack interaction,
+physical Apple mobile hardware, and Linux AT-SPI remain unverified.
 
 ## Verification commands
 
@@ -98,6 +107,9 @@ mobile hardware, and Linux AT-SPI remain unverified.
 ./gradlew :samples:material:linkDebugExecutableLinuxX64 :samples:fluent:linkDebugExecutableLinuxX64
 ./gradlew :samples:material:linkDebugExecutableLinuxArm64 :samples:fluent:linkDebugExecutableLinuxArm64
 ./gradlew :samples:material:linkDebugExecutableMingwX64 :samples:fluent:linkDebugExecutableMingwX64
+./gradlew :platform-sdl:wasmJsBrowserTest
+./gradlew :platform-web:wasmJsBrowserTest
+./gradlew :benchmarks:compencil:performanceGate
 ./gradlew :platform-sdl:deviceRendererProbe -PcompencilGpu=Vulkan
 ./gradlew :platform-sdl:linkDeviceRendererProbeDebugExecutableMacosX64
 ./platform-sdl/build/bin/macosX64/deviceRendererProbeDebugExecutable/deviceRendererProbe.kexe Metal
@@ -128,6 +140,18 @@ mobile hardware, and Linux AT-SPI remain unverified.
   pixels. Each component bubbles along its own scroll axis. A standalone
   horizontal list also accepts a vertical mouse wheel.
 - **Threading**: hosts run composition and input on the UI thread. SDL requires
-  `-XstartOnFirstThread` on macOS for the JVM host.
+  `-XstartOnFirstThread` on macOS for the JVM host. Snapshot apply detects
+  conflicting writers atomically; `SnapshotThreadTest` exercises concurrent
+  writers and verifies applied/version consistency.
+- **Back phases**: Android JVM forwards predictive back via
+  `OnBackAnimationCallback`; Android Native samples export the `nativeBackPhase`
+  JNI entry and `CompencilNativeActivity` forwards start/progress/cancel/commit.
+  Browser history back is handled by `WebApplicationHost`'s popstate guard;
+  desktop Escape and ordinary Android back use `BackDispatcher`.
+- **Rendering fallback contract**: non-source-over blend modes use the explicit
+  software reference on all GPU backends; SDL and Web tests compare the Multiply
+  result on that path. Supported GPU layers retain GPU composition, while
+  unsupported large/anisotropic/Progressive filter trees use isolated CPU layer
+  rendering.
 - The desktop galleries try the same installed TrueType faces on each OS and
   fall back to the bundled bitmap engine when no face can be loaded.

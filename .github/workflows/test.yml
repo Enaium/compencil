@@ -62,6 +62,7 @@ jobs:
           jvmTest
           :compiler-contract:test
           apiCheck
+          :benchmarks:compencil:performanceGate
 
       - name: Build Android samples
         run: >

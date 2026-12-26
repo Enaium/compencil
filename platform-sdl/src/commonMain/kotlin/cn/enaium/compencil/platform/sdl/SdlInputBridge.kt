@@ -132,7 +132,7 @@ internal class SdlInputBridge(private val window: SDLWindow, private val ui: UiC
     }
 
     private fun stop() {
-        if (activeField != null) SDL.stopTextInput(windowId)
+        if (activeField != null) stopSdlTextInput(window)
         if (lastArea != null) setArea?.invoke(null)
         activeField = null
         lastArea = null

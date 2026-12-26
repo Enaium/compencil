@@ -66,6 +66,22 @@ class ResourcesTest {
             }
             assertEquals("Hello Bob!", formatted)
             assertEquals("Hello %s!", byId)
+
+            ResourceRegistry.install(object : Resources {
+                override fun getStringOrNull(id: String): String? = if (id == "present") "found" else null
+            })
+            var present: String? = null
+            var absent: String? = "sentinel"
+            UiComposition().use { ui ->
+                ui.density = Density(1f, 1f)
+                ui.setContent {
+                    present = stringResourceOrNull("present")
+                    absent = stringResourceOrNull("absent")
+                }
+                ui.render(10, 10)
+            }
+            assertEquals("found", present)
+            assertEquals(null, absent)
         } finally {
             ResourceRegistry.install(null)
         }
@@ -99,6 +115,81 @@ class ResourcesTest {
         } finally {
             ResourceRegistry.install(null)
         }
+    }
+
+    @Test
+    fun localizedResourcesResolveRegionThenLanguageThenFallback() {
+        val bundles = mapOf(
+            ResourceLocale.parse("en") to mapOf(
+                "greeting" to "Hello %s",
+                "only_en" to "English",
+            ),
+            ResourceLocale.parse("zh") to mapOf(
+                "greeting" to "你好 %s",
+                "only_zh" to "中文",
+            ),
+            ResourceLocale.parse("zh-TW") to mapOf(
+                "greeting" to "你好 %s（繁體）",
+            ),
+        )
+        val resources = localizedResources(
+            locale = ResourceLocale.parse("zh-TW"),
+            bundles = bundles,
+        )
+        assertEquals("你好 Bob（繁體）", resources.getString("greeting", "Bob"))
+        assertEquals("中文", resources.getString("only_zh"))
+        assertEquals("English", resources.getString("only_en"))
+        assertEquals("missing", resources.getString("missing"))
+        assertEquals("zh-TW", ResourceLocale.parse("zh_tw").languageTag)
+        assertEquals(ResourceLocale("zh", "TW"), ResourceLocale.parse("zh_tw"))
+        assertEquals(ResourceLocale("zh", "tw").hashCode(), ResourceLocale("ZH", "TW").hashCode())
+        val lowerCase = localizedResources(
+            locale = ResourceLocale("zh", "tw"),
+            bundles = bundles,
+        )
+        assertEquals("你好 Bob（繁體）", lowerCase.getString("greeting", "Bob"))
+
+        val fallback = localizedResources(
+            locale = ResourceLocale("fr"),
+            bundles = bundles,
+            fallbackLocale = ResourceLocale("zh"),
+        )
+        assertEquals("你好 Ann", fallback.getString("greeting", "Ann"))
+    }
+
+    @Test
+    fun localizedResourcesAreAvailableThroughComposition() {
+        val resources = localizedResources(
+            locale = ResourceLocale("zh", "CN"),
+            bundles = mapOf(
+                ResourceLocale("zh") to mapOf("title" to "标题 %d"),
+                ResourceLocale("en") to mapOf("title" to "Title %d"),
+            ),
+        )
+        var title = ""
+        var missing: String? = null
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                CompositionLocalProvider(LocalResources provides resources) {
+                    title = stringResource("title", 3)
+                    missing = stringResourceOrNull("absent")
+                }
+            }
+            ui.render(10, 10)
+        }
+        assertEquals("标题 3", title)
+        assertEquals(null, missing)
+    }
+
+    @Test
+    fun intResourceLookupUsesIntOrStringOverrides() {
+        val byInt = object : Resources {
+            override fun getStringOrNull(id: Int): String? = if (id == 42) "value %d" else null
+        }
+        assertEquals("value 7", byInt.getString(42, 7))
+        assertEquals("43", byInt.getString(43))
+        assertEquals("value %d", byInt.getStringOrNull(42))
     }
 
     @Test
