@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.UnsafeNumber::class)
 
 package cn.enaium.compencil.platform.sdl
 
@@ -184,7 +184,7 @@ private fun readFile(path: String): ByteArray? {
         if (size == 0L) return ByteArray(0)
         val bytes = ByteArray(size.toInt())
         val read = bytes.usePinned { fread(it.addressOf(0), 1.convert(), size.convert(), file) }
-        return if (read.toLong() == size.toLong()) bytes else null
+        return if (read.toLong() == size) bytes else null
     } finally {
         fclose(file)
     }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -127,6 +128,9 @@ class SavedStateHandleTest {
         assertTrue(SavedStateHandle.validateValue(listOf("one", 2, true)))
         assertFalse(SavedStateHandle.validateValue(Any()))
         assertFalse(SavedStateHandle.validateValue(listOf("ok", Any())))
+        assertFailsWith<IllegalArgumentException> {
+            SavedStateHandle()["unsupported"] = Any()
+        }
     }
 
     @Test

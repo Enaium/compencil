@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.lifecycle.viewmodel
 
+import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -58,5 +59,28 @@ class ViewModelApiSurfaceTest {
         assertSame(closeable, first.getCloseable<AutoCloseable>("resource"))
     }
 
+    @Test
+    fun publicProviderConstructorAndNewInstanceFactoryWork() {
+        val store = ViewModelStore()
+        val provider = ViewModelProvider(store, ViewModelProvider.NewInstanceFactory())
+        val first = provider[NoArgViewModel::class]
+        val second = provider[NoArgViewModel::class]
+        assertSame(first, second)
+        store.clear()
+    }
+
+    @Test
+    fun factoryOptionalOverloadUsesEmptyExtras() {
+        val factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(
+                modelClass: KClass<T>,
+                extras: CreationExtras,
+            ): T = ApiViewModel("default") as T
+        }
+        val result = factory.create(ApiViewModel::class)
+        assertEquals("default", result.value)
+    }
+
     private class ApiViewModel(val value: String) : ViewModel()
+    private class NoArgViewModel : ViewModel()
 }

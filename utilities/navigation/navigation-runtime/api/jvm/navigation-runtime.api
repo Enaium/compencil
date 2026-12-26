@@ -112,3 +112,11 @@ public final class cn/enaium/compencil/navigation/runtime/SaveableStateHolderNav
 	public static synthetic fun rememberSaveableStateHolderNavEntryDecorator$default (Lcn/enaium/compencil/runtime/SaveableStateHolder;ILjava/lang/Object;)Lcn/enaium/compencil/navigation/runtime/SaveableStateHolderNavEntryDecorator;
 }
 
+public final class cn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecorator : cn/enaium/compencil/navigation/runtime/NavEntryDecorator {
+}
+
+public final class cn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecoratorKt {
+	public static final fun rememberViewModelStoreNavEntryDecorator (Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;)Lcn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecorator;
+	public static synthetic fun rememberViewModelStoreNavEntryDecorator$default (Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;ILjava/lang/Object;)Lcn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecorator;
+}
+

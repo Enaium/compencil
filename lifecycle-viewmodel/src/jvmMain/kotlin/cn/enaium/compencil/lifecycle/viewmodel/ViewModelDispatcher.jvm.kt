@@ -34,5 +34,5 @@ internal actual fun defaultViewModelScopeContext(): CoroutineContext =
         main.isDispatchNeeded(EmptyCoroutineContext)
         main
     } catch (_: Throwable) {
-        EmptyCoroutineContext
+        Dispatchers.Default
     }

@@ -24,19 +24,25 @@ package cn.enaium.compencil.lifecycle
 
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.DisposableEffect
+import cn.enaium.compencil.lifecycle.viewmodel.defaultViewModelScopeContext
 import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.produceState
 import cn.enaium.compencil.runtime.rememberUpdatedState
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,6 +55,90 @@ suspend fun LifecycleOwner.repeatOnLifecycle(
     state: LifecycleState,
     block: suspend CoroutineScope.() -> Unit,
 ) = lifecycle.repeatOnLifecycle(state, block)
+
+/**
+ * A [CoroutineScope] bound to a [LifecycleOwner]. It is cancelled when the
+ * owner reaches [LifecycleState.DESTROYED].
+ */
+interface LifecycleCoroutineScope : CoroutineScope {
+    /** Runs [block] whenever the lifecycle is at least [LifecycleState.CREATED]. */
+    fun launchWhenCreated(block: suspend CoroutineScope.() -> Unit): Job
+
+    /** Runs [block] whenever the lifecycle is at least [LifecycleState.STARTED]. */
+    fun launchWhenStarted(block: suspend CoroutineScope.() -> Unit): Job
+
+    /** Runs [block] whenever the lifecycle is at least [LifecycleState.RESUMED]. */
+    fun launchWhenResumed(block: suspend CoroutineScope.() -> Unit): Job
+}
+
+private val lifecycleScopeLock = SynchronizedObject()
+private val lifecycleScopes = HashMap<Lifecycle, LifecycleCoroutineScope>()
+
+/**
+ * Returns a [LifecycleCoroutineScope] owned by this lifecycle. The scope is
+ * created on first access and cancelled when the lifecycle is destroyed.
+ */
+val LifecycleOwner.lifecycleScope: LifecycleCoroutineScope
+    get() {
+        synchronized(lifecycleScopeLock) {
+            lifecycleScopes[lifecycle]?.let { return it }
+        }
+        val created = LifecycleCoroutineScopeImpl(lifecycle)
+        return synchronized(lifecycleScopeLock) {
+            lifecycleScopes[lifecycle]?.let { existing ->
+                created.dispose()
+                existing
+            } ?: created.also { lifecycleScopes[lifecycle] = it }
+        }
+    }
+
+private class LifecycleCoroutineScopeImpl(
+    private val lifecycle: Lifecycle,
+) : LifecycleCoroutineScope, LifecycleEventObserver {
+
+    override val coroutineContext: CoroutineContext =
+        SupervisorJob() + defaultViewModelScopeContext()
+
+    init {
+        if (lifecycle.currentState == LifecycleState.DESTROYED) {
+            cancel()
+        } else {
+            lifecycle.addObserver(this)
+        }
+    }
+
+    override fun launchWhenCreated(block: suspend CoroutineScope.() -> Unit): Job =
+        launchWhen(LifecycleState.CREATED, block)
+
+    override fun launchWhenStarted(block: suspend CoroutineScope.() -> Unit): Job =
+        launchWhen(LifecycleState.STARTED, block)
+
+    override fun launchWhenResumed(block: suspend CoroutineScope.() -> Unit): Job =
+        launchWhen(LifecycleState.RESUMED, block)
+
+    private fun launchWhen(
+        state: LifecycleState,
+        block: suspend CoroutineScope.() -> Unit,
+    ): Job = launch {
+        lifecycle.repeatOnLifecycle(state) {
+            block()
+        }
+    }
+
+    fun dispose() {
+        lifecycle.removeObserver(this)
+        cancel()
+    }
+
+    override fun onStateChanged(source: LifecycleOwner, event: LifecycleEvent) {
+        if (event != LifecycleEvent.ON_DESTROY) return
+        lifecycle.removeObserver(this)
+        synchronized(lifecycleScopeLock) {
+            if (lifecycleScopes[lifecycle] === this) lifecycleScopes.remove(lifecycle)
+        }
+        cancel()
+    }
+}
 
 /**
  * Suspends until this coroutine is cancelled (or the lifecycle is destroyed)
@@ -115,21 +205,18 @@ suspend fun Lifecycle.repeatOnLifecycle(
 @Composable
 fun <T> Flow<T>.collectAsStateWithLifecycle(
     initialValue: T,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     minActiveState: LifecycleState = LifecycleState.STARTED,
     context: CoroutineContext = EmptyCoroutineContext,
 ): State<T> {
     val flow = this
     return produceState(initialValue, flow, lifecycleOwner, minActiveState, context) {
         val state = this
-        val owner = lifecycleOwner
         withContext(context) {
-            if (owner == null) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(minActiveState) {
                 flow.collect { state.value = it }
-            } else {
-                owner.lifecycle.repeatOnLifecycle(minActiveState) {
-                    flow.collect { state.value = it }
-                }
             }
         }
     }
@@ -141,7 +228,9 @@ fun <T> Flow<T>.collectAsStateWithLifecycle(
  */
 @Composable
 fun <T> StateFlow<T>.collectAsStateWithLifecycle(
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     minActiveState: LifecycleState = LifecycleState.STARTED,
     context: CoroutineContext = EmptyCoroutineContext,
 ): State<T> {
@@ -156,15 +245,31 @@ fun <T> StateFlow<T>.collectAsStateWithLifecycle(
 }
 
 /**
+ * Collects this flow only while [lifecycle] is at least [minActiveState].
+ *
+ * Cancelling the returned flow cancels the upstream collection; moving below
+ * [minActiveState] cancels and restarts the upstream collection on re-entry.
+ */
+fun <T> Flow<T>.flowWithLifecycle(
+    lifecycle: Lifecycle,
+    minActiveState: LifecycleState = LifecycleState.STARTED,
+): Flow<T> = channelFlow {
+    lifecycle.repeatOnLifecycle(minActiveState) {
+        this@flowWithLifecycle.collect { send(it) }
+    }
+}
+
+/**
  * Invokes [onEvent] whenever [event] is dispatched by [lifecycleOwner].
  */
 @Composable
 fun LifecycleEventEffect(
     event: LifecycleEvent,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     onEvent: (LifecycleEvent) -> Unit,
 ) {
-    if (lifecycleOwner == null) return
     val currentOnEvent = rememberUpdatedState(onEvent)
     DisposableEffect(lifecycleOwner, event) {
         val observer = LifecycleEventObserver { _, lifecycleEvent ->
@@ -230,10 +335,9 @@ private class ResumeEffectScopeBuilder : LifecycleResumeEffectScope {
 @Composable
 private fun LifecycleStartEffectInternal(
     keys: List<Any?>,
-    lifecycleOwner: LifecycleOwner?,
+    lifecycleOwner: LifecycleOwner,
     effects: LifecycleStartEffectScope.() -> LifecycleStartEffectResult,
 ) {
-    if (lifecycleOwner == null) return
     val currentEffects = rememberUpdatedState(effects)
     val combined = arrayOfNulls<Any?>(keys.size + 1)
     combined[0] = lifecycleOwner
@@ -291,7 +395,9 @@ private fun LifecycleStartEffectInternal(
 @Composable
 fun LifecycleStartEffect(
     key1: Any?,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     effects: LifecycleStartEffectScope.() -> LifecycleStartEffectResult,
 ) = LifecycleStartEffectInternal(listOf(key1), lifecycleOwner, effects)
 
@@ -299,24 +405,27 @@ fun LifecycleStartEffect(
 fun LifecycleStartEffect(
     key1: Any?,
     key2: Any?,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     effects: LifecycleStartEffectScope.() -> LifecycleStartEffectResult,
 ) = LifecycleStartEffectInternal(listOf(key1, key2), lifecycleOwner, effects)
 
 @Composable
 fun LifecycleStartEffect(
     vararg keys: Any?,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     effects: LifecycleStartEffectScope.() -> LifecycleStartEffectResult,
 ) = LifecycleStartEffectInternal(keys.toList(), lifecycleOwner, effects)
 
 @Composable
 private fun LifecycleResumeEffectInternal(
     keys: List<Any?>,
-    lifecycleOwner: LifecycleOwner?,
+    lifecycleOwner: LifecycleOwner,
     effects: LifecycleResumeEffectScope.() -> LifecycleResumeEffectResult,
 ) {
-    if (lifecycleOwner == null) return
     val currentEffects = rememberUpdatedState(effects)
     val combined = arrayOfNulls<Any?>(keys.size + 1)
     combined[0] = lifecycleOwner
@@ -373,7 +482,9 @@ private fun LifecycleResumeEffectInternal(
 @Composable
 fun LifecycleResumeEffect(
     key1: Any?,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     effects: LifecycleResumeEffectScope.() -> LifecycleResumeEffectResult,
 ) = LifecycleResumeEffectInternal(listOf(key1), lifecycleOwner, effects)
 
@@ -381,13 +492,17 @@ fun LifecycleResumeEffect(
 fun LifecycleResumeEffect(
     key1: Any?,
     key2: Any?,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     effects: LifecycleResumeEffectScope.() -> LifecycleResumeEffectResult,
 ) = LifecycleResumeEffectInternal(listOf(key1, key2), lifecycleOwner, effects)
 
 @Composable
 fun LifecycleResumeEffect(
     vararg keys: Any?,
-    lifecycleOwner: LifecycleOwner? = LocalLifecycleOwner.current,
+    lifecycleOwner: LifecycleOwner = checkNotNull(LocalLifecycleOwner.current) {
+        "No LifecycleOwner was provided via LocalLifecycleOwner"
+    },
     effects: LifecycleResumeEffectScope.() -> LifecycleResumeEffectResult,
 ) = LifecycleResumeEffectInternal(keys.toList(), lifecycleOwner, effects)

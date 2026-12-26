@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.lifecycle.viewmodel
 
+import kotlin.jvm.JvmOverloads
 import kotlin.reflect.KClass
 
 /**
@@ -30,10 +31,10 @@ import kotlin.reflect.KClass
  * Use [create] instead of constructing a provider directly; the provider
  * itself is cheap and ViewModel identity comes from [ViewModelStore].
  */
-class ViewModelProvider private constructor(
+class ViewModelProvider @JvmOverloads constructor(
     private val store: ViewModelStore,
-    private val factory: Factory,
-    private val defaultExtras: CreationExtras,
+    private val factory: Factory = DefaultViewModelProviderFactory,
+    private val defaultExtras: CreationExtras = CreationExtras.Empty,
 ) {
 
     /** Returns the existing ViewModel for [modelClass] or creates it. */
@@ -104,8 +105,21 @@ class ViewModelProvider private constructor(
         }
     }
 
+    /**
+     * A factory that creates no-argument ViewModels through the platform
+     * default factory.
+     */
+    open class NewInstanceFactory : Factory {
+        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
+            DefaultViewModelProviderFactory.create(modelClass, extras)
+    }
+
     /** Creates ViewModels. Implementations may inspect [CreationExtras]. */
     interface Factory {
         fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T
+
+        /** Compatibility overload for factories that ignore creation extras. */
+        fun <T : ViewModel> create(modelClass: KClass<T>): T =
+            create(modelClass, CreationExtras.Empty)
     }
 }

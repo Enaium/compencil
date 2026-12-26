@@ -23,6 +23,8 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.lifecycle.viewmodel.SavedState
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateContainer
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateHandle
 
 /**
  * Portable binary encoding for host saved state.
@@ -30,8 +32,9 @@ import cn.enaium.compencil.lifecycle.viewmodel.SavedState
  * Android stores the encoded bytes in its instance-state Bundle, so the
  * Kotlin/Native composition can restore values after process death without
  * crossing a Java object through JNI. Only detached primitives, strings,
- * arrays, lists, sets and maps are accepted; custom values need a Saver or a
- * provider that removes them from the saved map.
+ * arrays, lists, sets, maps, and nested SavedStateHandle/Container values are
+ * accepted; custom values need a Saver or a provider that removes them from
+ * the saved map.
  */
 internal object SavedStateCodec {
 
@@ -179,6 +182,24 @@ internal object SavedStateCodec {
                 is CharSequence -> {
                     byte(STRING)
                     string(value.toString())
+                }
+                is SavedStateHandle -> {
+                    val saved = value.savedStateProvider().saveState()
+                    byte(MAP)
+                    int(saved.size)
+                    for ((key, entry) in saved) {
+                        this.value(key, depth + 1)
+                        this.value(entry, depth + 1)
+                    }
+                }
+                is SavedStateContainer -> {
+                    val saved = value.saveState()
+                    byte(MAP)
+                    int(saved.size)
+                    for ((key, entry) in saved) {
+                        this.value(key, depth + 1)
+                        this.value(entry, depth + 1)
+                    }
                 }
                 is List<*> -> {
                     byte(LIST)

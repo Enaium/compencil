@@ -22,6 +22,7 @@ import cn.enaium.compencil.navigation.runtime.NavEntry
 import cn.enaium.compencil.navigation.runtime.NavEntryDecorator
 import cn.enaium.compencil.navigation.runtime.rememberDecoratedNavEntries
 import cn.enaium.compencil.navigation.runtime.rememberSaveableStateHolderNavEntryDecorator
+import cn.enaium.compencil.navigation.runtime.rememberViewModelStoreNavEntryDecorator
 import cn.enaium.compencil.navigation.scene.NavigationBackHandler
 import cn.enaium.compencil.navigation.scene.OverlayScene
 import cn.enaium.compencil.navigation.scene.SceneDecoratorStrategy
@@ -62,8 +63,10 @@ fun <T : Any> NavDisplay(
     onBack: () -> Unit = {
         if (backStack is MutableList<T>) backStack.removeLastOrNull()
     },
-    entryDecorators: List<NavEntryDecorator<T>> =
-        listOf(rememberSaveableStateHolderNavEntryDecorator()),
+    entryDecorators: List<NavEntryDecorator<T>> = listOf(
+        rememberSaveableStateHolderNavEntryDecorator(),
+        rememberViewModelStoreNavEntryDecorator(),
+    ),
     sceneStrategy: SceneStrategy<T> = defaultSinglePaneSceneStrategy(),
     entryProvider: (key: T) -> NavEntry<T>,
 ) {
@@ -88,8 +91,10 @@ fun <T : Any> NavDisplay(
     onBack: () -> Unit = {
         if (backStack is MutableList<T>) backStack.removeLastOrNull()
     },
-    entryDecorators: List<NavEntryDecorator<T>> =
-        listOf(rememberSaveableStateHolderNavEntryDecorator()),
+    entryDecorators: List<NavEntryDecorator<T>> = listOf(
+        rememberSaveableStateHolderNavEntryDecorator(),
+        rememberViewModelStoreNavEntryDecorator(),
+    ),
     sceneStrategies: List<SceneStrategy<T>>,
     sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>> = emptyList(),
     entryProvider: (key: T) -> NavEntry<T>,

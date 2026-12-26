@@ -29,6 +29,7 @@ import cn.enaium.compencil.runtime.mutableIntStateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -202,6 +203,54 @@ class LifecycleFlowTest {
             composition.close()
         }
         assertEquals(1, stops)
+    }
+
+    @Test
+    fun flowWithLifecycleOnlyCollectsWhileStartedAndCompletesOnDestroy() = runTest {
+        val owner = MutableLifecycleOwner(LifecycleState.CREATED)
+        val upstream = MutableStateFlow(1)
+        val received = mutableListOf<Int>()
+        val job = launch {
+            upstream.flowWithLifecycle(owner.lifecycle).collect { received.add(it) }
+        }
+        runCurrent()
+        assertTrue(received.isEmpty())
+
+        owner.setCurrentState(LifecycleState.STARTED)
+        runCurrent()
+        assertEquals(listOf(1), received)
+
+        upstream.value = 2
+        runCurrent()
+        assertEquals(listOf(1, 2), received)
+
+        owner.setCurrentState(LifecycleState.CREATED)
+        runCurrent()
+        upstream.value = 3
+        runCurrent()
+        assertEquals(listOf(1, 2), received)
+
+        owner.setCurrentState(LifecycleState.STARTED)
+        runCurrent()
+        assertEquals(listOf(1, 2, 3), received)
+
+        owner.setCurrentState(LifecycleState.DESTROYED)
+        runCurrent()
+        assertTrue(job.isCompleted)
+    }
+
+    @Test
+    fun lifecycleScopeCancelsWhenOwnerIsDestroyed() {
+        val owner = MutableLifecycleOwner(LifecycleState.STARTED)
+        val scope = owner.lifecycleScope
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            awaitCancellation()
+        }
+        assertTrue(!job.isCancelled)
+
+        owner.setCurrentState(LifecycleState.DESTROYED)
+        assertTrue(job.isCancelled)
+        assertTrue(scope.coroutineContext[kotlinx.coroutines.Job]?.isCancelled == true)
     }
 
     @Test

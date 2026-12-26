@@ -25,4 +25,6 @@ package cn.enaium.compencil.lifecycle.viewmodel
 import kotlin.reflect.KClass
 
 internal actual fun canonicalNameOf(modelClass: KClass<*>): String? =
-    modelClass.toString() + "#" + modelClass.hashCode()
+    runCatching { modelClass.qualifiedName }
+        .getOrNull()
+        ?: modelClass.toString()

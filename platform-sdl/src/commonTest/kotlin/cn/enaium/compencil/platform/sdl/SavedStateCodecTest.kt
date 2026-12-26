@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.lifecycle.viewmodel.SavedState
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateHandle
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -81,6 +82,19 @@ class SavedStateCodecTest {
         assertContentEquals(booleanArrayOf(true, false), decoded["booleans"] as BooleanArray)
         assertContentEquals(charArrayOf('a', 'b'), decoded["chars"] as CharArray)
         assertEquals(listOf("x", 1, null), (decoded["objects"] as Array<*>).toList())
+    }
+
+    @Test
+    fun roundTripsNestedSavedStateHandles() {
+        val nested = SavedStateHandle(mapOf("count" to 7, "labels" to listOf("a", "b")))
+        val state: SavedState = mapOf("nested" to nested)
+
+        val decoded = SavedStateCodec.decode(SavedStateCodec.encode(state)) ?: error("decode failed")
+
+        assertEquals(
+            mapOf("count" to 7, "labels" to listOf("a", "b")),
+            decoded["nested"],
+        )
     }
 
     @Test

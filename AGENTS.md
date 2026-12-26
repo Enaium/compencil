@@ -25,7 +25,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `geometry` | `Dp`, `Sp`, `Color`, `Offset`, `Size`, `Rect`, `CornerRadius`, `Matrix`, density and layout direction |
 | `runtime` | Snapshot state, composer/scope table, recomposer, effects, derived state, composition locals, frame clock |
 | `lifecycle` | Lifecycle owners, states, events, observers, and `LocalLifecycleOwner` |
-| `lifecycle-viewmodel` | ViewModel stores/providers, factories, `CreationExtras`, `SavedStateHandle`, `viewModelScope`, and compose `viewModel()` |
+| `lifecycle-viewmodel` | ViewModel stores/providers, factories, `CreationExtras`, `SavedStateHandle`, `viewModelScope`, `lifecycleScope`/`flowWithLifecycle`, Android `AndroidViewModelFactory`, and compose `viewModel()` |
 | `compiler` | K2 IR lowering, composable diagnostics, and the `cn.enaium.compencil.compiler` Gradle plugin |
 | `graphics` | Display list and commands, paths, brushes, images, text layout contracts |
 | `renderer` | Renderer interface and software rasterizer |
@@ -197,6 +197,14 @@ while debug APKs intentionally carry all four for adb testing.
   `SavedStateRegistry` providers (including `SavedStateHandle`) with
   `rememberSaveable` fields, and `rememberSaveable` state is restored into the
   new composition.
+- MVVM lifecycle: `viewModel()` resolves per `LocalViewModelStoreOwner`; the
+  default Navigation `NavDisplay` entry decorators include
+  `rememberViewModelStoreNavEntryDecorator()`, scoping ViewModels and
+  `SavedStateHandle` per `NavEntry.contentKey` and clearing them on pop. Android
+  hosts supply `APPLICATION_KEY` through `SdlApplicationActivity` and persist
+  composition/ViewModel saved state through `onSaveInstanceState`;
+  `lifecycleScope` and `flowWithLifecycle` are available from
+  `lifecycle-viewmodel`.
 - Accessibility fallback bridges retain the semantics tree; hosts with a native
   bridge publish it to Web DOM (JS/Wasm), SDL Wasm DOM, Android JVM virtual
   nodes, macOS AppKit, and iOS/tvOS UIKit. Android Native serializes its tree to

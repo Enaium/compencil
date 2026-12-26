@@ -58,7 +58,7 @@ class SavedStateContainer internal constructor(
     internal fun snapshot(): Snapshot =
         Snapshot(values.toList(), providers.toList())
 
-    internal fun saveState(): SavedState = saveSnapshot(snapshot())
+    fun saveState(): SavedState = saveSnapshot(snapshot())
 
     internal fun saveSnapshot(snapshot: Snapshot): SavedState {
         val result = LinkedHashMap<String, Any?>()
@@ -100,6 +100,9 @@ class SavedStateHandle internal constructor(
 
     /** Stores [value] and updates an existing state flow. */
     operator fun <T> set(key: String, value: T?) {
+        require(validateValue(value)) {
+            "Can't put value with type ${value?.let { it::class }} into saved state"
+        }
         synchronized(lock) {
             values[key] = value
             flows[key]?.value = value
@@ -217,10 +220,12 @@ class SavedStateHandle internal constructor(
             is Map<*, *> -> value.entries.all { (key, entryValue) ->
                 validateValue(key) && validateValue(entryValue)
             }
-            else -> false
+            else -> platformValidateSavedStateValue(value)
         }
     }
 }
+
+internal expect fun platformValidateSavedStateValue(value: Any?): Boolean
 
 /** Keys used to create a SavedStateHandle from [CreationExtras]. */
 object SavedStateHandleSupport {

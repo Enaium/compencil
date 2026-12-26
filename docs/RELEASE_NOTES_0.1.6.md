@@ -48,6 +48,18 @@ documentation.
   applied-count/version consistency. Top-level `Unit` composables with scalar
   parameters get input-matching restart scopes and skip unchanged inputs; a
   compiler-contract test verifies both skip and restart.
+- **MVVM and Lifecycle ViewModel**: `ViewModelProvider` now exposes public
+  constructors, `NewInstanceFactory`, and a compatibility `Factory.create`
+  overload. Android adds `AndroidViewModelFactory`, `APPLICATION_KEY`, and an
+  application-aware `SavedStateViewModelFactory(application)` entry point.
+  `SdlApplicationActivity` restores and saves composition/ViewModel state
+  through `onSaveInstanceState` using an Android Bundle transport that preserves
+  `Parcelable`/`Serializable` values, while Android Native keeps the portable
+  `SavedStateCodec`. `lifecycleScope` and `flowWithLifecycle` are available;
+  `collectAsStateWithLifecycle` and lifecycle Compose effects now require a
+  `LifecycleOwner`. Navigation's default `NavDisplay` entry decorators include
+  `rememberViewModelStoreNavEntryDecorator()`, giving each back-stack entry an
+  isolated `ViewModelStore` and `SavedStateRegistry` cleared on pop.
 - **Components and API**: `FlowRow` adds `itemVerticalAlignment`, `FlowColumn`
   adds `itemHorizontalAlignment`, and `PullToRefreshBox` accepts a remembered
   `PullToRefreshState`, content alignment, and an indicator slot with
@@ -73,6 +85,8 @@ platform-specific integration and hardware validation. Per-draw blend
 modes outside source-over still use the documented software reference, and
 large/anisotropic/Progressive layers use isolated CPU layer fallbacks. Hardware
 runtime coverage for Windows, Linux, iOS devices, tvOS, and watchOS and
-long-soak/GPU-memory qualification remain open. See
+long-soak/GPU-memory qualification remain open. Non-JVM no-arg ViewModel
+creation still requires an explicit factory, and JVM desktop/Linux/Windows
+hosts must provide their own persistent state store. See
 [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md) and
 [`COMPATIBILITY.md`](COMPATIBILITY.md).

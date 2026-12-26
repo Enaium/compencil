@@ -34,6 +34,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.runtime)
+            api(projects.lifecycleViewmodel)
         }
         commonTest.dependencies {
             implementation(projects.ui)

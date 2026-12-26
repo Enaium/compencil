@@ -37,10 +37,17 @@ import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.lifecycle.LifecycleEvent
 import cn.enaium.compencil.lifecycle.LifecycleOwner
 import cn.enaium.compencil.lifecycle.LifecycleRegistry
+import cn.enaium.compencil.lifecycle.viewmodel.APPLICATION_KEY
+import cn.enaium.compencil.lifecycle.viewmodel.CreationExtras
+import cn.enaium.compencil.lifecycle.viewmodel.HasDefaultViewModelProviderFactory
+import cn.enaium.compencil.lifecycle.viewmodel.MutableCreationExtras
+import cn.enaium.compencil.lifecycle.viewmodel.SAVED_STATE_REGISTRY_OWNER_KEY
 import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistry
-import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryController
 import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryOwner
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateViewModelFactory
+import cn.enaium.compencil.lifecycle.viewmodel.VIEW_MODEL_STORE_OWNER_KEY
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelProvider
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStore
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
 import cn.enaium.compencil.platform.WindowConfig
@@ -57,15 +64,22 @@ abstract class SdlApplicationActivity :
     SDLActivity(),
     LifecycleOwner,
     ViewModelStoreOwner,
-    SavedStateRegistryOwner {
+    SavedStateRegistryOwner,
+    HasDefaultViewModelProviderFactory {
 
     override val lifecycle = LifecycleRegistry(this)
 
     override val savedStateRegistry = SavedStateRegistry()
 
-    private val savedStateController = SavedStateRegistryController.create(this).also {
-        it.performAttach()
-    }
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory =
+        SavedStateViewModelFactory()
+
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras().apply {
+            this[APPLICATION_KEY] = getApplication()
+            this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@SdlApplicationActivity
+            this[VIEW_MODEL_STORE_OWNER_KEY] = this@SdlApplicationActivity
+        }
 
     private var retainedViewModelStore = ViewModelStore()
 
@@ -157,6 +171,14 @@ abstract class SdlApplicationActivity :
     override fun onRetainNonConfigurationInstance(): Any? =
         RetainedState(viewModelStore, application?.saveSavedStateBlocking())
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        val state = application?.saveSavedStateBlocking() ?: savedStateRegistry.performSave()
+        runCatching { AndroidSavedStateBundle.encode(state) }
+            .getOrNull()
+            ?.let { outState.putBundle(SAVED_STATE_KEY, it) }
+        super.onSaveInstanceState(outState)
+    }
+
     private data class RetainedState(
         val store: ViewModelStore,
         val savedState: SavedState?,
@@ -244,11 +266,14 @@ abstract class SdlApplicationActivity :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        (lastNonConfigurationInstance as? RetainedState)?.let { retained ->
-            retainedViewModelStore = retained.store
-            initialSavedState = retained.savedState
-        }
-        savedStateController.performRestore(initialSavedState)
+        val retained = lastNonConfigurationInstance as? RetainedState
+        if (retained != null) retainedViewModelStore = retained.store
+        val restored = retained?.savedState
+            ?: savedInstanceState?.getBundle(SAVED_STATE_KEY)
+                ?.let(AndroidSavedStateBundle::decode)
+            ?: savedInstanceState?.getByteArray(SAVED_STATE_KEY)
+                ?.let(SavedStateCodec::decode)
+        initialSavedState = restored
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_CREATE)
         if (Build.VERSION.SDK_INT >= 34) {
             registerPredictiveBack()
@@ -305,5 +330,9 @@ abstract class SdlApplicationActivity :
                 )
             }
         }
+    }
+
+    private companion object {
+        const val SAVED_STATE_KEY = "cn.enaium.compencil.platform.sdl.SAVED_STATE"
     }
 }

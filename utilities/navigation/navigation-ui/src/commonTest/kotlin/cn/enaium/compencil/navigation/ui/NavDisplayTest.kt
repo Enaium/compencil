@@ -17,11 +17,17 @@
 
 package cn.enaium.compencil.navigation.ui
 
+import cn.enaium.compencil.lifecycle.viewmodel.SavedState
+import cn.enaium.compencil.lifecycle.viewmodel.SavedStateHandle
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModel
+import cn.enaium.compencil.lifecycle.viewmodel.createSavedStateHandle
+import cn.enaium.compencil.lifecycle.viewmodel.viewModel
 import cn.enaium.compencil.navigation.runtime.NavBackStack
 import cn.enaium.compencil.navigation.runtime.NavEntry
 import cn.enaium.compencil.navigation.runtime.NavKey
 import cn.enaium.compencil.navigation.scene.DialogSceneStrategy
 import cn.enaium.compencil.navigation.scene.SinglePaneSceneStrategy
+import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.MutableState
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.rememberSaveable
@@ -31,6 +37,8 @@ import cn.enaium.compencil.ui.UiComposition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class NavDisplayTest {
@@ -149,6 +157,118 @@ class NavDisplayTest {
             stack.add(Detail(1))
             ui.render(320, 240)
             assertEquals(listOf("Detail 1 0"), labels(ui.semanticsTree()))
+        }
+    }
+
+    @Test
+    fun viewModelsAreScopedPerBackStackEntryAndClearedOnPop() {
+        val stack = NavBackStack<NavKey>(Home)
+        var homeViewModel: NavViewModel? = null
+        var detailViewModel: NavViewModel? = null
+        UiComposition().use { ui ->
+            ui.setContent {
+                NavDisplay(
+                    backStack = stack,
+                    onBack = { stack.removeLastOrNull() },
+                    entryProvider = { key ->
+                        when (key) {
+                            Home -> NavEntry(key) {
+                                homeViewModel = viewModel<NavViewModel> { NavViewModel() }
+                                Text("Home")
+                            }
+                            is Detail -> NavEntry(key) {
+                                detailViewModel = viewModel<NavViewModel> { NavViewModel() }
+                                Text("Detail ${key.id}")
+                            }
+                            else -> NavEntry(key) { Text("Unknown") }
+                        }
+                    },
+                )
+            }
+
+            ui.render(320, 240)
+            val home = requireNotNull(homeViewModel)
+            stack.add(Detail(7))
+            ui.render(320, 240)
+            val detail = requireNotNull(detailViewModel)
+            assertNotSame(home, detail)
+
+            assertTrue(ui.dispatchBack())
+            ui.render(320, 240)
+            assertTrue(detail.cleared)
+            assertFalse(home.cleared)
+            assertSame(home, homeViewModel)
+        }
+    }
+
+    @Test
+    fun savedStateHandlesArePerEntryAndRestoreAcrossComposition() {
+        val stack = NavBackStack<NavKey>(Home)
+        var home: SavedStateHandle? = null
+        var detail: SavedStateHandle? = null
+        var saved: SavedState? = null
+        UiComposition().use { ui ->
+            ui.setContent {
+                HandleNavDisplay(stack, onHome = { home = it }, onDetail = { detail = it })
+            }
+            ui.render(320, 240)
+            val homeHandle = requireNotNull(home)
+            homeHandle.set("home", 1)
+            stack.add(Detail(7))
+            ui.render(320, 240)
+            val detailHandle = requireNotNull(detail)
+            detailHandle.set("detail", 2)
+            assertFalse(homeHandle.contains("detail"))
+            assertFalse(detailHandle.contains("home"))
+
+            stack.removeLastOrNull()
+            ui.render(320, 240)
+            saved = ui.saveSavedState()
+        }
+
+        var restoredHome: SavedStateHandle? = null
+        UiComposition(initialSavedState = saved).use { ui ->
+            ui.setContent {
+                HandleNavDisplay(stack, onHome = { restoredHome = it }, onDetail = {})
+            }
+            ui.render(320, 240)
+            assertEquals(1, restoredHome!!.get<Int>("home"))
+            assertFalse(restoredHome!!.contains("detail"))
+        }
+    }
+
+    @Composable
+    private fun HandleNavDisplay(
+        stack: NavBackStack<NavKey>,
+        onHome: (SavedStateHandle) -> Unit,
+        onDetail: (SavedStateHandle) -> Unit,
+    ) {
+        NavDisplay(
+            backStack = stack,
+            onBack = { stack.removeLastOrNull() },
+            entryProvider = { key ->
+                when (key) {
+                    Home -> NavEntry(key) {
+                        onHome(viewModel<HandleViewModel> { HandleViewModel(createSavedStateHandle()) }.handle)
+                        Text("Home")
+                    }
+                    is Detail -> NavEntry(key) {
+                        onDetail(viewModel<HandleViewModel> { HandleViewModel(createSavedStateHandle()) }.handle)
+                        Text("Detail ${key.id}")
+                    }
+                    else -> NavEntry(key) { Text("Unknown") }
+                }
+            },
+        )
+    }
+
+    private class HandleViewModel(val handle: SavedStateHandle) : ViewModel()
+
+    private class NavViewModel : ViewModel() {
+        var cleared = false
+
+        override fun onCleared() {
+            cleared = true
         }
     }
 

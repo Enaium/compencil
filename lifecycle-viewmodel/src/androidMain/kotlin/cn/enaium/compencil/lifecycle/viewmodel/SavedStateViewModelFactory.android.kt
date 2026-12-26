@@ -22,20 +22,45 @@
 
 package cn.enaium.compencil.lifecycle.viewmodel
 
+import android.app.Application
 import kotlin.jvm.java
 import kotlin.reflect.KClass
 
+@Suppress("UNCHECKED_CAST")
 internal actual fun createSavedStateViewModel(
     modelClass: KClass<*>,
     extras: CreationExtras,
 ): ViewModel {
     val javaClass = modelClass.java
+    val application = extras[APPLICATION_KEY]
+    val handle by lazy { extras.createSavedStateHandle() }
+
+    if (application != null) {
+        javaClass.declaredConstructors
+            .firstOrNull {
+                it.parameterTypes.contentEquals(
+                    arrayOf(Application::class.java, SavedStateHandle::class.java),
+                )
+            }
+            ?.let { constructor ->
+                constructor.isAccessible = true
+                return constructor.newInstance(application, handle) as ViewModel
+            }
+    }
     javaClass.declaredConstructors
         .firstOrNull { it.parameterTypes.contentEquals(arrayOf(SavedStateHandle::class.java)) }
         ?.let { constructor ->
             constructor.isAccessible = true
-            return constructor.newInstance(extras.createSavedStateHandle()) as ViewModel
+            return constructor.newInstance(handle) as ViewModel
         }
+    if (application != null) {
+        javaClass.declaredConstructors
+            .firstOrNull { it.parameterTypes.contentEquals(arrayOf(Application::class.java)) }
+            ?.let { constructor ->
+                constructor.isAccessible = true
+                return constructor.newInstance(application) as ViewModel
+            }
+    }
     return javaClass.getDeclaredConstructor().let { constructor ->
         constructor.isAccessible = true
         constructor.newInstance() as ViewModel

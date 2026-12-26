@@ -23,6 +23,6 @@
 package cn.enaium.compencil.lifecycle.viewmodel
 
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 
-internal actual fun defaultViewModelScopeContext(): CoroutineContext = EmptyCoroutineContext
+internal actual fun defaultViewModelScopeContext(): CoroutineContext = Dispatchers.Default

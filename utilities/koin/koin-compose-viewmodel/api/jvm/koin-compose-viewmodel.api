@@ -8,6 +8,7 @@ public final class cn/enaium/compencil/koin/compose/viewmodel/KoinParametersHold
 public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelFactory : cn/enaium/compencil/lifecycle/viewmodel/ViewModelProvider$Factory {
 	public fun <init> (Lkotlin/reflect/KClass;Lorg/koin/core/scope/Scope;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lkotlin/reflect/KClass;Lorg/koin/core/scope/Scope;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun create (Lkotlin/reflect/KClass;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
 	public fun create (Lkotlin/reflect/KClass;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
 }
 
