@@ -1,3 +1,43 @@
+public final class cn/enaium/compencil/koin/compose/ComposeContextWrapper {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getSetValue ()Lkotlin/jvm/functions/Function0;
+	public final fun getValue ()Ljava/lang/Object;
+	public final fun resetValue ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/koin/compose/CompositionKoinApplicationLoader : cn/enaium/compencil/runtime/RememberObserver {
+	public fun <init> ()V
+	public fun <init> (Lorg/koin/core/KoinApplication;)V
+	public synthetic fun <init> (Lorg/koin/core/KoinApplication;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getKoin ()Lorg/koin/core/Koin;
+	public final fun getKoinApplication ()Lorg/koin/core/KoinApplication;
+	public fun onAbandoned ()V
+	public fun onForgotten ()V
+	public fun onRemembered ()V
+	public final fun setKoin (Lorg/koin/core/Koin;)V
+}
+
+public final class cn/enaium/compencil/koin/compose/CompositionKoinModuleLoader : cn/enaium/compencil/runtime/RememberObserver {
+	public fun <init> (Ljava/util/List;Lorg/koin/core/Koin;ZZ)V
+	public final fun getKoin ()Lorg/koin/core/Koin;
+	public final fun getModules ()Ljava/util/List;
+	public final fun getUnloadOnAbandoned ()Z
+	public final fun getUnloadOnForgotten ()Z
+	public fun onAbandoned ()V
+	public fun onForgotten ()V
+	public fun onRemembered ()V
+}
+
+public final class cn/enaium/compencil/koin/compose/CompositionKoinScopeLoader : cn/enaium/compencil/runtime/RememberObserver {
+	public fun <init> (Lorg/koin/core/scope/Scope;)V
+	public final fun getScope ()Lorg/koin/core/scope/Scope;
+	public fun onAbandoned ()V
+	public fun onForgotten ()V
+	public fun onRemembered ()V
+}
+
 public final class cn/enaium/compencil/koin/compose/KoinContextKt {
 	public static final fun KoinApplication (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 	public static final fun KoinApplication (Lorg/koin/dsl/KoinConfiguration;Lorg/koin/core/logger/Level;Lkotlin/jvm/functions/Function0;)V
@@ -10,11 +50,15 @@ public final class cn/enaium/compencil/koin/compose/KoinContextKt {
 	public static synthetic fun KoinMultiplatformApplication$default (Lorg/koin/dsl/KoinConfiguration;Lorg/koin/core/logger/Level;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun currentKoinScope ()Lorg/koin/core/scope/Scope;
 	public static final fun getKoin ()Lorg/koin/core/Koin;
+	public static final fun getLocalKoinApplication ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalKoinContext ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalKoinScope ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalKoinScopeContext ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun rememberKoinApplication (Lkotlin/jvm/functions/Function1;)Lorg/koin/core/Koin;
 	public static final fun rememberKoinApplication (Lorg/koin/dsl/KoinConfiguration;Lorg/koin/core/logger/Level;)Lorg/koin/core/Koin;
 	public static synthetic fun rememberKoinApplication$default (Lorg/koin/dsl/KoinConfiguration;Lorg/koin/core/logger/Level;ILjava/lang/Object;)Lorg/koin/core/Koin;
+	public static final fun rememberKoinMPApplication (Lorg/koin/dsl/KoinConfiguration;Lorg/koin/core/logger/Level;)Lorg/koin/core/Koin;
+	public static synthetic fun rememberKoinMPApplication$default (Lorg/koin/dsl/KoinConfiguration;Lorg/koin/core/logger/Level;ILjava/lang/Object;)Lorg/koin/core/Koin;
 }
 
 public final class cn/enaium/compencil/koin/compose/KoinModulesKt {
@@ -23,9 +67,14 @@ public final class cn/enaium/compencil/koin/compose/KoinModulesKt {
 }
 
 public final class cn/enaium/compencil/koin/compose/KoinScopeKt {
+	public static final fun KoinScope (Ljava/lang/String;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;)V
 	public static final fun KoinScope (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 	public static final fun OnKoinScope (Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;)V
 	public static final fun UnboundKoinScope (Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;)V
 	public static final fun rememberKoinScope (Lorg/koin/core/scope/Scope;)Lorg/koin/core/scope/Scope;
+}
+
+public final class cn/enaium/compencil/koin/compose/UnknownKoinContext : java/lang/Exception {
+	public fun <init> ()V
 }
 

@@ -18,13 +18,12 @@
 package cn.enaium.compencil.koin.compose
 
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.remember
 import org.koin.core.module.Module
 
 /**
  * Loads [modules] into the current Koin context and optionally unloads them
- * when the composition leaves.
+ * when the composition leaves or is abandoned.
  */
 @Composable
 fun rememberKoinModules(
@@ -34,15 +33,16 @@ fun rememberKoinModules(
     modules: () -> List<Module> = { emptyList() },
 ) {
     val koin = getKoin()
-    val loadedModules = remember { modules() }
-    remember(koin, loadedModules) {
-        koin.loadModules(loadedModules)
+    val loader = remember(koin) {
+        CompositionKoinModuleLoader(
+            modules = modules(),
+            koin = koin,
+            unloadOnForgotten = unloadOnForgotten ?: unloadModules,
+            unloadOnAbandoned = unloadOnAbandoned ?: unloadModules,
+        )
     }
-    DisposableEffect(koin, loadedModules) {
-        onDispose {
-            val shouldUnload = (unloadOnForgotten ?: unloadModules) ||
-                (unloadOnAbandoned ?: unloadModules)
-            if (shouldUnload) koin.unloadModules(loadedModules)
-        }
-    }
+    loader.updateUnloadPolicy(
+        unloadOnForgotten = unloadOnForgotten ?: unloadModules,
+        unloadOnAbandoned = unloadOnAbandoned ?: unloadModules,
+    )
 }

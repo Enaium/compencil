@@ -19,6 +19,31 @@ rendering.
 | Text/i18n | Locale-aware `LocalizedResources`/`ResourceLocale`, fallback chain, `stringResourceOrNull`, HarfBuzz/Android/system/browser text engines, CJK/Latin/emoji fallback, DOM and Wasm SDL composition | `ResourcesTest`, `platform-sdl:wasmJsBrowserTest`, `thorvg` HarfBuzz tests, `platform-web` browser tests | No platform resource-file codegen yet; applications install `LocalResources`/`FontResources` providers |
 | Rendering acceptance | Software reference, SDL_GPU Vulkan/Metal, OpenGL/GLES, WebGPU/WebGL2, software blend fallback tests, real-window probes, headless performance gate | `platform-sdl`/`platform-web` renderer tests; `benchmarks:compencil:performanceGate`; `benchmarks/scenarios.py` evidence | GPU shader execution time and scanout/input latency are outside the current headless gate; long soak/GC/VRAM qualification is open |
 
+## Koin 4.2.2 parity
+
+`koinUtilities = 0.1.1` ports the Koin 4.2.2 API across eight artifacts.
+`koin-core` is source-aligned with upstream; Compose, ViewModel, and
+Navigation3 APIs intentionally stay in the `cn.enaium.compencil.koin.*`
+namespace while core, annotation, coroutine, and test APIs use `org.koin.*`.
+
+| Module | Implemented | Compencil-specific notes |
+| --- | --- | --- |
+| `koin-core` | Upstream 4.2.2 core: DSL, definitions, modules, scopes, resolution, parameters, qualifiers, properties, options, extensions, platform tools | Same `org.koin` packages with Compencil's KMP target actuals |
+| `koin-core-annotations` | `@InjectedParam`, `@Provided` | Annotations only |
+| `koin-annotations` | Definition/module/scope/application/model annotation set | Annotation classes only; upstream Koin compiler-plugin code generation is not bundled |
+| `koin-core-coroutines` | `lazyModule`, `lazyModules`, `ModuleConfiguration`, `KoinCoroutinesEngine`, `awaitAllStartJobs`, `onKoinStarted`, `waitAllStartJobs`, JVM `runOnKoinStarted`/`waitKoinStart` | JVM/Android/Native support blocking waits; JS, wasmJs and wasmWasi expose suspend startup waits and reject blocking waits explicitly |
+| `koin-compose` | `KoinApplication`, `KoinContext`, `KoinIsolatedContext`, `KoinApplicationPreview`, `koinInject`, `KoinScope`, `UnboundKoinScope`, `rememberKoinScope`, `rememberKoinModules`, `ComposeContextWrapper`, `CompositionKoinApplicationLoader`/`ModuleLoader`/`ScopeLoader`, `UnknownKoinContext`, `rememberKoinApplication`, `rememberKoinMPApplication` | `KoinApplication` is composition-owned and provides context through `LocalKoinContext`/wrappers rather than installing the global default; closed scope/context wrappers recover through their reset lambdas |
+| `koin-compose-viewmodel` | `koinViewModel`, `resolveViewModel`, `getViewModelKey`, `lazyResolveViewModel`, `defaultExtras`, `emptyState`/`SavedState.toExtras`, `KoinParametersHolder`/`AndroidParametersHolder`, `KoinViewModelFactory`, `viewModel`/`viewModelOf` module and scope DSLs, `ScopeViewModel`, `viewModelScope()`, `viewModelScope {}`, `ViewModelScopeArchetype`, `ViewModelScopeAutoCloseable`, `buildViewModel` | Canonical ViewModel scope-factory behavior is implemented; core ViewModel helpers are hosted in this artifact rather than a separate `koin-core-viewmodel` artifact |
+| `koin-compose-navigation3` | `EntryProvider`, `EntryProviderInstaller`, `koinEntryProvider`, `Module.navigation<T>`, `ScopeDSL.navigation<T>` | Integrates with Compencil Navigation3 `EntryProviderScope`/`NavEntry` |
+| `koin-test` | `KoinTest`, `declare`, `declareMock`, `MockProvider`, `MockParameter`, `CheckModules` DSL, JVM `Verify`/`verify`, `ParameterTypeInjection`, module-configuration verification, JUnit 4 `KoinTestRule`/`AutoCloseKoinTest`/`ClosingKoinTest`/`MockProviderRule`, JUnit 5 `KoinTestExtension`/`AutoCloseKoinTest`/`ClosingKoinTest`/`MockProviderExtension` | JVM verification uses kotlin-reflect; common mock/check helpers are available on other targets; JUnit 4 and JUnit 5 extensions are hosted in the JVM variant of `koin-test` |
+
+Not ported: Android/AndroidX-specific Koin modules (`koin-android*`),
+`koin-ktor`, `koin-dagger-bridge`, and `koin-logger-slf4j` require ecosystems
+outside this repository; `koin-compose-viewmodel-navigation` targets
+AndroidX Navigation2, while Compencil provides Navigation3 integration through
+`koin-compose-navigation3`. The upstream `koin-test-junit4` and
+`koin-test-junit5` extensions are folded into `koin-test`'s JVM variant.
+
 ## Navigation 3 parity
 
 `navigationUtilities = 0.1.3` is compared against `androidx.navigation3`

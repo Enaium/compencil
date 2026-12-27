@@ -21,12 +21,23 @@ commonMain.dependencies {
     implementation("cn.enaium.compencil:koin-core:<version>")
     implementation("cn.enaium.compencil:koin-compose:<version>")
     implementation("cn.enaium.compencil:koin-compose-viewmodel:<version>")
+    implementation("cn.enaium.compencil:koin-compose-navigation3:<version>")
+    implementation("cn.enaium.compencil:koin-core-coroutines:<version>")
 }
 ```
 
-`koin-compose` provides `KoinApplication`, `KoinContext`, `KoinScope`, and
-`koinInject`. `koin-compose-viewmodel` provides `koinViewModel`, ViewModel
-definitions, and `SavedStateHandle` support.
+`koin-compose` provides `KoinApplication`, `KoinContext`,
+`KoinIsolatedContext`, `KoinApplicationPreview`, `KoinScope`,
+`UnboundKoinScope`, `rememberKoinModules`, `ComposeContextWrapper`,
+composition loaders, and `koinInject`. `koin-compose-viewmodel` provides
+`koinViewModel`, ViewModel definitions, `SavedStateHandle` support, dedicated
+ViewModel scopes, `ScopeViewModel`, and ViewModel CreationExtras helpers.
+`koin-compose-navigation3` provides `Module.navigation<T>`,
+`ScopeDSL.navigation<T>`, and `koinEntryProvider`. `koin-core-coroutines` adds
+`lazyModule`, `lazyModules`, `ModuleConfiguration`, and startup awaiting.
+`koin-test` provides mock declarations, module checks, and JVM verification;
+`koin-annotations` and `koin-core-annotations` provide the declaration
+annotations.
 
 ## Define modules
 
@@ -110,13 +121,79 @@ KoinScope<Editor>("editor") {
 The scope is closed when the composition leaves. `UnboundKoinScope` provides an
 existing scope without taking ownership of its lifecycle.
 
+## ViewModel scopes
+
+Enable a dedicated Koin scope per ViewModel and declare ViewModel-scoped
+dependencies inside `viewModelScope`:
+
+```kotlin
+import cn.enaium.compencil.koin.compose.viewmodel.viewModelScope
+import org.koin.core.option.viewModelScopeFactory
+import org.koin.dsl.koinConfiguration
+
+val scopedModule = module {
+    viewModelScope {
+        viewModelOf(::EditorViewModel)
+        scoped { EditorRepository() }
+    }
+}
+
+val scopedConfiguration = koinConfiguration {
+    modules(scopedModule)
+    options(viewModelScopeFactory())
+}
+```
+
+When the factory option is off, extend `ScopeViewModel` to own a scope
+directly; its scope closes with the ViewModel. Use `buildViewModel` with an
+explicit `KClass` for generated/plugin-style definitions.
+
+## Navigation3 integration
+
+Declare destinations in a Koin module or scope and resolve them into a
+Navigation3 entry provider:
+
+```kotlin
+import cn.enaium.compencil.koin.compose.navigation3.koinEntryProvider
+import cn.enaium.compencil.koin.dsl.navigation3.navigation
+
+val navigationModule = module {
+    navigation<Home> { key ->
+        HomeScreen(key)
+    }
+}
+
+@Composable
+fun NavigationHost(backStack: NavBackStack<Route>) {
+    val entryProvider = koinEntryProvider<Route>()
+    NavDisplay(backStack = backStack, entryProvider = entryProvider)
+}
+```
+
+The definition receives the resolving Koin `Scope` as its receiver, so
+dependencies can be resolved directly with `get()`.
+
+## Lazy modules and testing
+
+Use `lazyModule` with `koinConfiguration { lazyModules(...) }` (or
+`koinApplication { lazyModules(...) }`) to load modules in parallel coroutines,
+then `awaitAllStartJobs()` before resolving lazy definitions. Blocking
+`waitAllStartJobs()`/`runOnKoinStarted()` are available on JVM, Android, and
+Native; JS and Wasm reject blocking waits and should use the suspend APIs.
+`koin-test` supplies `KoinTest`, `declare`, `declareMock`, `MockProvider`,
+`checkModules`, module verification (`verify`), and the JUnit 4/5 test rules
+and extensions on JVM.
+
 ## Packages and sample
 
-The Koin core API remains under `org.koin` for source compatibility. Compencil
+The Koin core, annotation, coroutine, and test APIs remain under `org.koin`
+for source compatibility. Compencil Compose, ViewModel, and Navigation3
 integrations are in:
 
 - `cn.enaium.compencil.koin.compose`
 - `cn.enaium.compencil.koin.compose.viewmodel`
+- `cn.enaium.compencil.koin.compose.navigation3`
+- `cn.enaium.compencil.koin.dsl.navigation3`
 
 Run the native sample with
 `./gradlew :utilities:koin:koin-sample:runDebugExecutableMacosArm64`; replace

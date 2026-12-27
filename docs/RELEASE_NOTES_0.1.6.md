@@ -72,6 +72,19 @@ documentation.
   `SdlApplication` can automatically restore/save composition state through an
   `SdlSavedStateStore`, and Android JVM caches the last composition state on
   stop so timeout fallbacks do not lose `rememberSaveable` values.
+- **Koin 4.2.2**: Koin `0.1.1` completes the ported API surface. `koin-compose`
+  adds `ComposeContextWrapper`, context/scope/module loaders, closed-scope
+  recovery, and deprecated compatibility locals. `koin-compose-viewmodel` adds
+  dedicated ViewModel scopes (`viewModelScopeFactory`, `viewModelScope`,
+  `ScopeViewModel`), ViewModel factories/parameters/extras helpers, and
+  plugin-style definition builders. `koin-compose-navigation3` adds
+  `Module.navigation<T>`, `ScopeDSL.navigation<T>`, and `koinEntryProvider`.
+  `koin-core-coroutines` adds lazy modules and startup waits (JVM/Android/Native
+  blocking waits; JS/Wasm suspend waits); `koin-annotations` and
+  `koin-core-annotations` provide the declaration annotations; `koin-test` adds
+  mocks, module checks, verification, and JUnit 4/5 test rules/extensions.
+  Compose/ViewModel public APIs remain under `cn.enaium.compencil.koin.*`;
+  core/test/annotation APIs keep `org.koin.*`.
 - **Components and API**: `FlowRow` adds `itemVerticalAlignment`, `FlowColumn`
   adds `itemHorizontalAlignment`, and `PullToRefreshBox` accepts a remembered
   `PullToRefreshState`, content alignment, and an indicator slot with
@@ -82,13 +95,15 @@ documentation.
 
 Core libraries and `cn.enaium.compencil:compencil-compiler` use `0.1.6`.
 Utilities keep their independent versions (`navigationUtilities = 0.1.3`,
-`koinUtilities = 0.1.0`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.0`);
+`koinUtilities = 0.1.1`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.0`);
 the Gradle plugin remains `0.1.1`. Navigation `0.1.3` carries the full
 Navigation3 1.2.2 port (serialized back stacks, result bus, deep links, scene
 decorators, animated/shared transitions, predictive-back `NavigationEvent`
 state, transition metadata, and all `NavDisplay` overloads) plus the per-entry
-lifecycle/ViewModel/SavedState integration. Compencil-specific notes are
-recorded in [`COMPATIBILITY.md`](COMPATIBILITY.md).
+lifecycle/ViewModel/SavedState integration. Koin `0.1.1` carries the completed
+Koin 4.2.2 API port across core, coroutines, annotations, Compose, ViewModel,
+Navigation3, and test modules. Compencil-specific notes are recorded in
+[`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 ## Known limitations
 

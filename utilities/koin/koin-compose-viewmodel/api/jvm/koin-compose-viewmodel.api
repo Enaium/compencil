@@ -5,6 +5,11 @@ public final class cn/enaium/compencil/koin/compose/viewmodel/KoinParametersHold
 	public fun getOrNull (Lkotlin/reflect/KClass;)Ljava/lang/Object;
 }
 
+public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelExtrasKt {
+	public static final fun emptyState ()Lkotlin/jvm/functions/Function0;
+	public static final fun toExtras (Ljava/util/Map;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;)Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;
+}
+
 public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelFactory : cn/enaium/compencil/lifecycle/viewmodel/ViewModelProvider$Factory {
 	public fun <init> (Lkotlin/reflect/KClass;Lorg/koin/core/scope/Scope;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lkotlin/reflect/KClass;Lorg/koin/core/scope/Scope;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -20,5 +25,32 @@ public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelKt {
 	public static synthetic fun lazyResolveViewModel$default (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lkotlin/Lazy;
 	public static final fun resolveViewModel (Lkotlin/reflect/KClass;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStore;Ljava/lang/String;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
 	public static synthetic fun resolveViewModel$default (Lkotlin/reflect/KClass;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStore;Ljava/lang/String;Lcn/enaium/compencil/lifecycle/viewmodel/CreationExtras;Lorg/koin/core/qualifier/Qualifier;Lorg/koin/core/scope/Scope;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/lifecycle/viewmodel/ViewModel;
+}
+
+public final class cn/enaium/compencil/koin/compose/viewmodel/KoinViewModelPluginDslKt {
+	public static final fun buildViewModel (Lorg/koin/core/module/Module;Lkotlin/reflect/KClass;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function2;)Lorg/koin/core/definition/KoinDefinition;
+	public static final fun buildViewModel (Lorg/koin/dsl/ScopeDSL;Lkotlin/reflect/KClass;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function2;)Lorg/koin/core/definition/KoinDefinition;
+	public static synthetic fun buildViewModel$default (Lorg/koin/core/module/Module;Lkotlin/reflect/KClass;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lorg/koin/core/definition/KoinDefinition;
+	public static synthetic fun buildViewModel$default (Lorg/koin/dsl/ScopeDSL;Lkotlin/reflect/KClass;Lorg/koin/core/qualifier/Qualifier;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lorg/koin/core/definition/KoinDefinition;
+}
+
+public abstract class cn/enaium/compencil/koin/compose/viewmodel/ScopeViewModel : cn/enaium/compencil/lifecycle/viewmodel/ViewModel, org/koin/core/component/KoinScopeComponent {
+	public fun <init> ()V
+	public fun getKoin ()Lorg/koin/core/Koin;
+	public fun getScope ()Lorg/koin/core/scope/Scope;
+	public fun onCloseScope ()V
+}
+
+public final class cn/enaium/compencil/koin/compose/viewmodel/ScopeViewModelKt {
+	public static final fun getViewModelScopeArchetype ()Lorg/koin/core/qualifier/TypeQualifier;
+	public static final fun viewModelScope (Lorg/koin/core/component/KoinScopeComponent;)Lorg/koin/core/scope/Scope;
+	public static final fun viewModelScope (Lorg/koin/core/module/Module;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class cn/enaium/compencil/koin/compose/viewmodel/ViewModelScopeAutoCloseable : java/lang/AutoCloseable {
+	public fun <init> (Ljava/lang/String;Lorg/koin/core/Koin;)V
+	public fun close ()V
+	public final fun getKoin ()Lorg/koin/core/Koin;
+	public final fun getScopeId ()Ljava/lang/String;
 }
 

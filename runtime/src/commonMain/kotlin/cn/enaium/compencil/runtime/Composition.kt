@@ -374,7 +374,7 @@ class Composer internal constructor(
         val position = table.index
         val slots = table.slots
         val existing = if (slots != null && position < slots.size) slots[position] else null
-        if (existing != null && existing.keyCount == keyCount && existing.keys == null) {
+        if (existing != null && !existing.forgotten && existing.keyCount == keyCount && existing.keys == null) {
             val same = when (keyCount) {
                 0 -> true
                 1 -> existing.key1 == key1
@@ -399,7 +399,7 @@ class Composer internal constructor(
         val position = table.index
         val slots = table.slots
         val existing = if (slots != null && position < slots.size) slots[position] else null
-        if (existing != null && existing.keyCount == -1 && existing.keys == keys) {
+        if (existing != null && !existing.forgotten && existing.keyCount == -1 && existing.keys == keys) {
             table.index = position + 1
             @Suppress("UNCHECKED_CAST")
             return existing.value as T

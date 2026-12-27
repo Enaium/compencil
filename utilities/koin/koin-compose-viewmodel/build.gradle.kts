@@ -36,6 +36,15 @@ kotlin {
             api(projects.lifecycleViewmodel)
             api(projects.utilities.koin.koinCore)
         }
+        jsMain.dependencies {
+            implementation(libs.stately.concurrency)
+        }
+        wasmJsMain.dependencies {
+            implementation(libs.stately.concurrency)
+        }
+        nativeMain.dependencies {
+            implementation(libs.stately.concurrency)
+        }
         commonTest.dependencies {
             implementation(projects.ui)
             implementation(projects.renderer)

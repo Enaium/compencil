@@ -43,6 +43,14 @@ the 0.1.1 qualification record below are retained as historical evidence.
   `FlowColumn.itemHorizontalAlignment`; `MaterialContainerGestureTest` covers
   `PullToRefreshBox` state, distanceFraction, custom indicator and content
   alignment. The versioned matrix is in `docs/COMPATIBILITY.md`.
+- Koin: `koinUtilities = 0.1.1` adds the complete ported Koin 4.2.2 API surface:
+  Compose context wrappers/loaders/scopes/modules, ViewModel scope factory and
+  `ScopeViewModel`, Navigation3 entry providers, lazy-module coroutines,
+  declaration annotations, test/mock/verification helpers, and JUnit 4/5
+  test rules/extensions. JVM tests cover loaders, module unload flags, scope
+  closure, ViewModel scopes, Navigation3 entries, lazy startup, checkModules
+  lifecycle, and verification; API dumps and cross-platform compilation cover
+  the new modules.
 - Documentation: README, AGENTS, PLATFORM_MATRIX, DECISIONS, the English/Chinese
   guides, release notes, compatibility matrix and benchmark guide were updated
   for this revision.
@@ -120,8 +128,9 @@ not be read as a complete 0.1.5 audit.
 - Utility artifacts: Coil was bumped to `0.1.1` after its compiled API surface
   changed against the 0.1.5 core. Navigation was bumped to `0.1.3` for the
   Navigation3 1.2.2 parity port and per-entry lifecycle/ViewModel/SavedState
-  work; Koin and Paging remain `0.1.0` and their library sources did not change
-  after the initial utility release.
+  work; Koin and Paging remained `0.1.0` through 0.1.5 and their library sources
+  did not change after the initial utility release (Koin was later bumped to
+  `0.1.1` in the 0.1.6 addendum).
 - Documentation: English and Chinese VitePress guides cover rich text/font
   resources, selection, animated images/vectors, shapes/shaders/filters,
   gesture helpers, platform services, keyboard shortcuts/clipboard, nested

@@ -20,11 +20,20 @@ commonMain.dependencies {
     implementation("cn.enaium.compencil:koin-core:<version>")
     implementation("cn.enaium.compencil:koin-compose:<version>")
     implementation("cn.enaium.compencil:koin-compose-viewmodel:<version>")
+    implementation("cn.enaium.compencil:koin-compose-navigation3:<version>")
+    implementation("cn.enaium.compencil:koin-core-coroutines:<version>")
 }
 ```
 
-`koin-compose` 提供 `KoinApplication`、`KoinContext`、`KoinScope` 和 `koinInject`。
-`koin-compose-viewmodel` 提供 `koinViewModel`、ViewModel 定义和 `SavedStateHandle` 支持。
+`koin-compose` 提供 `KoinApplication`、`KoinContext`、`KoinIsolatedContext`、
+`KoinApplicationPreview`、`KoinScope`、`UnboundKoinScope`、`rememberKoinModules`、
+`ComposeContextWrapper`、组合 loader 和 `koinInject`。`koin-compose-viewmodel` 提供
+`koinViewModel`、ViewModel 定义、`SavedStateHandle` 支持、独立 ViewModel scope、
+`ScopeViewModel` 和 ViewModel CreationExtras 辅助 API。`koin-compose-navigation3`
+提供 `Module.navigation<T>`、`ScopeDSL.navigation<T>` 和 `koinEntryProvider`。
+`koin-core-coroutines` 提供 `lazyModule`、`lazyModules`、`ModuleConfiguration`
+和启动等待 API。`koin-test` 提供 mock 声明、模块检查和 JVM 验证；
+`koin-annotations` 与 `koin-core-annotations` 提供声明注解。
 
 ## 定义模块
 
@@ -103,12 +112,72 @@ KoinScope<Editor>("editor") {
 
 组合离开时 scope 会关闭。`UnboundKoinScope` 可以提供一个已有 scope，但不接管其生命周期。
 
+## ViewModel scope
+
+启用每个 ViewModel 独立 Koin scope，并在 `viewModelScope` 中声明该 scope 的依赖：
+
+```kotlin
+import cn.enaium.compencil.koin.compose.viewmodel.viewModelScope
+import org.koin.core.option.viewModelScopeFactory
+import org.koin.dsl.koinConfiguration
+
+val scopedModule = module {
+    viewModelScope {
+        viewModelOf(::EditorViewModel)
+        scoped { EditorRepository() }
+    }
+}
+
+val scopedConfiguration = koinConfiguration {
+    modules(scopedModule)
+    options(viewModelScopeFactory())
+}
+```
+
+未启用该 option 时，可继承 `ScopeViewModel` 让 ViewModel 持有并随其关闭一个 scope。
+需要显式 `KClass` 的生成式定义可使用 `buildViewModel`。
+
+## Navigation3 集成
+
+在 Koin 模块或 scope 中声明目的地，再解析为 Navigation3 entry provider：
+
+```kotlin
+import cn.enaium.compencil.koin.compose.navigation3.koinEntryProvider
+import cn.enaium.compencil.koin.dsl.navigation3.navigation
+
+val navigationModule = module {
+    navigation<Home> { key ->
+        HomeScreen(key)
+    }
+}
+
+@Composable
+fun NavigationHost(backStack: NavBackStack<Route>) {
+    val entryProvider = koinEntryProvider<Route>()
+    NavDisplay(backStack = backStack, entryProvider = entryProvider)
+}
+```
+
+定义 lambda 的 receiver 为解析时的 Koin `Scope`，可以直接用 `get()` 解析依赖。
+
+## 懒加载模块与测试
+
+使用 `lazyModule` 搭配 `koinConfiguration { lazyModules(...) }`（或
+`koinApplication { lazyModules(...) }`）通过并发协程加载模块，解析懒加载定义前调用
+`awaitAllStartJobs()`。阻塞式 `waitAllStartJobs()`/`runOnKoinStarted()` 可在 JVM、
+Android 和 Native 使用；JS 与 Wasm 会拒绝阻塞等待，应使用挂起 API。`koin-test` 提供
+`KoinTest`、`declare`、`declareMock`、`MockProvider`、`checkModules`、模块验证
+（`verify`）以及 JVM 上的 JUnit 4/5 测试规则和扩展。
+
 ## 包名与示例
 
-Koin 核心 API 保持 `org.koin`，Compencil 集成的包名为：
+Koin 核心、注解、协程和测试 API 保持 `org.koin`，Compencil 的 Compose、ViewModel
+和 Navigation3 集成包名为：
 
 - `cn.enaium.compencil.koin.compose`
 - `cn.enaium.compencil.koin.compose.viewmodel`
+- `cn.enaium.compencil.koin.compose.navigation3`
+- `cn.enaium.compencil.koin.dsl.navigation3`
 
 运行示例：
 

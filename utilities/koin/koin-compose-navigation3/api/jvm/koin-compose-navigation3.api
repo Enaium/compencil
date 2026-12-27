@@ -1,0 +1,5 @@
+public final class cn/enaium/compencil/koin/compose/navigation3/EntryProviderKt {
+	public static final fun koinEntryProvider (Lorg/koin/core/scope/Scope;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun koinEntryProvider$default (Lorg/koin/core/scope/Scope;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
+}
+

@@ -78,6 +78,33 @@ class RuntimeParityTest {
     }
 
     @Test
+    fun rememberRecalculatesAfterAbandonedComposition() {
+        val observer = LifecycleObserver()
+        var calculations = 0
+        var fail = true
+        Recomposer().use { recomposer ->
+            val scope = recomposer.createScope {
+                val remembered = remember {
+                    calculations++
+                    observer
+                }
+                check(remembered === observer)
+                if (fail) error("composition failure")
+            }
+            assertFailsWith<IllegalStateException> { scope.recomposeNow() }
+            assertEquals(1, calculations)
+            assertEquals(listOf("abandoned"), observer.events)
+
+            fail = false
+            scope.recomposeNow()
+            assertEquals(2, calculations)
+            assertEquals(listOf("abandoned", "remembered"), observer.events)
+            scope.dispose()
+            assertEquals(listOf("abandoned", "remembered", "forgotten"), observer.events)
+        }
+    }
+
+    @Test
     fun withMutableSnapshotAppliesAtomicallyAndReturnsValue() {
         val state = mutableIntStateOf(1)
         val result = withMutableSnapshot {

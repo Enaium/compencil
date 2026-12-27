@@ -41,7 +41,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `testing` | Shared test utilities |
 | `compencil-bom` | Maven platform/BOM managing versions of the published core libraries and compiler artifact |
 | `utilities/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
-| `utilities/koin` | Koin 4.2.2 port: core, composition context/injection/scopes/modules, `koinViewModel`, ViewModel definitions and DSL; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
+| `utilities/koin` | Koin 4.2.2 port: core, annotations, coroutine lazy modules, composition context/injection/scopes/modules, `koinViewModel` and ViewModel scope factory/DSL, Navigation3 entry providers, and test helpers; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
 | `utilities/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
 | `utilities/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms and load states (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
@@ -62,8 +62,22 @@ scene strategies/decorators, shared and movable scene transitions,
 overloads. See `docs/COMPATIBILITY.md` for Compencil-specific notes
 (`SavedStateConfiguration` persistence, bundled navigation-event types, and
 immediate default `NavDisplay` transitions versus explicit 700 ms defaults).
-The Koin utility publishes
-`cn.enaium.compencil:koin-core`, `koin-compose`, and `koin-compose-viewmodel`.
+The Koin utility (`koinUtilities = 0.1.1`) publishes
+`cn.enaium.compencil:koin-core`, `koin-core-annotations`, `koin-annotations`,
+`koin-core-coroutines`, `koin-compose`, `koin-compose-viewmodel`,
+`koin-compose-navigation3`, and `koin-test`. The core, annotation, coroutine
+(`org.koin.*`), and test APIs keep upstream package names; the Compencil
+Compose/ViewModel/Navigation3 bridges live under
+`cn.enaium.compencil.koin.*`. The port covers Koin 4.2.2 core, Compose context
+wrappers/loaders/scopes/modules, ViewModel definitions plus dedicated
+ViewModel scopes (`viewModelScopeFactory`, `ScopeViewModel`), Navigation3
+`navigation<T>`/`koinEntryProvider`, coroutine lazy modules, module
+verification, and test/mock helpers plus the JUnit 4/5 test rules/extensions
+on JVM (folded into `koin-test`). `koin-annotations` provides declaration
+annotations; generated-code compiler-plugin integration from upstream Koin is
+not bundled. AndroidX/Navigation2, Ktor, Dagger, SLF4J, and Android-specific
+Koin modules are not ported because Compencil does not ship those ecosystems.
+See `docs/COMPATIBILITY.md` for the module map and Compencil-specific behavior.
 The Coil utility publishes `cn.enaium.compencil:coil-core`,
 `coil`, `coil-compose`, `coil-network-core`, and
 `coil-network-cache-control`, with public APIs under the

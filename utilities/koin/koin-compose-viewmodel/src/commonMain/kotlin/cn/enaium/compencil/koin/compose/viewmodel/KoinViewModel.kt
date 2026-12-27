@@ -35,11 +35,14 @@ import cn.enaium.compencil.lifecycle.viewmodel.createSavedStateHandle
 import cn.enaium.compencil.lifecycle.viewmodel.defaultViewModelCreationExtras
 import cn.enaium.compencil.runtime.Composable
 import org.koin.core.annotation.KoinInternalApi
+import org.koin.core.option.hasViewModelScopeFactory
 import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.ParametersHolder
 import org.koin.core.qualifier.Qualifier
+import org.koin.core.qualifier.TypeQualifier
 import org.koin.core.scope.Scope
 import org.koin.mp.KoinPlatformTools
+import org.koin.mp.generateId
 import kotlin.reflect.KClass
 
 /**
@@ -94,13 +97,44 @@ class KoinViewModelFactory(
     private val kClass: KClass<out ViewModel>,
     private val scope: Scope,
     private val qualifier: Qualifier? = null,
-    private val parameters: ParametersDefinition? = null,
+    private val params: ParametersDefinition? = null,
 ) : ViewModelProvider.Factory {
 
     override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T {
-        val holder = KoinParametersHolder(parameters, extras)
-        return scope.getWithParameters(kClass, qualifier, holder)
+        val holder = KoinParametersHolder(params, extras)
+        val koin = scope.getKoin()
+        return CurrentViewModelKoin.withKoin(koin) {
+            if (!koin.optionRegistry.hasViewModelScopeFactory()) {
+                scope.getWithParameters(kClass, qualifier, holder)
+            } else {
+                val scopeId = getViewModelScopeId(modelClass)
+                val vmScope = koin.createScope(
+                    scopeId,
+                    TypeQualifier(modelClass),
+                    null,
+                    ViewModelScopeArchetype,
+                )
+                try {
+                    if (!scope.isRoot) vmScope.linkTo(scope)
+                    val viewModel: T = vmScope.getWithParameters(kClass, qualifier, holder)
+                    viewModel.addCloseable(ViewModelScopeAutoCloseable(scopeId, koin))
+                    viewModel
+                } catch (error: Throwable) {
+                    if (!vmScope.closed) {
+                        try {
+                            vmScope.close()
+                        } catch (closeError: Throwable) {
+                            error.addSuppressed(closeError)
+                        }
+                    }
+                    throw error
+                }
+            }
+        }
     }
+
+    private fun <T : ViewModel> getViewModelScopeId(modelClass: KClass<T>): String =
+        "${modelClass.simpleName}-${KoinPlatformTools.generateId()}"
 }
 
 /** Resolves a ViewModel from Koin and caches it in [viewModelStore]. */

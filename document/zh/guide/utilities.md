@@ -11,7 +11,7 @@ Compencil 的实用库提供常见应用基础设施，同时不改变核心运�
 | 库 | 构件 | 上游兼容版本 |
 | --- | --- | --- |
 | Navigation | `navigation-runtime`、`navigation-ui` | Navigation 3 风格 API |
-| Koin | `koin-core`、`koin-compose`、`koin-compose-viewmodel` | Koin 4.2.2 |
+| Koin | `koin-core`、`koin-core-annotations`、`koin-annotations`、`koin-core-coroutines`、`koin-compose`、`koin-compose-viewmodel`、`koin-compose-navigation3`、`koin-test` | Koin 4.2.2 |
 | Coil | `coil-core`、`coil`、`coil-compose`、`coil-network-core`、`coil-network-cache-control` | Coil 3.7 |
 | Paging | `paging-common`、`paging-compose`、`paging-testing` | AndroidX Paging 3.5.3 |
 

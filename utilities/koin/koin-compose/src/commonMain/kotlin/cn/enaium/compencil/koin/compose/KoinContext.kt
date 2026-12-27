@@ -21,8 +21,9 @@ package cn.enaium.compencil.koin.compose
 
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.ProvidableCompositionLocal
+import cn.enaium.compencil.runtime.compositionLocalOf
+import cn.enaium.compencil.runtime.currentCompositionLocalContext
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import org.koin.core.Koin
@@ -35,38 +36,140 @@ import org.koin.dsl.koinApplication
 import org.koin.mp.KoinPlatform
 import org.koin.mp.KoinPlatformTools
 
-/** The Koin context visible to the current composition. */
+private fun getDefaultKoinContext(): Koin = KoinPlatform.getKoin()
+
+private fun getDefaultRootScope(): Scope = getDefaultKoinContext().scopeRegistry.rootScope
+
+private fun getProvidedRootScope(): Scope {
+    val provided = currentCompositionLocalContext.compositionLocals[LocalKoinContext]?.value
+    return provided?.scopeRegistry?.rootScope ?: getDefaultRootScope()
+}
+
+/** Deprecated compatibility local; use [LocalKoinScopeContext]. */
+@Deprecated(
+    "LocalKoinScope has been replaced with LocalKoinScopeContext, using " +
+        "ComposeContextWrapper.getValue() to retrieve the value. See also KoinScope() " +
+        "or UnboundKoinScope() Compose functions",
+    level = DeprecationLevel.ERROR,
+    replaceWith = ReplaceWith("LocalKoinScopeContext"),
+)
+val LocalKoinScope: ProvidableCompositionLocal<Scope> =
+    compositionLocalOf { error("should not be used in favor of LocalKoinScopeContext") }
+
+/** Deprecated compatibility local; use [getKoin]. */
+@Deprecated(
+    "LocalKoinApplication is deprecated. Use getKoin() to access the Koin instance directly.",
+    level = DeprecationLevel.ERROR,
+    replaceWith = ReplaceWith("getKoin()"),
+)
+val LocalKoinApplication: ProvidableCompositionLocal<Koin> =
+    compositionLocalOf { error("should not be used in favor of getKoin()") }
+
+/** Compatibility composition local exposing the active [Koin] instance directly. */
 val LocalKoinContext: ProvidableCompositionLocal<Koin?> =
     staticCompositionLocalOf { null }
 
-/** The Koin scope visible to the current composition. */
-val LocalKoinScopeContext: ProvidableCompositionLocal<Scope?> =
-    staticCompositionLocalOf { null }
+/** Composition local exposing the active Koin scope wrapper. */
+val LocalKoinScopeContext: ProvidableCompositionLocal<ComposeContextWrapper<Scope>> =
+    compositionLocalOf {
+        ComposeContextWrapper(setValue = { getProvidedRootScope() })
+    }
+
+internal val LocalKoinApplicationContext: ProvidableCompositionLocal<ComposeContextWrapper<Koin>> =
+    compositionLocalOf {
+        ComposeContextWrapper(setValue = { getDefaultKoinContext() })
+    }
 
 /** Returns the local Koin context or the globally started Koin context. */
 @Composable
-fun getKoin(): Koin = LocalKoinContext.current ?: KoinPlatform.getKoin()
+fun getKoin(): Koin {
+    LocalKoinContext.current?.let { return it }
+    val wrapper = LocalKoinApplicationContext.current
+    return try {
+        wrapper.getValue()
+    } catch (cause: Exception) {
+        val reset = try {
+            wrapper.resetValue()
+        } catch (_: Exception) {
+            null
+        }
+        reset ?: error("Can't get Koin context due to error: $cause")
+    }
+}
 
 /** Returns the local Koin scope or the root scope of the current context. */
 @Composable
 fun currentKoinScope(): Scope {
-    val scoped = LocalKoinScopeContext.current
-    if (scoped != null && !scoped.closed) return scoped
-    return getKoin().scopeRegistry.rootScope
+    val wrapper = try {
+        LocalKoinScopeContext.current
+    } catch (cause: Exception) {
+        error("Can't get Koin scope due to error: $cause")
+    }
+    return try {
+        val currentScope = wrapper.getValue()
+        if (currentScope.closed) {
+            resetScopeOrThrow(
+                wrapper,
+                "Can't get Koin scope. Scope '${currentScope.id}' is closed",
+            )
+        } else {
+            currentScope
+        }
+    } catch (cause: Exception) {
+        resetScopeOrThrow(wrapper, "Can't get Koin scope due to error: $cause")
+    }
 }
 
-/** Provides an existing Koin context and its root scope to [content]. */
+private fun resetScopeOrThrow(
+    wrapper: ComposeContextWrapper<Scope>,
+    message: String,
+): Scope {
+    val reset = try {
+        wrapper.resetValue()
+    } catch (_: Exception) {
+        null
+    }
+    return reset ?: error(message)
+}
+
 @Composable
-fun KoinContext(
-    koin: Koin = KoinPlatform.getKoin(),
+private fun ProvideKoinContext(
+    koin: Koin,
+    scopeReset: () -> Scope,
+    applicationReset: () -> Koin,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalKoinContext provides koin,
-        LocalKoinScopeContext provides koin.scopeRegistry.rootScope,
-    ) {
-        content()
-    }
+        LocalKoinApplicationContext provides ComposeContextWrapper(koin, applicationReset),
+        LocalKoinScopeContext provides ComposeContextWrapper(
+            koin.scopeRegistry.rootScope,
+            scopeReset,
+        ),
+        content = content,
+    )
+}
+
+/**
+ * Provides an existing Koin context and its root scope to [content].
+ *
+ * Prefer [KoinApplication] to create an application owned by the composition.
+ */
+@Deprecated(
+    "KoinContext is not needed anymore. This can be removed. Compose Koin context is " +
+        "setup with StartKoin()",
+)
+@Composable
+fun KoinContext(
+    koin: Koin = getKoin(),
+    content: @Composable () -> Unit,
+) {
+    ProvideKoinContext(
+        koin = koin,
+        scopeReset = { koin.scopeRegistry.rootScope },
+        applicationReset = { koin },
+        content = content,
+    )
 }
 
 /** Provides an isolated Koin application to [content]. */
@@ -75,15 +178,17 @@ fun KoinIsolatedContext(
     context: KoinCoreApplication,
     content: @Composable () -> Unit,
 ) {
-    KoinContext(koin = context.koin, content = content)
+    ProvideKoinContext(
+        koin = context.koin,
+        scopeReset = { context.koin.scopeRegistry.rootScope },
+        applicationReset = { context.koin },
+        content = content,
+    )
 }
 
 /**
- * Creates a Koin application owned by the composition, closes it when the
- * composition leaves, and provides it to [content].
- *
- * The application is composition-scoped: it is provided through
- * [LocalKoinContext] but is not installed as Koin's global default context.
+ * Creates or attaches a Koin application for the composition and provides it to
+ * [content].
  */
 @Composable
 fun KoinApplication(
@@ -91,35 +196,62 @@ fun KoinApplication(
     logLevel: Level = Level.INFO,
     content: @Composable () -> Unit,
 ) {
-    val koin = rememberKoinApplication(configuration, logLevel)
-    KoinContext(koin = koin, content = content)
+    val koin = rememberKoinMPApplication(configuration, logLevel)
+    ProvideKoinContext(
+        koin = koin,
+        scopeReset = { koin.scopeRegistry.rootScope },
+        applicationReset = { koin },
+        content = content,
+    )
 }
 
 /** Compose-friendly overload for a Koin application declaration lambda. */
+@Deprecated(
+    "Use KoinApplication(config: KoinConfiguration) with koinConfiguration { } instead " +
+        "of KoinAppDeclaration lambda",
+    replaceWith = ReplaceWith(
+        "KoinApplication(configuration = koinConfiguration(application), content = content)",
+        "org.koin.dsl.koinConfiguration",
+    ),
+)
 @Composable
 fun KoinApplication(
     application: KoinAppDeclaration,
     content: @Composable () -> Unit,
 ) {
-    val configuration = remember(application) { KoinConfiguration(application) }
-    KoinApplication(configuration = configuration, content = content)
+    val koin = rememberKoinApplication(application)
+    ProvideKoinContext(
+        koin = koin,
+        scopeReset = { koin.scopeRegistry.rootScope },
+        applicationReset = { koin },
+        content = content,
+    )
 }
 
 /**
- * Creates a local Koin application, useful for previews and isolated demos.
+ * Creates a local Koin application for previews without installing it as the
+ * global Koin context.
  */
 @Composable
 fun KoinApplicationPreview(
     application: KoinAppDeclaration,
     content: @Composable () -> Unit,
 ) {
-    KoinApplication(application = application, content = content)
+    val koin = remember(application) {
+        RememberedKoinApplication(koinApplication(application))
+    }.application.koin
+    ProvideKoinContext(
+        koin = koin,
+        scopeReset = { koin.scopeRegistry.rootScope },
+        applicationReset = { koin },
+        content = content,
+    )
 }
 
-/** Deprecated alias for the multiplatform Koin application entry point. */
+/** Deprecated alias for [KoinApplication]. */
 @Deprecated(
-    "Use KoinApplication(configuration, logLevel, content)",
-    ReplaceWith("KoinApplication(configuration, logLevel, content)"),
+    "Use KoinApplication(configuration: KoinConfiguration, logLevel: Level) instead",
+    ReplaceWith("KoinApplication(configuration = config, logLevel = logLevel, content = content)"),
 )
 @Composable
 fun KoinMultiplatformApplication(
@@ -131,28 +263,39 @@ fun KoinMultiplatformApplication(
 }
 
 /**
- * Remembers a local Koin application and closes it when the composition leaves.
+ * Remembers a Koin application created from [application] for the composition.
+ */
+@Composable
+fun rememberKoinApplication(application: KoinAppDeclaration): Koin {
+    val configuration = remember(application) { KoinConfiguration(application) }
+    return rememberKoinApplication(configuration)
+}
+
+/**
+ * Remembers a Koin application created from [configuration] and [logLevel].
  */
 @Composable
 fun rememberKoinApplication(
     configuration: KoinConfiguration,
     logLevel: Level = Level.INFO,
+): Koin = rememberKoinMPApplication(configuration, logLevel)
+
+/**
+ * Remembers a multiplatform Koin application from [configuration] and
+ * [logLevel].
+ */
+@Composable
+fun rememberKoinMPApplication(
+    configuration: KoinConfiguration,
+    logLevel: Level = Level.INFO,
 ): Koin {
     val application = remember(configuration, logLevel) {
-        koinApplication {
-            configuration.config(this)
-            logger(KoinPlatformTools.defaultLogger(logLevel))
-        }
-    }
-    DisposableEffect(application) {
-        onDispose { application.close() }
-    }
+        RememberedKoinApplication(
+            koinApplication {
+                logger(KoinPlatformTools.defaultLogger(logLevel))
+                configuration.config(this)
+            },
+        )
+    }.application
     return application.koin
-}
-
-/** Remembers a local Koin application from a declaration lambda. */
-@Composable
-fun rememberKoinApplication(application: KoinAppDeclaration): Koin {
-    val configuration = remember(application) { KoinConfiguration(application) }
-    return rememberKoinApplication(configuration)
 }

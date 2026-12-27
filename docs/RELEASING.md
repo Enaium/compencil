@@ -98,7 +98,7 @@ The utility publications are:
 | Family | Modules | Version catalog entry |
 | --- | --- | --- |
 | Navigation | `navigation-runtime`, `navigation-ui` | `navigationUtilities` |
-| Koin | `koin-core`, `koin-compose`, `koin-compose-viewmodel` | `koinUtilities` |
+| Koin | `koin-core`, `koin-core-annotations`, `koin-annotations`, `koin-core-coroutines`, `koin-compose`, `koin-compose-viewmodel`, `koin-compose-navigation3`, `koin-test` | `koinUtilities` |
 | Coil | `coil-core`, `coil`, `coil-compose`, `coil-network-core`, `coil-network-cache-control` | `coilUtilities` |
 | Paging | `paging-common`, `paging-compose`, `paging-testing` | `pagingUtilities` |
 

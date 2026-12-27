@@ -19,7 +19,6 @@ package cn.enaium.compencil.koin.compose
 
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
-import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.remember
 import org.koin.core.Koin
 import org.koin.core.qualifier.Qualifier
@@ -51,7 +50,7 @@ inline fun <reified T : Any> KoinScope(
 
 /** Creates and provides a qualified Koin scope for [content]. */
 @Composable
-inline fun <reified T : Any> KoinScope(
+inline fun KoinScope(
     scopeID: ScopeID,
     scopeQualifier: Qualifier,
     noinline content: @Composable () -> Unit,
@@ -61,31 +60,30 @@ inline fun <reified T : Any> KoinScope(
 
 /** Remembers [scope] and closes it when it leaves the composition. */
 @Composable
-fun rememberKoinScope(scope: Scope): Scope {
-    DisposableEffect(scope) {
-        onDispose {
-            if (!scope.isRoot && !scope.closed) scope.close()
-        }
-    }
-    return scope
-}
+fun rememberKoinScope(scope: Scope): Scope =
+    remember(scope) { CompositionKoinScopeLoader(scope) }.scope
 
 /** Provides an existing Koin scope without binding its lifecycle. */
 @Composable
-fun UnboundKoinScope(
+inline fun UnboundKoinScope(
     scope: Scope,
-    content: @Composable () -> Unit,
+    noinline content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalKoinScopeContext provides scope) {
-        content()
-    }
+    CompositionLocalProvider(
+        LocalKoinScopeContext provides ComposeContextWrapper(scope),
+        content = content,
+    )
 }
 
 @PublishedApi
 @Composable
-internal fun OnKoinScope(scope: Scope, content: @Composable () -> Unit) {
+internal fun OnKoinScope(
+    scope: Scope,
+    content: @Composable () -> Unit,
+) {
     rememberKoinScope(scope)
-    CompositionLocalProvider(LocalKoinScopeContext provides scope) {
-        content()
-    }
+    CompositionLocalProvider(
+        LocalKoinScopeContext provides ComposeContextWrapper(scope),
+        content = content,
+    )
 }
