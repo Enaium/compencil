@@ -31,6 +31,7 @@ import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
+import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.sampleBrush
 import cn.enaium.compencil.graphics.text.TextDecoration
@@ -79,6 +80,7 @@ class SdlDisplayListRenderer(
     private val textTextures = LinkedHashMap<TextLayout, SDLTexture>()
 
     private val imageTextures = LinkedHashMap<ImageBitmap, SDLTexture>()
+    private val imageSnapshots = HashMap<ImageBitmap, IntArray>()
     private var pathRaster: SoftwareRenderer? = null
     private var pathTexture: SDLTexture? = null
     private var pathTextureWidth = 0
@@ -131,6 +133,12 @@ class SdlDisplayListRenderer(
                 is DrawCommand.DrawImage -> drawImage(
                     command.image, command.source, command.destination, command.alpha,
                 )
+                is DrawCommand.DrawExternalFrame -> {
+                    val handle = command.frame.handle
+                    if (handle is ExternalImageHandle.Cpu) {
+                        drawImage(handle.image, command.source, command.destination, command.alpha)
+                    }
+                }
                 is DrawCommand.DrawShadow -> drawShadow(
                     command.rect,
                     command.cornerRadius,
@@ -176,6 +184,7 @@ class SdlDisplayListRenderer(
         imageTextures.values.forEach { it.close() }
         textTextures.clear()
         imageTextures.clear()
+        imageSnapshots.clear()
         pathTexture?.close()
         pathTexture = null
         pathRaster?.close()
@@ -199,6 +208,7 @@ class SdlDisplayListRenderer(
         is DrawCommand.DrawBorder -> blendMode != BlendMode.SrcOver
         is DrawCommand.DrawText -> blendMode != BlendMode.SrcOver
         is DrawCommand.DrawImage -> blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawExternalFrame -> blendMode != BlendMode.SrcOver
         is DrawCommand.DrawShadow -> blendMode != BlendMode.SrcOver
         is DrawCommand.DrawLayer -> blendMode != BlendMode.SrcOver
         else -> false
@@ -473,7 +483,15 @@ class SdlDisplayListRenderer(
         destination: Rect,
         commandAlpha: Float,
     ) {
-        val texture = imageTextures.getOrPut(image) { createTexture(image) }
+        val snapshot = imageSnapshots[image]
+        val texture = imageTextures[image]?.takeIf { snapshot != null && snapshot.contentEquals(image.pixels) }
+            ?: run {
+                imageTextures.remove(image)?.close()
+                createTexture(image).also {
+                    imageTextures[image] = it
+                    imageSnapshots[image] = image.pixels.copyOf()
+                }
+            }
         texture.alphaMod = (commandAlpha * alpha * 255f).toInt().coerceIn(0, 255)
         val src = source?.let { SDLFRect(it.left, it.top, it.width, it.height) }
         renderer.renderTexture(
@@ -592,6 +610,7 @@ class SdlDisplayListRenderer(
         if (imageTextures.size > 256) {
             val key = imageTextures.keys.first()
             imageTextures.remove(key)?.close()
+            imageSnapshots.remove(key)
         }
         val texture = renderer.createTexture(
             SDLPixelFormat.ARGB8888,

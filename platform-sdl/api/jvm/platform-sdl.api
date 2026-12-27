@@ -38,6 +38,48 @@ public final class cn/enaium/compencil/platform/sdl/MenuScope$DefaultImpls {
 	public static synthetic fun Item$default (Lcn/enaium/compencil/platform/sdl/MenuScope;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 }
 
+public final class cn/enaium/compencil/platform/sdl/OpenGlOffscreenFramePool : cn/enaium/compencil/graphics/ExternalFrameSource, java/lang/AutoCloseable {
+	public static final field GL_ALREADY_SIGNALED I
+	public static final field GL_CLAMP_TO_EDGE I
+	public static final field GL_COLOR_ATTACHMENT0 I
+	public static final field GL_COLOR_BUFFER_BIT I
+	public static final field GL_CONDITION_SATISFIED I
+	public static final field GL_FRAMEBUFFER I
+	public static final field GL_FRAMEBUFFER_BINDING I
+	public static final field GL_FRAMEBUFFER_COMPLETE I
+	public static final field GL_LINEAR I
+	public static final field GL_RGBA I
+	public static final field GL_RGBA8 I
+	public static final field GL_SYNC_FLUSH_COMMANDS_BIT I
+	public static final field GL_SYNC_GPU_COMMANDS_COMPLETE I
+	public static final field GL_TEXTURE_2D I
+	public static final field GL_TEXTURE_MAG_FILTER I
+	public static final field GL_TEXTURE_MIN_FILTER I
+	public static final field GL_TEXTURE_WRAP_S I
+	public static final field GL_TEXTURE_WRAP_T I
+	public static final field GL_TIMEOUT_EXPIRED I
+	public static final field GL_UNSIGNED_BYTE I
+	public fun <init> (Lcn/enaium/compencil/graphics/OffscreenFrameSize;Lcn/enaium/compencil/graphics/OffscreenPixelFormat;Lcn/enaium/compencil/graphics/FramePoolConfig;Lcn/enaium/compencil/graphics/OffscreenColorInfo;Z)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/OffscreenFrameSize;Lcn/enaium/compencil/graphics/OffscreenPixelFormat;Lcn/enaium/compencil/graphics/FramePoolConfig;Lcn/enaium/compencil/graphics/OffscreenColorInfo;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun acquireLatestFrame ()Lcn/enaium/compencil/graphics/ExternalFrameLease;
+	public final fun acquireWriteFrame ()Lcn/enaium/compencil/graphics/OffscreenFrameWriter;
+	public fun addFrameAvailableListener (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/graphics/ExternalFrameListenerHandle;
+	public final fun clearTarget-sMNuMZM (Lcn/enaium/compencil/graphics/OffscreenFrameWriter;J)V
+	public static synthetic fun clearTarget-sMNuMZM$default (Lcn/enaium/compencil/platform/sdl/OpenGlOffscreenFramePool;Lcn/enaium/compencil/graphics/OffscreenFrameWriter;JILjava/lang/Object;)V
+	public fun close ()V
+	public final fun getColorInfo ()Lcn/enaium/compencil/graphics/OffscreenColorInfo;
+	public final fun getConfig ()Lcn/enaium/compencil/graphics/FramePoolConfig;
+	public final fun getFlipY ()Z
+	public final fun getFormat ()Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public fun getFrameSequence ()J
+	public fun getLatestFrameInfo ()Lcn/enaium/compencil/graphics/OffscreenFrameInfo;
+	public final fun getSize ()Lcn/enaium/compencil/graphics/OffscreenFrameSize;
+}
+
+public final class cn/enaium/compencil/platform/sdl/OpenGlOffscreenFramePoolKt {
+	public static final fun getOpenGlTarget (Lcn/enaium/compencil/graphics/OffscreenFrameWriter;)Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;
+}
+
 public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/compencil/platform/ApplicationHost, cn/enaium/compencil/platform/PlatformBackBridge {
 	public fun <init> ()V
 	public fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/platform/sdl/SdlSavedStateStore;)V

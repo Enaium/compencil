@@ -26,6 +26,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.geometry)
+            implementation(libs.kotlinx.atomicfu)
         }
     }
 }

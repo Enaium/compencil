@@ -707,6 +707,8 @@ public class cn/enaium/compencil/ui/DrawScope {
 	public static synthetic fun drawCircle$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Offset;FLcn/enaium/compencil/graphics/Brush;FLcn/enaium/compencil/graphics/BlendMode;ILjava/lang/Object;)V
 	public final fun drawCircle-4nYNobc (Lcn/enaium/compencil/geometry/Offset;FJFLcn/enaium/compencil/graphics/BlendMode;)V
 	public static synthetic fun drawCircle-4nYNobc$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Offset;FJFLcn/enaium/compencil/graphics/BlendMode;ILjava/lang/Object;)V
+	public final fun drawExternalFrame (Lcn/enaium/compencil/graphics/ExternalFrame;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/BlendMode;)V
+	public static synthetic fun drawExternalFrame$default (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/graphics/ExternalFrame;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/BlendMode;ILjava/lang/Object;)V
 	public final fun drawImage (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/geometry/IntOffset;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/IntOffset;Lcn/enaium/compencil/geometry/IntSize;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/BlendMode;)V
 	public final fun drawImage (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Size;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/BlendMode;)V
 	public final fun drawImage (Lcn/enaium/compencil/graphics/ImageBitmap;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/BlendMode;)V
@@ -815,6 +817,11 @@ public final class cn/enaium/compencil/ui/DrawingKt {
 	public static final fun graphicsLayer (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/BlendMode;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun graphicsLayer (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/BlendMode;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun graphicsLayer$default (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/BlendMode;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/ui/ExternalSurfaceKt {
+	public static final fun ExternalSurface (Lcn/enaium/compencil/graphics/ExternalFrameSource;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/geometry/Alignment;FLcn/enaium/compencil/graphics/FilterQuality;ZLjava/lang/String;)V
+	public static synthetic fun ExternalSurface$default (Lcn/enaium/compencil/graphics/ExternalFrameSource;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/geometry/Alignment;FLcn/enaium/compencil/graphics/FilterQuality;ZLjava/lang/String;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/ui/FillElement : cn/enaium/compencil/ui/LayoutModifier {
@@ -3396,6 +3403,7 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public static synthetic fun enableNodeRecycling$default (Lcn/enaium/compencil/ui/UiComposition;IILjava/lang/Object;)V
 	public fun getBackDispatcher ()Lcn/enaium/compencil/ui/BackDispatcher;
 	public final fun getDensity ()Lcn/enaium/compencil/geometry/Density;
+	public final fun getExternalFrameDispatcher ()Lkotlin/jvm/functions/Function1;
 	public final fun getFocusManager ()Lcn/enaium/compencil/ui/FocusManager;
 	public final fun getFocusedNode ()Lcn/enaium/compencil/ui/UiNode;
 	public final fun getFocusedSemanticsId ()Ljava/lang/Long;
@@ -3431,6 +3439,7 @@ public final class cn/enaium/compencil/ui/UiComposition : cn/enaium/compencil/ui
 	public final fun sendFrame (J)Z
 	public final fun setContent (Lkotlin/jvm/functions/Function0;)V
 	public final fun setDensity (Lcn/enaium/compencil/geometry/Density;)V
+	public final fun setExternalFrameDispatcher (Lkotlin/jvm/functions/Function1;)V
 	public final fun setFrameIntervalNanos (J)V
 	public final fun setLayoutDirection (Lcn/enaium/compencil/geometry/LayoutDirection;)V
 	public final fun setSystemAppearance (Lcn/enaium/compencil/theme/SystemAppearance;)V

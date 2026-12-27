@@ -863,6 +863,21 @@ open class DrawScope internal constructor(
         builder.drawImage(image, translate(destination), source, alpha, filterQuality, blendMode)
     }
 
+    /**
+     * Draws an externally rendered frame without converting it to a bitmap.
+     * GPU renderers should bind the frame's native texture directly.
+     */
+    fun drawExternalFrame(
+        frame: cn.enaium.compencil.graphics.ExternalFrame,
+        destination: Rect = Rect(0f, 0f, size.width, size.height),
+        source: Rect? = null,
+        alpha: Float = 1f,
+        filterQuality: FilterQuality = FilterQuality.Bilinear,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        builder.drawExternalFrame(frame, translate(destination), source, alpha, filterQuality, blendMode)
+    }
+
     fun drawImage(
         image: ImageBitmap,
         destination: Rect,
@@ -1491,6 +1506,7 @@ private fun innerContentBounds(list: DisplayList, fallback: Rect): Rect {
                 ))
             }
             is DrawCommand.DrawImage -> include(command.destination)
+            is DrawCommand.DrawExternalFrame -> include(command.destination)
             is DrawCommand.DrawShadow -> include(
                 command.rect.inflate(command.blurRadius + command.spread)
                     .translate(command.offsetX, command.offsetY),

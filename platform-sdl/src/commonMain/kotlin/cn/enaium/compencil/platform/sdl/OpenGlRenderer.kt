@@ -25,6 +25,8 @@ package cn.enaium.compencil.platform.sdl
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.DisplayList
+import cn.enaium.compencil.graphics.ExternalFrame
+import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLGLAttribute
@@ -91,6 +93,9 @@ internal class OpenGlRenderer private constructor(
     private val instances = FloatArray(MAX_BATCH_DRAWS * 8)
     private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
+    private var parameterWidth = 0
+    private var parameterHeight = 0
+    private var parameterBytes: ByteArray? = null
     private val sourceTextures = resources.own(SourceTextureCache<Texture>())
     private val pathMasks = PathMaskCache()
     private val layerTargets = ArrayList<LayerTarget>()
@@ -266,6 +271,7 @@ internal class OpenGlRenderer private constructor(
             renderFrame(effective, framebuffer, width, height, Color.White, FrameContext())
         } finally {
             gl.checkError("display-list draw")
+            gl.flush()
             sourceTextures.endFrame()
         }
     }
@@ -303,7 +309,15 @@ internal class OpenGlRenderer private constructor(
         gl.blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
         gl.activeTexture(TEXTURE0)
         gl.bindTexture(TEXTURE_2D, parameters.name)
-        upload(table.width, table.height, table.pixels())
+        val parameterPixels = table.pixels()
+        val cachedParameters = parameterBytes
+        if (cachedParameters == null || parameterWidth != table.width || parameterHeight != table.height ||
+            !cachedParameters.contentEquals(parameterPixels)) {
+            upload(table.width, table.height, parameterPixels)
+            parameterWidth = table.width
+            parameterHeight = table.height
+            parameterBytes = parameterPixels
+        }
         gl.activeTexture(TEXTURE0 + 1)
         var bound = 0
         fastData[0] = frameWidth.toFloat()
@@ -357,6 +371,23 @@ internal class OpenGlRenderer private constructor(
             gl.uniform1i(imageSamplerLocation, 1)
             gl.uniform4fv(imageDataLocation, 1 + count * 6, fastData)
             gl.drawArraysInstanced(0x0005, 0, 4, count)
+        }
+
+        fun drawExternal(first: Int, count: Int, externalFrame: ExternalFrame, linear: Boolean) {
+            val handle = externalFrame.handle as? ExternalImageHandle.OpenGl ?: return
+            if (handle.target != TEXTURE_2D) return
+            val sampling = if (linear) LINEAR else NEAREST
+            gl.useProgram(program)
+            gl.activeTexture(TEXTURE0 + 1)
+            if (bound != handle.textureId) {
+                gl.bindTexture(TEXTURE_2D, handle.textureId)
+                bound = handle.textureId
+            }
+            filter(sampling)
+            frame.writeInstances(first, count) { offset, value -> instances[offset] = value }
+            gl.uniform4fv(instancesLocation, count * 2, instances)
+            gl.drawArraysInstanced(0x0005, 0, 4, count)
+            handle.sync?.markConsumerSubmitted()
         }
 
         fun drawLayer(index: Int) {
@@ -526,6 +557,7 @@ internal class OpenGlRenderer private constructor(
                 drawBackdrop(command)
             },
             layer = ::drawLayer,
+            external = { first, count, frame, linear -> drawExternal(first, count, frame, linear) },
         )
     }
 

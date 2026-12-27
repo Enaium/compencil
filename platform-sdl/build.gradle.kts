@@ -318,6 +318,7 @@ kotlin {
             api(projects.lifecycle)
             api(projects.lifecycleViewmodel)
             api(libs.sdl.kmp)
+            implementation(libs.kotlinx.atomicfu)
             implementation(projects.thorvg)
         }
         commonTest.dependencies {

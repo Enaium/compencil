@@ -99,6 +99,16 @@ internal object SdlJni {
         type: Int,
         pixels: ByteArray,
     )
+    @JvmStatic external fun glTexImage2DEmpty(
+        target: Int,
+        level: Int,
+        format: Int,
+        width: Int,
+        height: Int,
+        border: Int,
+        pixelFormat: Int,
+        type: Int,
+    )
     @JvmStatic external fun glViewport(x: Int, y: Int, width: Int, height: Int)
     @JvmStatic external fun glClearColor(r: Float, g: Float, b: Float, a: Float)
     @JvmStatic external fun glClear(mask: Int)
@@ -114,6 +124,10 @@ internal object SdlJni {
         type: Int,
         pixels: ByteArray,
     )
+    @JvmStatic external fun glFlush()
+    @JvmStatic external fun glFenceSync(condition: Int, flags: Int): Long
+    @JvmStatic external fun glDeleteSync(sync: Long)
+    @JvmStatic external fun glClientWaitSync(sync: Long, flags: Int, timeout: Long): Int
 
     @JvmStatic external fun startTextInputWithProperties(window: Long, properties: Int): Boolean
     @JvmStatic external fun setTextInputArea(window: Long, area: IntArray?, cursor: Int): Boolean

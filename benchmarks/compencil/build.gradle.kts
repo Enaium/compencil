@@ -128,6 +128,27 @@ tasks.register<JavaExec>("bouncingComponents") {
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 
+tasks.register<JavaExec>("offscreen") {
+    group = "application"
+    description = "Benchmarks external offscreen frame pooling, UI display lists, CPU fallback, and OpenGL zero-copy drawing."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.OffscreenJvmKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
+            providers.gradleProperty("samples").orNull?.let { "--samples=$it" },
+            providers.gradleProperty("width").orNull?.let { "--width=$it" },
+            providers.gradleProperty("height").orNull?.let { "--height=$it" },
+            providers.gradleProperty("cpuWidth").orNull?.let { "--cpu-width=$it" },
+            providers.gradleProperty("cpuHeight").orNull?.let { "--cpu-height=$it" },
+            providers.gradleProperty("backend").orNull?.let { "--backend=$it" },
+        ),
+    )
+    jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseSerialGC")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
 tasks.register<JavaExec>("graphicsModifiers") {
     group = "application"
     description = "Benchmarks animated UI nodes exercising graphics modifiers."

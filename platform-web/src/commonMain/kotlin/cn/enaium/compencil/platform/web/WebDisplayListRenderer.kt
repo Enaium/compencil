@@ -367,6 +367,20 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     gpu.image(texture(bitmap), dst.left, dst.top, dst.width, dst.height, source.left / w, source.top / h,
                         source.right / w, source.bottom / h, command.filterQuality.isLinear, false)
                 }
+                is DrawCommand.DrawExternalFrame -> {
+                    val handle = command.frame.handle
+                    if (handle !is cn.enaium.compencil.graphics.ExternalImageHandle.Cpu) continue
+                    val bitmap = handle.image
+                    val w = bitmap.width.toFloat()
+                    val h = bitmap.height.toFloat()
+                    val bounds = Rect(0f, 0f, w, h)
+                    val source = command.source?.intersect(bounds) ?: bounds
+                    if (source.isEmpty) continue
+                    val dst = command.destination
+                    gpu.solid(Color.White.toArgb(), command.alpha * opacity)
+                    gpu.image(texture(bitmap), dst.left, dst.top, dst.width, dst.height, source.left / w, source.top / h,
+                        source.right / w, source.bottom / h, command.filterQuality.isLinear, false)
+                }
             }
         }
     }
@@ -686,6 +700,7 @@ private fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { comman
         is DrawCommand.DrawBorder -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawText -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawImage -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawExternalFrame -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawShadow -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawLayer -> command.blendMode != BlendMode.SrcOver ||
             command.content.requiresSoftwareBlend()

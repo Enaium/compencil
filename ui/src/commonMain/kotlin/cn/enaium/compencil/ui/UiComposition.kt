@@ -339,6 +339,14 @@ class UiComposition(
 
     val root: UiNode get() = rootNode
 
+    /**
+     * Schedules work that invalidates an [ExternalSurface] from a frame
+     * producer thread. Hosts with a dedicated render loop should install a
+     * dispatcher that runs callbacks on the UI thread and wakes that loop;
+     * the default executes inline for same-thread producers and tests.
+     */
+    var externalFrameDispatcher: ((() -> Unit) -> Unit) = { it() }
+
     /** True when the host must render another frame. */
     val hasFrameWork: Boolean get() = frameInvalidated || recomposer.hasPendingWork
 

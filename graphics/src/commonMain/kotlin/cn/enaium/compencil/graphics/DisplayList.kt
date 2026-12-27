@@ -111,6 +111,21 @@ sealed interface DrawCommand {
         val blendMode: BlendMode = BlendMode.SrcOver,
     ) : DrawCommand
 
+    /**
+     * Draws an externally rendered frame directly from its GPU or CPU resource.
+     *
+     * Renderers must prefer the native handle (for example an OpenGL texture)
+     * over any CPU readback or bitmap conversion.
+     */
+    data class DrawExternalFrame(
+        val frame: ExternalFrame,
+        val source: Rect? = null,
+        val destination: Rect,
+        val alpha: Float = 1f,
+        val filterQuality: FilterQuality = FilterQuality.Bilinear,
+        val blendMode: BlendMode = BlendMode.SrcOver,
+    ) : DrawCommand
+
     data class DrawShadow(
         val rect: Rect,
         val cornerRadius: CornerRadius,
@@ -423,6 +438,29 @@ class DisplayListBuilder {
         endCompact()
         commands.add(
             DrawCommand.DrawImage(image, source, destination, alpha.coerceIn(0f, 1f), filterQuality, blendMode),
+        )
+    }
+
+    fun drawExternalFrame(
+        frame: ExternalFrame,
+        destination: Rect,
+        source: Rect? = null,
+        alpha: Float = 1f,
+        filterQuality: FilterQuality = FilterQuality.Bilinear,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        if (destination.width <= 0f || destination.height <= 0f) return
+        if (alpha <= 0f && blendMode == BlendMode.SrcOver) return
+        endCompact()
+        commands.add(
+            DrawCommand.DrawExternalFrame(
+                frame,
+                source,
+                destination,
+                alpha.coerceIn(0f, 1f),
+                filterQuality,
+                blendMode,
+            ),
         )
     }
 

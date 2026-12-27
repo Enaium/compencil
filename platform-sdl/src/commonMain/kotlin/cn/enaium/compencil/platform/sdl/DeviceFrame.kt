@@ -109,6 +109,7 @@ internal data class DeviceDraw(
     val imageFast: FastImage? = null,
     val backdrop: DrawCommand.DrawBackdropBlur? = null,
     val layer: DeviceLayer? = null,
+    val external: ExternalFrame? = null,
 )
 
 /**
@@ -177,6 +178,7 @@ internal fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { comma
         is DrawCommand.DrawBorder -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawText -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawImage -> command.blendMode != BlendMode.SrcOver
+        is DrawCommand.DrawExternalFrame -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawShadow -> command.blendMode != BlendMode.SrcOver
         is DrawCommand.DrawLayer -> command.blendMode != BlendMode.SrcOver ||
             command.content.requiresSoftwareBlend()
@@ -510,6 +512,7 @@ internal class DeviceFrame(
         generic: (first: Int, count: Int, image: ImageBitmap?, linear: Boolean) -> Unit,
         backdrop: (DrawCommand.DrawBackdropBlur) -> Unit = {},
         layer: (Int) -> Unit = {},
+        external: (first: Int, count: Int, frame: ExternalFrame, linear: Boolean) -> Unit = { _, _, _, _ -> },
         fastImageGroup: (ImageBitmap, Boolean) -> Any? = { image, _ -> image },
     ) {
         var index = 0
@@ -523,6 +526,17 @@ internal class DeviceFrame(
             if (draw.layer != null) {
                 layer(index)
                 index++
+                continue
+            }
+            if (draw.external != null) {
+                val frame = draw.external
+                val linear = draw.linear
+                var end = index + 1
+                val limit = if (maxSpecialized == Int.MAX_VALUE) draws.size
+                    else minOf(index + maxSpecialized, draws.size)
+                while (end < limit && draws[end].external === frame && draws[end].linear == linear) end++
+                external(index, end - index, frame, linear)
+                index = end
                 continue
             }
             val fastDraw = draw.fast
@@ -578,9 +592,9 @@ internal class DeviceFrame(
                 var linear = false
                 while (end < limit) {
                     val candidate = draws[end]
-                    if (candidate.backdrop != null || candidate.layer != null || candidate.fast != null ||
-                        candidate.rounded != null || candidate.gradient != null || candidate.border != null ||
-                        candidate.imageFast != null) break
+                    if (candidate.backdrop != null || candidate.layer != null || candidate.external != null ||
+                        candidate.fast != null || candidate.rounded != null || candidate.gradient != null ||
+                        candidate.border != null || candidate.imageFast != null) break
                     if (candidate.image != null) {
                         if (image != null && (image !== candidate.image || linear != candidate.linear)) break
                         image = candidate.image
@@ -760,6 +774,46 @@ internal class DeviceFrame(
                         source.right / whole.width, source.bottom / whole.height)) {
                     table.rect(Rect(source.left / whole.width, source.top / whole.height,
                         source.right / whole.width, source.bottom / whole.height))
+                }
+            }
+            is DrawCommand.DrawExternalFrame -> {
+                val frame = c.frame
+                val handle = frame.handle
+                if (handle is ExternalImageHandle.Cpu) {
+                    encode(DrawCommand.DrawImage(
+                        handle.image,
+                        c.source,
+                        c.destination,
+                        c.alpha,
+                        c.filterQuality,
+                        c.blendMode,
+                    ))
+                } else {
+                    val whole = Rect(0f, 0f, frame.width.toFloat(), frame.height.toFloat())
+                    val source = c.source?.intersect(whole) ?: whole
+                    if (!source.isEmpty) {
+                        var uv = Rect(
+                            source.left / whole.width,
+                            source.top / whole.height,
+                            source.right / whole.width,
+                            source.bottom / whole.height,
+                        )
+                        if ((handle as? ExternalImageHandle.OpenGl)?.flipY == true) {
+                            uv = Rect(uv.left, uv.bottom, uv.right, uv.top)
+                        }
+                        shape(
+                            IMAGE,
+                            c.destination,
+                            Brush.Solid(Color.White),
+                            c.alpha,
+                            image = null,
+                            linear = c.filterQuality.isLinear,
+                            source = uv,
+                            external = frame,
+                        ) {
+                            table.rect(uv)
+                        }
+                    }
                 }
             }
             is DrawCommand.DrawText -> {
@@ -1099,7 +1153,7 @@ internal class DeviceFrame(
     private inline fun shape(kind: Int, rect: Rect, brush: Brush, opacity: Float, image: ImageBitmap? = null,
                              linear: Boolean = false, corners: CornerRadius = CornerRadius.Zero,
                              source: Rect = Rect(0f, 0f, 1f, 1f), borderWidth: Float = 0f,
-                             blur: Boolean = false, params: () -> Unit) {
+                             blur: Boolean = false, external: ExternalFrame? = null, params: () -> Unit) {
         if (rect.isEmpty || opacity * alpha <= 0f || visible.isEmpty) return
         val resolved = if (brush is Brush.Shader) brush.toGradientBrush() else brush
         if (resolved is Brush.Shader) {
@@ -1257,7 +1311,7 @@ internal class DeviceFrame(
         val inverse = transform.inverted() ?: return
         val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
             .getOrPut(resolved) { writeBrush(resolved) }
-        draws.add(DeviceDraw(table.size, device, image, linear))
+        draws.add(DeviceDraw(table.size, device, image, linear, external = external))
         table.word(kind)
         table.word(clip)
         table.word(paint)

@@ -115,6 +115,8 @@ private class NativeGl : GlApi {
     override fun texParameteri(target: Int, param: Int, value: Int) = texParameteriFn(target, param, value)
     private val texImage2DFn = resolve<CFunction<(Int, Int, Int, Int, Int, Int, Int, Int, CPointer<ByteVar>?) -> Unit>>("glTexImage2D")
     override fun texImage2D(target: Int, level: Int, format: Int, width: Int, height: Int, border: Int, pixelFormat: Int, type: Int, pixels: ByteArray) = pixels.usePinned { pixelsPin -> texImage2DFn(target, level, format, width, height, border, pixelFormat, type, pixelsPin.addressOf(0)) }
+    override fun texImage2DEmpty(target: Int, level: Int, format: Int, width: Int, height: Int, border: Int, pixelFormat: Int, type: Int) =
+        texImage2DFn(target, level, format, width, height, border, pixelFormat, type, null)
     private val viewportFn = resolve<CFunction<(Int, Int, Int, Int) -> Unit>>("glViewport")
     override fun viewport(x: Int, y: Int, width: Int, height: Int) = viewportFn(x, y, width, height)
     private val clearColorFn = resolve<CFunction<(Float, Float, Float, Float) -> Unit>>("glClearColor")
@@ -129,4 +131,15 @@ private class NativeGl : GlApi {
     override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) = drawArraysInstancedFn(mode, first, count, instances)
     private val readPixelsFn = resolve<CFunction<(Int, Int, Int, Int, Int, Int, CPointer<ByteVar>?) -> Unit>>("glReadPixels")
     override fun readPixels(x: Int, y: Int, width: Int, height: Int, format: Int, type: Int, pixels: ByteArray) = pixels.usePinned { pixelsPin -> readPixelsFn(x, y, width, height, format, type, pixelsPin.addressOf(0)) }
+    private val flushFn = resolve<CFunction<() -> Unit>>("glFlush")
+    override fun flush() = flushFn()
+    private val fenceSyncFn = resolve<CFunction<(Int, Int) -> COpaquePointer?>>("glFenceSync")
+    override fun fenceSync(condition: Int, flags: Int): Long = fenceSyncFn(condition, flags)?.rawValue?.toLong() ?: 0L
+    private val deleteSyncFn = resolve<CFunction<(COpaquePointer?) -> Unit>>("glDeleteSync")
+    override fun deleteSync(sync: Long) {
+        if (sync != 0L) deleteSyncFn(sync.toCPointer())
+    }
+    private val clientWaitSyncFn = resolve<CFunction<(COpaquePointer?, Int, Long) -> Int>>("glClientWaitSync")
+    override fun clientWaitSync(sync: Long, flags: Int, timeout: Long): Int =
+        clientWaitSyncFn(sync.toCPointer(), flags, timeout)
 }

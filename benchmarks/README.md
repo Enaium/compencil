@@ -68,6 +68,43 @@ The existing focused benchmarks remain available: `compare.py` (layout only),
 (5k/10k moving rectangles in a real window), and the `benchmarks:compencil`
 `bouncingComponents` / `graphicsModifiers` tasks.
 
+## Offscreen rendering benchmark
+
+`./gradlew :benchmarks:compencil:offscreen -Pwarmup=20 -Psamples=60 -Pwidth=640 -Pheight=360 -PcpuWidth=320 -PcpuHeight=180`
+measures the external-frame pipeline on the JVM. It reports:
+
+- `frame-pool roundtrip`: latest-frame-wins publish/acquire/release cost with
+  three custom-handle slots and no UI.
+- `ui-display-list`: frame publish plus `UiComposition.render` display-list build
+  for one `ExternalSurface`, asserting zero recompositions across frames.
+- `cpu-fallback software-render`: CPU bitmap frame fill, publish, and
+  `SoftwareRenderer` rasterization into a 320x180 surface (the aligned 1:1
+  copy fast path).
+- `opengl-zero-copy draw`: real hidden-window OpenGL 4.1/Metal test using
+  `OpenGlOffscreenFramePool` and an `ExternalSurface` filling the surface. It
+  validates the readback pixel and alpha, and reports clear/publish, fence
+  acquire wait, UI display-list, GPU submission, and full-frame timings. If
+  OpenGL is unavailable the task prints why and continues; pass
+  `-Pbackend=none` to skip it.
+
+On an Apple M5 with OpenGL 4.1 Metal 91.7, a 640x360 request creates a
+1280x720 pixel hidden surface. A 20-warmup, 60-sample run produced:
+
+| Workload | Median | p95 | Notes |
+| --- | ---: | ---: | --- |
+| Frame-pool roundtrip (640x360) | 0.005 ms | 0.007 ms | 201,694 frames/s, 3 buffers |
+| UI display list + publish (640x360) | 0.025 ms | 0.036 ms | 40,336 frames/s, 0 recompositions |
+| CPU fallback software render (320x180) | 0.077 ms | 0.094 ms | 13,029 frames/s |
+| OpenGL zero-copy GPU submission (1280x720) | 0.066 ms | 0.086 ms | 15,238 submissions/s |
+| OpenGL zero-copy full frame with fence wait (1280x720) | 1.315 ms | 1.354 ms | 760 frames/s when producer is unthrottled |
+
+The benchmark runs producer and consumer back-to-back without display pacing,
+so `opengl-acquire-wait` reflects real GPU frame completion backpressure
+(1.222 ms median here); at 60 Hz display pacing it is hidden by the frame
+interval. The zero-copy path avoids the per-frame parameter texture upload
+(once a display list's parameter table is unchanged) and the aligned software
+fast path avoids bilinear sampling for exact 1:1 CPU frames.
+
 ## MVVM benchmark
 
 `./gradlew :benchmarks:mvvm:benchmark` runs the JVM MVVM suite with the same
@@ -111,7 +148,7 @@ with a JVM target and desktop native targets (`macosArm64`, `macosX64`,
 Kotlin/Native window and scenario harnesses for the same desktop target matrix.
 The existing Python scripts and JVM Gradle task names (`installDist`,
 `installWindowFrames`, `performanceGate`, `backDispatch`, `scenarios`,
-`bouncingSquares`, `bouncingComponents`, `graphicsModifiers`, `benchmark`)
+ `bouncingSquares`, `bouncingComponents`, `graphicsModifiers`, `offscreen`, `benchmark`)
 remain compatible.
 
 Link and run the focused Kotlin/Native release benchmarks on macOS arm64:

@@ -94,6 +94,16 @@ private class JniGl : GlApi {
         type: Int,
         pixels: ByteArray,
     ) = SdlJni.glTexImage2D(target, level, format, width, height, border, pixelFormat, type, pixels)
+    override fun texImage2DEmpty(
+        target: Int,
+        level: Int,
+        format: Int,
+        width: Int,
+        height: Int,
+        border: Int,
+        pixelFormat: Int,
+        type: Int,
+    ) = SdlJni.glTexImage2DEmpty(target, level, format, width, height, border, pixelFormat, type)
     override fun viewport(x: Int, y: Int, width: Int, height: Int) = SdlJni.glViewport(x, y, width, height)
     override fun clearColor(r: Float, g: Float, b: Float, a: Float) = SdlJni.glClearColor(r, g, b, a)
     override fun clear(mask: Int) = SdlJni.glClear(mask)
@@ -111,4 +121,9 @@ private class JniGl : GlApi {
         type: Int,
         pixels: ByteArray,
     ) = SdlJni.glReadPixels(x, y, width, height, format, type, pixels)
+    override fun flush() = SdlJni.glFlush()
+    override fun fenceSync(condition: Int, flags: Int): Long = SdlJni.glFenceSync(condition, flags)
+    override fun deleteSync(sync: Long) = SdlJni.glDeleteSync(sync)
+    override fun clientWaitSync(sync: Long, flags: Int, timeout: Long): Int =
+        SdlJni.glClientWaitSync(sync, flags, timeout)
 }

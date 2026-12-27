@@ -63,6 +63,7 @@ internal interface GlApi {
     fun bindTexture(target: Int, name: Int)
     fun texParameteri(target: Int, param: Int, value: Int)
     fun texImage2D(target: Int, level: Int, format: Int, width: Int, height: Int, border: Int, pixelFormat: Int, type: Int, pixels: ByteArray)
+    fun texImage2DEmpty(target: Int, level: Int, format: Int, width: Int, height: Int, border: Int, pixelFormat: Int, type: Int)
     fun viewport(x: Int, y: Int, width: Int, height: Int)
     fun clearColor(r: Float, g: Float, b: Float, a: Float)
     fun clear(mask: Int)
@@ -70,6 +71,10 @@ internal interface GlApi {
     fun blendFuncSeparate(src: Int, dst: Int, srcAlpha: Int, dstAlpha: Int)
     fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int)
     fun readPixels(x: Int, y: Int, width: Int, height: Int, format: Int, type: Int, pixels: ByteArray)
+    fun flush()
+    fun fenceSync(condition: Int, flags: Int): Long
+    fun deleteSync(sync: Long)
+    fun clientWaitSync(sync: Long, flags: Int, timeout: Long): Int
 }
 
 internal expect fun loadGl(): GlApi

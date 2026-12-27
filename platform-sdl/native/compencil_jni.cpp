@@ -237,6 +237,10 @@ using Enable = void (*)(GlEnum);
 using BlendFuncSeparate = void (*)(GlEnum, GlEnum, GlEnum, GlEnum);
 using DrawArraysInstanced = void (*)(GlEnum, GlInt, GlSizei, GlSizei);
 using ReadPixels = void (*)(GlInt, GlInt, GlSizei, GlSizei, GlEnum, GlEnum, void*);
+using Flush = void (*)();
+using FenceSync = void* (*)(GlEnum, GlUint);
+using DeleteSync = void (*)(void*);
+using ClientWaitSync = GlEnum (*)(void*, GlEnum, std::uint64_t);
 
 template <typename T>
 T* intArray(JNIEnv* env, jintArray array) {
@@ -564,6 +568,16 @@ JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glTexImage2D
     if (pixels != nullptr && data != nullptr) env->ReleaseByteArrayElements(pixels, data, JNI_ABORT);
 }
 
+JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glTexImage2DEmpty(
+    JNIEnv* env, jclass, jint target, jint level, jint format, jint width, jint height,
+    jint border, jint pixelFormat, jint type) {
+    auto function = glFunction<TexImage2D>("glTexImage2D");
+    if (!requireGl(env, reinterpret_cast<void*>(function), "glTexImage2D")) return;
+    function(static_cast<GlEnum>(target), static_cast<GlInt>(level), static_cast<GlInt>(format),
+             static_cast<GlSizei>(width), static_cast<GlSizei>(height), static_cast<GlInt>(border),
+             static_cast<GlEnum>(pixelFormat), static_cast<GlEnum>(type), nullptr);
+}
+
 JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glViewport(
     JNIEnv* env, jclass, jint x, jint y, jint width, jint height) {
     auto function = glFunction<Viewport>("glViewport");
@@ -614,6 +628,37 @@ JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glReadPixels
     function(static_cast<GlInt>(x), static_cast<GlInt>(y), static_cast<GlSizei>(width), static_cast<GlSizei>(height),
              static_cast<GlEnum>(format), static_cast<GlEnum>(type), data);
     if (pixels != nullptr && data != nullptr) env->ReleaseByteArrayElements(pixels, data, 0);
+}
+
+JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glFlush(JNIEnv* env, jclass) {
+    auto function = glFunction<Flush>("glFlush");
+    if (!requireGl(env, reinterpret_cast<void*>(function), "glFlush")) return;
+    function();
+}
+
+JNIEXPORT jlong JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glFenceSync(
+    JNIEnv* env, jclass, jint condition, jint flags) {
+    auto function = glFunction<FenceSync>("glFenceSync");
+    if (!requireGl(env, reinterpret_cast<void*>(function), "glFenceSync")) return 0;
+    void* sync = function(static_cast<GlEnum>(condition), static_cast<GlUint>(flags));
+    return static_cast<jlong>(reinterpret_cast<std::uintptr_t>(sync));
+}
+
+JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glDeleteSync(
+    JNIEnv* env, jclass, jlong sync) {
+    auto function = glFunction<DeleteSync>("glDeleteSync");
+    if (!requireGl(env, reinterpret_cast<void*>(function), "glDeleteSync")) return;
+    function(reinterpret_cast<void*>(static_cast<std::uintptr_t>(sync)));
+}
+
+JNIEXPORT jint JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glClientWaitSync(
+    JNIEnv* env, jclass, jlong sync, jint flags, jlong timeout) {
+    auto function = glFunction<ClientWaitSync>("glClientWaitSync");
+    if (!requireGl(env, reinterpret_cast<void*>(function), "glClientWaitSync")) return 0;
+    return static_cast<jint>(function(
+        reinterpret_cast<void*>(static_cast<std::uintptr_t>(sync)),
+        static_cast<GlEnum>(flags),
+        static_cast<std::uint64_t>(timeout)));
 }
 
 JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_startTextInputWithProperties(

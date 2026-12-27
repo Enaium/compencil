@@ -76,6 +76,7 @@ fun DisplayList.tintSrcIn(tint: Color): DisplayList? {
                 if (command.layout.colorMask != null) null
                 else command.copy(color = tintColor(command.color))
             is DrawCommand.DrawImage -> null
+            is DrawCommand.DrawExternalFrame -> null
             is DrawCommand.DrawBackdropBlur -> null
             is DrawCommand.DrawLayer ->
                 if (command.filter != null) null

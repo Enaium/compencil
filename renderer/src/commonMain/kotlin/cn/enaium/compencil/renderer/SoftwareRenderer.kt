@@ -34,6 +34,7 @@ import cn.enaium.compencil.graphics.BlurRadiusSpec
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
+import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
@@ -184,6 +185,13 @@ private class Rasterizer(
                     command.image, command.source, command.destination, command.alpha, command.filterQuality,
                     command.blendMode,
                 )
+                is DrawCommand.DrawExternalFrame -> when (val handle = command.frame.handle) {
+                    is ExternalImageHandle.Cpu -> drawImage(
+                        handle.image, command.source, command.destination, command.alpha,
+                        command.filterQuality, command.blendMode,
+                    )
+                    else -> Unit
+                }
                 is DrawCommand.DrawShadow -> drawShadow(
                     command.rect,
                     command.cornerRadius,
@@ -650,6 +658,37 @@ private class Rasterizer(
         val y0 = max(0, floor(bounds.top).toInt())
         val y1 = min(height, ceil(bounds.bottom).toInt())
         val multiplier = commandAlpha * alpha
+        if (matrix.isIdentity && blendMode == BlendMode.SrcOver && multiplier == 1f &&
+            destination.left.isWhole() && destination.top.isWhole() &&
+            destination.right.isWhole() && destination.bottom.isWhole() &&
+            src.left.isWhole() && src.top.isWhole() && src.right.isWhole() && src.bottom.isWhole() &&
+            src.width == destination.width && src.height == destination.height &&
+            clips.all { clip ->
+                clip.polygons == null && clip.cornerRadius.isZero &&
+                    clip.rect.left <= destination.left && clip.rect.top <= destination.top &&
+                    clip.rect.right >= destination.right && clip.rect.bottom >= destination.bottom
+            }
+        ) {
+            val destLeft = destination.left.toInt()
+            val destTop = destination.top.toInt()
+            val sourceLeft = src.left.toInt() - destLeft
+            val sourceTop = src.top.toInt() - destTop
+            val imageWidth = sourceImage.width
+            for (y in y0 until y1) {
+                val sourceRow = (sourceTop + y) * imageWidth + sourceLeft + x0
+                val destinationRow = y * width + x0
+                for (x in x0 until x1) {
+                    val argb = sourceImage.pixels[sourceRow + (x - x0)]
+                    val sourceAlpha = argb ushr 24
+                    if (sourceAlpha == 0xFF) {
+                        pixels[destinationRow + (x - x0)] = argb
+                    } else if (sourceAlpha != 0) {
+                        blend(destinationRow + (x - x0), Color.fromArgb(argb), 1f, BlendMode.SrcOver)
+                    }
+                }
+            }
+            return
+        }
         for (y in y0 until y1) {
             val row = y * width
             for (x in x0 until x1) {
@@ -1039,4 +1078,6 @@ private class Rasterizer(
 
     private fun isTranslation(matrix: Matrix): Boolean =
         matrix.a == 1f && matrix.b == 0f && matrix.c == 0f && matrix.d == 1f
+
+    private fun Float.isWhole(): Boolean = this == floor(this)
 }
