@@ -11,8 +11,9 @@ The badge above shows the latest published version for the `<version>`
 placeholders below.
 
 The Paging utility ports AndroidX Paging 3.5.3 core, its Compose-style front
-end, and testing helpers to Compencil. `LazyPagingItems` drives a
-`LazyColumn`, `LazyRow`, or grid and reports combined load states.
+end, testing helpers, JVM/Android Executor transforms, and the legacy Paging 2
+compatibility API to Compencil. `LazyPagingItems` drives a `LazyColumn`,
+`LazyRow`, or grid and reports combined load states.
 
 ## Add the dependencies
 
@@ -27,9 +28,15 @@ commonMain.dependencies {
 ```
 
 `paging-common` provides `Pager`, `PagingSource`, `RemoteMediator`, transforms,
-and load states. `paging-compose` provides `collectAsLazyPagingItems` and
-`LazyPagingItems`. `paging-testing` provides `TestPager`, static sources, and
-snapshot utilities.
+load states, and JVM/Android legacy Paging 2 compatibility (`DataSource`,
+`ItemKeyedDataSource`, `PageKeyedDataSource`, `PositionalDataSource`,
+`PagedList`, and `Logger`). `paging-compose` provides `collectAsLazyPagingItems`
+and `LazyPagingItems`. `paging-testing` provides `TestPager`, static sources,
+and snapshot utilities.
+
+The JVM and Android variants resolve `androidx.arch.core:core-common` for the
+legacy `DataSource` mapping overloads. Add the Google Maven repository
+(`google()`) to your build repositories if it is not already configured.
 
 ## Create a Pager
 
@@ -128,8 +135,35 @@ val pager = Pager(
 )
 ```
 
-RecyclerView, RxJava, and legacy Paging 2 adapters are intentionally omitted.
-The Compose front end is the supported UI integration.
+## Legacy Paging 2 compatibility (JVM and Android)
+
+On JVM and Android, `paging-common` also provides the deprecated Paging 2
+compatibility surface, including Executor-based `PagingDataTransforms`
+overloads (`map`, `flatMap`, `filter`, `insertSeparators`). Legacy sources can
+be sized into a `PagedList` or adapted for `Pager` through
+`DataSource.Factory.asPagingSourceFactory()`:
+
+```kotlin
+val pagedList = PagedList.Builder(dataSource, pageSize = 20)
+    .setNotifyDispatcher(Dispatchers.Unconfined)
+    .setFetchDispatcher(Dispatchers.IO)
+    .build()
+
+val pagingSourceFactory =
+    dataSourceFactory.asPagingSourceFactory(Dispatchers.IO)
+```
+
+`DataSource.map` and `mapByPage` keep their
+`androidx.arch.core.util.Function` overloads for Java interoperability
+alongside Kotlin function overloads. Compencil does not provide a Main
+dispatcher: `PagedList.Builder` defaults its notify dispatcher to
+`Dispatchers.Unconfined`, so pass a host dispatcher or executor explicitly
+when callbacks must run on a specific thread.
+
+The RecyclerView-backed `paging-runtime` adapter and RxJava adapters are not
+ported because Compencil does not ship those ecosystems. The Compose front end
+is the supported UI integration; legacy Paging 2 compatibility is available on
+JVM and Android only.
 
 ## Sample
 

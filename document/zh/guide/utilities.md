@@ -51,7 +51,7 @@ plugins {
 - [Navigation](/zh/guide/utilities-navigation)：返回栈、条目解析、场景、对话框和 `NavDisplay`。
 - [Koin](/zh/guide/utilities-koin)：将 Koin 4.2.2 接入 Compencil 组合和 ViewModel。
 - [Coil](/zh/guide/utilities-coil)：通过 Coil 3.7 请求管线和 `AsyncImage` 加载图片。
-- [Paging](/zh/guide/utilities-paging)：通过 `LazyPagingItems` 将 Paging 3.5.3 接入 Lazy 布局。
+- [Paging](/zh/guide/utilities-paging)：通过 `LazyPagingItems` 将 Paging 3.5.3 接入 Lazy 布局，并提供 JVM/Android 旧版 Paging 2 兼容性。
 
 仓库 sample 与核心 sample 使用相同平台目标。以下命令使用 macOS Apple Silicon 的 Kotlin/Native 目标；在其他桌面宿主上可将 `MacosArm64` 替换为 `MacosX64`、`LinuxX64` 或 `MingwX64`：
 

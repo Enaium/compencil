@@ -153,11 +153,15 @@ in-memory bitmap and a base64 PNG data URI:
 ./gradlew :utilities:coil:coil-sample:android:assembleDebug
 ```
 
-The Paging utility ports AndroidX Paging 3.5.3 core, Compose integration and
-testing utilities. `Pager`, `PagingSource`, `RemoteMediator`, transforms,
-`collectAsLazyPagingItems`, `LazyPagingItems`, `TestPager`, static test sources
-and snapshot helpers live in the `cn.enaium.compencil.paging` namespace. The sample
-loads 500 generated items with placeholders, refresh, retry and append states:
+The Paging utility ports AndroidX Paging 3.5.3 core, Compose integration,
+testing utilities, JVM/Android Executor transforms, and legacy Paging 2
+compatibility. `Pager`, `PagingSource`, `RemoteMediator`, transforms,
+`collectAsLazyPagingItems`, `LazyPagingItems`, `TestPager`, static test sources,
+snapshot helpers, and legacy `DataSource`/`PagedList` APIs live in the
+`cn.enaium.compencil.paging` namespace. JVM/Android legacy mapping pulls
+`androidx.arch.core:core-common` from Google Maven, so configure `google()` in
+your repositories if necessary. The sample loads 500 generated items with
+placeholders, refresh, retry and append states:
 
 ```bash
 ./gradlew :utilities:paging:paging-sample:jvmRun

@@ -63,7 +63,8 @@ plugins {
 - [Coil](/guide/utilities-coil) loads images through the Coil 3.7 request
   pipeline and `AsyncImage`.
 - [Paging](/guide/utilities-paging) connects Paging 3.5.3 to Compencil lazy
-  layouts through `LazyPagingItems`.
+  layouts through `LazyPagingItems` and includes JVM/Android legacy Paging 2
+  compatibility.
 
 The repository samples run on the same targets as the core samples. The
 commands below use the macOS Apple Silicon Kotlin/Native target; replace

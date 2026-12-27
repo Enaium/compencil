@@ -85,6 +85,13 @@ documentation.
   mocks, module checks, verification, and JUnit 4/5 test rules/extensions.
   Compose/ViewModel public APIs remain under `cn.enaium.compencil.koin.*`;
   core/test/annotation APIs keep `org.koin.*`.
+- **Paging 3.5.3**: Paging `0.1.1` completes the JVM/Android API surface with
+  Executor-based `PagingDataTransforms` (`map`, `flatMap`, `filter`,
+  `insertSeparators`) and legacy Paging 2 compatibility (`DataSource` and its
+  item/page/positional subclasses, `PagedList`/`Builder`/`Config`/`Callback`/
+  `BoundaryCallback`, `Logger`, and `DataSource.Factory.asPagingSourceFactory()`).
+  Common Paging 3, Compose, and testing APIs remain aligned with 3.5.3; the
+  Compose front end continues to drain through `FrameUiDispatcher`.
 - **Components and API**: `FlowRow` adds `itemVerticalAlignment`, `FlowColumn`
   adds `itemHorizontalAlignment`, and `PullToRefreshBox` accepts a remembered
   `PullToRefreshState`, content alignment, and an indicator slot with
@@ -95,15 +102,16 @@ documentation.
 
 Core libraries and `cn.enaium.compencil:compencil-compiler` use `0.1.6`.
 Utilities keep their independent versions (`navigationUtilities = 0.1.3`,
-`koinUtilities = 0.1.1`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.0`);
+`koinUtilities = 0.1.1`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.1`);
 the Gradle plugin remains `0.1.1`. Navigation `0.1.3` carries the full
 Navigation3 1.2.2 port (serialized back stacks, result bus, deep links, scene
 decorators, animated/shared transitions, predictive-back `NavigationEvent`
 state, transition metadata, and all `NavDisplay` overloads) plus the per-entry
 lifecycle/ViewModel/SavedState integration. Koin `0.1.1` carries the completed
 Koin 4.2.2 API port across core, coroutines, annotations, Compose, ViewModel,
-Navigation3, and test modules. Compencil-specific notes are recorded in
-[`COMPATIBILITY.md`](COMPATIBILITY.md).
+Navigation3, and test modules. Paging `0.1.1` adds JVM/Android Executor
+transforms and legacy Paging 2 compatibility to its 3.5.3 port.
+Compencil-specific notes are recorded in [`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 ## Known limitations
 

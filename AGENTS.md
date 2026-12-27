@@ -43,7 +43,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `utilities/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
 | `utilities/koin` | Koin 4.2.2 port: core, annotations, coroutine lazy modules, composition context/injection/scopes/modules, `koinViewModel` and ViewModel scope factory/DSL, Navigation3 entry providers, and test helpers; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
 | `utilities/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
-| `utilities/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms and load states (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
+| `utilities/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms, load states, and JVM/Android legacy Paging 2 compatibility (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
@@ -81,8 +81,20 @@ See `docs/COMPATIBILITY.md` for the module map and Compencil-specific behavior.
 The Coil utility publishes `cn.enaium.compencil:coil-core`,
 `coil`, `coil-compose`, `coil-network-core`, and
 `coil-network-cache-control`, with public APIs under the
-`cn.enaium.compencil.coil` package family. The Paging utility publishes
-`cn.enaium.compencil:paging-common`, `paging-compose`, and `paging-testing`.
+`cn.enaium.compencil.coil` package family. The Paging utility
+(`pagingUtilities = 0.1.1`) publishes `cn.enaium.compencil:paging-common`,
+`paging-compose`, and `paging-testing` with public APIs under
+`cn.enaium.compencil.paging`/`.compose`/`.testing`. It ports the Paging 3.5.3
+core, Compose front end, and testing helpers, and adds JVM/Android legacy
+Paging 2 compatibility (`DataSource`, `ItemKeyedDataSource`,
+`PageKeyedDataSource`, `PositionalDataSource`, `PagedList`, `Config`,
+`Logger`, and `DataSource.Factory.asPagingSourceFactory()`) plus the
+Executor-based `PagingDataTransforms` overloads. The legacy Java-compatible
+mapping members use `androidx.arch.core.util.Function` from
+`androidx.arch.core:core-common` on JVM/Android; consumers must configure the
+Google Maven repository (`google()`) to resolve it. RecyclerView `paging-runtime`
+and RxJava adapters remain omitted because Compencil does not ship those
+ecosystems.
 Utility modules use the core KMP convention plugin. Utility artifacts are
 versioned independently from the core library through the type-safe catalog
 entries `navigationUtilities`, `koinUtilities`, `coilUtilities`, and
@@ -99,10 +111,7 @@ concrete HTTP transports (Ktor, OkHttp, etc.) are not; applications provide a
 Kotlin/Native target, and Node.js; WASM and browser JavaScript intentionally
 return "unsupported" because they have no synchronous file-system contract.
 Utility modules are excluded from the core release verifier and publication
-commands. The Paging
-port uses the `cn.enaium.compencil.paging`/`.compose`/`.testing` package family;
-only the Paging 3 core, Compose front end and testing API are ported (RecyclerView,
-RxJava and legacy Paging 2 adapters are intentionally omitted).
+commands.
 
 Architecture, platform evidence, and decisions live in:
 

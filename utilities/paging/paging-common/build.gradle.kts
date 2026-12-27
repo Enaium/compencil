@@ -23,7 +23,7 @@ mavenPublishing {
     pom {
         name.set("Compencil Paging Common")
         description.set(
-            "AndroidX Paging 3.5.3 core, Pager, RemoteMediator, transforms and load states for Compencil.",
+            "AndroidX Paging 3.5.3 core, Pager, RemoteMediator, transforms, load states, and JVM/Android legacy Paging 2 compatibility for Compencil.",
         )
     }
 }
@@ -34,6 +34,23 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
         }
+
+        // Legacy Paging 2 compatibility API and Executor-based transforms are
+        // shared by the JVM and Android targets through an extra source directory
+        // that keeps the default KMP hierarchy template intact for other targets.
+        jvmMain {
+            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+            dependencies {
+                api(libs.androidx.arch.core.common)
+            }
+        }
+        androidMain {
+            kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+            dependencies {
+                api(libs.androidx.arch.core.common)
+            }
+        }
+
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }

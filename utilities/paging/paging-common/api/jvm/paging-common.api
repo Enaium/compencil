@@ -21,6 +21,52 @@ public final class cn/enaium/compencil/paging/CombinedLoadStatesKt {
 	public static final fun awaitNotLoading (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public class cn/enaium/compencil/paging/ContiguousPagedList : cn/enaium/compencil/paging/PagedList, cn/enaium/compencil/paging/LegacyPageFetcher$PageConsumer, cn/enaium/compencil/paging/PagedStorage$Callback {
+	public fun <init> (Lcn/enaium/compencil/paging/PagingSource;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lcn/enaium/compencil/paging/PagedList$BoundaryCallback;Lcn/enaium/compencil/paging/PagedList$Config;Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;Ljava/lang/Object;)V
+	public fun detach ()V
+	public fun dispatchCurrentLoadState (Lkotlin/jvm/functions/Function2;)V
+	public fun getLastKey ()Ljava/lang/Object;
+	public final fun getPagingSource ()Lcn/enaium/compencil/paging/PagingSource;
+	public fun isDetached ()Z
+	public fun loadAroundInternal (I)V
+	public fun onInitialized (I)V
+	public fun onPageAppended (III)V
+	public fun onPagePrepended (III)V
+	public fun onPageResult (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;)Z
+	public fun onPagesRemoved (II)V
+	public fun onPagesSwappedToPlaceholder (II)V
+	public fun onStateChanged (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/LoadState;)V
+	public fun retry ()V
+	public fun setInitialLoadState (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/LoadState;)V
+}
+
+public abstract class cn/enaium/compencil/paging/DataSource {
+	public fun addInvalidatedCallback (Lcn/enaium/compencil/paging/DataSource$InvalidatedCallback;)V
+	public fun invalidate ()V
+	public fun isInvalid ()Z
+	public fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public synthetic fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public synthetic fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public fun removeInvalidatedCallback (Lcn/enaium/compencil/paging/DataSource$InvalidatedCallback;)V
+}
+
+public abstract class cn/enaium/compencil/paging/DataSource$Factory {
+	public fun <init> ()V
+	public final fun asPagingSourceFactory ()Lkotlin/jvm/functions/Function0;
+	public final fun asPagingSourceFactory (Lkotlinx/coroutines/CoroutineDispatcher;)Lkotlin/jvm/functions/Function0;
+	public static synthetic fun asPagingSourceFactory$default (Lcn/enaium/compencil/paging/DataSource$Factory;Lkotlinx/coroutines/CoroutineDispatcher;ILjava/lang/Object;)Lkotlin/jvm/functions/Function0;
+	public abstract fun create ()Lcn/enaium/compencil/paging/DataSource;
+	public fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource$Factory;
+	public synthetic fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource$Factory;
+	public fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource$Factory;
+	public synthetic fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource$Factory;
+}
+
+public abstract interface class cn/enaium/compencil/paging/DataSource$InvalidatedCallback {
+	public abstract fun onInvalidated ()V
+}
+
 public final class cn/enaium/compencil/paging/DiffingChangePayload : java/lang/Enum {
 	public static final field ITEM_TO_PLACEHOLDER Lcn/enaium/compencil/paging/DiffingChangePayload;
 	public static final field PLACEHOLDER_POSITION_CHANGE Lcn/enaium/compencil/paging/DiffingChangePayload;
@@ -33,11 +79,54 @@ public final class cn/enaium/compencil/paging/DiffingChangePayload : java/lang/E
 public abstract interface annotation class cn/enaium/compencil/paging/ExperimentalPagingApi : java/lang/annotation/Annotation {
 }
 
+public final class cn/enaium/compencil/paging/InitialPagedList : cn/enaium/compencil/paging/ContiguousPagedList {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lcn/enaium/compencil/paging/PagedList$Config;Ljava/lang/Object;)V
+}
+
 public final class cn/enaium/compencil/paging/InvalidatingPagingSourceFactory : cn/enaium/compencil/paging/PagingSourceFactory {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
 	public final fun invalidate ()V
 	public fun invoke ()Lcn/enaium/compencil/paging/PagingSource;
 	public synthetic fun invoke ()Ljava/lang/Object;
+}
+
+public abstract class cn/enaium/compencil/paging/ItemKeyedDataSource : cn/enaium/compencil/paging/DataSource {
+	public fun <init> ()V
+	public abstract fun getKey (Ljava/lang/Object;)Ljava/lang/Object;
+	public abstract fun loadAfter (Lcn/enaium/compencil/paging/ItemKeyedDataSource$LoadParams;Lcn/enaium/compencil/paging/ItemKeyedDataSource$LoadCallback;)V
+	public abstract fun loadBefore (Lcn/enaium/compencil/paging/ItemKeyedDataSource$LoadParams;Lcn/enaium/compencil/paging/ItemKeyedDataSource$LoadCallback;)V
+	public abstract fun loadInitial (Lcn/enaium/compencil/paging/ItemKeyedDataSource$LoadInitialParams;Lcn/enaium/compencil/paging/ItemKeyedDataSource$LoadInitialCallback;)V
+	public synthetic fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/ItemKeyedDataSource;
+	public synthetic fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/ItemKeyedDataSource;
+	public synthetic fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/ItemKeyedDataSource;
+	public synthetic fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/ItemKeyedDataSource;
+}
+
+public abstract class cn/enaium/compencil/paging/ItemKeyedDataSource$LoadCallback {
+	public fun <init> ()V
+	public abstract fun onResult (Ljava/util/List;)V
+}
+
+public abstract class cn/enaium/compencil/paging/ItemKeyedDataSource$LoadInitialCallback : cn/enaium/compencil/paging/ItemKeyedDataSource$LoadCallback {
+	public fun <init> ()V
+	public abstract fun onResult (Ljava/util/List;II)V
+}
+
+public class cn/enaium/compencil/paging/ItemKeyedDataSource$LoadInitialParams {
+	public final field placeholdersEnabled Z
+	public final field requestedInitialKey Ljava/lang/Object;
+	public final field requestedLoadSize I
+	public fun <init> (Ljava/lang/Object;IZ)V
+}
+
+public class cn/enaium/compencil/paging/ItemKeyedDataSource$LoadParams {
+	public final field key Ljava/lang/Object;
+	public final field requestedLoadSize I
+	public fun <init> (Ljava/lang/Object;I)V
 }
 
 public final class cn/enaium/compencil/paging/ItemSnapshotList : kotlin/collections/AbstractList {
@@ -52,6 +141,14 @@ public final class cn/enaium/compencil/paging/ItemSnapshotList : kotlin/collecti
 public final class cn/enaium/compencil/paging/ItemSnapshotListFlow {
 	public static final fun asItemSnapshotListFlow (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun asItemSnapshotListFlow$default (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class cn/enaium/compencil/paging/LegacyPagingSource : cn/enaium/compencil/paging/PagingSource, cn/enaium/compencil/paging/CompatLegacyPagingSource {
+	public fun <init> (Lkotlin/coroutines/CoroutineContext;Lcn/enaium/compencil/paging/DataSource;)V
+	public fun getJumpingSupported ()Z
+	public fun getRefreshKey (Lcn/enaium/compencil/paging/PagingState;)Ljava/lang/Object;
+	public fun load (Lcn/enaium/compencil/paging/PagingSource$LoadParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun setPageSize (I)V
 }
 
 public abstract class cn/enaium/compencil/paging/LoadState {
@@ -106,6 +203,165 @@ public final class cn/enaium/compencil/paging/LoadType : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/paging/LoadType;
 	public static fun values ()[Lcn/enaium/compencil/paging/LoadType;
+}
+
+public abstract interface class cn/enaium/compencil/paging/Logger {
+	public abstract fun isLoggable (I)Z
+	public abstract fun log (ILjava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun log$default (Lcn/enaium/compencil/paging/Logger;ILjava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/paging/Logger$DefaultImpls {
+	public static synthetic fun log$default (Lcn/enaium/compencil/paging/Logger;ILjava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public abstract class cn/enaium/compencil/paging/PageKeyedDataSource : cn/enaium/compencil/paging/DataSource {
+	public fun <init> ()V
+	public abstract fun loadAfter (Lcn/enaium/compencil/paging/PageKeyedDataSource$LoadParams;Lcn/enaium/compencil/paging/PageKeyedDataSource$LoadCallback;)V
+	public abstract fun loadBefore (Lcn/enaium/compencil/paging/PageKeyedDataSource$LoadParams;Lcn/enaium/compencil/paging/PageKeyedDataSource$LoadCallback;)V
+	public abstract fun loadInitial (Lcn/enaium/compencil/paging/PageKeyedDataSource$LoadInitialParams;Lcn/enaium/compencil/paging/PageKeyedDataSource$LoadInitialCallback;)V
+	public synthetic fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/PageKeyedDataSource;
+	public synthetic fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PageKeyedDataSource;
+	public synthetic fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/PageKeyedDataSource;
+	public synthetic fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PageKeyedDataSource;
+}
+
+public abstract class cn/enaium/compencil/paging/PageKeyedDataSource$LoadCallback {
+	public fun <init> ()V
+	public abstract fun onResult (Ljava/util/List;Ljava/lang/Object;)V
+}
+
+public abstract class cn/enaium/compencil/paging/PageKeyedDataSource$LoadInitialCallback {
+	public fun <init> ()V
+	public abstract fun onResult (Ljava/util/List;IILjava/lang/Object;Ljava/lang/Object;)V
+	public abstract fun onResult (Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;)V
+}
+
+public class cn/enaium/compencil/paging/PageKeyedDataSource$LoadInitialParams {
+	public final field placeholdersEnabled Z
+	public final field requestedLoadSize I
+	public fun <init> (IZ)V
+}
+
+public class cn/enaium/compencil/paging/PageKeyedDataSource$LoadParams {
+	public final field key Ljava/lang/Object;
+	public final field requestedLoadSize I
+	public fun <init> (Ljava/lang/Object;I)V
+}
+
+public abstract class cn/enaium/compencil/paging/PagedList : java/util/AbstractList {
+	public static final field Companion Lcn/enaium/compencil/paging/PagedList$Companion;
+	public final fun addWeakCallback (Lcn/enaium/compencil/paging/PagedList$Callback;)V
+	public final fun addWeakCallback (Ljava/util/List;Lcn/enaium/compencil/paging/PagedList$Callback;)V
+	public final fun addWeakLoadStateListener (Lkotlin/jvm/functions/Function2;)V
+	public static final fun create (Lcn/enaium/compencil/paging/PagingSource;Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lcn/enaium/compencil/paging/PagedList$BoundaryCallback;Lcn/enaium/compencil/paging/PagedList$Config;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagedList;
+	public abstract fun detach ()V
+	public abstract fun dispatchCurrentLoadState (Lkotlin/jvm/functions/Function2;)V
+	public fun get (I)Ljava/lang/Object;
+	public final fun getConfig ()Lcn/enaium/compencil/paging/PagedList$Config;
+	public final fun getDataSource ()Lcn/enaium/compencil/paging/DataSource;
+	public abstract fun getLastKey ()Ljava/lang/Object;
+	public final fun getLoadedCount ()I
+	public fun getPagingSource ()Lcn/enaium/compencil/paging/PagingSource;
+	public final fun getPlaceholderPaddedList ()Lcn/enaium/compencil/paging/PlaceholderPaddedList;
+	public final fun getPositionOffset ()I
+	public fun getSize ()I
+	public abstract fun isDetached ()Z
+	public fun isImmutable ()Z
+	public final fun lastLoad ()I
+	public final fun loadAround (I)V
+	public abstract fun loadAroundInternal (I)V
+	public final fun notifyChanged (II)V
+	public final fun notifyRemoved (II)V
+	public final fun remove (I)Ljava/lang/Object;
+	public fun removeAt (I)Ljava/lang/Object;
+	public final fun removeWeakCallback (Lcn/enaium/compencil/paging/PagedList$Callback;)V
+	public final fun removeWeakLoadStateListener (Lkotlin/jvm/functions/Function2;)V
+	public fun retry ()V
+	public fun setInitialLoadState (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/LoadState;)V
+	public final fun setRetryCallback (Ljava/lang/Runnable;)V
+	public final fun size ()I
+	public final fun snapshot ()Ljava/util/List;
+}
+
+public abstract class cn/enaium/compencil/paging/PagedList$BoundaryCallback {
+	public fun <init> ()V
+	public fun onItemAtEndLoaded (Ljava/lang/Object;)V
+	public fun onItemAtFrontLoaded (Ljava/lang/Object;)V
+	public fun onZeroItemsLoaded ()V
+}
+
+public final class cn/enaium/compencil/paging/PagedList$Builder {
+	public fun <init> (Lcn/enaium/compencil/paging/DataSource;I)V
+	public fun <init> (Lcn/enaium/compencil/paging/DataSource;Lcn/enaium/compencil/paging/PagedList$Config;)V
+	public fun <init> (Lcn/enaium/compencil/paging/PagingSource;Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;I)V
+	public fun <init> (Lcn/enaium/compencil/paging/PagingSource;Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;Lcn/enaium/compencil/paging/PagedList$Config;)V
+	public final fun build ()Lcn/enaium/compencil/paging/PagedList;
+	public final fun setBoundaryCallback (Lcn/enaium/compencil/paging/PagedList$BoundaryCallback;)Lcn/enaium/compencil/paging/PagedList$Builder;
+	public final fun setCoroutineScope (Lkotlinx/coroutines/CoroutineScope;)Lcn/enaium/compencil/paging/PagedList$Builder;
+	public final fun setFetchDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)Lcn/enaium/compencil/paging/PagedList$Builder;
+	public final fun setFetchExecutor (Ljava/util/concurrent/Executor;)Lcn/enaium/compencil/paging/PagedList$Builder;
+	public final fun setInitialKey (Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagedList$Builder;
+	public final fun setNotifyDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)Lcn/enaium/compencil/paging/PagedList$Builder;
+	public final fun setNotifyExecutor (Ljava/util/concurrent/Executor;)Lcn/enaium/compencil/paging/PagedList$Builder;
+}
+
+public abstract class cn/enaium/compencil/paging/PagedList$Callback {
+	public fun <init> ()V
+	public abstract fun onChanged (II)V
+	public abstract fun onInserted (II)V
+	public abstract fun onRemoved (II)V
+}
+
+public final class cn/enaium/compencil/paging/PagedList$Companion {
+	public final fun create (Lcn/enaium/compencil/paging/PagingSource;Lcn/enaium/compencil/paging/PagingSource$LoadResult$Page;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lcn/enaium/compencil/paging/PagedList$BoundaryCallback;Lcn/enaium/compencil/paging/PagedList$Config;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagedList;
+}
+
+public final class cn/enaium/compencil/paging/PagedList$Config {
+	public static final field MAX_SIZE_UNBOUNDED I
+	public final field enablePlaceholders Z
+	public final field initialLoadSizeHint I
+	public final field maxSize I
+	public final field pageSize I
+	public final field prefetchDistance I
+}
+
+public final class cn/enaium/compencil/paging/PagedList$Config$Builder {
+	public fun <init> ()V
+	public final fun build ()Lcn/enaium/compencil/paging/PagedList$Config;
+	public final fun setEnablePlaceholders (Z)Lcn/enaium/compencil/paging/PagedList$Config$Builder;
+	public final fun setInitialLoadSizeHint (I)Lcn/enaium/compencil/paging/PagedList$Config$Builder;
+	public final fun setMaxSize (I)Lcn/enaium/compencil/paging/PagedList$Config$Builder;
+	public final fun setPageSize (I)Lcn/enaium/compencil/paging/PagedList$Config$Builder;
+	public final fun setPrefetchDistance (I)Lcn/enaium/compencil/paging/PagedList$Config$Builder;
+}
+
+public abstract class cn/enaium/compencil/paging/PagedList$LoadStateManager {
+	public fun <init> ()V
+	public final fun dispatchCurrentLoadState (Lkotlin/jvm/functions/Function2;)V
+	public final fun getEndState ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getRefreshState ()Lcn/enaium/compencil/paging/LoadState;
+	public final fun getStartState ()Lcn/enaium/compencil/paging/LoadState;
+	public abstract fun onStateChanged (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/LoadState;)V
+	public final fun setEndState (Lcn/enaium/compencil/paging/LoadState;)V
+	public final fun setRefreshState (Lcn/enaium/compencil/paging/LoadState;)V
+	public final fun setStartState (Lcn/enaium/compencil/paging/LoadState;)V
+	public final fun setState (Lcn/enaium/compencil/paging/LoadType;Lcn/enaium/compencil/paging/LoadState;)V
+}
+
+public final class cn/enaium/compencil/paging/PagedListConfigKt {
+	public static final synthetic fun Config (IIZII)Lcn/enaium/compencil/paging/PagedList$Config;
+	public static synthetic fun Config$default (IIZIIILjava/lang/Object;)Lcn/enaium/compencil/paging/PagedList$Config;
+}
+
+public final class cn/enaium/compencil/paging/PagedListKt {
+	public static final synthetic fun PagedList (Lcn/enaium/compencil/paging/DataSource;Lcn/enaium/compencil/paging/PagedList$Config;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;Lcn/enaium/compencil/paging/PagedList$BoundaryCallback;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagedList;
+	public static synthetic fun PagedList$default (Lcn/enaium/compencil/paging/DataSource;Lcn/enaium/compencil/paging/PagedList$Config;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;Lcn/enaium/compencil/paging/PagedList$BoundaryCallback;Ljava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagedList;
+	public static final fun toRefreshLoadParams (Lcn/enaium/compencil/paging/PagedList$Config;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingSource$LoadParams;
 }
 
 public final class cn/enaium/compencil/paging/Pager {
@@ -248,7 +504,9 @@ public abstract class cn/enaium/compencil/paging/PagingDataPresenter {
 }
 
 public final class cn/enaium/compencil/paging/PagingDataTransforms {
+	public static final fun filter (Lcn/enaium/compencil/paging/PagingData;Ljava/util/concurrent/Executor;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PagingData;
 	public static final synthetic fun filter (Lcn/enaium/compencil/paging/PagingData;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun flatMap (Lcn/enaium/compencil/paging/PagingData;Ljava/util/concurrent/Executor;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PagingData;
 	public static final synthetic fun flatMap (Lcn/enaium/compencil/paging/PagingData;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
 	public static final fun insertFooterItem (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
 	public static final fun insertFooterItem (Lcn/enaium/compencil/paging/PagingData;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
@@ -256,8 +514,12 @@ public final class cn/enaium/compencil/paging/PagingDataTransforms {
 	public static final fun insertHeaderItem (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
 	public static final fun insertHeaderItem (Lcn/enaium/compencil/paging/PagingData;Ljava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
 	public static synthetic fun insertHeaderItem$default (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun insertSeparators (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/util/concurrent/Executor;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
 	public static final synthetic fun insertSeparators (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Lkotlin/jvm/functions/Function3;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun insertSeparators (Lcn/enaium/compencil/paging/PagingData;Ljava/util/concurrent/Executor;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
+	public static synthetic fun insertSeparators$default (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Ljava/util/concurrent/Executor;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
 	public static synthetic fun insertSeparators$default (Lcn/enaium/compencil/paging/PagingData;Lcn/enaium/compencil/paging/TerminalSeparatorType;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lcn/enaium/compencil/paging/PagingData;
+	public static final fun map (Lcn/enaium/compencil/paging/PagingData;Ljava/util/concurrent/Executor;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PagingData;
 	public static final synthetic fun map (Lcn/enaium/compencil/paging/PagingData;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/paging/PagingData;
 }
 
@@ -383,6 +645,54 @@ public abstract interface class cn/enaium/compencil/paging/PlaceholderPaddedList
 	public abstract fun getPlaceholdersAfter ()I
 	public abstract fun getPlaceholdersBefore ()I
 	public abstract fun getSize ()I
+}
+
+public abstract class cn/enaium/compencil/paging/PositionalDataSource : cn/enaium/compencil/paging/DataSource {
+	public static final field Companion Lcn/enaium/compencil/paging/PositionalDataSource$Companion;
+	public fun <init> ()V
+	public static final fun computeInitialLoadPosition (Lcn/enaium/compencil/paging/PositionalDataSource$LoadInitialParams;I)I
+	public static final fun computeInitialLoadSize (Lcn/enaium/compencil/paging/PositionalDataSource$LoadInitialParams;II)I
+	public synthetic fun getKeyInternal$cn_enaium_compencil_paging_common (Ljava/lang/Object;)Ljava/lang/Object;
+	public abstract fun loadInitial (Lcn/enaium/compencil/paging/PositionalDataSource$LoadInitialParams;Lcn/enaium/compencil/paging/PositionalDataSource$LoadInitialCallback;)V
+	public abstract fun loadRange (Lcn/enaium/compencil/paging/PositionalDataSource$LoadRangeParams;Lcn/enaium/compencil/paging/PositionalDataSource$LoadRangeCallback;)V
+	public synthetic fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun map (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/PositionalDataSource;
+	public synthetic fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun map (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PositionalDataSource;
+	public synthetic fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun mapByPage (Landroidx/arch/core/util/Function;)Lcn/enaium/compencil/paging/PositionalDataSource;
+	public synthetic fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/DataSource;
+	public final fun mapByPage (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/paging/PositionalDataSource;
+}
+
+public final class cn/enaium/compencil/paging/PositionalDataSource$Companion {
+	public final fun computeInitialLoadPosition (Lcn/enaium/compencil/paging/PositionalDataSource$LoadInitialParams;I)I
+	public final fun computeInitialLoadSize (Lcn/enaium/compencil/paging/PositionalDataSource$LoadInitialParams;II)I
+}
+
+public abstract class cn/enaium/compencil/paging/PositionalDataSource$LoadInitialCallback {
+	public fun <init> ()V
+	public abstract fun onResult (Ljava/util/List;I)V
+	public abstract fun onResult (Ljava/util/List;II)V
+}
+
+public class cn/enaium/compencil/paging/PositionalDataSource$LoadInitialParams {
+	public final field pageSize I
+	public final field placeholdersEnabled Z
+	public final field requestedLoadSize I
+	public final field requestedStartPosition I
+	public fun <init> (IIIZ)V
+}
+
+public abstract class cn/enaium/compencil/paging/PositionalDataSource$LoadRangeCallback {
+	public fun <init> ()V
+	public abstract fun onResult (Ljava/util/List;)V
+}
+
+public class cn/enaium/compencil/paging/PositionalDataSource$LoadRangeParams {
+	public final field loadSize I
+	public final field startPosition I
+	public fun <init> (II)V
 }
 
 public abstract class cn/enaium/compencil/paging/RemoteMediator {

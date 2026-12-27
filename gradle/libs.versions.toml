@@ -7,9 +7,10 @@ compencilGradlePlugin = "0.1.1"
 navigationUtilities = "0.1.3"
 koinUtilities = "0.1.1"
 coilUtilities = "0.1.1"
-pagingUtilities = "0.1.0"
+pagingUtilities = "0.1.1"
 kotlin = "2.4.21"
 agp = "9.5.3"
+androidxArchCore = "2.2.0"
 coroutines = "1.11.0"
 atomicfu = "0.33.0"
 junit = "5.11.0"
@@ -33,6 +34,7 @@ junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.re
 junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
+androidx-arch-core-common = { module = "androidx.arch.core:core-common", version.ref = "androidxArchCore" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

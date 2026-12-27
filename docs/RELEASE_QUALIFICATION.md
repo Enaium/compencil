@@ -51,6 +51,11 @@ the 0.1.1 qualification record below are retained as historical evidence.
   closure, ViewModel scopes, Navigation3 entries, lazy startup, checkModules
   lifecycle, and verification; API dumps and cross-platform compilation cover
   the new modules.
+- Paging: `pagingUtilities = 0.1.1` adds JVM/Android Executor transforms and
+  legacy Paging 2 compatibility (`DataSource` subclasses, `PagedList`, `Config`,
+  `Logger`, `asPagingSourceFactory`). JVM tests cover legacy page/item/positional
+  sources, mapping, `PagedList` builders, Executor transforms, and separator
+  overloads; API dumps and cross-platform compilation cover the added sources.
 - Documentation: README, AGENTS, PLATFORM_MATRIX, DECISIONS, the English/Chinese
   guides, release notes, compatibility matrix and benchmark guide were updated
   for this revision.
@@ -129,8 +134,8 @@ not be read as a complete 0.1.5 audit.
   changed against the 0.1.5 core. Navigation was bumped to `0.1.3` for the
   Navigation3 1.2.2 parity port and per-entry lifecycle/ViewModel/SavedState
   work; Koin and Paging remained `0.1.0` through 0.1.5 and their library sources
-  did not change after the initial utility release (Koin was later bumped to
-  `0.1.1` in the 0.1.6 addendum).
+  did not change after the initial utility release. Both were later bumped to
+  `0.1.1` in the 0.1.6 addendum as their API ports were completed.
 - Documentation: English and Chinese VitePress guides cover rich text/font
   resources, selection, animated images/vectors, shapes/shaders/filters,
   gesture helpers, platform services, keyboard shortcuts/clipboard, nested

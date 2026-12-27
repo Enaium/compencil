@@ -44,6 +44,23 @@ AndroidX Navigation2, while Compencil provides Navigation3 integration through
 `koin-compose-navigation3`. The upstream `koin-test-junit4` and
 `koin-test-junit5` extensions are folded into `koin-test`'s JVM variant.
 
+## Paging 3.5.3 parity
+
+`pagingUtilities = 0.1.1` ports the AndroidX Paging 3.5.3 API across three
+artifacts under the `cn.enaium.compencil.paging`/`.compose`/`.testing`
+packages.
+
+| Module | Implemented | Compencil-specific notes |
+| --- | --- | --- |
+| `paging-common` | Upstream 3.5.3 common core (`Pager`, `PagingSource`, `RemoteMediator`, `PagingData`, load states, transforms, `cachedIn`), JVM/Android Executor transform overloads (`map`, `flatMap`, `filter`, `insertSeparators`), and legacy Paging 2 compatibility (`DataSource`, `ItemKeyedDataSource`, `PageKeyedDataSource`, `PositionalDataSource`, `PagedList`/`Builder`/`Config`/`Callback`/`BoundaryCallback`, `Config`/`PagedList` factories, `Logger`, `asPagingSourceFactory`) | `PagingDataPresenter` and legacy `PagedList.Builder` default to `Dispatchers.Unconfined` instead of `Dispatchers.Main` because Compencil has no Main dispatcher; callers can pass a dispatcher or executor explicitly. Legacy `DataSource` mapping keeps the `androidx.arch.core.util.Function` overloads in JVM/Android source sets via `androidx.arch.core:core-common` (Google Maven); consumers must enable `google()` in their repositories when resolving it. |
+| `paging-compose` | `collectAsLazyPagingItems`, `LazyPagingItems`, `itemSnapshotList`, `LazyFoundationExtensions` `itemKey`/`itemContentType` | Presenter changes drain through `FrameUiDispatcher` during composition; targets the 3.5.3 API (newer androidx-main `ItemSnapshotList` helper overloads are not included) |
+| `paging-testing` | `TestPager`, `SnapshotLoader`, `PagerFlowSnapshot`, `LoadErrorHandler`, `ErrorRecovery`, `StaticListPagingSource`/`asPagingSourceFactory` | Common atomic implementation shared across targets |
+
+Not ported: `paging-runtime`/RecyclerView integration, RxJava adapters, and
+Android-only LiveData/PagingDataAdapter surfaces require ecosystems outside
+this repository. Legacy Paging 2 compatibility and Executor transforms are
+available on JVM and Android source sets only, matching upstream.
+
 ## Navigation 3 parity
 
 `navigationUtilities = 0.1.3` is compared against `androidx.navigation3`

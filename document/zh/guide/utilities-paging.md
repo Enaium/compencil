@@ -9,7 +9,8 @@ description: 将 Paging 3.5.3 数据流接入 Compencil Lazy 布局。
 
 上方徽章显示最新发布版本，以下 `<version>` 占位符请使用该版本。
 
-Paging 实用库将 AndroidX Paging 3.5.3 核心、Compose 风格前端和测试工具移植到 Compencil。
+Paging 实用库将 AndroidX Paging 3.5.3 核心、Compose 风格前端、测试工具、JVM/Android Executor
+变换以及旧版 Paging 2 兼容 API 移植到 Compencil。
 `LazyPagingItems` 驱动 `LazyColumn`、`LazyRow` 或网格，并报告组合加载状态。
 
 ## 添加依赖
@@ -24,9 +25,15 @@ commonMain.dependencies {
 }
 ```
 
-`paging-common` 提供 `Pager`、`PagingSource`、`RemoteMediator`、transforms 和加载状态。
+`paging-common` 提供 `Pager`、`PagingSource`、`RemoteMediator`、transforms、加载状态，
+以及 JVM/Android 旧版 Paging 2 兼容性（`DataSource`、`ItemKeyedDataSource`、
+`PageKeyedDataSource`、`PositionalDataSource`、`PagedList` 和 `Logger`）。
 `paging-compose` 提供 `collectAsLazyPagingItems` 和 `LazyPagingItems`。
 `paging-testing` 提供 `TestPager`、静态数据源和快照工具。
+
+JVM 和 Android 变体会为旧版 `DataSource` 映射重载解析
+`androidx.arch.core:core-common`。如果构建仓库尚未配置 Google Maven，请添加
+`google()`。
 
 ## 创建 Pager
 
@@ -121,7 +128,32 @@ val pager = Pager(
 )
 ```
 
-RecyclerView、RxJava 和旧版 Paging 2 adapter 刻意没有移植。支持的 UI 集成是 Compose 前端。
+## 旧版 Paging 2 兼容性（JVM 与 Android）
+
+在 JVM 和 Android 上，`paging-common` 还提供已废弃的 Paging 2 兼容接口，以及基于
+Executor 的 `PagingDataTransforms` 重载（`map`、`flatMap`、`filter`、
+`insertSeparators`）。旧版数据源可以通过 `PagedList` 构建，或通过
+`DataSource.Factory.asPagingSourceFactory()` 适配给 `Pager`：
+
+```kotlin
+val pagedList = PagedList.Builder(dataSource, pageSize = 20)
+    .setNotifyDispatcher(Dispatchers.Unconfined)
+    .setFetchDispatcher(Dispatchers.IO)
+    .build()
+
+val pagingSourceFactory =
+    dataSourceFactory.asPagingSourceFactory(Dispatchers.IO)
+```
+
+`DataSource.map` 和 `mapByPage` 为 Java 互操作保留
+`androidx.arch.core.util.Function` 重载，同时提供 Kotlin 函数重载。Compencil
+不提供 Main dispatcher：`PagedList.Builder` 的通知调度器默认使用
+`Dispatchers.Unconfined`，因此需要回调在特定线程执行时，请显式传入宿主调度器或
+executor。
+
+依赖 RecyclerView 的 `paging-runtime` adapter 和 RxJava adapter 没有移植，因为
+Compencil 不包含这些生态。支持的 UI 集成是 Compose 前端；旧版 Paging 2 兼容性仅在
+JVM 和 Android 上提供。
 
 ## 示例
 
