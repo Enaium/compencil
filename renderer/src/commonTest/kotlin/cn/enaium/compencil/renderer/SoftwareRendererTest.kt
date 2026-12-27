@@ -139,6 +139,30 @@ class SoftwareRendererTest {
     }
 
     @Test
+    fun semiTransparentImagesMatchAcrossAlignedAndScaledPaths() {
+        val image = ImageBitmap.filled(2, 2, 0x80FF0000.toInt())
+        val aligned = SoftwareRenderer(2, 2, Color.Black).apply {
+            render(DisplayListBuilder().apply {
+                drawImage(image, Rect(0f, 0f, 2f, 2f))
+            }.build())
+        }
+        val scaled = SoftwareRenderer(4, 4, Color.Black).apply {
+            render(DisplayListBuilder().apply {
+                drawImage(
+                    image,
+                    Rect(0f, 0f, 4f, 4f),
+                    filterQuality = cn.enaium.compencil.graphics.FilterQuality.Nearest,
+                )
+            }.build())
+        }
+        val alignedPixel = Color.fromArgb(aligned.pixels[0])
+        val scaledPixel = Color.fromArgb(scaled.pixels[0])
+        assertEquals(alignedPixel, scaledPixel)
+        assertTrue(alignedPixel.red in 120..136, "source alpha applied more than once: $alignedPixel")
+        assertEquals(255, alignedPixel.alpha)
+    }
+
+    @Test
     fun drawsScaledImage() {
         val image = ImageBitmap(2, 2, intArrayOf(Color.Red.toArgb(), Color.Green.toArgb(), Color.Blue.toArgb(), Color.White.toArgb()))
         val renderer = renderer()

@@ -37,14 +37,26 @@ import kotlin.test.assertTrue
 
 class ExternalFrameDeviceTest {
 
-    private fun frame(block: DisplayListBuilder.() -> Unit): DeviceFrame = DeviceFrame(
+    private fun frame(
+        table: ParameterTable = ParameterTable(),
+        block: DisplayListBuilder.() -> Unit,
+    ): DeviceFrame = DeviceFrame(
         list = DisplayListBuilder().apply(block).build(),
         width = 200,
         height = 200,
-        table = ParameterTable(),
+        table = table,
         enableFastRects = true,
         enableGpuLayers = true,
     )
+
+    private fun ParameterTable.intWord(index: Int): Int {
+        val bytes = pixels()
+        val offset = index * 4
+        return (bytes[offset].toInt() and 0xFF) or
+            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+            ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+    }
 
     @Test
     fun openGlExternalFrameEncodesAsZeroCopyTextureDraw() {
@@ -63,6 +75,29 @@ class ExternalFrameDeviceTest {
         assertNull(draw.image)
         assertNull(draw.imageFast)
         assertTrue(draw.record > 0)
+    }
+
+    @Test
+    fun flippedCropUvsAreInvertedWithinSourceBounds() {
+        val table = ParameterTable()
+        val info = OffscreenFrameInfo(OffscreenFrameSize(100, 50))
+        val external = ExternalFrame(
+            info,
+            ExternalImageHandle.OpenGl(textureId = 17, framebufferId = 23, flipY = true),
+            sequence = 4,
+        )
+        val device = frame(table) {
+            drawExternalFrame(external, Rect(0f, 0f, 100f, 50f), Rect(10f, 5f, 60f, 30f))
+        }
+        val record = device.draws.single().record
+        fun assertNear(expected: Float, word: Int) {
+            val actual = Float.fromBits(table.intWord(word))
+            assertTrue(kotlin.math.abs(expected - actual) < 1e-5f, "expected $expected, got $actual at word $word")
+        }
+        assertNear(0.1f, record + 14)
+        assertNear(0.4f, record + 15)
+        assertNear(0.6f, record + 16)
+        assertNear(0.9f, record + 17)
     }
 
     @Test

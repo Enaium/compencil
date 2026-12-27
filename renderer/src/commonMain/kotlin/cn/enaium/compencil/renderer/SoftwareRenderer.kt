@@ -712,7 +712,7 @@ private class Rasterizer(
                 }
                 val sourceAlpha = ((argb ushr 24) and 0xFF) / 255f
                 if (sourceAlpha <= 0f) continue
-                val coverage = sourceAlpha * multiplier * clipCoverage(x, y)
+                val coverage = multiplier * clipCoverage(x, y)
                 if (coverage <= 0f) continue
                 blend(row + x, Color.fromArgb(argb), coverage, blendMode)
             }

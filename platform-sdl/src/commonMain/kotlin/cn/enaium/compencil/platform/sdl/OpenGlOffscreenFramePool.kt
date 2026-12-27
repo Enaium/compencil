@@ -42,11 +42,13 @@ import kotlinx.atomicfu.locks.withLock
  * An OpenGL texture + framebuffer pool for external renderers such as libmpv.
  *
  * All resources are created on the caller's current OpenGL context. The
- * producer renders into [OpenGlOffscreenFramePool.target]'s framebuffer id and
- * publishes through the shared [OffscreenFrameWriter]. Compencil's OpenGL
+ * producer renders into the framebuffer id exposed by `openGlTarget` on the
+ * acquired [OffscreenFrameWriter] and publishes the frame. Compencil's OpenGL
  * renderer then samples the published texture directly, without a CPU copy.
  *
- * The pool must be created and closed while its OpenGL context is current.
+ * The pool must be created, acquired, cleared, and closed while its OpenGL
+ * context (or a context in the same share group for consumer-side fences) is
+ * current.
  */
 class OpenGlOffscreenFramePool(
     val size: OffscreenFrameSize,
@@ -200,46 +202,64 @@ class OpenGlOffscreenFramePool(
  */
 private class GlSlotSync(private val gl: GlApi) : ExternalTextureSync {
     private val lock = reentrantLock()
-    private var pendingFence = 0L
+    private val fences = ArrayList<Long>(2)
 
     override fun markConsumerSubmitted() {
         val fence = gl.fenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         if (fence == 0L) return
-        val previous = lock.withLock {
-            val old = pendingFence
-            pendingFence = fence
-            old
+        val stale = lock.withLock {
+            val completed = ArrayList<Long>(0)
+            val iterator = fences.iterator()
+            while (iterator.hasNext()) {
+                val existing = iterator.next()
+                val status = gl.clientWaitSync(existing, 0, 0L)
+                if (status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED ||
+                    status == GL_WAIT_FAILED
+                ) {
+                    iterator.remove()
+                    completed.add(existing)
+                }
+            }
+            fences.add(fence)
+            completed
         }
-        if (previous != 0L) gl.deleteSync(previous)
+        for (existing in stale) gl.deleteSync(existing)
     }
 
     override fun awaitProducerAvailable() {
-        val fence = lock.withLock {
-            val current = pendingFence
-            pendingFence = 0L
-            current
+        val pending = lock.withLock {
+            if (fences.isEmpty()) return
+            val copy = fences.toLongArray()
+            fences.clear()
+            copy
         }
-        if (fence == 0L) return
-        try {
-            while (true) {
-                when (gl.clientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 10_000_000L)) {
-                    GL_ALREADY_SIGNALED, GL_CONDITION_SATISFIED -> return
-                    GL_TIMEOUT_EXPIRED -> continue
-                    else -> error("OpenGL fence wait failed")
+        var failure: Throwable? = null
+        for (fence in pending) {
+            try {
+                while (true) {
+                    when (gl.clientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 10_000_000L)) {
+                        GL_ALREADY_SIGNALED, GL_CONDITION_SATISFIED -> break
+                        GL_TIMEOUT_EXPIRED -> continue
+                        else -> error("OpenGL fence wait failed")
+                    }
                 }
+            } catch (error: Throwable) {
+                if (failure == null) failure = error
+            } finally {
+                gl.deleteSync(fence)
             }
-        } finally {
-            gl.deleteSync(fence)
         }
+        failure?.let { throw it }
     }
 
     override fun close() {
-        val fence = lock.withLock {
-            val current = pendingFence
-            pendingFence = 0L
-            current
+        val pending = lock.withLock {
+            if (fences.isEmpty()) return
+            val copy = fences.toLongArray()
+            fences.clear()
+            copy
         }
-        if (fence != 0L) gl.deleteSync(fence)
+        for (fence in pending) gl.deleteSync(fence)
     }
 
     private companion object {
@@ -248,6 +268,7 @@ private class GlSlotSync(private val gl: GlApi) : ExternalTextureSync {
         const val GL_ALREADY_SIGNALED = 0x911A
         const val GL_TIMEOUT_EXPIRED = 0x9112
         const val GL_CONDITION_SATISFIED = 0x911C
+        const val GL_WAIT_FAILED = 0x911B
     }
 }
 

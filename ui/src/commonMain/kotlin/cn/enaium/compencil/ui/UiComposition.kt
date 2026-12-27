@@ -60,6 +60,8 @@ import cn.enaium.compencil.runtime.Snapshot
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.theme.LocalSystemAppearance
 import cn.enaium.compencil.theme.SystemAppearance
+import kotlinx.atomicfu.locks.reentrantLock
+import kotlinx.atomicfu.locks.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -339,16 +341,36 @@ class UiComposition(
 
     val root: UiNode get() = rootNode
 
+    private val externalFrameTaskLock = reentrantLock()
+    private val externalFrameTasks = ArrayDeque<() -> Unit>()
+
     /**
      * Schedules work that invalidates an [ExternalSurface] from a frame
-     * producer thread. Hosts with a dedicated render loop should install a
-     * dispatcher that runs callbacks on the UI thread and wakes that loop;
-     * the default executes inline for same-thread producers and tests.
+     * producer thread. The default queues callbacks and drains them at the
+     * start of [render] on the UI thread, so producers may publish directly
+     * from their own threads. Hosts with a custom render loop may install a
+     * dispatcher that runs callbacks on their UI thread and wakes that loop.
      */
-    var externalFrameDispatcher: ((() -> Unit) -> Unit) = { it() }
+    var externalFrameDispatcher: ((() -> Unit) -> Unit) = { task ->
+        externalFrameTaskLock.withLock { externalFrameTasks.addLast(task) }
+    }
+
+    private fun hasPendingExternalFrameTasks(): Boolean =
+        externalFrameTaskLock.withLock { externalFrameTasks.isNotEmpty() }
+
+    private fun drainExternalFrameTasks() {
+        val tasks = externalFrameTaskLock.withLock {
+            if (externalFrameTasks.isEmpty()) return
+            val pending = externalFrameTasks.toList()
+            externalFrameTasks.clear()
+            pending
+        }
+        for (task in tasks) task()
+    }
 
     /** True when the host must render another frame. */
-    val hasFrameWork: Boolean get() = frameInvalidated || recomposer.hasPendingWork
+    val hasFrameWork: Boolean
+        get() = frameInvalidated || recomposer.hasPendingWork || hasPendingExternalFrameTasks()
 
     /** Requests a frame without changing the composition. */
     fun requestFrame() {
@@ -430,6 +452,7 @@ class UiComposition(
     /** Measures the tree and builds a display list for the given surface size. */
     fun render(width: Int, height: Int): DisplayList {
         if (closed || width <= 0 || height <= 0) return DisplayList.Empty
+        drainExternalFrameTasks()
         val size = IntSize(width, height)
         if (windowSizeState.value != size) {
             windowSizeState.value = size
@@ -681,6 +704,7 @@ class UiComposition(
         nodePool?.close()
         nodePool = null
         rootScope.dispose()
+        externalFrameTaskLock.withLock { externalFrameTasks.clear() }
         recomposer.close()
         ownedLifecycleOwner?.setCurrentState(LifecycleState.DESTROYED)
         ownedViewModelStoreOwner?.clear()

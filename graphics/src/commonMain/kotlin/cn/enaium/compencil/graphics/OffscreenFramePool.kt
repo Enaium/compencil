@@ -29,6 +29,7 @@ import kotlinx.atomicfu.locks.withLock
 data class FramePoolConfig(
     val initialBufferCount: Int = 3,
     val maxBufferCount: Int = 5,
+    /** Drop superseded ready frames eagerly; when false they are reclaimed only when slots are needed. */
     val dropOldFrames: Boolean = true,
 ) {
     init {
@@ -177,23 +178,23 @@ class OffscreenFramePool(
             var target = slots.firstOrNull { !it.writing && !it.ready && it.leaseCount == 0 }
             if (target == null && config.dropOldFrames) {
                 target = slots.firstOrNull { !it.writing && it.ready && it.leaseCount == 0 }
-                if (target != null) {
-                    if (target.frame != null) dropped++
-                    target.ready = false
-                    target.frame = null
-                    if (latestSlot === target) latestSlot = null
-                }
             }
             if (target == null && slots.size < config.maxBufferCount) {
-                val created = try {
-                    Slot(slots.size, createHandle(slots.size, size, format))
-                } catch (_: Throwable) {
-                    null
-                }
-                if (created != null) {
-                    slots.add(created)
-                    target = created
-                }
+                val created = Slot(slots.size, createHandle(slots.size, size, format))
+                slots.add(created)
+                target = created
+            }
+            if (target == null) {
+                // When eager dropping is disabled, keep ready frames until a
+                // slot is actually needed, then reclaim the oldest available.
+                target = slots.firstOrNull { !it.writing && it.ready && it.leaseCount == 0 && it !== latestSlot }
+                    ?: slots.firstOrNull { !it.writing && it.ready && it.leaseCount == 0 }
+            }
+            if (target != null && target.ready) {
+                if (target.frame != null) dropped++
+                target.ready = false
+                target.frame = null
+                if (latestSlot === target) latestSlot = null
             }
             val selected = target ?: return null
             selected.writing = true

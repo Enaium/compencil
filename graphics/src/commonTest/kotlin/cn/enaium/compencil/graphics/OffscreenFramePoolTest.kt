@@ -155,6 +155,59 @@ class OffscreenFramePoolTest {
     }
 
     @Test
+    fun poolWithoutEagerDroppingRetainsFramesUntilSlotsAreNeeded() {
+        val pool = OffscreenFramePool(
+            size = OffscreenFrameSize(8, 8),
+            config = FramePoolConfig(initialBufferCount = 2, maxBufferCount = 2, dropOldFrames = false),
+            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, index.toLong() + 1) },
+        )
+        try {
+            repeat(2) { index ->
+                val writer = assertNotNull(pool.acquireWriteFrame())
+                writer.publish(OffscreenFrameInfo(OffscreenFrameSize(8, 8), presentationTimeNanos = index.toLong()))
+            }
+            assertEquals(2, pool.stats.readySlots)
+            assertEquals(0, pool.stats.droppedFrames)
+            val writer = assertNotNull(pool.acquireWriteFrame())
+            writer.publish(OffscreenFrameInfo(OffscreenFrameSize(8, 8), presentationTimeNanos = 2L))
+            assertEquals(1, pool.stats.droppedFrames)
+            assertEquals(2, pool.bufferCount)
+            assertEquals(2L, assertNotNull(pool.latestFrameInfo).presentationTimeNanos)
+        } finally {
+            pool.close()
+        }
+    }
+
+    @Test
+    fun slotAllocationFailurePropagatesWithoutLeavingSlotLocked() {
+        var failGrowth = true
+        val pool = OffscreenFramePool(
+            size = OffscreenFrameSize(8, 8),
+            config = FramePoolConfig(initialBufferCount = 1, maxBufferCount = 2),
+            createHandle = { index, _, _ ->
+                if (index == 1 && failGrowth) {
+                    failGrowth = false
+                    error("slot allocation failed")
+                }
+                ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, index.toLong() + 1)
+            },
+        )
+        try {
+            val writer = assertNotNull(pool.acquireWriteFrame())
+            writer.publish(OffscreenFrameInfo(OffscreenFrameSize(8, 8)))
+            val lease = assertNotNull(pool.acquireLatestFrame())
+            assertFailsWith<IllegalStateException> { pool.acquireWriteFrame() }
+            lease.release()
+            val reused = assertNotNull(pool.acquireWriteFrame())
+            assertEquals(0, reused.slotIndex)
+            reused.cancel()
+            assertEquals(1, pool.bufferCount)
+        } finally {
+            pool.close()
+        }
+    }
+
+    @Test
     fun frameInfoValidatesMetadata() {
         val info = OffscreenFrameInfo(
             size = OffscreenFrameSize(1920, 1080),

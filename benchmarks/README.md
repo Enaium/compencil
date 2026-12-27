@@ -92,15 +92,15 @@ On an Apple M5 with OpenGL 4.1 Metal 91.7, a 640x360 request creates a
 
 | Workload | Median | p95 | Notes |
 | --- | ---: | ---: | --- |
-| Frame-pool roundtrip (640x360) | 0.005 ms | 0.007 ms | 201,694 frames/s, 3 buffers |
-| UI display list + publish (640x360) | 0.025 ms | 0.036 ms | 40,336 frames/s, 0 recompositions |
-| CPU fallback software render (320x180) | 0.077 ms | 0.094 ms | 13,029 frames/s |
-| OpenGL zero-copy GPU submission (1280x720) | 0.066 ms | 0.086 ms | 15,238 submissions/s |
-| OpenGL zero-copy full frame with fence wait (1280x720) | 1.315 ms | 1.354 ms | 760 frames/s when producer is unthrottled |
+| Frame-pool roundtrip (640x360) | 0.009 ms | 0.018 ms | 108,589 frames/s, 3 buffers |
+| UI display list + publish (640x360) | 0.029 ms | 0.052 ms | 34,237 frames/s, 0 recompositions |
+| CPU fallback software render (320x180) | 0.092 ms | 0.108 ms | 10,845 frames/s |
+| OpenGL zero-copy GPU submission (1280x720) | 0.076 ms | 0.154 ms | 13,136 submissions/s |
+| OpenGL zero-copy full frame with fence wait (1280x720) | 1.343 ms | 1.444 ms | 745 frames/s when producer is unthrottled |
 
 The benchmark runs producer and consumer back-to-back without display pacing,
 so `opengl-acquire-wait` reflects real GPU frame completion backpressure
-(1.222 ms median here); at 60 Hz display pacing it is hidden by the frame
+(1.232 ms median here); at 60 Hz display pacing it is hidden by the frame
 interval. The zero-copy path avoids the per-frame parameter texture upload
 (once a display list's parameter table is unchanged) and the aligned software
 fast path avoids bilinear sampling for exact 1:1 CPU frames.

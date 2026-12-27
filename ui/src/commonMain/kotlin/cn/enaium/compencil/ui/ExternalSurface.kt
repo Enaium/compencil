@@ -35,6 +35,7 @@ import cn.enaium.compencil.graphics.OffscreenFrameSize
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.mutableStateOf
+import kotlinx.atomicfu.atomic
 
 /**
  * A draw node that samples an [ExternalFrameSource] without reading its
@@ -119,13 +120,13 @@ internal class ExternalSurfaceNode(composition: UiComposition) : UiNode("Externa
     }
 
     override fun drawContent(scope: DrawScope) {
-        if (alpha <= 0f) return
-        val source = frameSource ?: return
-        val latestInfo = source.latestFrameInfo
-        val latestSize = latestInfo?.orientedSize
-        if (latestSize != null && latestSize != knownDisplaySize) {
-            knownDisplaySize = latestSize
+        if (alpha <= 0f) {
+            releaseFrame()
+            lastDrawVersion = -1L
+            lastFrameSequence = -1L
+            return
         }
+        val source = frameSource ?: return
         val version = drawVersion.value
         val sequence = source.frameSequence
         if (currentLease == null || version != lastDrawVersion || sequence != lastFrameSequence) {
@@ -134,9 +135,13 @@ internal class ExternalSurfaceNode(composition: UiComposition) : UiNode("Externa
                 val previous = currentLease
                 if (previous != null && previous !== lease) previous.release()
                 currentLease = lease
+                lastDrawVersion = version
+                lastFrameSequence = sequence
+            } else {
+                releaseFrame()
+                lastDrawVersion = -1L
+                lastFrameSequence = -1L
             }
-            lastDrawVersion = version
-            lastFrameSequence = sequence
         }
         val frame = currentLease?.frame ?: return
         drawFrame(scope, frame)
@@ -204,7 +209,9 @@ internal class ExternalSurfaceNode(composition: UiComposition) : UiNode("Externa
  * The component does not convert GPU frames to bitmaps: it emits a display
  * list command that backends can draw directly from the source texture. Frame
  * notifications only invalidate drawing (and layout when the display size
- * changes), never composition.
+ * changes), never composition. When frames are published off the UI thread,
+ * install [UiComposition.externalFrameDispatcher] before setting content so
+ * listener callbacks run on the UI thread and wake its render loop.
  */
 @Composable
 fun ExternalSurface(
@@ -229,15 +236,23 @@ fun ExternalSurface(
         contentDescription = contentDescription,
     )
     DisposableEffect(node, frameSource) {
-        val dispatcher = composition.externalFrameDispatcher
-        var active = true
+        val active = atomic(true)
+        val notificationQueued = atomic(false)
         val subscription = frameSource.addFrameAvailableListener {
-            dispatcher {
-                if (active) node.onFrameAvailable(frameSource)
+            if (active.value && notificationQueued.compareAndSet(false, true)) {
+                try {
+                    composition.externalFrameDispatcher {
+                        notificationQueued.value = false
+                        if (active.value) node.onFrameAvailable(frameSource)
+                    }
+                } catch (error: Throwable) {
+                    notificationQueued.value = false
+                    throw error
+                }
             }
         }
         onDispose {
-            active = false
+            active.value = false
             subscription.cancel()
             node.onSourceDetached(frameSource)
         }

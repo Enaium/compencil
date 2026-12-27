@@ -30,7 +30,11 @@ import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.DrawCommand
+import cn.enaium.compencil.graphics.ExternalFrame
+import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.OffscreenFrameInfo
+import cn.enaium.compencil.graphics.OffscreenFrameSize
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.graphics.text.TextStyle
@@ -102,6 +106,57 @@ class SdlDisplayListRendererTest {
                                 surface.unlock()
                             }
                         }
+                    }
+                }
+            }
+        } finally {
+            SDL.quit()
+        }
+    }
+
+    @Test
+    fun cpuExternalFrameRefreshesWhenBackingBitmapChanges() {
+        SDL.setHint("SDL_VIDEODRIVER", "dummy")
+        SDL.init(SDLInitFlags.VIDEO)
+        try {
+            val window = SDL.createWindow("renderer-external-cpu", 4, 4, SDLWindowFlags.HIDDEN)
+            window.use {
+                val sdlRenderer = SDL.createRenderer(window, "software", 0)
+                sdlRenderer.use {
+                    SdlDisplayListRenderer(sdlRenderer, Color(0xFF000000UL)).use { renderer ->
+                        val bitmap = ImageBitmap(4, 4)
+                        val frame = ExternalFrame(
+                            OffscreenFrameInfo(OffscreenFrameSize(4, 4)),
+                            ExternalImageHandle.Cpu(bitmap),
+                            sequence = 1,
+                        )
+                        fun draw() = renderer.render(
+                            DisplayListBuilder().apply {
+                                drawExternalFrame(frame, Rect(0f, 0f, 4f, 4f))
+                            }.build(),
+                        )
+                        fun firstPixel(): Int {
+                            var result = 0
+                            val surface = requireNotNull(sdlRenderer.renderReadPixels(SDLRect(0, 0, 1, 1)))
+                            surface.use {
+                                assertTrue(surface.lock(), "SDL readback surface did not lock")
+                                try {
+                                    val pixels = surface.pixels
+                                    result = (pixels[0].toInt() and 0xFF) or
+                                        ((pixels[1].toInt() and 0xFF) shl 8) or
+                                        ((pixels[2].toInt() and 0xFF) shl 16)
+                                } finally {
+                                    surface.unlock()
+                                }
+                            }
+                            return result
+                        }
+                        bitmap.pixels.fill(0xFFFF0000.toInt())
+                        draw()
+                        assertTrue(((firstPixel() ushr 16) and 0xFF) > 200, "expected red external frame")
+                        bitmap.pixels.fill(0xFF00FF00.toInt())
+                        draw()
+                        assertTrue(((firstPixel() ushr 8) and 0xFF) > 200, "expected refreshed green external frame")
                     }
                 }
             }

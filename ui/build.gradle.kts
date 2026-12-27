@@ -33,6 +33,7 @@ kotlin {
             api(projects.themeCore)
             api(projects.lifecycle)
             api(projects.lifecycleViewmodel)
+            implementation(libs.kotlinx.atomicfu)
         }
         commonTest.dependencies {
             implementation(projects.renderer)

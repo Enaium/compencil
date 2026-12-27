@@ -799,7 +799,7 @@ internal class DeviceFrame(
                             source.bottom / whole.height,
                         )
                         if ((handle as? ExternalImageHandle.OpenGl)?.flipY == true) {
-                            uv = Rect(uv.left, uv.bottom, uv.right, uv.top)
+                            uv = Rect(uv.left, 1f - uv.bottom, uv.right, 1f - uv.top)
                         }
                         shape(
                             IMAGE,
