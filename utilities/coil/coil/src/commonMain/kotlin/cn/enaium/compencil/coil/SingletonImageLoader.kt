@@ -17,34 +17,38 @@
 
 package cn.enaium.compencil.coil
 
+import cn.enaium.compencil.coil.SingletonImageLoader.Factory
 import cn.enaium.compencil.coil.annotation.DelicateCoilApi
+import kotlin.jvm.JvmStatic
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.updateAndGet
 
-/** Holds the singleton [ImageLoader] used by default Compose APIs. */
+/** Holds the singleton [ImageLoader] instance. */
 object SingletonImageLoader {
-
     private val reference = atomic<Any?>(null)
-    private val defaultCreated = atomic(false)
 
+    /** Get the singleton [ImageLoader]. */
+    @JvmStatic
     fun get(context: PlatformContext): ImageLoader {
         return (reference.value as? ImageLoader) ?: newImageLoader(context)
     }
 
     /**
-     * Set a factory that lazily creates the singleton loader.
+     * Set the [Factory] that will be used to lazily create the singleton [ImageLoader].
      *
-     * If a loader has already been created this is a no-op. Calling this after
-     * the first [get] when the default loader was created is an error because
-     * configuration would silently be ignored.
+     * If a loader has already been created this is a no-op. Calling this after a
+     * default loader was created is an error because configuration would be ignored.
      */
+    @JvmStatic
     fun setSafe(factory: Factory) {
         val value = reference.value
         if (value is ImageLoader) {
-            if (defaultCreated.value) {
+            if (value.isDefault) {
                 error(
-                    "The singleton image loader has already been created. Call " +
-                        "setSingletonImageLoaderFactory before any image loading.",
+                    "The singleton image loader has already been created. This indicates that " +
+                        "'setSafe' is being called after the first 'get' call. Ensure that " +
+                        "'setSafe' is called before any Coil API usages (e.g. `load`, " +
+                        "`AsyncImage`, `rememberAsyncImagePainter`, etc.).",
                 )
             }
             return
@@ -52,42 +56,61 @@ object SingletonImageLoader {
         reference.compareAndSet(value, factory)
     }
 
+    /** Set the singleton [ImageLoader] and overwrite any previously set value. */
     @DelicateCoilApi
+    @JvmStatic
     fun setUnsafe(imageLoader: ImageLoader) {
-        defaultCreated.value = false
         reference.value = imageLoader
     }
 
+    /**
+     * Set the [Factory] that will be used to lazily create the singleton
+     * [ImageLoader] and overwrite any previously set value.
+     */
     @DelicateCoilApi
+    @JvmStatic
     fun setUnsafe(factory: Factory) {
-        defaultCreated.value = false
         reference.value = factory
     }
 
+    /** Clear the [ImageLoader] or [Factory] held by this class. */
     @DelicateCoilApi
+    @JvmStatic
     fun reset() {
-        defaultCreated.value = false
         reference.value = null
     }
 
     private fun newImageLoader(context: PlatformContext): ImageLoader {
-        var created: ImageLoader? = null
+        var imageLoader: ImageLoader? = null
         return reference.updateAndGet { value ->
             when {
                 value is ImageLoader -> value
-                created != null -> created
+                imageLoader != null -> imageLoader
                 else -> {
                     val factory = value as? Factory
-                    val loader = factory?.newImageLoader(context) ?: ImageLoader(context)
-                    if (factory == null) defaultCreated.value = true
-                    created = loader
+                    val loader = factory?.newImageLoader(context)
+                        ?: (context as? Factory)?.newImageLoader(context)
+                        ?: DefaultSingletonImageLoaderFactory.newImageLoader(context)
+                    imageLoader = loader
                     loader
                 }
             }
         } as ImageLoader
     }
 
+    /** A factory that creates the singleton [ImageLoader]. */
     fun interface Factory {
         fun newImageLoader(context: PlatformContext): ImageLoader
     }
 }
+
+private val DefaultSingletonImageLoaderFactory = Factory { context ->
+    ImageLoader.Builder(context)
+        .apply { extras[DefaultSingletonImageLoaderKey] = Unit }
+        .build()
+}
+
+private val ImageLoader.isDefault: Boolean
+    get() = defaults.extras[DefaultSingletonImageLoaderKey] != null
+
+private val DefaultSingletonImageLoaderKey = Extras.Key(Unit)

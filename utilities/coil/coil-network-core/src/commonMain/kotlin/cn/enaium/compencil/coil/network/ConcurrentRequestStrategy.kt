@@ -20,6 +20,7 @@ package cn.enaium.compencil.coil.network
 import cn.enaium.compencil.coil.fetch.FetchResult
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlin.jvm.JvmField
 import kotlinx.coroutines.CompletableDeferred
 
 /** Coordinates concurrent requests for the same cache key. */
@@ -27,6 +28,7 @@ interface ConcurrentRequestStrategy {
     suspend fun apply(key: String, block: suspend () -> FetchResult): FetchResult
 
     companion object {
+        @JvmField
         val UNCOORDINATED: ConcurrentRequestStrategy = UncoordinatedConcurrentRequestStrategy()
     }
 }

@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil.network
 
+import kotlin.jvm.JvmField
+
 /** A case-insensitive collection of HTTP headers. */
 class NetworkHeaders private constructor(
     private val data: Map<String, List<String>>,
@@ -64,6 +66,7 @@ class NetworkHeaders private constructor(
     }
 
     companion object {
+        @JvmField
         val EMPTY: NetworkHeaders = Builder().build()
     }
 }

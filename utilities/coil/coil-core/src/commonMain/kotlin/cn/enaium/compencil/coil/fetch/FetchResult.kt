@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil.fetch
 
+import kotlin.jvm.JvmOverloads
+
 import cn.enaium.compencil.coil.Image
 import cn.enaium.compencil.coil.decode.DataSource
 import cn.enaium.compencil.coil.decode.ImageSource
@@ -27,7 +29,7 @@ sealed interface FetchResult {
 }
 
 /** Encoded bytes that must be passed through a [Decoder]. */
-class SourceFetchResult(
+data class SourceFetchResult @JvmOverloads constructor(
     val source: ImageSource,
     val mimeType: String?,
     val dataSource: DataSource,
@@ -35,7 +37,7 @@ class SourceFetchResult(
 ) : FetchResult
 
 /** A fetcher-produced image that does not need decoding. */
-class ImageFetchResult(
+data class ImageFetchResult @JvmOverloads constructor(
     val image: Image,
     val isSampled: Boolean,
     val dataSource: DataSource,

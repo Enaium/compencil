@@ -19,6 +19,7 @@ package cn.enaium.compencil.coil
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.graphics.ImageBitmap
+import kotlin.jvm.JvmOverloads
 
 /**
  * An image that can be rendered by a Compencil painter.
@@ -67,15 +68,54 @@ class ColorImage(
     val color: Color,
     override val width: Int = 1,
     override val height: Int = 1,
+    override val shareable: Boolean = true,
 ) : Image {
 
     override val size: Long = width.toLong() * height.toLong() * 4L
 
-    override val shareable: Boolean get() = true
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is ColorImage &&
+            color == other.color &&
+            width == other.width &&
+            height == other.height &&
+            shareable == other.shareable)
+
+    override fun hashCode(): Int {
+        var result = color.hashCode()
+        result = 31 * result + width
+        result = 31 * result + height
+        result = 31 * result + shareable.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "ColorImage(color=$color, width=$width, height=$height, shareable=$shareable)"
 }
 
 /** Convert this bitmap into a [BitmapImage]. */
+@JvmOverloads
 fun ImageBitmap.asImage(shareable: Boolean = true): BitmapImage = BitmapImage(this, shareable)
 
 /** Return the backing bitmap when this image is a [BitmapImage]. */
 fun Image.toImageBitmap(): ImageBitmap? = (this as? BitmapImage)?.bitmap
+
+/** Convert this image into an [ImageBitmap], filling newly allocated bitmaps as needed. */
+@JvmOverloads
+fun Image.toBitmap(
+    width: Int = this.width,
+    height: Int = this.height,
+): ImageBitmap {
+    val targetWidth = width.coerceAtLeast(1)
+    val targetHeight = height.coerceAtLeast(1)
+    if (this is BitmapImage &&
+        bitmap.width == targetWidth &&
+        bitmap.height == targetHeight
+    ) {
+        return bitmap
+    }
+    val argb = when (this) {
+        is ColorImage -> color.toArgb()
+        else -> 0
+    }
+    return ImageBitmap.filled(targetWidth, targetHeight, argb)
+}

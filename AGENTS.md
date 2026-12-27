@@ -42,7 +42,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `compencil-bom` | Maven platform/BOM managing versions of the published core libraries and compiler artifact |
 | `utilities/navigation` | Navigation port: observable back stack, entry providers, scene strategies, saveable decorators, `NavDisplay`; JVM benchmark in `navigation-benchmark`; runnable KMP sample in `navigation-sample` |
 | `utilities/koin` | Koin 4.2.2 port: core, annotations, coroutine lazy modules, composition context/injection/scopes/modules, `koinViewModel` and ViewModel scope factory/DSL, Navigation3 entry providers, and test helpers; JVM benchmark in `koin-benchmark`; runnable KMP sample in `koin-sample` |
-| `utilities/coil` | Coil 3.7 port: request pipeline, fetchers, ThorVG/browser decoders, `AsyncImage`, `AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
+| `utilities/coil` | Coil 3.7 port: request pipeline, `Extras`/`Uri`/`EventListener`/`DecodeUtils`/`Transformation`, fetchers, ThorVG/browser decoders, `AsyncImage`/`SubcomposeAsyncImage`/`AsyncImagePainter`, network API (`coil-network-core`), persistent `DiskCache` for JVM/Android/Native/Node.js, HTTP Cache-Control strategy (`coil-network-cache-control`), and a runnable KMP sample in `coil-sample` |
 | `utilities/paging` | AndroidX Paging 3.5.3 port: `Pager`, `PagingSource`, `RemoteMediator`, transforms, load states, and JVM/Android legacy Paging 2 compatibility (`paging-common`), `LazyPagingItems` (`paging-compose`), test pager and snapshots (`paging-testing`), and a runnable KMP sample in `paging-sample` |
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
@@ -78,10 +78,19 @@ annotations; generated-code compiler-plugin integration from upstream Koin is
 not bundled. AndroidX/Navigation2, Ktor, Dagger, SLF4J, and Android-specific
 Koin modules are not ported because Compencil does not ship those ecosystems.
 See `docs/COMPATIBILITY.md` for the module map and Compencil-specific behavior.
-The Coil utility publishes `cn.enaium.compencil:coil-core`,
-`coil`, `coil-compose`, `coil-network-core`, and
-`coil-network-cache-control`, with public APIs under the
-`cn.enaium.compencil.coil` package family. The Paging utility
+The Coil utility (`coilUtilities = 0.1.2`) publishes
+`cn.enaium.compencil:coil-core`, `coil`, `coil-compose`,
+`coil-network-core`, and `coil-network-cache-control`, with public APIs under
+the `cn.enaium.compencil.coil` package family. Its 3.7 parity surface adds
+`Extras`/`Uri`/`EventListener`/`Transformation`/`DecodeUtils`, request
+factories and coroutine contexts, `BlackholeDecoder`, `AsyncImagePainter`
+input/restart state, `SubcomposeAsyncImage` with `SubcomposeAsyncImageScope`,
+`DrawScopeSizeResolver`, `rememberConstraintsSizeResolver`, async image model
+equality and preview handlers, and Compose request extras
+(`useExistingImageAsPlaceholder`, `preferEndFirstIntrinsicSize`).
+Compencil keeps ByteArray-based `ImageSource` and network bodies, String disk
+paths, and Compencil UI types instead of Okio/Skia/AndroidX Compose; concrete
+HTTP transports remain application-provided. The Paging utility
 (`pagingUtilities = 0.1.1`) publishes `cn.enaium.compencil:paging-common`,
 `paging-compose`, and `paging-testing` with public APIs under
 `cn.enaium.compencil.paging`/`.compose`/`.testing`. It ports the Paging 3.5.3

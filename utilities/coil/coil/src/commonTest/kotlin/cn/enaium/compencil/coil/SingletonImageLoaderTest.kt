@@ -19,6 +19,7 @@ package cn.enaium.compencil.coil
 
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 class SingletonImageLoaderTest {
@@ -41,6 +42,20 @@ class SingletonImageLoaderTest {
         } finally {
             first.shutdown()
             second.shutdown()
+        }
+    }
+
+    @Test
+    fun setSafeThrowsAfterDefaultLoaderWasCreated() {
+        val context = PlatformContext()
+        val defaultLoader = SingletonImageLoader.get(context)
+        try {
+            assertFailsWith<IllegalStateException> {
+                SingletonImageLoader.setSafe { ImageLoader(context) }
+            }
+            assertSame(defaultLoader, SingletonImageLoader.get(context))
+        } finally {
+            defaultLoader.shutdown()
         }
     }
 }

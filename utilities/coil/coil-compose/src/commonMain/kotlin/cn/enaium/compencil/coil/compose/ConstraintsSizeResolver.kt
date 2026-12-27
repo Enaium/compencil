@@ -22,6 +22,8 @@ import cn.enaium.compencil.ui.LayoutModifier
 import cn.enaium.compencil.ui.Measurable
 import cn.enaium.compencil.ui.MeasureResult
 import cn.enaium.compencil.ui.MeasureScope
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.coil.size.Dimension
 import cn.enaium.compencil.coil.size.Size
 import cn.enaium.compencil.coil.size.SizeResolver
@@ -30,6 +32,10 @@ import kotlin.coroutines.resume
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.suspendCancellableCoroutine
+
+/** Create and remember a [ConstraintsSizeResolver]. */
+@Composable
+fun rememberConstraintsSizeResolver(): ConstraintsSizeResolver = remember { ConstraintsSizeResolver() }
 
 /** Resolves an image size from the constraints of the surrounding layout. */
 class ConstraintsSizeResolver : SizeResolver, LayoutModifier {

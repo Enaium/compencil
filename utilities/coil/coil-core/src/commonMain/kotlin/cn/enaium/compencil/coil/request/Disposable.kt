@@ -17,7 +17,30 @@
 
 package cn.enaium.compencil.coil.request
 
-/** A handle that can cancel an in-flight image request. */
-fun interface Disposable {
+import kotlinx.coroutines.Deferred
+
+/** Represents the work of an [ImageRequest] executed by an [ImageLoader]. */
+interface Disposable {
+
+    /** The most recent image request job. */
+    val job: Deferred<ImageResult>
+
+    /** True if this disposable's work is complete or cancelling. */
+    val isDisposed: Boolean
+
+    /** Cancel this disposable's work and release any held resources. */
     fun dispose()
+}
+
+internal class OneShotDisposable(
+    override val job: Deferred<ImageResult>,
+) : Disposable {
+
+    override val isDisposed: Boolean
+        get() = !job.isActive
+
+    override fun dispose() {
+        if (isDisposed) return
+        job.cancel()
+    }
 }

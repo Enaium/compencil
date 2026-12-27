@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil
 
+import kotlin.jvm.JvmField
+
 /**
  * A platform context used by image loaders.
  *
@@ -24,4 +26,10 @@ package cn.enaium.compencil.coil
  * Android `Context` or a Skiko `Screen`. Applications can subclass this type
  * to attach host-specific services.
  */
-open class PlatformContext
+open class PlatformContext {
+    companion object {
+        /** The shared no-op context for platforms without a host context. */
+        @JvmField
+        val INSTANCE: PlatformContext = PlatformContext()
+    }
+}

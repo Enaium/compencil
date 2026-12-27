@@ -18,6 +18,7 @@
 package cn.enaium.compencil.coil.network
 
 import cn.enaium.compencil.coil.PlatformContext
+import kotlin.jvm.JvmField
 
 /** Determines whether the device can access the internet. */
 fun interface ConnectivityChecker {
@@ -26,6 +27,7 @@ fun interface ConnectivityChecker {
 
     companion object {
         /** A checker that always reports online. */
+        @JvmField
         val ONLINE: ConnectivityChecker = ConnectivityChecker { true }
     }
 }

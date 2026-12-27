@@ -59,6 +59,9 @@ interface DiskCache {
     /** Flush pending state and release the cache. */
     fun close()
 
+    /** Close any open snapshots and release cache resources. */
+    fun shutdown() = close()
+
     interface Snapshot : AutoCloseable {
         /** Metadata bytes associated with the entry. */
         val metadata: ByteArray
@@ -93,6 +96,11 @@ interface DiskCache {
 
         private var directory: String? = null
         private var maxSizeBytes = DEFAULT_MAX_SIZE_BYTES
+        private var maxSizePercent = 0.0
+        private var minimumMaxSizeBytes = 10L * 1024 * 1024
+        private var maximumMaxSizeBytes = 250L * 1024 * 1024
+        private var cleanupContext: kotlin.coroutines.CoroutineContext =
+            kotlin.coroutines.EmptyCoroutineContext
 
         /**
          * Set the directory that stores cache entries.
@@ -106,8 +114,40 @@ interface DiskCache {
         /** Set the maximum cache size in bytes. */
         fun maxSizeBytes(size: Long) = apply {
             require(size > 0L) { "size must be > 0." }
+            this.maxSizePercent = 0.0
             this.maxSizeBytes = size
         }
+
+        /** Set the maximum size as a percentage of available disk space. */
+        fun maxSizePercent(percent: Double) = apply {
+            require(percent in 0.0..1.0) { "percent must be in the range [0.0, 1.0]." }
+            this.maxSizePercent = percent
+            this.maxSizeBytes = 0L
+        }
+
+        /** Set the minimum size used by [maxSizePercent]. */
+        fun minimumMaxSizeBytes(size: Long) = apply {
+            require(size > 0L) { "size must be > 0." }
+            this.minimumMaxSizeBytes = size
+        }
+
+        /** Set the maximum size used by [maxSizePercent]. */
+        fun maximumMaxSizeBytes(size: Long) = apply {
+            require(size > 0L) { "size must be > 0." }
+            this.maximumMaxSizeBytes = size
+        }
+
+        /** Set the coroutine context used for cache trim operations. */
+        fun cleanupCoroutineContext(context: kotlin.coroutines.CoroutineContext) = apply {
+            cleanupContext = context
+        }
+
+        @Deprecated(
+            "Replaced by cleanupCoroutineContext.",
+            ReplaceWith("cleanupCoroutineContext(dispatcher)"),
+        )
+        fun cleanupDispatcher(dispatcher: kotlinx.coroutines.CoroutineDispatcher) =
+            cleanupCoroutineContext(dispatcher)
 
         /** Build a persistent cache backed by the platform file system. */
         fun build(): DiskCache {
@@ -115,9 +155,17 @@ interface DiskCache {
                 "Disk cache is not supported on this platform."
             }
             val directory = checkNotNull(directory) { "directory == null" }
+            val maxSize = if (maxSizePercent > 0.0) {
+                // Approximate upstream's percentage-of-free-space behavior with a
+                // stable 5 GiB baseline so behavior is deterministic across hosts.
+                (DEFAULT_MAX_SIZE_BYTES * 50L * maxSizePercent).toLong()
+                    .coerceIn(minimumMaxSizeBytes, maximumMaxSizeBytes)
+            } else {
+                maxSizeBytes
+            }
             return DirectoryDiskCache(
                 directory = directory,
-                maxSize = maxSizeBytes,
+                maxSize = maxSize,
             )
         }
     }

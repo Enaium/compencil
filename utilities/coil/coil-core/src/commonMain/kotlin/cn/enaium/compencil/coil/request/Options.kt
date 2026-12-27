@@ -23,15 +23,15 @@ import cn.enaium.compencil.coil.size.Scale
 import cn.enaium.compencil.coil.size.Size
 
 /** Resolved configuration passed to fetchers and decoders. */
-class Options(
+data class Options(
     val context: cn.enaium.compencil.coil.PlatformContext,
-    val size: Size,
-    val scale: Scale,
-    val precision: Precision,
-    val memoryCachePolicy: CachePolicy,
-    val diskCachePolicy: CachePolicy,
-    val networkCachePolicy: CachePolicy,
-    val extras: cn.enaium.compencil.coil.Extras,
+    val size: Size = Size.ORIGINAL,
+    val scale: Scale = Scale.FIT,
+    val precision: Precision = Precision.EXACT,
+    val memoryCachePolicy: CachePolicy = CachePolicy.ENABLED,
+    val diskCachePolicy: CachePolicy = CachePolicy.ENABLED,
+    val networkCachePolicy: CachePolicy = CachePolicy.ENABLED,
+    val extras: cn.enaium.compencil.coil.Extras = cn.enaium.compencil.coil.Extras.EMPTY,
     val uri: Uri? = null,
     val diskCacheKey: String? = null,
 )

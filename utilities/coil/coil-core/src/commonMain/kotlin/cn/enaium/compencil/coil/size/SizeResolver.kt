@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil.size
 
+import kotlin.jvm.JvmField
+
 /** Resolves the target size for an image request. */
 fun interface SizeResolver {
 
@@ -24,9 +26,13 @@ fun interface SizeResolver {
 
     companion object {
         /** Resolve to the source image's original dimensions. */
+        @JvmField
         val ORIGINAL: SizeResolver = SizeResolver { Size.ORIGINAL }
     }
 }
+
+/** Create a [SizeResolver] that always returns [size]. */
+fun SizeResolver(size: Size): SizeResolver = RealSizeResolver(size)
 
 /** A [SizeResolver] that always returns [size]. */
 class RealSizeResolver(

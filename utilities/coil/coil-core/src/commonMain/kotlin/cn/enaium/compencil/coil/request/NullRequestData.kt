@@ -20,5 +20,5 @@ package cn.enaium.compencil.coil.request
 /** Marker stored for a null image request model. */
 data object NullRequestData
 
-/** Thrown when a request has no data and no fallback was supplied. */
-class NullRequestDataException : IllegalArgumentException("ImageRequest.data == null")
+/** Thrown when a request has no data. */
+class NullRequestDataException : RuntimeException("The request's data is null.")

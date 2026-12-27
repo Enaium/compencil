@@ -61,6 +61,25 @@ Android-only LiveData/PagingDataAdapter surfaces require ecosystems outside
 this repository. Legacy Paging 2 compatibility and Executor transforms are
 available on JVM and Android source sets only, matching upstream.
 
+## Coil 3.7 parity
+
+`coilUtilities = 0.1.2` ports the Coil 3.7 API across the five existing
+artifacts under the `cn.enaium.compencil.coil` package family.
+
+| Module | Implemented | Compencil-specific notes |
+| --- | --- | --- |
+| `coil-core` | `ImageLoader` (execute/enqueue/shutdown/builders, defaults, cache policies, coroutine contexts, event listeners), `ImageRequest`/`Defined`/`Defaults` and builder overloads, `Options`, `Disposable` (`job`, `isDisposed`, `dispose`), `Extras` raw/default helpers, full `Uri` parser/builder, `EventListener`/`EventListener.Factory`, `Transformation`, `DecodeUtils`, `DecodeResult`/`FetchResult`/result data classes, `ComponentRegistry`, `MemoryCache`/`DiskCache` builders (percent sizing, cleanup context), `BlackholeDecoder`, and `ImageSource.Metadata` | `ImageSource` is an in-memory `ByteArray` source instead of Okio `Source`; disk paths are `String`; transformations use Compencil `ImageBitmap`; Skia/Android platform decoders and Okio `FileSystem`/`PathMapper`/`FileUriFetcher` APIs are not ported |
+| `coil` | `SingletonImageLoader` with `@JvmStatic` `get`/`setSafe`/`setUnsafe`/`reset`, default-loader marker, post-default `setSafe` guard, context `Factory` fallback, and annotation-gated unsafe/reset APIs | Same singleton semantics as Coil 3.7; default loader creation uses `PlatformContext` fallback |
+| `coil-compose` | `AsyncImage` (loader and singleton overloads), `SubcomposeAsyncImage`/`SubcomposeAsyncImageScope`/`SubcomposeAsyncImageContent`, `AsyncImagePainter` with `Input`/`input`/`state`/`restart`/`RememberObserver`, `rememberAsyncImagePainter` overloads, `AsyncImageModelEqualityDelegate` and `LocalAsyncImageModelEqualityDelegate`, `AsyncImagePreviewHandler` and `LocalAsyncImagePreviewHandler`, `ConstraintsSizeResolver`/`rememberConstraintsSizeResolver`, `DrawScopeSizeResolver`/`rememberDrawScopeSizeResolver`, `ImagePainter`/`asPainter`, `CrossfadePainter`, and Compose request extras (`useExistingImageAsPlaceholder`, `preferEndFirstIntrinsicSize`) | Uses Compencil `Painter`, `ImageBitmap`, `Box`, and `DrawScope`; intrinsic sizes use Compencil's density-based `Painter.intrinsicSize`; no AndroidX Compose or Android inspection-mode dependency |
+| `coil-network-core` | `NetworkClient`, `NetworkFetcher`/factory, `NetworkRequest` data class (including hidden upstream compatibility constructor/copy), `NetworkHeaders`, `NetworkResponse`, `CacheStrategy`/`ReadResult`/`WriteResult`, `ConcurrentRequestStrategy`/`DeDupeConcurrentRequestStrategy`, `ConnectivityChecker`, `HttpException`, request extra helpers, and JVM field constants | `NetworkRequestBody`/`NetworkResponseBody` use `ByteArray` closures (`bytes()`) instead of Okio `BufferedSink`/`BufferedSource`; concrete HTTP transports are omitted and supplied by applications |
+| `coil-network-cache-control` | HTTP `Cache-Control` request/response strategy and disk-cache integration | Matches the upstream strategy API; transport-independent |
+
+Not ported: new network implementation artifacts (OkHttp/Ktor), Okio-backed
+file-system and `SkiaImageDecoder` APIs, Android/Apple platform-specific
+fetchers/decoders, and ServiceLoader-based component discovery. Compencil
+adapts signatures to `ImageBitmap`, `ByteArray`, `String` disk paths, and
+Compencil UI/Compose primitives.
+
 ## Navigation 3 parity
 
 `navigationUtilities = 0.1.3` is compared against `androidx.navigation3`

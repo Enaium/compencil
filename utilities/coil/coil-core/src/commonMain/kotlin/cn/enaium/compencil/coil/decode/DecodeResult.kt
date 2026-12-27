@@ -20,7 +20,7 @@ package cn.enaium.compencil.coil.decode
 import cn.enaium.compencil.coil.Image
 
 /** The result of [Decoder.decode]. */
-class DecodeResult(
+data class DecodeResult(
     val image: Image,
     val isSampled: Boolean,
 )

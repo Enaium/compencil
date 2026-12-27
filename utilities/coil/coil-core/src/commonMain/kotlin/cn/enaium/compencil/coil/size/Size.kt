@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil.size
 
+import kotlin.jvm.JvmField
+
 /** The target size of an image request. */
 data class Size(
     val width: Dimension,
@@ -24,6 +26,7 @@ data class Size(
 ) {
     companion object {
         /** Load the image at its original dimensions. */
+        @JvmField
         val ORIGINAL = Size(Dimension.Undefined, Dimension.Undefined)
     }
 }

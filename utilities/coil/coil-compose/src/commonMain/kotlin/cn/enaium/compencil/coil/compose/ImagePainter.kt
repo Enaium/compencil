@@ -44,7 +44,10 @@ class ImagePainter(
     }
 
     override fun intrinsicSize(density: cn.enaium.compencil.geometry.Density): Size =
-        delegate?.intrinsicSize(density) ?: Size.Zero
+        when (image) {
+            is ColorImage -> Size(image.width.toFloat(), image.height.toFloat())
+            else -> delegate?.intrinsicSize(density) ?: Size.Zero
+        }
 
     override fun draw(
         scope: DrawScope,

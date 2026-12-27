@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil.memory
 
+import kotlin.jvm.JvmOverloads
+
 import cn.enaium.compencil.coil.Image
 import cn.enaium.compencil.coil.PlatformContext
 
@@ -46,7 +48,7 @@ interface MemoryCache {
     fun clear()
 
     /** A memory cache key with optional request-specific extras. */
-    class Key(
+    class Key @JvmOverloads constructor(
         val key: String,
         extras: Map<String, String> = emptyMap(),
     ) {
@@ -66,7 +68,7 @@ interface MemoryCache {
     }
 
     /** A cached image and its metadata. */
-    class Value(
+    class Value @JvmOverloads constructor(
         val image: Image,
         extras: Map<String, Any> = emptyMap(),
     ) {
@@ -81,6 +83,8 @@ interface MemoryCache {
             this === other || (other is Value && image == other.image && extras == other.extras)
 
         override fun hashCode(): Int = 31 * image.hashCode() + extras.hashCode()
+
+        override fun toString(): String = "Value(image=$image, extras=$extras)"
     }
 
     /** Builder for the default LRU memory cache. */

@@ -19,7 +19,15 @@ package cn.enaium.compencil.coil.decode
 
 /** Where an image was loaded from. */
 enum class DataSource {
+    /** The request was served directly from the memory cache. */
+    MEMORY_CACHE,
+
+    /** The request was served from an in-memory data source. */
     MEMORY,
+
+    /** The request was served from a disk-based data source. */
     DISK,
+
+    /** The request was served from a network-based data source. */
     NETWORK,
 }

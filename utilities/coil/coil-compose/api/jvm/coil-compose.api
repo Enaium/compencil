@@ -9,17 +9,44 @@ public final class cn/enaium/compencil/coil/compose/AsyncImageKt {
 	public static synthetic fun AsyncImage$default (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
 }
 
-public final class cn/enaium/compencil/coil/compose/AsyncImagePainter : cn/enaium/compencil/ui/Painter {
+public abstract interface class cn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate {
+	public static final field AllProperties Lcn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate;
+	public static final field Companion Lcn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate$Companion;
+	public static final field Default Lcn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate;
+	public abstract fun equals (Ljava/lang/Object;Ljava/lang/Object;)Z
+	public abstract fun hashCode (Ljava/lang/Object;)I
+}
+
+public final class cn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate$Companion {
+}
+
+public final class cn/enaium/compencil/coil/compose/AsyncImagePainter : cn/enaium/compencil/ui/Painter, cn/enaium/compencil/runtime/RememberObserver {
 	public static final field Companion Lcn/enaium/compencil/coil/compose/AsyncImagePainter$Companion;
 	public fun applyAlpha (F)Z
 	public fun applyColorFilter (Lcn/enaium/compencil/graphics/ColorFilter;)Z
 	public fun draw (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
+	public final fun getInput ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun intrinsicSize (Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/geometry/Size;
+	public fun onAbandoned ()V
+	public fun onForgotten ()V
+	public fun onRemembered ()V
+	public final fun restart ()V
 }
 
 public final class cn/enaium/compencil/coil/compose/AsyncImagePainter$Companion {
 	public final fun getDefaultTransform ()Lkotlin/jvm/functions/Function1;
+}
+
+public final class cn/enaium/compencil/coil/compose/AsyncImagePainter$Input {
+	public fun <init> (Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/coil/request/ImageRequest;Lcn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImageLoader ()Lcn/enaium/compencil/coil/ImageLoader;
+	public final fun getModelEqualityDelegate ()Lcn/enaium/compencil/coil/compose/AsyncImageModelEqualityDelegate;
+	public final fun getRequest ()Lcn/enaium/compencil/coil/request/ImageRequest;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class cn/enaium/compencil/coil/compose/AsyncImagePainter$State {
@@ -72,10 +99,21 @@ public final class cn/enaium/compencil/coil/compose/AsyncImagePainter$State$Succ
 }
 
 public final class cn/enaium/compencil/coil/compose/AsyncImagePainterKt {
+	public static final fun rememberAsyncImagePainter (Ljava/lang/Object;Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/graphics/FilterQuality;)Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
 	public static final fun rememberAsyncImagePainter (Ljava/lang/Object;Lcn/enaium/compencil/coil/ImageLoader;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/graphics/FilterQuality;)Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
 	public static final fun rememberAsyncImagePainter (Ljava/lang/Object;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/graphics/FilterQuality;)Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
+	public static synthetic fun rememberAsyncImagePainter$default (Ljava/lang/Object;Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/graphics/FilterQuality;ILjava/lang/Object;)Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
 	public static synthetic fun rememberAsyncImagePainter$default (Ljava/lang/Object;Lcn/enaium/compencil/coil/ImageLoader;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/graphics/FilterQuality;ILjava/lang/Object;)Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
 	public static synthetic fun rememberAsyncImagePainter$default (Ljava/lang/Object;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/ContentScale;Lcn/enaium/compencil/graphics/FilterQuality;ILjava/lang/Object;)Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
+}
+
+public abstract interface class cn/enaium/compencil/coil/compose/AsyncImagePreviewHandler {
+	public static final field Companion Lcn/enaium/compencil/coil/compose/AsyncImagePreviewHandler$Companion;
+	public static final field Default Lcn/enaium/compencil/coil/compose/AsyncImagePreviewHandler;
+	public abstract fun handle (Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/coil/request/ImageRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/coil/compose/AsyncImagePreviewHandler$Companion {
 }
 
 public final class cn/enaium/compencil/coil/compose/ConstraintsSizeResolver : cn/enaium/compencil/coil/size/SizeResolver, cn/enaium/compencil/ui/LayoutModifier {
@@ -89,6 +127,37 @@ public final class cn/enaium/compencil/coil/compose/ConstraintsSizeResolver : cn
 	public final fun setConstraints (Lcn/enaium/compencil/ui/Constraints;)V
 	public fun size (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/coil/compose/ConstraintsSizeResolverKt {
+	public static final fun rememberConstraintsSizeResolver ()Lcn/enaium/compencil/coil/compose/ConstraintsSizeResolver;
+}
+
+public final class cn/enaium/compencil/coil/compose/CrossfadePainter : cn/enaium/compencil/ui/Painter {
+	public synthetic fun <init> (Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/ContentScale;JLkotlin/time/TimeSource;ZZZLcn/enaium/compencil/geometry/Size;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/Painter;Lcn/enaium/compencil/ui/ContentScale;JLkotlin/time/TimeSource;ZZZLcn/enaium/compencil/geometry/Size;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun applyAlpha (F)Z
+	public fun applyColorFilter (Lcn/enaium/compencil/graphics/ColorFilter;)Z
+	public fun draw (Lcn/enaium/compencil/ui/DrawScope;Lcn/enaium/compencil/geometry/Rect;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
+	public final fun getContentScale ()Lcn/enaium/compencil/ui/ContentScale;
+	public final fun getDuration-UwyO8pc ()J
+	public final fun getEnd ()Lcn/enaium/compencil/ui/Painter;
+	public final fun getFadeStart ()Z
+	public final fun getMaxSize ()Lcn/enaium/compencil/geometry/Size;
+	public final fun getPreferEndFirstIntrinsicSize ()Z
+	public final fun getPreferExactIntrinsicSize ()Z
+	public final fun getStart ()Lcn/enaium/compencil/ui/Painter;
+	public final fun getTimeSource ()Lkotlin/time/TimeSource;
+	public fun intrinsicSize (Lcn/enaium/compencil/geometry/Density;)Lcn/enaium/compencil/geometry/Size;
+}
+
+public abstract interface class cn/enaium/compencil/coil/compose/DrawScopeSizeResolver : cn/enaium/compencil/coil/size/SizeResolver {
+	public abstract fun connect (Lkotlinx/coroutines/flow/Flow;)V
+}
+
+public final class cn/enaium/compencil/coil/compose/DrawScopeSizeResolverKt {
+	public static final fun DrawScopeSizeResolver ()Lcn/enaium/compencil/coil/compose/DrawScopeSizeResolver;
+	public static final fun rememberDrawScopeSizeResolver ()Lcn/enaium/compencil/coil/compose/DrawScopeSizeResolver;
 }
 
 public final class cn/enaium/compencil/coil/compose/ImagePainter : cn/enaium/compencil/ui/Painter {
@@ -106,11 +175,60 @@ public final class cn/enaium/compencil/coil/compose/ImagePainterKt {
 	public static final fun rememberImagePainter (Lcn/enaium/compencil/coil/Image;)Lcn/enaium/compencil/coil/compose/ImagePainter;
 }
 
+public final class cn/enaium/compencil/coil/compose/ImageRequestsKt {
+	public static final fun getPreferEndFirstIntrinsicSize (Lcn/enaium/compencil/coil/Extras$Key$Companion;)Lcn/enaium/compencil/coil/Extras$Key;
+	public static final fun getPreferEndFirstIntrinsicSize (Lcn/enaium/compencil/coil/request/ImageRequest;)Z
+	public static final fun getUseExistingImageAsPlaceholder (Lcn/enaium/compencil/coil/Extras$Key$Companion;)Lcn/enaium/compencil/coil/Extras$Key;
+	public static final fun getUseExistingImageAsPlaceholder (Lcn/enaium/compencil/coil/request/ImageRequest;)Z
+	public static final fun preferEndFirstIntrinsicSize (Lcn/enaium/compencil/coil/ImageLoader$Builder;Z)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public static final fun preferEndFirstIntrinsicSize (Lcn/enaium/compencil/coil/request/ImageRequest$Builder;Z)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+	public static final fun useExistingImageAsPlaceholder (Lcn/enaium/compencil/coil/ImageLoader$Builder;Z)Lcn/enaium/compencil/coil/ImageLoader$Builder;
+	public static final fun useExistingImageAsPlaceholder (Lcn/enaium/compencil/coil/request/ImageRequest$Builder;Z)Lcn/enaium/compencil/coil/request/ImageRequest$Builder;
+}
+
+public final class cn/enaium/compencil/coil/compose/LocalAsyncImageModelEqualityDelegateKt {
+	public static final fun getLocalAsyncImageModelEqualityDelegate ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+}
+
+public final class cn/enaium/compencil/coil/compose/LocalAsyncImagePreviewHandlerKt {
+	public static final fun AsyncImagePreviewHandler (Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/coil/compose/AsyncImagePreviewHandler;
+	public static final fun AsyncImagePreviewHandlerNotNull (Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/coil/compose/AsyncImagePreviewHandler;
+	public static final fun getLocalAsyncImagePreviewHandler ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+}
+
 public final class cn/enaium/compencil/coil/compose/LocalPlatformContextKt {
 	public static final fun getLocalPlatformContext ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
 public final class cn/enaium/compencil/coil/compose/SingletonImageLoaderFactoryKt {
 	public static final fun setSingletonImageLoaderFactory (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class cn/enaium/compencil/coil/compose/SubcomposeAsyncImageKt {
+	public static final fun SubcomposeAsyncImage (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZLkotlin/jvm/functions/Function1;)V
+	public static final fun SubcomposeAsyncImage (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static final fun SubcomposeAsyncImage (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZLkotlin/jvm/functions/Function1;)V
+	public static final fun SubcomposeAsyncImage (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static synthetic fun SubcomposeAsyncImage$default (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun SubcomposeAsyncImage$default (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/coil/ImageLoader;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
+	public static synthetic fun SubcomposeAsyncImage$default (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun SubcomposeAsyncImage$default (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
+	public static final fun SubcomposeAsyncImageContent (Lcn/enaium/compencil/coil/compose/SubcomposeAsyncImageScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Z)V
+	public static synthetic fun SubcomposeAsyncImageContent$default (Lcn/enaium/compencil/coil/compose/SubcomposeAsyncImageScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ZILjava/lang/Object;)V
+}
+
+public abstract interface class cn/enaium/compencil/coil/compose/SubcomposeAsyncImageScope : cn/enaium/compencil/ui/BoxScope {
+	public abstract fun getAlignment ()Lcn/enaium/compencil/geometry/Alignment;
+	public abstract fun getAlpha ()F
+	public abstract fun getClipToBounds ()Z
+	public abstract fun getColorFilter ()Lcn/enaium/compencil/graphics/ColorFilter;
+	public abstract fun getContentDescription ()Ljava/lang/String;
+	public abstract fun getContentScale ()Lcn/enaium/compencil/ui/ContentScale;
+	public abstract fun getPainter ()Lcn/enaium/compencil/coil/compose/AsyncImagePainter;
+}
+
+public final class cn/enaium/compencil/coil/compose/SubcomposeAsyncImageScope$DefaultImpls {
+	public static fun align (Lcn/enaium/compencil/coil/compose/SubcomposeAsyncImageScope;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;)Lcn/enaium/compencil/ui/Modifier;
+	public static fun matchParentSize (Lcn/enaium/compencil/coil/compose/SubcomposeAsyncImageScope;Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 

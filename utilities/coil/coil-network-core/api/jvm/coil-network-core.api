@@ -1,11 +1,11 @@
 public abstract interface class cn/enaium/compencil/coil/network/CacheStrategy {
 	public static final field Companion Lcn/enaium/compencil/coil/network/CacheStrategy$Companion;
+	public static final field DEFAULT Lcn/enaium/compencil/coil/network/CacheStrategy;
 	public abstract fun read (Lcn/enaium/compencil/coil/network/NetworkResponse;Lcn/enaium/compencil/coil/network/NetworkRequest;Lcn/enaium/compencil/coil/request/Options;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun write (Lcn/enaium/compencil/coil/network/NetworkResponse;Lcn/enaium/compencil/coil/network/NetworkRequest;Lcn/enaium/compencil/coil/network/NetworkResponse;Lcn/enaium/compencil/coil/request/Options;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/coil/network/CacheStrategy$Companion {
-	public final fun getDEFAULT ()Lcn/enaium/compencil/coil/network/CacheStrategy;
 }
 
 public final class cn/enaium/compencil/coil/network/CacheStrategy$ReadResult {
@@ -20,6 +20,7 @@ public final class cn/enaium/compencil/coil/network/CacheStrategy$ReadResult {
 
 public final class cn/enaium/compencil/coil/network/CacheStrategy$WriteResult {
 	public static final field Companion Lcn/enaium/compencil/coil/network/CacheStrategy$WriteResult$Companion;
+	public static final field DISABLED Lcn/enaium/compencil/coil/network/CacheStrategy$WriteResult;
 	public fun <init> (Lcn/enaium/compencil/coil/network/NetworkResponse;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getResponse ()Lcn/enaium/compencil/coil/network/NetworkResponse;
@@ -28,25 +29,24 @@ public final class cn/enaium/compencil/coil/network/CacheStrategy$WriteResult {
 }
 
 public final class cn/enaium/compencil/coil/network/CacheStrategy$WriteResult$Companion {
-	public final fun getDISABLED ()Lcn/enaium/compencil/coil/network/CacheStrategy$WriteResult;
 }
 
 public abstract interface class cn/enaium/compencil/coil/network/ConcurrentRequestStrategy {
 	public static final field Companion Lcn/enaium/compencil/coil/network/ConcurrentRequestStrategy$Companion;
+	public static final field UNCOORDINATED Lcn/enaium/compencil/coil/network/ConcurrentRequestStrategy;
 	public abstract fun apply (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/coil/network/ConcurrentRequestStrategy$Companion {
-	public final fun getUNCOORDINATED ()Lcn/enaium/compencil/coil/network/ConcurrentRequestStrategy;
 }
 
 public abstract interface class cn/enaium/compencil/coil/network/ConnectivityChecker {
 	public static final field Companion Lcn/enaium/compencil/coil/network/ConnectivityChecker$Companion;
+	public static final field ONLINE Lcn/enaium/compencil/coil/network/ConnectivityChecker;
 	public abstract fun isOnline ()Z
 }
 
 public final class cn/enaium/compencil/coil/network/ConnectivityChecker$Companion {
-	public final fun getONLINE ()Lcn/enaium/compencil/coil/network/ConnectivityChecker;
 }
 
 public final class cn/enaium/compencil/coil/network/ConnectivityCheckerKt {
@@ -88,6 +88,7 @@ public final class cn/enaium/compencil/coil/network/NetworkClientKt {
 }
 
 public final class cn/enaium/compencil/coil/network/NetworkFetcher : cn/enaium/compencil/coil/fetch/Fetcher {
+	public synthetic fun <init> (Ljava/lang/String;Lcn/enaium/compencil/coil/request/Options;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;Lcn/enaium/compencil/coil/network/ConnectivityChecker;)V
 	public fun <init> (Ljava/lang/String;Lcn/enaium/compencil/coil/request/Options;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcn/enaium/compencil/coil/request/Options;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;Lkotlin/Lazy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -108,6 +109,7 @@ public final class cn/enaium/compencil/coil/network/NetworkFetcherKt {
 
 public final class cn/enaium/compencil/coil/network/NetworkHeaders {
 	public static final field Companion Lcn/enaium/compencil/coil/network/NetworkHeaders$Companion;
+	public static final field EMPTY Lcn/enaium/compencil/coil/network/NetworkHeaders;
 	public synthetic fun <init> (Ljava/util/Map;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun asMap ()Ljava/util/Map;
 	public fun equals (Ljava/lang/Object;)Z
@@ -128,10 +130,11 @@ public final class cn/enaium/compencil/coil/network/NetworkHeaders$Builder {
 }
 
 public final class cn/enaium/compencil/coil/network/NetworkHeaders$Companion {
-	public final fun getEMPTY ()Lcn/enaium/compencil/coil/network/NetworkHeaders;
 }
 
 public final class cn/enaium/compencil/coil/network/NetworkRequest {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;Lcn/enaium/compencil/coil/Extras;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;Lcn/enaium/compencil/coil/Extras;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -139,7 +142,9 @@ public final class cn/enaium/compencil/coil/network/NetworkRequest {
 	public final fun component3 ()Lcn/enaium/compencil/coil/network/NetworkHeaders;
 	public final fun component4 ()Lcn/enaium/compencil/coil/network/NetworkRequestBody;
 	public final fun component5 ()Lcn/enaium/compencil/coil/Extras;
+	public final synthetic fun copy (Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;)Lcn/enaium/compencil/coil/network/NetworkRequest;
 	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;Lcn/enaium/compencil/coil/Extras;)Lcn/enaium/compencil/coil/network/NetworkRequest;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/network/NetworkRequest;Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;ILjava/lang/Object;)Lcn/enaium/compencil/coil/network/NetworkRequest;
 	public static synthetic fun copy$default (Lcn/enaium/compencil/coil/network/NetworkRequest;Ljava/lang/String;Ljava/lang/String;Lcn/enaium/compencil/coil/network/NetworkHeaders;Lcn/enaium/compencil/coil/network/NetworkRequestBody;Lcn/enaium/compencil/coil/Extras;ILjava/lang/Object;)Lcn/enaium/compencil/coil/network/NetworkRequest;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBody ()Lcn/enaium/compencil/coil/network/NetworkRequestBody;

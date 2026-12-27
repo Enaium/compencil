@@ -18,6 +18,7 @@
 package cn.enaium.compencil.coil.network
 
 import cn.enaium.compencil.coil.request.Options
+import kotlin.jvm.JvmField
 
 /**
  * Controls whether a cached network response can be reused.
@@ -81,11 +82,13 @@ interface CacheStrategy {
         override fun toString(): String = "WriteResult(response=$response)"
 
         companion object {
+            @JvmField
             val DISABLED = WriteResult()
         }
     }
 
     companion object {
+        @JvmField
         val DEFAULT: CacheStrategy = DefaultCacheStrategy()
     }
 }

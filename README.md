@@ -134,7 +134,13 @@ with `NetworkClient`, `NetworkFetcher`, HTTP request extras and
 `coil-network-cache-control` adds HTTP `Cache-Control` handling. `DiskCache`
 persists encoded responses with an LRU index on JVM, Android, Kotlin/Native
 and Node.js; WASM and browser JavaScript are intentionally unsupported.
-Configure it with a directory and size:
+The request pipeline includes `Extras`, `Uri`, `EventListener`,
+`Transformation`, and `DecodeUtils`; `coil-compose` includes `AsyncImage`,
+`SubcomposeAsyncImage`, `AsyncImagePainter`, model-equality and preview
+handlers, and `ConstraintsSizeResolver`/`DrawScopeSizeResolver`. Compencil
+uses in-memory `ByteArray` image sources and network bodies and Compencil UI
+types instead of Okio, Skia, and AndroidX Compose dependencies. Configure it
+with a directory and size:
 
 ```kotlin
 val loader = ImageLoader.Builder(context)

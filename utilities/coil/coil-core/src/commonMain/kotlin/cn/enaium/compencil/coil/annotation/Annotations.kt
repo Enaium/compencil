@@ -44,3 +44,13 @@ annotation class ExperimentalCoilApi
     AnnotationTarget.TYPEALIAS,
 )
 annotation class DelicateCoilApi
+
+/** APIs that are internal to Coil and may change without notice. */
+@Retention(AnnotationRetention.BINARY)
+@Target(
+    AnnotationTarget.CLASS,
+    AnnotationTarget.FUNCTION,
+    AnnotationTarget.PROPERTY,
+    AnnotationTarget.TYPEALIAS,
+)
+annotation class InternalCoilApi

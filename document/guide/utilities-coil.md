@@ -31,7 +31,7 @@ Artifacts:
 
 - `coil-core` contains the request pipeline, caches, fetchers, and decoders.
 - `coil` provides the singleton `ImageLoader` and platform context helpers.
-- `coil-compose` provides `AsyncImage` and `AsyncImagePainter`.
+- `coil-compose` provides `AsyncImage`, `SubcomposeAsyncImage`, `AsyncImagePainter`, and Compose helpers.
 - `coil-network-core` provides `NetworkClient`, `NetworkFetcher`, and HTTP
   request types. No HTTP transport is bundled; applications provide one.
 - `coil-network-cache-control` adds HTTP `Cache-Control` cache strategy support.
@@ -74,6 +74,60 @@ Custom fetchers can set `diskCacheKey` on a `SourceFetchResult` or
 `SuccessResult`, keeping disk-cache metadata consistent for network and custom
 fetchers.
 
+## Requests, events, and transforms
+
+`ImageRequest.Builder` supports size/size resolvers, scale and precision,
+cache policies, placeholder/error/fallback factories, `placeholderMemoryCacheKey`,
+typed extras, custom fetcher/decoder factories, and separate interceptor,
+fetcher, and decoder coroutine contexts. Extra values use `Extras.Key<T>`:
+
+```kotlin
+val request = ImageRequest.Builder(context)
+    .data(imageUrl)
+    .size(512, 512)
+    .placeholderMemoryCacheKey(previousCacheKey)
+    .fetcherCoroutineContext(Dispatchers.IO)
+    .extra(MyKey, true)
+    .build()
+```
+
+`Extras` preserves raw values separately from `Key.default`; `getExtra` reads
+the fallback. `Uri` provides parsing (`toUri`, `Uri.parse`), builders, and
+`pathSegments`/`filePath` helpers. `DecodeUtils` provides sample-size and
+size-multiplier calculations.
+
+Custom transformations extend `Transformation` with a stable `cacheKey` and a
+`suspend transform(ImageBitmap, Size)` method, then attach with
+`ImageRequest.Builder.transformations(...)`. `EventListener` (installed through
+`ImageLoader.Builder.eventListener` or `eventListenerFactory`) observes
+resolve-size, map, key, fetch, decode, transform, and completion callbacks;
+`EventListener.Factory.NONE` is the default. `BlackholeDecoder` is available for
+benchmarking or placeholder decoding.
+
+## Compose image APIs
+
+`coil-compose` contains:
+
+- `AsyncImage` with either an explicit `ImageLoader` or the singleton loader.
+- `SubcomposeAsyncImage` with optional `loading`, `success`, and `error` slots,
+  or custom content in `SubcomposeAsyncImageScope`;
+  `SubcomposeAsyncImageContent()` renders the scope's painter. Subcomposition is
+  slower than `AsyncImage`, so avoid it in high-frequency lazy rows.
+- `rememberAsyncImagePainter` with placeholder/error/fallback callbacks or
+  `transform`/`onState`; `AsyncImagePainter` exposes `input` and `state`
+  `StateFlow`s plus `restart()`.
+- `ImagePainter` and `Image.asPainter(context)` for static images.
+- `rememberConstraintsSizeResolver` for layout-constraint sizing, and
+  `DrawScopeSizeResolver()`/`rememberDrawScopeSizeResolver()` for draw-time
+  sizing.
+- `LocalAsyncImageModelEqualityDelegate` (`Default` compares the request fields
+  that affect loading; `AllProperties` uses full equality) and
+  `LocalAsyncImagePreviewHandler`/`AsyncImagePreviewHandler` for custom preview
+  states.
+- Compose request extras: `useExistingImageAsPlaceholder(true)` and
+  `preferEndFirstIntrinsicSize(true)` on `ImageRequest.Builder` and
+  `ImageLoader.Builder`.
+
 ## Render an image
 
 ```kotlin
@@ -103,6 +157,15 @@ JavaScript and Wasm targets intentionally report disk cache as unsupported
 because they do not expose a synchronous file-system contract. `wasmWasi`,
 `tvosX64`, and `watchosArm32` compile without a default raster decoder; pass a
 custom decoder if those targets need image decoding.
+
+Compencil adaptations: `ImageSource` keeps encoded bytes in memory instead of
+using an Okio `Source`; transformations and `EventListener` use `ImageBitmap`;
+disk paths are `String`; and network request/response bodies expose
+`suspend bytes(): ByteArray` instead of Okio sinks/sources. Skia
+`SkiaImageDecoder`, Okio `FileSystem`/`PathMapper`/`FileUriFetcher`, and
+platform-specific fetchers/decoders are not ported. Implement a custom
+`Fetcher`/`Decoder` when a target needs platform I/O or decoding. No HTTP
+transport (OkHttp, Ktor, etc.) is bundled; provide a `NetworkClient`.
 
 ## Sample
 

@@ -34,7 +34,23 @@ data class NetworkRequest(
     val headers: NetworkHeaders = NetworkHeaders.EMPTY,
     val body: NetworkRequestBody? = null,
     val extras: Extras = Extras.EMPTY,
-)
+) {
+    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+    constructor(
+        url: String,
+        method: String = "GET",
+        headers: NetworkHeaders = NetworkHeaders.EMPTY,
+        body: NetworkRequestBody? = null,
+    ) : this(url, method, headers, body, Extras.EMPTY)
+
+    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        url: String = this.url,
+        method: String = this.method,
+        headers: NetworkHeaders = this.headers,
+        body: NetworkRequestBody? = this.body,
+    ): NetworkRequest = NetworkRequest(url, method, headers, body, extras)
+}
 
 /** A request body that can be produced without an HTTP dependency. */
 interface NetworkRequestBody {

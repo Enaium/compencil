@@ -31,6 +31,16 @@ fun interface Interceptor {
 
         val size: Size
 
-        suspend fun proceed(request: ImageRequest): ImageResult
+        /** Copy this chain with a replacement request. */
+        fun withRequest(request: ImageRequest): Chain
+
+        /** Copy this chain with a replacement size. */
+        fun withSize(size: Size): Chain
+
+        /** Continue executing the chain. */
+        suspend fun proceed(): ImageResult
+
+        /** Continue executing the chain with a replacement request. */
+        suspend fun proceed(request: ImageRequest): ImageResult = withRequest(request).proceed()
     }
 }

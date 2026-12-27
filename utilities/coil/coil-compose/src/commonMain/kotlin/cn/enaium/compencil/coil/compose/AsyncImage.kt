@@ -149,9 +149,7 @@ fun AsyncImage(
     val constraintsSizeResolver = remember(contentScale) {
         if (contentScale == ContentScale.None) SizeResolver.ORIGINAL else ConstraintsSizeResolver()
     }
-    val effectiveRequest = remember(model, context, constraintsSizeResolver) {
-        requestOfWithSizeResolver(context, model, constraintsSizeResolver)
-    }
+    val effectiveRequest = rememberRequestOfWithSizeResolver(context, model, constraintsSizeResolver)
     val painter = rememberAsyncImagePainter(
         model = effectiveRequest,
         imageLoader = imageLoader,
@@ -209,6 +207,62 @@ fun AsyncImage(
     filterQuality = filterQuality,
     clipToBounds = clipToBounds,
 )
+
+internal class ModelEqualityKey(
+    val model: Any?,
+    val context: PlatformContext,
+    val delegate: AsyncImageModelEqualityDelegate,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ModelEqualityKey) return false
+        return context == other.context &&
+            delegate == other.delegate &&
+            delegate.equals(model, other.model)
+    }
+
+    override fun hashCode(): Int {
+        var result = context.hashCode()
+        result = 31 * result + delegate.hashCode()
+        result = 31 * result + delegate.hashCode(model)
+        return result
+    }
+}
+
+@Composable
+internal fun rememberRequestOfWithSizeResolver(
+    context: PlatformContext,
+    model: Any?,
+    sizeResolver: SizeResolver,
+): ImageRequest {
+    val modelKey = ModelEqualityKey(
+        model = model,
+        context = context,
+        delegate = LocalAsyncImageModelEqualityDelegate.current,
+    )
+    return remember(modelKey, sizeResolver) {
+        requestOfWithSizeResolver(context, model, sizeResolver)
+    }
+}
+
+@Composable
+internal fun rememberRequestOf(
+    context: PlatformContext,
+    model: Any?,
+): ImageRequest {
+    val modelKey = ModelEqualityKey(
+        model = model,
+        context = context,
+        delegate = LocalAsyncImageModelEqualityDelegate.current,
+    )
+    return remember(modelKey) {
+        if (model is ImageRequest) {
+            model
+        } else {
+            ImageRequest.Builder(context).data(model).build()
+        }
+    }
+}
 
 private fun requestOfWithSizeResolver(
     context: PlatformContext,

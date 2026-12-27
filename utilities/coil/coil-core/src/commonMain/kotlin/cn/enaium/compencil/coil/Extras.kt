@@ -17,31 +17,55 @@
 
 package cn.enaium.compencil.coil
 
-/** A typed bag of extra values attached to an [ImageLoader] or request. */
+import kotlin.jvm.JvmField
+
+import cn.enaium.compencil.coil.request.ImageRequest
+import cn.enaium.compencil.coil.request.Options
+
+/**
+ * A map of key/value pairs used to attach extension data to an image loader or request.
+ */
 class Extras private constructor(
-    private val values: Map<Key<*>, Any?>,
+    private val values: Map<Extras.Key<*>, Any>,
 ) {
 
-    operator fun <T> get(key: Key<T>): T? {
-        @Suppress("UNCHECKED_CAST")
-        return if (values.containsKey(key)) values[key] as T? else key.default
-    }
+    @Suppress("UNCHECKED_CAST")
+    operator fun <T> get(key: Key<T>): T? = values[key] as T?
+
+    /** Return an immutable copy of this bag's values. */
+    fun asMap(): Map<Key<*>, Any> = values
 
     fun newBuilder(): Builder = Builder(this)
 
-    internal fun ifEmpty(fallback: Extras): Extras = if (values.isEmpty()) fallback else this
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is Extras && values == other.values)
+
+    override fun hashCode(): Int = values.hashCode()
+
+    override fun toString(): String = "Extras($values)"
+
+    /** A key for a specific extra value, compared by instance identity. */
+    class Key<T>(
+        val default: T,
+    ) {
+        companion object
+    }
 
     class Builder {
 
-        private val values = LinkedHashMap<Key<*>, Any?>()
+        private val values: MutableMap<Key<*>, Any> = LinkedHashMap()
 
         constructor()
 
-        internal constructor(extras: Extras) {
+        constructor(map: Map<Key<*>, Any>) {
+            values.putAll(map)
+        }
+
+        constructor(extras: Extras) {
             values.putAll(extras.values)
         }
 
-        operator fun <T> set(key: Key<T>, value: T?) {
+        operator fun <T> set(key: Key<T>, value: T?): Builder = apply {
             if (value == null) {
                 values.remove(key)
             } else {
@@ -49,28 +73,39 @@ class Extras private constructor(
             }
         }
 
-        fun build(): Extras = Extras(values.toMap())
-    }
+        fun setAll(extras: Extras): Builder = apply {
+            @Suppress("UNCHECKED_CAST")
+            for ((key, value) in extras.values) {
+                set(key as Key<Any>, value)
+            }
+        }
 
-    /** A typed key with an optional default value. */
-    class Key<T>(
-        val default: T,
-    ) {
-        companion object
+        fun build(): Extras = Extras(values.toMap())
     }
 
     companion object {
         /** An empty extras bag. */
-        val EMPTY: Extras = Extras(emptyMap())
+        @JvmField
+        val EMPTY: Extras = Builder().build()
     }
 }
 
-/** Read an extra using a typed key. */
-@Suppress("UNCHECKED_CAST")
-fun <T> Extras.getExtra(key: Extras.Key<T>): T = get(key) as T
+/** Combine two [Extras] bags, preferring values from [other]. */
+operator fun Extras.plus(other: Extras): Extras =
+    Extras.Builder(asMap() + other.asMap()).build()
 
-/** Read an extra from an image request. */
-fun <T> cn.enaium.compencil.coil.request.ImageRequest.getExtra(key: Extras.Key<T>): T = extras.getExtra(key)
+/** Return the value for [key] or its default when absent. */
+fun <T> Extras.getOrDefault(key: Extras.Key<T>): T = this[key] ?: key.default
+
+/** Convert a nullable [Extras] into a non-null value. */
+fun Extras?.orEmpty(): Extras = this ?: Extras.EMPTY
+
+/** Read an extra using a typed key, falling back to the key's default. */
+fun <T> Extras.getExtra(key: Extras.Key<T>): T = getOrDefault(key)
+
+/** Read an extra from an image request, checking its defaults first. */
+fun <T> ImageRequest.getExtra(key: Extras.Key<T>): T =
+    extras[key] ?: defaults.extras[key] ?: key.default
 
 /** Read an extra from resolved request options. */
-fun <T> cn.enaium.compencil.coil.request.Options.getExtra(key: Extras.Key<T>): T = extras.getExtra(key)
+fun <T> Options.getExtra(key: Extras.Key<T>): T = extras[key] ?: key.default

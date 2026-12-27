@@ -1,10 +1,10 @@
 public final class cn/enaium/compencil/coil/SingletonImageLoader {
 	public static final field INSTANCE Lcn/enaium/compencil/coil/SingletonImageLoader;
-	public final fun get (Lcn/enaium/compencil/coil/PlatformContext;)Lcn/enaium/compencil/coil/ImageLoader;
-	public final fun reset ()V
-	public final fun setSafe (Lcn/enaium/compencil/coil/SingletonImageLoader$Factory;)V
-	public final fun setUnsafe (Lcn/enaium/compencil/coil/ImageLoader;)V
-	public final fun setUnsafe (Lcn/enaium/compencil/coil/SingletonImageLoader$Factory;)V
+	public static final fun get (Lcn/enaium/compencil/coil/PlatformContext;)Lcn/enaium/compencil/coil/ImageLoader;
+	public static final fun reset ()V
+	public static final fun setSafe (Lcn/enaium/compencil/coil/SingletonImageLoader$Factory;)V
+	public static final fun setUnsafe (Lcn/enaium/compencil/coil/ImageLoader;)V
+	public static final fun setUnsafe (Lcn/enaium/compencil/coil/SingletonImageLoader$Factory;)V
 }
 
 public abstract interface class cn/enaium/compencil/coil/SingletonImageLoader$Factory {

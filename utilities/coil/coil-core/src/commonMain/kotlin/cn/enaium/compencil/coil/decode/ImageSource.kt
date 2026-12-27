@@ -17,18 +17,24 @@
 
 package cn.enaium.compencil.coil.decode
 
+import kotlin.jvm.JvmOverloads
+
 /**
  * Encoded image bytes handed from a fetcher to a decoder.
  *
  * Unlike upstream Coil, the Compencil port keeps the source in memory so the
  * same pipeline works on every target without an Okio file-system dependency.
  */
-class ImageSource(
+class ImageSource @JvmOverloads constructor(
     val bytes: ByteArray,
     val mimeType: String? = null,
+    val metadata: Metadata? = null,
 ) : AutoCloseable {
 
     val size: Int get() = bytes.size
 
     override fun close() = Unit
+
+    /** Additional decoder-specific metadata attached to this source. */
+    open class Metadata
 }

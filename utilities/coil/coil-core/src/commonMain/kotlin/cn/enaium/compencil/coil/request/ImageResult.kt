@@ -28,7 +28,7 @@ sealed interface ImageResult {
 }
 
 /** The request completed successfully. */
-class SuccessResult(
+data class SuccessResult(
     override val image: Image,
     override val request: ImageRequest,
     val dataSource: DataSource = DataSource.MEMORY,
@@ -36,29 +36,10 @@ class SuccessResult(
     val diskCacheKey: String? = null,
     val isSampled: Boolean = false,
     val isPlaceholderCached: Boolean = false,
-) : ImageResult {
-
-    fun copy(
-        image: Image = this.image,
-        request: ImageRequest = this.request,
-        dataSource: DataSource = this.dataSource,
-        memoryCacheKey: MemoryCache.Key? = this.memoryCacheKey,
-        diskCacheKey: String? = this.diskCacheKey,
-        isSampled: Boolean = this.isSampled,
-        isPlaceholderCached: Boolean = this.isPlaceholderCached,
-    ) = SuccessResult(
-        image = image,
-        request = request,
-        dataSource = dataSource,
-        memoryCacheKey = memoryCacheKey,
-        diskCacheKey = diskCacheKey,
-        isSampled = isSampled,
-        isPlaceholderCached = isPlaceholderCached,
-    )
-}
+) : ImageResult
 
 /** The request failed. */
-class ErrorResult(
+data class ErrorResult(
     override val image: Image?,
     override val request: ImageRequest,
     val throwable: Throwable,

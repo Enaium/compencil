@@ -17,6 +17,8 @@
 
 package cn.enaium.compencil.coil
 
+import kotlin.jvm.JvmOverloads
+
 import cn.enaium.compencil.coil.decode.Decoder
 import cn.enaium.compencil.coil.fetch.BitmapFetcher
 import cn.enaium.compencil.coil.fetch.ByteArrayFetcher
@@ -62,6 +64,7 @@ class ComponentRegistry private constructor(
         return null
     }
 
+    @JvmOverloads
     @Suppress("UNCHECKED_CAST")
     fun newFetcher(
         data: Any,
@@ -78,6 +81,7 @@ class ComponentRegistry private constructor(
         return null
     }
 
+    @JvmOverloads
     fun newDecoder(
         result: SourceFetchResult,
         options: Options,
@@ -102,7 +106,7 @@ class ComponentRegistry private constructor(
 
         constructor()
 
-        internal constructor(registry: ComponentRegistry) {
+        constructor(registry: ComponentRegistry) {
             interceptors += registry.interceptors
             mappers += registry.mappers
             keyers += registry.keyers
@@ -131,6 +135,16 @@ class ComponentRegistry private constructor(
         }
 
         fun add(factory: Decoder.Factory) = apply { decoderFactories += factory }
+
+        fun addFetcherFactories(
+            factory: () -> List<Pair<Fetcher.Factory<out Any>, KClass<out Any>>>,
+        ) = apply {
+            fetcherFactories += factory()
+        }
+
+        fun addDecoderFactories(factory: () -> List<Decoder.Factory>) = apply {
+            decoderFactories += factory()
+        }
 
         fun build(): ComponentRegistry = ComponentRegistry(
             interceptors = interceptors.toList(),

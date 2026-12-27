@@ -53,7 +53,7 @@ class ImageLoaderTest {
 
             val second = loader.execute(request)
             assertIs<SuccessResult>(second)
-            assertEquals(DataSource.MEMORY, second.dataSource)
+            assertEquals(DataSource.MEMORY_CACHE, second.dataSource)
             assertEquals(first.memoryCacheKey, second.memoryCacheKey)
         } finally {
             loader.shutdown()

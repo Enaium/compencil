@@ -41,6 +41,24 @@ class NetworkFetcher(
         lazyOf(ConcurrentRequestStrategy.UNCOORDINATED),
 ) : Fetcher {
 
+    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+    constructor(
+        url: String,
+        options: Options,
+        networkClient: Lazy<NetworkClient>,
+        diskCache: Lazy<DiskCache?>,
+        cacheStrategy: Lazy<CacheStrategy>,
+        connectivityChecker: ConnectivityChecker,
+    ) : this(
+        url = url,
+        options = options,
+        networkClient = networkClient,
+        diskCache = diskCache,
+        cacheStrategy = cacheStrategy,
+        connectivityChecker = lazyOf(connectivityChecker),
+        concurrentRequestStrategy = lazyOf(ConcurrentRequestStrategy.UNCOORDINATED),
+    )
+
     override suspend fun fetch(): FetchResult = concurrentRequestStrategy.value.apply(diskCacheKey) {
         doFetch()
     }

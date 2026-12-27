@@ -17,30 +17,70 @@
 
 package cn.enaium.compencil.coil.util
 
+import kotlin.jvm.JvmOverloads
+
 /** Receives image loader diagnostics. */
 interface Logger {
+
+    /** The minimum level this logger accepts. */
+    var minLevel: Level
+
     fun log(
         tag: String,
         level: Level,
-        message: String,
+        message: String?,
         throwable: Throwable? = null,
     )
 
     enum class Level {
-        VERBOSE,
-        DEBUG,
-        INFO,
-        WARN,
-        ERROR,
+        Verbose,
+        Debug,
+        Info,
+        Warn,
+        Error;
+
+        companion object {
+            @Deprecated("Use Verbose.")
+            val VERBOSE: Level get() = Verbose
+
+            @Deprecated("Use Debug.")
+            val DEBUG: Level get() = Debug
+
+            @Deprecated("Use Info.")
+            val INFO: Level get() = Info
+
+            @Deprecated("Use Warn.")
+            val WARN: Level get() = Warn
+
+            @Deprecated("Use Error.")
+            val ERROR: Level get() = Error
+        }
     }
 }
 
 /** A logger that drops every message. */
 object EmptyLogger : Logger {
+    override var minLevel: Logger.Level = Logger.Level.Error
+
     override fun log(
         tag: String,
         level: Logger.Level,
-        message: String,
+        message: String?,
         throwable: Throwable?,
     ) = Unit
+}
+
+/** A [Logger] that writes to the platform's standard output. */
+class DebugLogger @JvmOverloads constructor(
+    override var minLevel: Logger.Level = Logger.Level.Debug,
+) : Logger {
+
+    override fun log(tag: String, level: Logger.Level, message: String?, throwable: Throwable?) {
+        if (message != null) {
+            println("${level.name}/$tag: $message")
+        }
+        if (throwable != null) {
+            println("${level.name}/$tag: ${throwable.stackTraceToString()}")
+        }
+    }
 }
