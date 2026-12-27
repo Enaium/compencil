@@ -47,6 +47,7 @@ import cn.enaium.compencil.theme.ThemeMode
 import cn.enaium.compencil.theme.ThemeProvider
 import cn.enaium.compencil.theme.rememberThemeState
 import cn.enaium.compencil.ui.*
+import cn.enaium.compencil.ui.Canvas
 
 internal const val MaterialGalleryTitle = "Compencil · Material Gallery"
 

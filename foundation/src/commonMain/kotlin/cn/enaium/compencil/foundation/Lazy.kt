@@ -22,10 +22,12 @@
 
 package cn.enaium.compencil.foundation
 
+import cn.enaium.compencil.animation.AnimationSpec
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
@@ -67,6 +69,7 @@ data class LazyListLayoutInfo(
     val crossAxisSize: Int = 0,
     val beforeContentPadding: Int = 0,
     val afterContentPadding: Int = 0,
+    val mainAxisItemSpacing: Int = 0,
 ) {
     /** Compose-compatible alias for [visibleItems]. */
     val visibleItemsInfo: List<LazyListItemInfo> get() = visibleItems
@@ -401,13 +404,21 @@ class LazyListState(
     }
 
     /** Smoothly scrolls to the item at [index] and aligns its start with [scrollOffset]. */
-    suspend fun animateScrollToItem(index: Int, scrollOffset: Int = 0) {
+    suspend fun animateScrollToItem(
+        index: Int,
+        scrollOffset: Int = 0,
+        animationSpec: AnimationSpec? = null,
+    ) {
         if (count <= 0 || viewport <= 0 || sizes == null) {
             scrollToItem(index, scrollOffset)
             return
         }
         val targetIndex = index.coerceIn(0, count - 1)
         val targetOffset = scrollOffset.coerceAtLeast(0)
+        if (animationSpec != null && animationSpec.durationMillis <= 0) {
+            scrollToItem(targetIndex, targetOffset)
+            return
+        }
         stopFling()
         val generation = animationGeneration
         if (awaitingAnchorMeasurement) {
@@ -426,13 +437,24 @@ class LazyListState(
         pinEnd = false
         backward = initialTarget < start
         animating = true
+        val durationNanos = animationSpec?.let { it.durationMillis.toLong() * 1_000_000L }
+            ?: scrollAnimationDurationNanos(initialTarget - start)
+        val ease: (Float) -> Float = if (animationSpec != null) {
+            { fraction -> animationSpec.ease(fraction) }
+        } else {
+            { fraction ->
+                val remaining = 1f - fraction
+                1f - remaining * remaining * remaining
+            }
+        }
         try {
             animateScrollPixels(
                 start = start,
-                durationNanos = scrollAnimationDurationNanos(initialTarget - start),
+                durationNanos = durationNanos,
                 interrupted = { drag.isActive || animationGeneration != generation },
                 target = { targetPixel() },
                 apply = { pixel -> moveTo(pixel) },
+                ease = ease,
             )
         } finally {
             animating = false
@@ -446,6 +468,9 @@ class LazyListState(
         stopFling()
         return consume(delta)
     }
+
+    /** Consumes a fling step without cancelling the active fling job. */
+    internal fun consumeForFling(delta: Float): Float = consume(delta)
 
     private fun consume(delta: Float): Float {
         if (!delta.isFinite() || count == 0) return 0f
@@ -764,17 +789,35 @@ internal class LazyIntervals : LazyListScope, LazyGridScope, LazyStaggeredGridSc
                            itemContent: @Composable LazyItemScope.(T) -> Unit) =
         add(items.size, items.indexed(key), items.indexed(contentType), null) { itemContent(items[it]) }
 
-    override fun item(key: Any?, span: LazyGridItemSpanScope.() -> GridItemSpan, contentType: Any?,
-                      content: @Composable LazyItemScope.() -> Unit) =
-        add(1, key?.let { { _ -> it } }, contentType?.let { { _ -> it } }, { span() }) { content() }
+    override fun item(
+        key: Any?,
+        span: (LazyGridItemSpanScope.() -> GridItemSpan)?,
+        contentType: Any?,
+        content: @Composable LazyItemScope.() -> Unit,
+    ) = add(1, key?.let { { _ -> it } }, contentType?.let { { _ -> it } }, span?.let { select ->
+        { select.invoke(this) }
+    }) { content() }
 
-    override fun items(count: Int, key: ((Int) -> Any?)?, span: LazyGridItemSpanScope.(Int) -> GridItemSpan,
-                       contentType: ((Int) -> Any?)?, itemContent: @Composable LazyItemScope.(Int) -> Unit) =
-        add(count, key, contentType, span, itemContent)
+    override fun items(
+        count: Int,
+        key: ((Int) -> Any?)?,
+        span: (LazyGridItemSpanScope.(Int) -> GridItemSpan)?,
+        contentType: ((Int) -> Any?)?,
+        itemContent: @Composable LazyItemScope.(Int) -> Unit,
+    ) = add(count, key, contentType, span, itemContent)
 
-    override fun <T> items(items: List<T>, key: ((T) -> Any?)?, span: LazyGridItemSpanScope.(T) -> GridItemSpan,
-                           contentType: ((T) -> Any?)?, itemContent: @Composable LazyItemScope.(T) -> Unit) =
-        add(items.size, items.indexed(key), items.indexed(contentType), { span(items[it]) }) { itemContent(items[it]) }
+    override fun <T> items(
+        items: List<T>,
+        key: ((T) -> Any?)?,
+        span: (LazyGridItemSpanScope.(T) -> GridItemSpan)?,
+        contentType: ((T) -> Any?)?,
+        itemContent: @Composable LazyItemScope.(T) -> Unit,
+    ) = add(
+        items.size,
+        items.indexed(key),
+        items.indexed(contentType),
+        span?.let { select -> { value -> select.invoke(this, items[value]) } },
+    ) { itemContent(items[it]) }
 }
 
 @Composable
@@ -949,6 +992,7 @@ private fun LazySubcomposeList(
                 crossAxisSize = crossContent,
                 beforeContentPadding = if (horizontal) left else top,
                 afterContentPadding = if (horizontal) right else bottom,
+                mainAxisItemSpacing = mainGap,
             )
             anchorHolder.index = -1
             anchorHolder.hasKey = false
@@ -1175,6 +1219,7 @@ private fun LazySubcomposeList(
             crossAxisSize = finalCross,
             beforeContentPadding = if (horizontal) left else top,
             afterContentPadding = if (horizontal) right else bottom,
+            mainAxisItemSpacing = mainGap,
         )
         anchorHolder.index = finalFirst
         anchorHolder.hasKey = finalFirstHasKey
@@ -1428,15 +1473,7 @@ private class LazyPolicy(
         }.roundToIntCompat()
         state.spacing = mainGap
         state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + mainGap).coerceAtLeast(1)
-        val newLanes = when (gridCells) {
-            is GridCells.Fixed -> gridCells.count
-            is GridCells.Adaptive -> {
-                val min = with(density) { gridCells.minSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
-                ((crossContent.toLong() + crossGap) / (min.toLong() + crossGap).coerceAtLeast(1))
-                    .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
-            }
-            null -> 1
-        }
+        val newLanes = gridCells?.laneCount(density, crossContent, crossGap) ?: 1
         val previousLanes = lanes
         if (previousLanes != newLanes) cells = ArrayList()
         lanes = newLanes
@@ -1496,8 +1533,48 @@ private class LazyPolicy(
             window = desired
         }
         val result = cells
-        val distributable = (crossContent.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
-        fun laneStart(lane: Int): Int = (distributable * lane / lanes + lane.toLong() * crossGap).toInt()
+        val laneSizes: IntArray = when (val cellsSpec = gridCells) {
+            is GridCells.FixedSize -> {
+                val cellPx = with(density) { cellsSpec.size.toPx().roundToIntCompat() }.coerceAtLeast(1)
+                if (cellPx >= crossContent) {
+                    IntArray(1) { crossContent }
+                } else {
+                    IntArray(lanes) { cellPx }
+                }
+            }
+            else -> {
+                val distributable = (crossContent.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
+                IntArray(lanes) { lane ->
+                    (distributable * (lane + 1) / lanes - distributable * lane / lanes).toInt()
+                }
+            }
+        }
+        val lanePositions: IntArray = if (gridCells != null) {
+            if (horizontal) {
+                verticalArrangement.arrange(crossContent, laneSizes, LayoutDirection.Ltr, density)
+            } else {
+                horizontalArrangement.arrange(crossContent, laneSizes, LayoutDirection.Ltr, density)
+            }
+        } else {
+            IntArray(0)
+        }
+        fun laneStart(lane: Int): Int = when {
+            lanePositions.isEmpty() -> 0
+            lane <= 0 -> lanePositions[0]
+            lane >= lanes -> {
+                val last = lanes - 1
+                lanePositions.getOrElse(last) { 0 } + laneSizes.getOrElse(last) { 0 }
+            }
+            else -> lanePositions.getOrElse(lane) { crossContent }
+        }
+        fun cellCrossAt(lane: Int, span: Int): Int {
+            if (lanePositions.isEmpty()) return crossContent
+            val safeLane = lane.coerceIn(0, (lanes - 1).coerceAtLeast(0))
+            val start = lanePositions.getOrElse(safeLane) { 0 }
+            val lastLane = (lane + span.coerceAtLeast(1) - 1).coerceIn(0, (lanes - 1).coerceAtLeast(0))
+            val end = lanePositions.getOrElse(lastLane) { start } + laneSizes.getOrElse(lastLane) { 0 }
+            return (end - start).coerceAtLeast(0)
+        }
         val sizes = IntArray(window.end - window.start)
         var itemCross = 0
         val placeables = ArrayList<Placeable?>(result.size)
@@ -1515,7 +1592,7 @@ private class LazyPolicy(
                     }
                 }
             }
-            val cellCross = (laneStart(cell.lane + cell.span) - laneStart(cell.lane) - crossGap).coerceAtLeast(0)
+            val cellCross = cellCrossAt(cell.lane, cell.span)
             val child = if (grid == null) {
                 if (horizontal) Constraints(0, Constraints.Infinity, 0, crossLimit)
                 else Constraints(0, crossLimit, 0, Constraints.Infinity)
@@ -1593,7 +1670,7 @@ private class LazyPolicy(
                         contentType = cell.contentType,
                         mainAxisSize = sizes[n],
                         crossAxisSize = if (grid != null) {
-                            (laneStart(cell.lane + cell.span) - laneStart(cell.lane) - crossGap).coerceAtLeast(0)
+                            cellCrossAt(cell.lane, cell.span)
                         } else {
                             itemCrossSize
                         },
@@ -1615,6 +1692,7 @@ private class LazyPolicy(
             crossAxisSize = cross,
             beforeContentPadding = if (horizontal) left else top,
             afterContentPadding = if (horizontal) right else bottom,
+            mainAxisItemSpacing = mainGap,
         )
         if (grid != null && gridVisible != null) {
             grid.layoutInfo = LazyGridLayoutInfo(
@@ -1631,6 +1709,7 @@ private class LazyPolicy(
                 crossAxisSize = cross,
                 beforeContentPadding = if (horizontal) left else top,
                 afterContentPadding = if (horizontal) right else bottom,
+                mainAxisItemSpacing = mainGap,
             )
         }
         if (window() != window) state.version++ else state.finishEndAdjustment()

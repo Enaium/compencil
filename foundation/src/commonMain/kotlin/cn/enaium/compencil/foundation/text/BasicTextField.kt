@@ -23,24 +23,96 @@
 package cn.enaium.compencil.foundation.text
 
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.foundation.text.input.TextFieldLineLimits
+import cn.enaium.compencil.foundation.text.input.toUi
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.graphics.Brush
+import cn.enaium.compencil.graphics.text.TextLayoutResult
+import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.ui.BasicTextField
-import cn.enaium.compencil.ui.InputTransformation
-import cn.enaium.compencil.ui.KeyboardActionHandler
-import cn.enaium.compencil.ui.KeyboardActions
-import cn.enaium.compencil.ui.KeyboardOptions
-import cn.enaium.compencil.ui.KeyboardType
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalLayoutDirection
+import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.OutputTransformation
-import cn.enaium.compencil.ui.PasswordVisualTransformation
-import cn.enaium.compencil.ui.TextFieldLineLimits
-import cn.enaium.compencil.ui.TextFieldState
-import cn.enaium.compencil.ui.VisualTransformation
 import cn.enaium.compencil.ui.rememberTextFieldState
-import cn.enaium.compencil.graphics.text.TextLayoutResult
+
+@Composable
+fun BasicTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    interactionSource: MutableInteractionSource? = null,
+    cursorBrush: Brush? = null,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
+) = cn.enaium.compencil.ui.BasicTextField(
+    value = value,
+    onValueChange = onValueChange,
+    modifier = modifier,
+    enabled = enabled,
+    textStyle = textStyle,
+    singleLine = singleLine,
+    interactionSource = interactionSource,
+    readOnly = readOnly,
+    visualTransformation = visualTransformation,
+    onTextLayout = onTextLayout,
+    keyboardOptions = keyboardOptions,
+    keyboardActions = keyboardActions,
+    cursorBrush = cursorBrush,
+    minLines = minLines,
+    maxLines = maxLines,
+    decorationBox = decorationBox,
+)
+
+@Composable
+fun BasicTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    interactionSource: MutableInteractionSource? = null,
+    cursorBrush: Brush? = null,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
+) = cn.enaium.compencil.ui.BasicTextField(
+    value = value,
+    onValueChange = onValueChange,
+    modifier = modifier,
+    enabled = enabled,
+    textStyle = textStyle,
+    singleLine = singleLine,
+    interactionSource = interactionSource,
+    readOnly = readOnly,
+    visualTransformation = visualTransformation,
+    onTextLayout = onTextLayout,
+    keyboardOptions = keyboardOptions,
+    keyboardActions = keyboardActions,
+    cursorBrush = cursorBrush,
+    minLines = minLines,
+    maxLines = maxLines,
+    decorationBox = decorationBox,
+)
 
 /** Foundation text package entry point for the state-based text field. */
 @Composable
@@ -56,18 +128,27 @@ fun BasicTextField(
     cursorColor: Color? = null,
     textColor: Color? = null,
     placeholder: String? = null,
-    keyboardActionHandler: KeyboardActionHandler? = null,
+    onKeyboardAction: KeyboardActionHandler? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(),
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = { it() },
-) = cn.enaium.compencil.ui.BasicTextField(
-    state, modifier, enabled, textStyle, lineLimits, inputTransformation, outputTransformation,
-    interactionSource, cursorColor, textColor, placeholder, keyboardActionHandler, keyboardOptions,
-    readOnly, visualTransformation, onTextLayout, keyboardActions, decorationBox,
-)
+) {
+    val density = LocalDensity.current
+    val engine = LocalTextEngine.current
+    val layoutDirection = LocalLayoutDirection.current
+    val lineHeight = remember(textStyle, density, engine, layoutDirection) {
+        val lineHeightPx = TextMeasurer(engine, density, layoutDirection).measure(" ", textStyle).lineHeight
+        Dp(lineHeightPx / density.density)
+    }
+    cn.enaium.compencil.ui.BasicTextField(
+        state, modifier, enabled, textStyle, lineLimits.toUi(lineHeight), inputTransformation, outputTransformation,
+        interactionSource, cursorColor, textColor, placeholder, onKeyboardAction, keyboardOptions,
+        readOnly, visualTransformation, onTextLayout, keyboardActions, decorationBox,
+    )
+}
 
 /**
  * Secure single-line text field that masks the visual value while keeping the
@@ -79,12 +160,13 @@ fun BasicSecureTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     textStyle: TextStyle = LocalTextStyle.current,
+    inputTransformation: InputTransformation? = null,
     interactionSource: MutableInteractionSource? = null,
     cursorColor: Color? = null,
     textColor: Color? = null,
     placeholder: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-    keyboardActionHandler: KeyboardActionHandler? = null,
+    onKeyboardAction: KeyboardActionHandler? = null,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     readOnly: Boolean = false,
     mask: Char = '\u2022',
@@ -93,12 +175,13 @@ fun BasicSecureTextField(
     modifier = modifier,
     enabled = enabled,
     textStyle = textStyle,
-    lineLimits = TextFieldLineLimits.SingleLine,
+    lineLimits = cn.enaium.compencil.ui.TextFieldLineLimits.SingleLine,
     interactionSource = interactionSource,
     cursorColor = cursorColor,
     textColor = textColor,
     placeholder = placeholder,
-    keyboardActionHandler = keyboardActionHandler,
+    inputTransformation = inputTransformation,
+    keyboardActionHandler = onKeyboardAction,
     keyboardOptions = keyboardOptions,
     readOnly = readOnly,
     visualTransformation = PasswordVisualTransformation(mask),

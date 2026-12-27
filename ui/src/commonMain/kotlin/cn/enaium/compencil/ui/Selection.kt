@@ -69,6 +69,23 @@ interface SelectionRegistrar {
 
     /** Selects all text of the first selectable node in the container. */
     fun selectAll()
+
+    /** All selectable texts currently registered in the container. */
+    val selectableTexts: List<AnnotatedString> get() = emptyList()
+
+    /** Selects [range] in the first selectable node. */
+    fun select(range: TextRange) {
+        selectAll()
+    }
+
+    /** Extends the current selection by one word. */
+    fun extendSelectionByWord() = Unit
+
+    /** Monotonic revision used by wrapper state to observe selection changes. */
+    val selectionVersion: Int get() = 0
+
+    /** Current selection range, when one is active. */
+    val selectedRange: TextRange? get() = null
 }
 
 /** Property view of [SelectionRegistrar.getSelectedText]. */
@@ -80,9 +97,24 @@ val LocalSelectionRegistrar = compositionLocalOf<SelectionRegistrar?> { null }
 /** Highlight color used behind selected glyphs. */
 internal val SelectionHighlightColor: Color = Color(0x5533B5E5u)
 
+/** Colors used to paint selection highlights and drag handles. */
+data class SelectionColors(
+    val handleColor: Color,
+    val backgroundColor: Color,
+)
+
+/** Selection colors used by text selection drawing. */
+val LocalSelectionColors = compositionLocalOf {
+    SelectionColors(
+        handleColor = Color(0xFF6750A4u),
+        backgroundColor = SelectionHighlightColor,
+    )
+}
+
 /** Internal contract implemented by text nodes that take part in container selection. */
 internal interface SelectableTextNode {
     val selectableNode: UiNode
+    var selectionRegistrar: SelectionRegistrar?
     fun selectableContent(): AnnotatedString
 
     /**
@@ -125,9 +157,20 @@ internal class SelectionHandleDrag {
     var selectableId: Long = -1
 }
 
-internal interface SelectionRegistry : SelectionRegistrar {
+ internal interface SelectionRegistry : SelectionRegistrar {
     fun register(node: SelectableTextNode)
     fun unregister(node: SelectableTextNode)
+}
+
+internal fun SelectableTextNode.updateSelectionRegistrar(registrar: SelectionRegistrar?) {
+    val previous = selectionRegistrar
+    if (previous === registrar) {
+        (registrar as? SelectionRegistry)?.register(this)
+        return
+    }
+    (previous as? SelectionRegistry)?.unregister(this)
+    selectionRegistrar = registrar
+    (registrar as? SelectionRegistry)?.register(this)
 }
 
 internal class SelectionDrag {
@@ -140,9 +183,16 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
     SelectionRegistry, SelectionRegistrar {
 
     private val nodes = ArrayList<SelectableTextNode>()
+    private val nodeContents = HashMap<SelectableTextNode, String>()
     private val selectionState = mutableStateOf<Selection?>(null)
+    private var selectionRevision by mutableStateOf(0)
     private val drag = SelectionDrag()
     private val handleDrag = SelectionHandleDrag()
+
+    override val selectionVersion: Int get() = selectionRevision
+
+    override val selectedRange: TextRange?
+        get() = selectionState.value?.let { TextRange(it.min, it.max) }
 
     var clipboard: ClipboardManager? = null
 
@@ -162,38 +212,65 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
     private fun pruneDeadNodes() {
         val frame = composition.layoutFrame
         if (frame <= 1L) return
-        nodes.removeAll { it.selectableNode.placedFrame >= 0L && it.selectableNode.placedFrame < frame }
+        val dead = nodes.filter { it.selectableNode.placedFrame >= 0L && it.selectableNode.placedFrame < frame }
+        if (dead.isNotEmpty()) {
+            nodes.removeAll(dead)
+            for (node in dead) nodeContents.remove(node)
+            selectionRevision++
+        }
         val selected = selectionState.value
         if (selected != null && nodes.none {
                 it.selectableNode.semanticsId == selected.selectableId && isLive(it)
             }
         ) {
             selectionState.value = null
+            selectionRevision++
             drag.active = false
             handleDrag.handle = null
         }
     }
 
     override fun register(node: SelectableTextNode) {
-        if (nodes.none { it === node }) nodes.add(node)
-        if (composition.layoutFrame > 1L) {
-            nodes.removeAll { it !== node && it.selectableNode.placedFrame >= 0L &&
-                it.selectableNode.placedFrame < composition.layoutFrame }
-            val selected = selectionState.value
-            if (selected != null && nodes.none {
-                    it.selectableNode.semanticsId == selected.selectableId && isLive(it)
+        val content = node.selectableContent().text
+        val existing = nodes.any { it === node }
+        val previousContent = nodeContents.put(node, content)
+        if (!existing) {
+            nodes.add(node)
+            selectionRevision++
+            if (composition.layoutFrame > 1L) {
+                val frame = composition.layoutFrame
+                val dead = nodes.filter {
+                    it !== node && it.selectableNode.placedFrame >= 0L &&
+                        it.selectableNode.placedFrame < frame
                 }
-            ) {
-                selectionState.value = null
-                drag.active = false
-                handleDrag.handle = null
+                if (dead.isNotEmpty()) {
+                    nodes.removeAll(dead)
+                    for (deadNode in dead) nodeContents.remove(deadNode)
+                    selectionRevision++
+                }
+                val selected = selectionState.value
+                if (selected != null && nodes.none {
+                        it.selectableNode.semanticsId == selected.selectableId && isLive(it)
+                    }
+                ) {
+                    selectionState.value = null
+                    selectionRevision++
+                    drag.active = false
+                    handleDrag.handle = null
+                }
             }
+        } else if (previousContent != content) {
+            selectionRevision++
         }
     }
 
     override fun unregister(node: SelectableTextNode) {
-        nodes.removeAll { it === node }
-        if (selectionState.value?.selectableId == node.selectableNode.semanticsId) clearSelection()
+        val removed = nodes.removeAll { it === node }
+        nodeContents.remove(node)
+        if (removed) {
+            selectionRevision++
+            if (selectionState.value?.selectableId == node.selectableNode.semanticsId) clearSelection()
+        }
     }
 
     private fun liveNodes(): List<SelectableTextNode> {
@@ -229,6 +306,7 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
     override fun clearSelection() {
         if (selectionState.value == null) return
         selectionState.value = null
+        selectionRevision++
         drag.active = false
         handleDrag.handle = null
         composition.requestFrame()
@@ -238,6 +316,42 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
         val node = liveNodes().firstOrNull() ?: return
         val length = node.selectableContent().length
         setSelection(node.selectableNode.semanticsId, 0, length)
+    }
+
+    override val selectableTexts: List<AnnotatedString>
+        get() = liveNodes().map { it.selectableContent() }
+
+    override fun select(range: TextRange) {
+        val node = liveNodes().firstOrNull() ?: return
+        setSelection(node.selectableNode.semanticsId, range.start, range.end)
+    }
+
+    override fun extendSelectionByWord() {
+        val current = selectionState.value
+        val node = current?.let { nodeById(it.selectableId) } ?: liveNodes().firstOrNull() ?: return
+        val content = node.selectableContent().text
+        if (content.isEmpty()) return
+        val nodeId = node.selectableNode.semanticsId
+        if (current == null || current.selectableId != nodeId) {
+            val firstWord = content.indexOfFirst { it.isWordCharacter() }
+            val offset = if (firstWord < 0) 0 else firstWord
+            val range = wordRangeAt(content, offset) ?: return
+            setSelection(nodeId, range.start, range.end)
+            return
+        }
+        val end = current.max
+        val currentWord = wordRangeAt(content, end)
+        val nextWordEnd = if (currentWord != null && currentWord.end > end && currentWord.start < end) {
+            currentWord.end
+        } else {
+            var cursor = end
+            while (cursor < content.length && !content[cursor].isWordCharacter()) cursor++
+            if (cursor >= content.length) return
+            wordRangeAt(content, cursor)?.end ?: return
+        }
+        if (nextWordEnd > end) {
+            setSelection(nodeId, current.min, nextWordEnd)
+        }
     }
 
     internal fun setSelection(selectableId: Long, start: Int, end: Int) {
@@ -250,6 +364,7 @@ internal class SelectionRegistrarImpl(private val composition: UiComposition) :
         )
         if (next == selectionState.value) return
         selectionState.value = next
+        selectionRevision++
         composition.requestFrame()
     }
 
@@ -565,6 +680,7 @@ internal fun SelectionHandlePopup(
     onDrag: (Offset) -> Unit,
     onEnd: () -> Unit,
 ) {
+    val handleColor = LocalSelectionColors.current.handleColor
     val gesture = remember { HandleGesture() }
     val provider = PopupPositionProvider { _, windowSize, _, popupSize ->
         val anchor = anchorPosition()
@@ -601,7 +717,6 @@ internal fun SelectionHandlePopup(
             },
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                val handleColor = Color(0xFF6750A4)
                 val radius = with(density) { 6.5.dp.toPx() }
                 val stem = with(density) { 2.dp.toPx() }
                 val center = Offset(size.width * 0.5f, with(density) { 24.dp.toPx() })

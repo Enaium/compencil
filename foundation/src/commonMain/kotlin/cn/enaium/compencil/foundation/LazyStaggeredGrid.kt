@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.*
@@ -36,6 +37,9 @@ import kotlin.math.roundToLong
 
 /** Item DSL exposed by staggered grids. */
 interface LazyStaggeredGridScope : LazyItemsScope
+
+/** Item scope received by staggered-grid item content. */
+typealias LazyStaggeredGridItemScope = LazyItemScope
 
 /** A measured item in a staggered grid. */
 data class LazyStaggeredGridItemInfo(
@@ -63,6 +67,7 @@ data class LazyStaggeredGridLayoutInfo(
     val crossAxisSize: Int = 0,
     val beforeContentPadding: Int = 0,
     val afterContentPadding: Int = 0,
+    val mainAxisItemSpacing: Int = 0,
 ) {
     /** Compose-compatible alias for [visibleItems]. */
     val visibleItemsInfo: List<LazyStaggeredGridItemInfo> get() = visibleItems
@@ -527,14 +532,7 @@ private class StaggeredPolicy(
             (if (horizontal) verticalArrangement.spacing else horizontalArrangement.spacing).toPx()
         }.roundToIntCompat()
         val cross = state.viewportCross
-        val lanes = when (cells) {
-            is GridCells.Fixed -> cells.count
-            is GridCells.Adaptive -> {
-                val min = with(density) { cells.minSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
-                ((cross.toLong() + arrangementGap) / (min.toLong() + arrangementGap).coerceAtLeast(1))
-                    .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
-            }
-        }
+        val lanes = cells.laneCount(density, cross, arrangementGap)
         state.laneCount = lanes
         state.spacing = gap
         state.estimate = (with(density) { 48.dp.toPx() }.roundToIntCompat() + gap).coerceAtLeast(1)
@@ -574,23 +572,38 @@ private class StaggeredPolicy(
         val crossGap = with(scope.density) {
             (if (horizontal) verticalArrangement.spacing else horizontalArrangement.spacing).toPx()
         }.roundToIntCompat()
-        val lanes = state.laneCount.coerceAtLeast(1)
-        val distributable = (crossContent.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
-        fun laneStart(lane: Int): Int = (distributable * lane / lanes + lane.toLong() * crossGap).toInt()
-        fun laneSize(lane: Int): Int = (laneStart(lane + 1) - laneStart(lane) - crossGap).coerceAtLeast(0)
         val mainPaddingPx = if (horizontal) left + right else top + bottom
-        val computedLanes = when (cells) {
-            is GridCells.Fixed -> cells.count
-            is GridCells.Adaptive -> {
-                val min = with(scope.density) { cells.minSize.toPx() }.roundToIntCompat().coerceAtLeast(1)
-                    ((crossContent.toLong() + crossGap) / (min.toLong() + crossGap).coerceAtLeast(1))
-                        .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
-            }
-        }
+        val computedLanes = cells.laneCount(scope.density, crossContent, crossGap).coerceAtLeast(1)
         if (computedLanes != state.laneCount) {
             state.laneCount = computedLanes
             state.version++
         }
+        val lanes = computedLanes
+        val laneSizes: IntArray = when (cells) {
+            is GridCells.FixedSize -> {
+                val cellPx = with(scope.density) { cells.size.toPx().roundToIntCompat() }.coerceAtLeast(1)
+                if (cellPx >= crossContent) {
+                    IntArray(1) { crossContent }
+                } else {
+                    IntArray(lanes) { cellPx }
+                }
+            }
+            else -> {
+                val distributable = (crossContent.toLong() - (lanes - 1L) * crossGap).coerceAtLeast(0)
+                IntArray(lanes) { lane ->
+                    (distributable * (lane + 1) / lanes - distributable * lane / lanes).toInt()
+                }
+            }
+        }
+        val lanePositions = if (horizontal) {
+            verticalArrangement.arrange(crossContent, laneSizes, LayoutDirection.Ltr, scope.density)
+        } else {
+            horizontalArrangement.arrange(crossContent, laneSizes, LayoutDirection.Ltr, scope.density)
+        }
+        fun laneStart(lane: Int): Int = lanePositions.getOrElse(lane) {
+            if (lane <= 0) 0 else crossContent
+        }
+        fun laneSize(lane: Int): Int = laneSizes.getOrElse(lane) { 0 }
         val composedStart = windowStart
         val main = if (mainMax == Constraints.Infinity) state.packer.total()
         else (mainMax - mainPaddingPx).coerceAtLeast(0)
@@ -668,6 +681,7 @@ private class StaggeredPolicy(
                 crossAxisSize = state.viewportCross,
                 beforeContentPadding = if (horizontal) left else top,
                 afterContentPadding = if (horizontal) right else bottom,
+                mainAxisItemSpacing = state.spacing,
             )
             val desired = state.window()
             if (desired.first != composedStart || desired.last + 1 != windowEnd) {

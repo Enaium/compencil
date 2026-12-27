@@ -27,6 +27,7 @@ import cn.enaium.compencil.animation.DecayAnimationSpec
 import cn.enaium.compencil.animation.exponentialDecay
 import cn.enaium.compencil.animation.spring
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.runtime.Saver
 import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.withFrameNanos
@@ -38,6 +39,7 @@ import cn.enaium.compencil.ui.awaitEachGesture
 import cn.enaium.compencil.ui.awaitFirstDown
 import cn.enaium.compencil.ui.pointerInput
 import kotlin.math.abs
+import kotlin.math.exp
 
 /** Collects anchor values and their pixel positions. */
 class DraggableAnchorsConfig<T> {
@@ -55,6 +57,7 @@ class DraggableAnchorsConfig<T> {
 class DraggableAnchors<T> internal constructor(
     private val values: Map<T, Float>,
 ) {
+    internal val entries: List<Pair<T, Float>> get() = values.entries.map { it.key to it.value }
 
     val size: Int get() = values.size
 
@@ -121,6 +124,11 @@ class DraggableAnchors<T> internal constructor(
 fun <T> DraggableAnchors(config: DraggableAnchorsConfig<T>.() -> Unit): DraggableAnchors<T> =
     DraggableAnchors(DraggableAnchorsConfig<T>().apply(config).values.toMap())
 
+/** Iterates every anchor and its pixel position. */
+fun <T> DraggableAnchors<T>.forEach(block: (anchor: T, position: Float) -> Unit) {
+    for ((anchor, position) in entries) block(anchor, position)
+}
+
 /**
  * State for a component that snaps between anchors.
  *
@@ -131,12 +139,24 @@ fun <T> DraggableAnchors(config: DraggableAnchorsConfig<T>.() -> Unit): Draggabl
  */
 class AnchoredDraggableState<T>(
     initialValue: T,
-    val positionalThreshold: (totalDistance: Float) -> Float,
-    val velocityThreshold: () -> Float,
+    val positionalThreshold: (totalDistance: Float) -> Float = { it * 0.5f },
+    val velocityThreshold: () -> Float = { 125f },
     val snapAnimationSpec: AnimationSpec = spring(),
     val decayAnimationSpec: DecayAnimationSpec = exponentialDecay(),
     val confirmValueChange: (newValue: T) -> Boolean = { true },
 ) : State<T> {
+
+    constructor(initialValue: T, anchors: DraggableAnchors<T>) : this(initialValue) {
+        updateAnchors(anchors, initialValue)
+    }
+
+    constructor(
+        initialValue: T,
+        anchors: DraggableAnchors<T>,
+        confirmValueChange: (newValue: T) -> Boolean,
+    ) : this(initialValue, confirmValueChange = confirmValueChange) {
+        updateAnchors(anchors, initialValue)
+    }
 
     private val currentValueState = mutableStateOf(initialValue)
     private val targetValueState = mutableStateOf(initialValue)
@@ -144,6 +164,7 @@ class AnchoredDraggableState<T>(
     private val offsetState = mutableStateOf(Float.NaN)
     private var animating by mutableStateOf(false)
     private var velocityValue: Float = 0f
+    private var animationGeneration: Long = 0L
 
     private var anchorsValue: DraggableAnchors<T> = DraggableAnchors {}
 
@@ -186,10 +207,16 @@ class AnchoredDraggableState<T>(
         newAnchors: DraggableAnchors<T>,
         newTarget: T = when {
             newAnchors.hasAnchorFor(currentValue) -> currentValue
-            else -> newAnchors.closestAnchor(0f) ?: currentValue
+            else -> newAnchors.closestAnchor(offset.takeIf { it.isFinite() } ?: 0f) ?: currentValue
         },
     ) {
         anchorsValue = newAnchors
+        if (newAnchors.size == 0) {
+            animationGeneration++
+            animating = false
+            offsetState.value = Float.NaN
+            return
+        }
         if (newAnchors.hasAnchorFor(newTarget)) {
             targetValueState.value = newTarget
             currentValueState.value = newTarget
@@ -211,6 +238,11 @@ class AnchoredDraggableState<T>(
         if (!delta.isFinite()) return 0f
         val anchors = anchorsValue
         if (anchors.size == 0) return 0f
+        if (animating) {
+            animationGeneration++
+            animating = false
+            velocityValue = 0f
+        }
         val current = offset
         val base = if (current.isFinite()) current else anchors.positionOf(currentValue)
         val min = anchors.minPosition
@@ -231,6 +263,11 @@ class AnchoredDraggableState<T>(
         if (!offset.isFinite()) return
         val anchors = anchorsValue
         if (anchors.size == 0) return
+        if (animating) {
+            animationGeneration++
+            animating = false
+            velocityValue = 0f
+        }
         val clamped = offset.coerceIn(anchors.minPosition, anchors.maxPosition)
         offsetState.value = clamped
         anchors.closestAnchor(clamped)?.let { closest ->
@@ -244,6 +281,7 @@ class AnchoredDraggableState<T>(
     /** Snaps immediately to [targetValue] when it is an available anchor. */
     fun snapTo(targetValue: T) {
         if (!anchorsValue.hasAnchorFor(targetValue) || !confirmValueChange(targetValue)) return
+        animationGeneration++
         animating = false
         velocityValue = 0f
         currentValueState.value = targetValue
@@ -252,14 +290,20 @@ class AnchoredDraggableState<T>(
         offsetState.value = anchorsValue.positionOf(targetValue)
     }
 
-    /** Animates to [targetValue] using [snapAnimationSpec]. */
-    suspend fun animateTo(targetValue: T, velocity: Float = velocityValue) {
+    /** Animates to [targetValue] using [animationSpec] or [snapAnimationSpec]. */
+    suspend fun animateTo(
+        targetValue: T,
+        velocity: Float = velocityValue,
+        animationSpec: AnimationSpec? = null,
+    ) {
         if (!anchorsValue.hasAnchorFor(targetValue) || !confirmValueChange(targetValue)) return
+        val spec = animationSpec ?: snapAnimationSpec
         val end = anchorsValue.positionOf(targetValue)
         val start = offset.takeIf { it.isFinite() } ?: anchorsValue.positionOf(currentValue)
         targetValueState.value = targetValue
         velocityValue = velocity
-        if (start == end || snapAnimationSpec.durationMillis <= 0) {
+        val generation = ++animationGeneration
+        if (start == end || spec.durationMillis <= 0) {
             offsetState.value = end
             currentValueState.value = targetValue
             settledValueState.value = targetValue
@@ -269,21 +313,87 @@ class AnchoredDraggableState<T>(
         }
         animating = true
         try {
-            val durationNanos = snapAnimationSpec.durationMillis.toLong() * 1_000_000L
+            val durationNanos = spec.durationMillis.toLong() * 1_000_000L
             val startTime = withFrameNanos { it }
-            while (true) {
+            while (animationGeneration == generation) {
                 val now = withFrameNanos { it }
+                if (animationGeneration != generation) break
                 val fraction = ((now - startTime).toFloat() / durationNanos.toFloat()).coerceIn(0f, 1f)
-                offsetState.value = start + (end - start) * snapAnimationSpec.ease(fraction)
+                offsetState.value = start + (end - start) * spec.ease(fraction)
                 if (fraction >= 1f) break
             }
+            if (animationGeneration == generation) {
+                offsetState.value = end
+                currentValueState.value = targetValue
+                settledValueState.value = targetValue
+            }
+        } finally {
+            if (animationGeneration == generation) {
+                animating = false
+                velocityValue = 0f
+            }
+        }
+    }
+
+    /** Animates to [targetValue] with decay [velocity]. */
+    suspend fun animateToWithDecay(targetValue: T, velocity: Float): Float {
+        if (!anchorsValue.hasAnchorFor(targetValue) || !confirmValueChange(targetValue)) return 0f
+        val end = anchorsValue.positionOf(targetValue)
+        val start = offset.takeIf { it.isFinite() } ?: anchorsValue.positionOf(currentValue)
+        if (start == end || !velocity.isFinite() || velocity == 0f) {
+            animationGeneration++
             offsetState.value = end
             currentValueState.value = targetValue
+            targetValueState.value = targetValue
             settledValueState.value = targetValue
-        } finally {
             animating = false
             velocityValue = 0f
+            return 0f
         }
+        val generation = ++animationGeneration
+        val friction = decayAnimationSpec.frictionMultiplier.coerceAtLeast(0.01f)
+        val threshold = decayAnimationSpec.absVelocityThreshold
+        targetValueState.value = targetValue
+        velocityValue = velocity
+        animating = true
+        var position = start
+        var speed = velocity
+        var reached = false
+        try {
+            var last = withFrameNanos { it }
+            while (animationGeneration == generation && abs(speed) > threshold) {
+                val now = withFrameNanos { it }
+                if (animationGeneration != generation) break
+                val seconds = (now - last) / 1_000_000_000.0
+                last = now
+                if (seconds <= 0.0) continue
+                val decay = exp(-5.0 * friction * seconds).toFloat()
+                val delta = speed * (1f - decay) / (5f * friction)
+                val next = position + delta
+                val clamped = if (end >= start) {
+                    next.coerceIn(position, end)
+                } else {
+                    next.coerceIn(end, position)
+                }
+                position = clamped
+                offsetState.value = position
+                speed *= decay
+                if (position == end) {
+                    reached = true
+                    break
+                }
+            }
+            if (animationGeneration == generation && reached) {
+                currentValueState.value = targetValue
+                settledValueState.value = targetValue
+            }
+        } finally {
+            if (animationGeneration == generation) {
+                animating = false
+                velocityValue = 0f
+            }
+        }
+        return if (reached) 0f else speed
     }
 
     /** Chooses the nearest anchor and settles there using [velocity]. */
@@ -296,6 +406,43 @@ class AnchoredDraggableState<T>(
         ) ?: return
         animateTo(target, velocity)
     }
+
+    companion object {
+        /** Saves the current value and restores a state with default anchors. */
+        fun <T : Any> Saver(): Saver<AnchoredDraggableState<T>, T> = Saver(
+            save = { it.currentValue },
+            restore = { AnchoredDraggableState(it) },
+        )
+
+        /** Saves the current value and restores it using the supplied configuration. */
+        fun <T : Any> Saver(
+            snapAnimationSpec: AnimationSpec,
+            decayAnimationSpec: DecayAnimationSpec,
+            positionalThreshold: (Float) -> Float,
+            velocityThreshold: () -> Float,
+            confirmValueChange: (T) -> Boolean = { true },
+        ): Saver<AnchoredDraggableState<T>, T> = Saver(
+            save = { it.currentValue },
+            restore = {
+                AnchoredDraggableState(
+                    initialValue = it,
+                    positionalThreshold = positionalThreshold,
+                    velocityThreshold = velocityThreshold,
+                    snapAnimationSpec = snapAnimationSpec,
+                    decayAnimationSpec = decayAnimationSpec,
+                    confirmValueChange = confirmValueChange,
+                )
+            },
+        )
+    }
+}
+
+/** Defaults used by anchored draggable state and fling settlement. */
+object AnchoredDraggableDefaults {
+    val SnapAnimationSpec: AnimationSpec = spring()
+    val DecayAnimationSpec: DecayAnimationSpec = exponentialDecay()
+    val PositionalThreshold: (Float) -> Float = { it * 0.5f }
+    val VelocityThreshold: () -> Float = { 125f }
 }
 
 /**

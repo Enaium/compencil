@@ -1,14 +1,27 @@
+public final class cn/enaium/compencil/foundation/AnchoredDraggableDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/AnchoredDraggableDefaults;
+	public final fun getDecayAnimationSpec ()Lcn/enaium/compencil/animation/DecayAnimationSpec;
+	public final fun getPositionalThreshold ()Lkotlin/jvm/functions/Function1;
+	public final fun getSnapAnimationSpec ()Lcn/enaium/compencil/animation/AnimationSpec;
+	public final fun getVelocityThreshold ()Lkotlin/jvm/functions/Function0;
+}
+
 public final class cn/enaium/compencil/foundation/AnchoredDraggableKt {
 	public static final fun DraggableAnchors (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/foundation/DraggableAnchors;
 	public static final fun anchoredDraggable (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/AnchoredDraggableState;Lcn/enaium/compencil/ui/Orientation;ZZLcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun anchoredDraggable$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/AnchoredDraggableState;Lcn/enaium/compencil/ui/Orientation;ZZLcn/enaium/compencil/ui/MutableInteractionSource;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun forEach (Lcn/enaium/compencil/foundation/DraggableAnchors;Lkotlin/jvm/functions/Function2;)V
 }
 
 public final class cn/enaium/compencil/foundation/AnchoredDraggableState : cn/enaium/compencil/runtime/State {
+	public static final field Companion Lcn/enaium/compencil/foundation/AnchoredDraggableState$Companion;
+	public fun <init> (Ljava/lang/Object;Lcn/enaium/compencil/foundation/DraggableAnchors;)V
+	public fun <init> (Ljava/lang/Object;Lcn/enaium/compencil/foundation/DraggableAnchors;Lkotlin/jvm/functions/Function1;)V
 	public fun <init> (Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun animateTo (Ljava/lang/Object;FLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun animateTo$default (Lcn/enaium/compencil/foundation/AnchoredDraggableState;Ljava/lang/Object;FLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun animateTo (Ljava/lang/Object;FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateTo$default (Lcn/enaium/compencil/foundation/AnchoredDraggableState;Ljava/lang/Object;FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun animateToWithDecay (Ljava/lang/Object;FLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun dispatchRawDelta (F)F
 	public final fun dragTo (F)V
 	public final fun getAnchors ()Lcn/enaium/compencil/foundation/DraggableAnchors;
@@ -34,9 +47,74 @@ public final class cn/enaium/compencil/foundation/AnchoredDraggableState : cn/en
 	public static synthetic fun updateAnchors$default (Lcn/enaium/compencil/foundation/AnchoredDraggableState;Lcn/enaium/compencil/foundation/DraggableAnchors;Ljava/lang/Object;ILjava/lang/Object;)V
 }
 
+public final class cn/enaium/compencil/foundation/AnchoredDraggableState$Companion {
+	public final fun Saver ()Lcn/enaium/compencil/runtime/Saver;
+	public final fun Saver (Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Saver;
+	public static synthetic fun Saver$default (Lcn/enaium/compencil/foundation/AnchoredDraggableState$Companion;Lcn/enaium/compencil/animation/AnimationSpec;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/Saver;
+}
+
+public final class cn/enaium/compencil/foundation/BasicTooltipDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/BasicTooltipDefaults;
+	public static final field TooltipDuration J
+	public final fun getGlobalMutatorMutex ()Lcn/enaium/compencil/foundation/MutatorMutex;
+}
+
+public final class cn/enaium/compencil/foundation/BasicTooltipKt {
+	public static final fun BasicTooltipBox (Lcn/enaium/compencil/ui/PopupPositionProvider;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/foundation/BasicTooltipState;Lcn/enaium/compencil/ui/Modifier;ZZZLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun BasicTooltipBox$default (Lcn/enaium/compencil/ui/PopupPositionProvider;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/foundation/BasicTooltipState;Lcn/enaium/compencil/ui/Modifier;ZZZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun BasicTooltipState (ZZLcn/enaium/compencil/foundation/MutatorMutex;)Lcn/enaium/compencil/foundation/BasicTooltipState;
+	public static synthetic fun BasicTooltipState$default (ZZLcn/enaium/compencil/foundation/MutatorMutex;ILjava/lang/Object;)Lcn/enaium/compencil/foundation/BasicTooltipState;
+	public static final fun rememberBasicTooltipState (ZZLcn/enaium/compencil/foundation/MutatorMutex;)Lcn/enaium/compencil/foundation/BasicTooltipState;
+	public static synthetic fun rememberBasicTooltipState$default (ZZLcn/enaium/compencil/foundation/MutatorMutex;ILjava/lang/Object;)Lcn/enaium/compencil/foundation/BasicTooltipState;
+}
+
+public abstract interface class cn/enaium/compencil/foundation/BasicTooltipState {
+	public abstract fun dismiss ()V
+	public abstract fun isPersistent ()Z
+	public abstract fun isVisible ()Z
+	public abstract fun onDispose ()V
+	public abstract fun show (Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun show$default (Lcn/enaium/compencil/foundation/BasicTooltipState;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/foundation/BasicTooltipState$DefaultImpls {
+	public static synthetic fun show$default (Lcn/enaium/compencil/foundation/BasicTooltipState;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class cn/enaium/compencil/foundation/ClickableTextKt {
-	public static final fun ClickableText (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun ClickableText$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun ClickableText (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/graphics/text/TextOverflow;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun ClickableText$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/graphics/text/TextOverflow;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/foundation/ContextMenuItem {
+	public fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Lkotlin/jvm/functions/Function0;
+	public final fun copy (Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/foundation/ContextMenuItem;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/ContextMenuItem;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/foundation/ContextMenuItem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnabled ()Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getOnClick ()Lkotlin/jvm/functions/Function0;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/ContextMenuKt {
+	public static final fun ContextMenuArea (Lcn/enaium/compencil/foundation/ContextMenuState;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public static final fun ContextMenuArea (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
+	public static final fun ContextMenuArea (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun ContextMenuArea$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun rememberContextMenuState ()Lcn/enaium/compencil/foundation/ContextMenuState;
+}
+
+public final class cn/enaium/compencil/foundation/ContextMenuState {
+	public fun <init> ()V
+	public final fun close ()V
+	public final fun isOpen ()Z
+	public final fun open ()V
 }
 
 public abstract interface class cn/enaium/compencil/foundation/ContextualFlowColumnScope {
@@ -130,6 +208,10 @@ public final class cn/enaium/compencil/foundation/DraggableAnchorsConfig {
 	public final fun at (Ljava/lang/Object;F)V
 }
 
+public abstract interface class cn/enaium/compencil/foundation/FlingBehavior {
+	public abstract fun performFling (Lcn/enaium/compencil/foundation/ScrollScope;FLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class cn/enaium/compencil/foundation/FlowKt {
 	public static final fun ContextualFlowColumn (ILcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;IILkotlin/jvm/functions/Function2;)V
 	public static synthetic fun ContextualFlowColumn$default (ILcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/ui/HorizontalArrangement;IILkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
@@ -215,6 +297,17 @@ public final class cn/enaium/compencil/foundation/GridCells$Fixed : cn/enaium/co
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/foundation/GridCells$FixedSize : cn/enaium/compencil/foundation/GridCells {
+	public synthetic fun <init> (FLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun copy-mr8zSZs (F)Lcn/enaium/compencil/foundation/GridCells$FixedSize;
+	public static synthetic fun copy-mr8zSZs$default (Lcn/enaium/compencil/foundation/GridCells$FixedSize;FILjava/lang/Object;)Lcn/enaium/compencil/foundation/GridCells$FixedSize;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSize-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/foundation/GridItemSpan {
 	public static final synthetic fun box-impl (I)Lcn/enaium/compencil/foundation/GridItemSpan;
 	public static fun constructor-impl (I)I
@@ -260,7 +353,15 @@ public final class cn/enaium/compencil/foundation/LazyCacheWindowKt {
 	public static final fun getDefaultLazyCacheWindow ()Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
 }
 
+public final class cn/enaium/compencil/foundation/LazyGridDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/LazyGridDefaults;
+	public final fun cacheWindow (Lcn/enaium/compencil/foundation/LazyGridState;)Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
+}
+
 public final class cn/enaium/compencil/foundation/LazyGridItemInfo {
+	public static final field Companion Lcn/enaium/compencil/foundation/LazyGridItemInfo$Companion;
+	public static final field UnknownColumn I
+	public static final field UnknownRow I
 	public fun <init> (IIIIIILjava/lang/Object;Ljava/lang/Object;II)V
 	public synthetic fun <init> (IIIIIILjava/lang/Object;Ljava/lang/Object;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
@@ -290,7 +391,11 @@ public final class cn/enaium/compencil/foundation/LazyGridItemInfo {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/foundation/LazyGridItemInfo$Companion {
+}
+
 public final class cn/enaium/compencil/foundation/LazyGridItemSpanScope {
+	public final fun getMaxCurrentLineSpan ()I
 	public final fun getMaxLineSpan ()I
 }
 
@@ -305,13 +410,14 @@ public final class cn/enaium/compencil/foundation/LazyGridKt {
 
 public final class cn/enaium/compencil/foundation/LazyGridLayoutInfo {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIII)V
-	public synthetic fun <init> (Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIII)V
+	public synthetic fun <init> (Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component10 ()I
 	public final fun component11 ()I
 	public final fun component12 ()I
 	public final fun component13 ()I
+	public final fun component14 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
 	public final fun component4 ()I
@@ -320,13 +426,14 @@ public final class cn/enaium/compencil/foundation/LazyGridLayoutInfo {
 	public final fun component7 ()Lcn/enaium/compencil/ui/Orientation;
 	public final fun component8 ()Z
 	public final fun component9 ()Lcn/enaium/compencil/geometry/IntSize;
-	public final fun copy (Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIII)Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;
+	public final fun copy (Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIII)Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;Ljava/util/List;IIIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyGridLayoutInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAfterContentPadding ()I
 	public final fun getBeforeContentPadding ()I
 	public final fun getColumns ()I
 	public final fun getCrossAxisSize ()I
+	public final fun getMainAxisItemSpacing ()I
 	public final fun getMainAxisSize ()I
 	public final fun getOrientation ()Lcn/enaium/compencil/ui/Orientation;
 	public final fun getReverseLayout ()Z
@@ -441,6 +548,11 @@ public abstract interface class cn/enaium/compencil/foundation/LazyLayoutPrefetc
 	public abstract fun cancel ()V
 }
 
+public final class cn/enaium/compencil/foundation/LazyListDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/LazyListDefaults;
+	public final fun cacheWindow (Lcn/enaium/compencil/foundation/LazyListState;)Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
+}
+
 public final class cn/enaium/compencil/foundation/LazyListItemInfo {
 	public fun <init> (IIILjava/lang/Object;Ljava/lang/Object;II)V
 	public synthetic fun <init> (IIILjava/lang/Object;Ljava/lang/Object;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -467,11 +579,12 @@ public final class cn/enaium/compencil/foundation/LazyListItemInfo {
 
 public final class cn/enaium/compencil/foundation/LazyListLayoutInfo {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIII)V
-	public synthetic fun <init> (Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIII)V
+	public synthetic fun <init> (Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component10 ()I
 	public final fun component11 ()I
+	public final fun component12 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
 	public final fun component4 ()I
@@ -480,12 +593,13 @@ public final class cn/enaium/compencil/foundation/LazyListLayoutInfo {
 	public final fun component7 ()Lcn/enaium/compencil/geometry/IntSize;
 	public final fun component8 ()I
 	public final fun component9 ()I
-	public final fun copy (Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIII)Lcn/enaium/compencil/foundation/LazyListLayoutInfo;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyListLayoutInfo;Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyListLayoutInfo;
+	public final fun copy (Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIII)Lcn/enaium/compencil/foundation/LazyListLayoutInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyListLayoutInfo;Ljava/util/List;IIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyListLayoutInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAfterContentPadding ()I
 	public final fun getBeforeContentPadding ()I
 	public final fun getCrossAxisSize ()I
+	public final fun getMainAxisItemSpacing ()I
 	public final fun getMainAxisSize ()I
 	public final fun getOrientation ()Lcn/enaium/compencil/ui/Orientation;
 	public final fun getReverseLayout ()Z
@@ -514,8 +628,8 @@ public final class cn/enaium/compencil/foundation/LazyListState : cn/enaium/comp
 	public fun <init> (II)V
 	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun animateScrollBy (FLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun animateScrollToItem (IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun animateScrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun animateScrollToItem (IILcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateScrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IILcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun consumeScrollDelta (F)F
 	public fun dispatchRawDelta (F)F
 	public final fun getCanScrollBackward ()Z
@@ -533,6 +647,30 @@ public final class cn/enaium/compencil/foundation/LazyListState : cn/enaium/comp
 	public final fun scrollToItem (II)V
 	public static synthetic fun scrollToItem$default (Lcn/enaium/compencil/foundation/LazyListState;IIILjava/lang/Object;)V
 	public final fun stopFling ()V
+}
+
+public final class cn/enaium/compencil/foundation/LazyScopeExtensionsKt {
+	public static final fun LazyHorizontalStaggeredGrid-UMpSUUA (Lcn/enaium/compencil/foundation/StaggeredGridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/VerticalArrangement;ZLcn/enaium/compencil/foundation/LazyLayoutCacheWindow;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LazyHorizontalStaggeredGrid-UMpSUUA$default (Lcn/enaium/compencil/foundation/StaggeredGridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/VerticalArrangement;ZLcn/enaium/compencil/foundation/LazyLayoutCacheWindow;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun LazyVerticalStaggeredGrid-UMpSUUA (Lcn/enaium/compencil/foundation/StaggeredGridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/HorizontalArrangement;ZLcn/enaium/compencil/foundation/LazyLayoutCacheWindow;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun LazyVerticalStaggeredGrid-UMpSUUA$default (Lcn/enaium/compencil/foundation/StaggeredGridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/HorizontalArrangement;ZLcn/enaium/compencil/foundation/LazyLayoutCacheWindow;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun items (Lcn/enaium/compencil/foundation/LazyGridScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public static final fun items (Lcn/enaium/compencil/foundation/LazyItemsScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyGridScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun items$default (Lcn/enaium/compencil/foundation/LazyItemsScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static final fun itemsIndexed (Lcn/enaium/compencil/foundation/LazyGridScope;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;)V
+	public static final fun itemsIndexed (Lcn/enaium/compencil/foundation/LazyGridScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;)V
+	public static final fun itemsIndexed (Lcn/enaium/compencil/foundation/LazyItemsScope;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;)V
+	public static final fun itemsIndexed (Lcn/enaium/compencil/foundation/LazyItemsScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;)V
+	public static synthetic fun itemsIndexed$default (Lcn/enaium/compencil/foundation/LazyGridScope;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+	public static synthetic fun itemsIndexed$default (Lcn/enaium/compencil/foundation/LazyGridScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+	public static synthetic fun itemsIndexed$default (Lcn/enaium/compencil/foundation/LazyItemsScope;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+	public static synthetic fun itemsIndexed$default (Lcn/enaium/compencil/foundation/LazyItemsScope;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/foundation/LazyStaggeredGridDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/LazyStaggeredGridDefaults;
+	public final fun cacheWindow (Lcn/enaium/compencil/foundation/LazyStaggeredGridState;)Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
 }
 
 public final class cn/enaium/compencil/foundation/LazyStaggeredGridItemInfo {
@@ -572,12 +710,13 @@ public final class cn/enaium/compencil/foundation/LazyStaggeredGridKt {
 
 public final class cn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIII)V
-	public synthetic fun <init> (Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIII)V
+	public synthetic fun <init> (Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component10 ()I
 	public final fun component11 ()I
 	public final fun component12 ()I
+	public final fun component13 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
 	public final fun component4 ()I
@@ -586,13 +725,14 @@ public final class cn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo {
 	public final fun component7 ()Z
 	public final fun component8 ()Lcn/enaium/compencil/geometry/IntSize;
 	public final fun component9 ()I
-	public final fun copy (Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIII)Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
+	public final fun copy (Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIII)Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;Ljava/util/List;IIIILcn/enaium/compencil/ui/Orientation;ZLcn/enaium/compencil/geometry/IntSize;IIIIIILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyStaggeredGridLayoutInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAfterContentPadding ()I
 	public final fun getBeforeContentPadding ()I
 	public final fun getCrossAxisSize ()I
 	public final fun getLanes ()I
+	public final fun getMainAxisItemSpacing ()I
 	public final fun getMainAxisSize ()I
 	public final fun getOrientation ()Lcn/enaium/compencil/ui/Orientation;
 	public final fun getReverseLayout ()Z
@@ -634,6 +774,72 @@ public final class cn/enaium/compencil/foundation/LazyStaggeredGridState : cn/en
 	public final fun stopFling ()V
 }
 
+public final class cn/enaium/compencil/foundation/MarqueeAnimationMode {
+	public static final field Companion Lcn/enaium/compencil/foundation/MarqueeAnimationMode$Companion;
+	public static final synthetic fun box-impl (I)Lcn/enaium/compencil/foundation/MarqueeAnimationMode;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public final fun getValue ()I
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class cn/enaium/compencil/foundation/MarqueeAnimationMode$Companion {
+	public final fun getImmediately-gjEg4V8 ()I
+	public final fun getWhileFocused-gjEg4V8 ()I
+}
+
+public final class cn/enaium/compencil/foundation/MarqueeDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/MarqueeDefaults;
+	public final fun getIterations ()I
+	public final fun getRepeatDelayMillis ()I
+	public final fun getSpacing ()Lcn/enaium/compencil/foundation/MarqueeSpacing;
+	public final fun getVelocity-bmd1Vgg ()F
+}
+
+public final class cn/enaium/compencil/foundation/MarqueeKt {
+	public static final fun MarqueeSpacing-mr8zSZs (F)Lcn/enaium/compencil/foundation/MarqueeSpacing;
+	public static final fun basicMarquee-27sFwa4 (Lcn/enaium/compencil/ui/Modifier;IIIILcn/enaium/compencil/foundation/MarqueeSpacing;F)Lcn/enaium/compencil/ui/Modifier;
+	public static synthetic fun basicMarquee-27sFwa4$default (Lcn/enaium/compencil/ui/Modifier;IIIILcn/enaium/compencil/foundation/MarqueeSpacing;FILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public abstract interface class cn/enaium/compencil/foundation/MarqueeSpacing {
+	public static final field Companion Lcn/enaium/compencil/foundation/MarqueeSpacing$Companion;
+	public abstract fun calculateSpacing (Lcn/enaium/compencil/geometry/Density;II)I
+}
+
+public final class cn/enaium/compencil/foundation/MarqueeSpacing$Companion {
+	public final fun fractionOfContainer (F)Lcn/enaium/compencil/foundation/MarqueeSpacing;
+}
+
+public final class cn/enaium/compencil/foundation/MutatePriority : java/lang/Enum {
+	public static final field Default Lcn/enaium/compencil/foundation/MutatePriority;
+	public static final field PreventUserInput Lcn/enaium/compencil/foundation/MutatePriority;
+	public static final field UserInput Lcn/enaium/compencil/foundation/MutatePriority;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/foundation/MutatePriority;
+	public static fun values ()[Lcn/enaium/compencil/foundation/MutatePriority;
+}
+
+public final class cn/enaium/compencil/foundation/MutatorMutex {
+	public fun <init> ()V
+	public final fun mutate (Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun mutate$default (Lcn/enaium/compencil/foundation/MutatorMutex;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun mutateWith (Ljava/lang/Object;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun mutateWith$default (Lcn/enaium/compencil/foundation/MutatorMutex;Ljava/lang/Object;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun tryMutate (Lkotlin/jvm/functions/Function0;)Z
+}
+
+public abstract interface class cn/enaium/compencil/foundation/PageInfo {
+	public abstract fun getIndex ()I
+	public abstract fun getKey ()Ljava/lang/Object;
+	public abstract fun getOffset ()I
+}
+
 public abstract class cn/enaium/compencil/foundation/PageSize {
 }
 
@@ -655,30 +861,71 @@ public final class cn/enaium/compencil/foundation/PageSize$Fixed : cn/enaium/com
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class cn/enaium/compencil/foundation/PagerKt {
-	public static final fun HorizontalPager-3MGLJiQ (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLkotlin/jvm/functions/Function1;)V
-	public static synthetic fun HorizontalPager-3MGLJiQ$default (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static final fun VerticalPager-3MGLJiQ (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLkotlin/jvm/functions/Function1;)V
-	public static synthetic fun VerticalPager-3MGLJiQ$default (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static final fun rememberPagerState (ILkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/foundation/PagerState;
-	public static synthetic fun rememberPagerState$default (ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/foundation/PagerState;
+public final class cn/enaium/compencil/foundation/PagerDefaults {
+	public static final field BeyondViewportPageCount I
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/PagerDefaults;
+	public final fun flingBehavior (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/foundation/PagerSnapDistance;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lcn/enaium/compencil/animation/AnimationSpec;F)Lcn/enaium/compencil/foundation/FlingBehavior;
+	public static synthetic fun flingBehavior$default (Lcn/enaium/compencil/foundation/PagerDefaults;Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/foundation/PagerSnapDistance;Lcn/enaium/compencil/animation/DecayAnimationSpec;Lcn/enaium/compencil/animation/AnimationSpec;FILjava/lang/Object;)Lcn/enaium/compencil/foundation/FlingBehavior;
+	public final fun pageNestedScrollConnection (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Orientation;)Lcn/enaium/compencil/ui/NestedScrollConnection;
 }
 
-public final class cn/enaium/compencil/foundation/PagerState {
+public final class cn/enaium/compencil/foundation/PagerKt {
+	public static final fun HorizontalPager-qT9kbVg (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLcn/enaium/compencil/foundation/FlingBehavior;Lcn/enaium/compencil/ui/NestedScrollConnection;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun HorizontalPager-qT9kbVg$default (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLcn/enaium/compencil/foundation/FlingBehavior;Lcn/enaium/compencil/ui/NestedScrollConnection;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static final fun VerticalPager-qT9kbVg (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLcn/enaium/compencil/foundation/FlingBehavior;Lcn/enaium/compencil/ui/NestedScrollConnection;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun VerticalPager-qT9kbVg$default (Lcn/enaium/compencil/foundation/PagerState;Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/geometry/Insets;IZLcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/foundation/PageSize;ZLcn/enaium/compencil/foundation/FlingBehavior;Lcn/enaium/compencil/ui/NestedScrollConnection;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static final fun rememberPagerState (IFLkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/foundation/PagerState;
+	public static synthetic fun rememberPagerState$default (IFLkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/foundation/PagerState;
+}
+
+public abstract interface class cn/enaium/compencil/foundation/PagerLayoutInfo {
+	public abstract fun getAfterContentPadding ()I
+	public abstract fun getBeforeContentPadding ()I
+	public abstract fun getBeyondViewportPageCount ()I
+	public abstract fun getOrientation ()Lcn/enaium/compencil/ui/Orientation;
+	public abstract fun getPageSize ()I
+	public abstract fun getPageSpacing ()I
+	public abstract fun getReverseLayout ()Z
+	public abstract fun getViewportEndOffset ()I
+	public abstract fun getViewportSize ()Lcn/enaium/compencil/geometry/IntSize;
+	public abstract fun getViewportStartOffset ()I
+	public abstract fun getVisiblePagesInfo ()Ljava/util/List;
+}
+
+public abstract interface class cn/enaium/compencil/foundation/PagerScope {
+}
+
+public abstract interface class cn/enaium/compencil/foundation/PagerSnapDistance {
+	public static final field Companion Lcn/enaium/compencil/foundation/PagerSnapDistance$Companion;
+	public abstract fun calculateTargetPage (IIFII)I
+}
+
+public final class cn/enaium/compencil/foundation/PagerSnapDistance$Companion {
+	public final fun atMost (I)Lcn/enaium/compencil/foundation/PagerSnapDistance;
+}
+
+public final class cn/enaium/compencil/foundation/PagerState : cn/enaium/compencil/foundation/ScrollableState {
 	public fun <init> ()V
 	public fun <init> (ILkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (ILkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun animateScrollBy (FLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun animateScrollToPage (IFLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun animateScrollToPage$default (Lcn/enaium/compencil/foundation/PagerState;IFLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun animateScrollToPage (IFLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun animateScrollToPage$default (Lcn/enaium/compencil/foundation/PagerState;IFLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun consumeScrollDelta (F)F
+	public fun dispatchRawDelta (F)F
+	public final fun getCanScrollBackward ()Z
+	public final fun getCanScrollForward ()Z
 	public final fun getCurrentPage ()I
 	public final fun getCurrentPageOffsetFraction ()F
+	public final fun getLayoutInfo ()Lcn/enaium/compencil/foundation/PagerLayoutInfo;
 	public final fun getPageCount ()I
 	public final fun getSettledPage ()I
 	public final fun getTargetPage ()I
-	public final fun isScrollInProgress ()Z
+	public fun isScrollInProgress ()Z
+	public final fun offsetDistanceInPages (I)F
 	public final fun requestScrollToPage (IF)V
 	public static synthetic fun requestScrollToPage$default (Lcn/enaium/compencil/foundation/PagerState;IFILjava/lang/Object;)V
+	public fun scroll (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun scrollToPage (IFLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun scrollToPage$default (Lcn/enaium/compencil/foundation/PagerState;IFLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
@@ -686,6 +933,19 @@ public final class cn/enaium/compencil/foundation/PagerState {
 public final class cn/enaium/compencil/foundation/PrefetchKt {
 	public static final fun rememberLazyLayoutPrefetchState (I)Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;
 	public static synthetic fun rememberLazyLayoutPrefetchState$default (IILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;
+}
+
+public final class cn/enaium/compencil/foundation/PrimitivesKt {
+	public static final fun Canvas (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static final fun Canvas (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun Canvas$default (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun Canvas$default (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun Image (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
+	public static final fun Image (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
+	public static final fun Image (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
+	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ILjava/lang/Object;)V
+	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
+	public static synthetic fun Image$default (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/foundation/ScrollKt {
@@ -784,6 +1044,42 @@ public final class cn/enaium/compencil/foundation/ScrollbarStyle {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract class cn/enaium/compencil/foundation/StaggeredGridCells {
+}
+
+public final class cn/enaium/compencil/foundation/StaggeredGridCells$Adaptive : cn/enaium/compencil/foundation/StaggeredGridCells {
+	public synthetic fun <init> (FLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun copy-mr8zSZs (F)Lcn/enaium/compencil/foundation/StaggeredGridCells$Adaptive;
+	public static synthetic fun copy-mr8zSZs$default (Lcn/enaium/compencil/foundation/StaggeredGridCells$Adaptive;FILjava/lang/Object;)Lcn/enaium/compencil/foundation/StaggeredGridCells$Adaptive;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMinSize-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/StaggeredGridCells$Fixed : cn/enaium/compencil/foundation/StaggeredGridCells {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcn/enaium/compencil/foundation/StaggeredGridCells$Fixed;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/StaggeredGridCells$Fixed;IILjava/lang/Object;)Lcn/enaium/compencil/foundation/StaggeredGridCells$Fixed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/StaggeredGridCells$FixedSize : cn/enaium/compencil/foundation/StaggeredGridCells {
+	public synthetic fun <init> (FLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-bmd1Vgg ()F
+	public final fun copy-mr8zSZs (F)Lcn/enaium/compencil/foundation/StaggeredGridCells$FixedSize;
+	public static synthetic fun copy-mr8zSZs$default (Lcn/enaium/compencil/foundation/StaggeredGridCells$FixedSize;FILjava/lang/Object;)Lcn/enaium/compencil/foundation/StaggeredGridCells$FixedSize;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSize-bmd1Vgg ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutCacheWindowKt {
 	public static final fun LazyLayoutCacheWindow ()Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
 	public static final fun LazyLayoutCacheWindow (FFZ)Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
@@ -802,17 +1098,41 @@ public final class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutItemCont
 public abstract interface class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutItemProvider {
 	public abstract fun Item (ILjava/lang/Object;)V
 	public fun getContentType (I)Ljava/lang/Object;
+	public fun getIndex (Ljava/lang/Object;)I
 	public abstract fun getItemCount ()I
 	public abstract fun getKey (I)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutItemProvider$DefaultImpls {
 	public static fun getContentType (Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutItemProvider;I)Ljava/lang/Object;
+	public static fun getIndex (Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutItemProvider;Ljava/lang/Object;)I
+}
+
+public abstract interface class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasurePolicy {
+	public abstract fun measure (Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasureScope;Lcn/enaium/compencil/ui/Constraints;)Lcn/enaium/compencil/ui/MeasureResult;
+}
+
+public abstract interface class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasureScope : cn/enaium/compencil/ui/MeasureScope {
+	public abstract fun compose (I)Ljava/util/List;
+	public fun measure (ILcn/enaium/compencil/ui/Constraints;)Ljava/util/List;
+}
+
+public final class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasureScope$DefaultImpls {
+	public static fun layout (Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasureScope;II)Lcn/enaium/compencil/ui/MeasureResult;
+	public static fun measure (Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasureScope;ILcn/enaium/compencil/ui/Constraints;)Ljava/util/List;
+}
+
+public final class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutPublicKt {
+	public static final fun LazyLayout (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasurePolicy;)V
+	public static synthetic fun LazyLayout$default (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;Lcn/enaium/compencil/foundation/lazy/layout/LazyLayoutMeasurePolicy;ILjava/lang/Object;)V
+	public static final fun rememberLazyLayoutPrefetchState (I)Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;
+	public static synthetic fun rememberLazyLayoutPrefetchState$default (IILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;
 }
 
 public final class cn/enaium/compencil/foundation/lazy/layout/LazyListDefaults {
 	public static final field INSTANCE Lcn/enaium/compencil/foundation/lazy/layout/LazyListDefaults;
 	public final fun cacheWindow ()Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
+	public final fun cacheWindow (Lcn/enaium/compencil/foundation/LazyListState;)Lcn/enaium/compencil/foundation/LazyLayoutCacheWindow;
 }
 
 public final class cn/enaium/compencil/foundation/shape/CornerRounding {
@@ -885,10 +1205,67 @@ public final class cn/enaium/compencil/foundation/shape/PolygonShapeTransformSco
 }
 
 public final class cn/enaium/compencil/foundation/text/BasicTextFieldKt {
-	public static final fun BasicSecureTextField-C-Unuv0 (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lkotlin/jvm/functions/Function1;ZC)V
-	public static synthetic fun BasicSecureTextField-C-Unuv0$default (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lkotlin/jvm/functions/Function1;ZCILjava/lang/Object;)V
-	public static final fun BasicTextField-bWyviRA (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/TextFieldLineLimits;Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/OutputTransformation;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lcn/enaium/compencil/ui/KeyboardOptions;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardActions;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun BasicTextField-bWyviRA$default (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/TextFieldLineLimits;Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/OutputTransformation;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lcn/enaium/compencil/ui/KeyboardOptions;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardActions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun BasicSecureTextField-ZcDzw04 (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lkotlin/jvm/functions/Function1;ZC)V
+	public static synthetic fun BasicSecureTextField-ZcDzw04$default (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lkotlin/jvm/functions/Function1;ZCILjava/lang/Object;)V
+	public static final fun BasicTextField (Lcn/enaium/compencil/ui/TextFieldValue;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;ZIILcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/graphics/Brush;Lkotlin/jvm/functions/Function1;)V
+	public static final fun BasicTextField (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;ZIILcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/graphics/Brush;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun BasicTextField$default (Lcn/enaium/compencil/ui/TextFieldValue;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;ZIILcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/graphics/Brush;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun BasicTextField$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;ZIILcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/graphics/Brush;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun BasicTextField-bWyviRA (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/foundation/text/input/TextFieldLineLimits;Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/OutputTransformation;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lcn/enaium/compencil/ui/KeyboardOptions;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardActions;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun BasicTextField-bWyviRA$default (Lcn/enaium/compencil/ui/TextFieldState;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;Lcn/enaium/compencil/foundation/text/input/TextFieldLineLimits;Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/OutputTransformation;Lcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/KeyboardActionHandler;Lcn/enaium/compencil/ui/KeyboardOptions;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardActions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/foundation/text/BasicTextKt {
+	public static final fun BasicText-3eauWq4 (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextOverflow;ZIILcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/foundation/text/TextAutoSize;)V
+	public static synthetic fun BasicText-3eauWq4$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextOverflow;ZIILcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/foundation/text/TextAutoSize;ILjava/lang/Object;)V
+	public static final fun BasicText-TpPpayw (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextOverflow;ZIILjava/util/Map;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/foundation/text/TextAutoSize;)V
+	public static synthetic fun BasicText-TpPpayw$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextOverflow;ZIILjava/util/Map;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/foundation/text/TextAutoSize;ILjava/lang/Object;)V
+}
+
+public abstract interface class cn/enaium/compencil/foundation/text/TextAutoSize {
+	public static final field Companion Lcn/enaium/compencil/foundation/text/TextAutoSize$Companion;
+	public abstract fun resolve-kz9cGYE (Lcn/enaium/compencil/graphics/text/TextMeasurer;Ljava/lang/String;Lcn/enaium/compencil/graphics/text/TextStyle;IIZI)F
+	public static synthetic fun resolve-kz9cGYE$default (Lcn/enaium/compencil/foundation/text/TextAutoSize;Lcn/enaium/compencil/graphics/text/TextMeasurer;Ljava/lang/String;Lcn/enaium/compencil/graphics/text/TextStyle;IIZIILjava/lang/Object;)F
+}
+
+public final class cn/enaium/compencil/foundation/text/TextAutoSize$Companion {
+	public final fun StepBased-2U1ITLY (FFF)Lcn/enaium/compencil/foundation/text/TextAutoSize;
+	public static synthetic fun StepBased-2U1ITLY$default (Lcn/enaium/compencil/foundation/text/TextAutoSize$Companion;FFFILjava/lang/Object;)Lcn/enaium/compencil/foundation/text/TextAutoSize;
+}
+
+public final class cn/enaium/compencil/foundation/text/TextAutoSize$DefaultImpls {
+	public static synthetic fun resolve-kz9cGYE$default (Lcn/enaium/compencil/foundation/text/TextAutoSize;Lcn/enaium/compencil/graphics/text/TextMeasurer;Ljava/lang/String;Lcn/enaium/compencil/graphics/text/TextStyle;IIZIILjava/lang/Object;)F
+}
+
+public final class cn/enaium/compencil/foundation/text/TextAutoSizeDefaults {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/text/TextAutoSizeDefaults;
+	public final fun getMaxFontSize-sCoGo3Y ()F
+	public final fun getMinFontSize-sCoGo3Y ()F
+	public final fun getStepSize-sCoGo3Y ()F
+}
+
+public abstract interface class cn/enaium/compencil/foundation/text/input/TextFieldLineLimits {
+	public static final field Companion Lcn/enaium/compencil/foundation/text/input/TextFieldLineLimits$Companion;
+}
+
+public final class cn/enaium/compencil/foundation/text/input/TextFieldLineLimits$Companion {
+	public final fun getDefault ()Lcn/enaium/compencil/foundation/text/input/TextFieldLineLimits;
+}
+
+public final class cn/enaium/compencil/foundation/text/input/TextFieldLineLimits$MultiLine : cn/enaium/compencil/foundation/text/input/TextFieldLineLimits {
+	public fun <init> ()V
+	public fun <init> (II)V
+	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxHeightInLines ()I
+	public final fun getMinHeightInLines ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/text/input/TextFieldLineLimits$SingleLine : cn/enaium/compencil/foundation/text/input/TextFieldLineLimits {
+	public static final field INSTANCE Lcn/enaium/compencil/foundation/text/input/TextFieldLineLimits$SingleLine;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/foundation/text/input/TextInputAliasesKt {
@@ -904,5 +1281,44 @@ public final class cn/enaium/compencil/foundation/text/input/TextInputAliasesKt 
 	public static final fun setTextAndSelectAll (Lcn/enaium/compencil/ui/TextFieldState;Ljava/lang/String;)V
 	public static final fun then (Lcn/enaium/compencil/ui/InputTransformation;Lcn/enaium/compencil/ui/InputTransformation;)Lcn/enaium/compencil/ui/InputTransformation;
 	public static final fun toTextFieldBuffer (Lcn/enaium/compencil/ui/TextFieldState;)Lcn/enaium/compencil/ui/TextFieldBuffer;
+}
+
+public final class cn/enaium/compencil/foundation/text/selection/SelectionKt {
+	public static final fun DisableSelection (Lkotlin/jvm/functions/Function0;)V
+	public static final fun SelectionContainer (Lcn/enaium/compencil/foundation/text/selection/SelectionState;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
+	public static final fun SelectionContainer (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun SelectionContainer$default (Lcn/enaium/compencil/foundation/text/selection/SelectionState;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun SelectionContainer$default (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun getLocalTextSelectionColors ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun rememberSelectionState ()Lcn/enaium/compencil/foundation/text/selection/SelectionState;
+}
+
+public final class cn/enaium/compencil/foundation/text/selection/SelectionState {
+	public static final field Companion Lcn/enaium/compencil/foundation/text/selection/SelectionState$Companion;
+	public fun <init> ()V
+	public final fun clear ()V
+	public final fun extendSelectionByWord ()V
+	public final fun getSelectableTexts ()Ljava/util/List;
+	public final fun getSelectedTexts ()Ljava/util/List;
+	public final fun refresh ()V
+	public final fun select (Lcn/enaium/compencil/ui/TextRange;)V
+	public final fun selectAll ()V
+}
+
+public final class cn/enaium/compencil/foundation/text/selection/SelectionState$Companion {
+	public final fun getSaver ()Lcn/enaium/compencil/runtime/Saver;
+}
+
+public final class cn/enaium/compencil/foundation/text/selection/TextSelectionColors {
+	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-2rdLzZ0 ()J
+	public final fun component2-2rdLzZ0 ()J
+	public final fun copy-Yp12PLQ (JJ)Lcn/enaium/compencil/foundation/text/selection/TextSelectionColors;
+	public static synthetic fun copy-Yp12PLQ$default (Lcn/enaium/compencil/foundation/text/selection/TextSelectionColors;JJILjava/lang/Object;)Lcn/enaium/compencil/foundation/text/selection/TextSelectionColors;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackgroundColor-2rdLzZ0 ()J
+	public final fun getHandleColor-2rdLzZ0 ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 

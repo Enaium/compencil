@@ -70,7 +70,9 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
 
     private var reportedLayout: TextLayout? = null
 
-    var selectionRegistrar: SelectionRegistrar? = null
+    override var selectionRegistrar: SelectionRegistrar? = null
+
+    var selectionColor: Color = SelectionHighlightColor
 
     private var layout: TextLayout? = null
 
@@ -175,7 +177,7 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
             val selected = registrar.selection
             if (selected != null && selected.selectableId == semanticsId && !selected.isCollapsed) {
                 selectionRects(TextRange(selected.start, selected.end)).forEach { rect ->
-                    scope.drawRect(rect, SelectionHighlightColor)
+                    scope.drawRect(rect, selectionColor)
                 }
             }
         }

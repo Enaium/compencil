@@ -23,6 +23,8 @@
 package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.graphics.text.TextLayoutResult
+import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.Modifier
@@ -33,5 +35,18 @@ fun ClickableText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     style: TextStyle = TextStyle(),
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Clip,
+    maxLines: Int = Int.MAX_VALUE,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     onClick: (Int) -> Unit,
-) = cn.enaium.compencil.ui.ClickableText(text, modifier, style, onClick)
+) = cn.enaium.compencil.ui.ClickableText(
+    text,
+    modifier,
+    style,
+    softWrap,
+    overflow,
+    maxLines,
+    onTextLayout,
+    onClick,
+)

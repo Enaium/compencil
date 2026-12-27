@@ -24,8 +24,11 @@ package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.graphics.text.AnnotatedString
+import cn.enaium.compencil.graphics.text.TextLayoutResult
+import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.rememberUpdatedState
 
 /**
@@ -37,18 +40,39 @@ fun ClickableText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     style: TextStyle = TextStyle(),
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Clip,
+    maxLines: Int = Int.MAX_VALUE,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     onClick: (Int) -> Unit,
 ) {
     val engine = LocalTextEngine.current
     val resolvedColor = style.color ?: LocalContentColor.current
     val registrar = LocalSelectionRegistrar.current
+    val resolvedStyle = style.copy(maxLines = maxLines, overflow = overflow)
     val node = currentUiScope.obtain("RichText") { RichTextNode(currentUiScope.composition) }
-    node.update(text, style, resolvedColor, engine, softWrap = true, minLines = 1, onTextLayout = null, registrar = registrar)
+    node.update(
+        text,
+        resolvedStyle,
+        resolvedColor,
+        engine,
+        softWrap = softWrap,
+        minLines = 1,
+        onTextLayout = onTextLayout,
+        registrar = registrar,
+    )
+    node.selectionColor = LocalSelectionColors.current.backgroundColor
     val latestOnClick = rememberUpdatedState(onClick)
     node.modifier = modifier.pointerInput(node) {
         detectTapGestures { position ->
             node.textOffsetAt(position)?.let { latestOnClick.value(it) }
         }
     }
-    (registrar as? SelectionRegistry)?.register(node)
+    DisposableEffect(node, registrar) {
+        onDispose {
+            if (node.selectionRegistrar === registrar) {
+                (registrar as? SelectionRegistry)?.unregister(node)
+            }
+        }
+    }
 }

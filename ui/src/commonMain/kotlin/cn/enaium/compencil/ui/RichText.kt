@@ -45,6 +45,7 @@ import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.text.merge
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.DisposableEffect
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -85,8 +86,15 @@ fun Text(
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtain("RichText") { RichTextNode(currentUiScope.composition) }
     node.update(text, resolvedStyle, resolvedColor, engine, softWrap, minLines, onTextLayout, registrar)
+    node.selectionColor = LocalSelectionColors.current.backgroundColor
     node.modifier = modifier
-    (registrar as? SelectionRegistry)?.register(node)
+    DisposableEffect(node, registrar) {
+        onDispose {
+            if (node.selectionRegistrar === registrar) {
+                (registrar as? SelectionRegistry)?.unregister(node)
+            }
+        }
+    }
 }
 
 /** Minimal rich-text overload of [BasicText]. */
@@ -219,13 +227,13 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
     var onTextLayout: ((TextLayoutResult) -> Unit)? = null
         private set
 
-    var selectionRegistrar: SelectionRegistrar? = null
-        private set
+    override var selectionRegistrar: SelectionRegistrar? = null
+
+    var selectionColor: Color = SelectionHighlightColor
 
     private var rendered: RichTextLayout? = null
     private var layoutKey: LayoutKey? = null
     private var reportedLayout: TextLayout? = null
-    private var reportedRegistrar: SelectionRegistrar? = null
 
     override val selectableNode: UiNode get() = this
 
@@ -260,11 +268,7 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
             this.minLines = minLines.coerceAtLeast(1)
         }
         this.onTextLayout = onTextLayout
-        this.selectionRegistrar = registrar
-        if (reportedRegistrar !== registrar) {
-            reportedRegistrar = registrar
-            selectionRegistrar = registrar
-        }
+        updateSelectionRegistrar(registrar)
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
@@ -329,7 +333,7 @@ internal class RichTextNode internal constructor(composition: UiComposition) :
                 val selected = registrar.selection
                 if (selected != null && selected.selectableId == semanticsId && !selected.isCollapsed) {
                     val range = TextRange(selected.start, selected.end)
-                    selectionRects(range).forEach { drawRect(it, SelectionHighlightColor) }
+                    selectionRects(range).forEach { drawRect(it, selectionColor) }
                 }
             }
             for (line in layout.lines) {

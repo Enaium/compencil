@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.foundation.text.input
 
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.ui.allCaps as uiAllCaps
 import cn.enaium.compencil.ui.byValue as uiByValue
 import cn.enaium.compencil.ui.maxLengthReject as uiMaxLengthReject
@@ -33,14 +34,70 @@ typealias TextFieldState = cn.enaium.compencil.ui.TextFieldState
 typealias TextFieldBuffer = cn.enaium.compencil.ui.TextFieldBuffer
 typealias InputTransformation = cn.enaium.compencil.ui.InputTransformation
 typealias OutputTransformation = cn.enaium.compencil.ui.OutputTransformation
-typealias TextFieldLineLimits = cn.enaium.compencil.ui.TextFieldLineLimits
 typealias KeyboardActionHandler = cn.enaium.compencil.ui.KeyboardActionHandler
 typealias KeyboardOptions = cn.enaium.compencil.ui.KeyboardOptions
+typealias KeyboardActions = cn.enaium.compencil.ui.KeyboardActions
 typealias ImeAction = cn.enaium.compencil.ui.ImeAction
+typealias KeyboardType = cn.enaium.compencil.ui.KeyboardType
+typealias KeyboardCapitalization = cn.enaium.compencil.ui.KeyboardCapitalization
+typealias TextFieldValue = cn.enaium.compencil.ui.TextFieldValue
+typealias TextRange = cn.enaium.compencil.ui.TextRange
 typealias VisualTransformation = cn.enaium.compencil.ui.VisualTransformation
 typealias PasswordVisualTransformation = cn.enaium.compencil.ui.PasswordVisualTransformation
 typealias TransformedText = cn.enaium.compencil.ui.TransformedText
 typealias OffsetMapping = cn.enaium.compencil.ui.OffsetMapping
+
+/** Line layout limits for state-based text fields. */
+sealed interface TextFieldLineLimits {
+
+    object SingleLine : TextFieldLineLimits {
+        override fun toString(): String = "TextFieldLineLimits.SingleLine"
+    }
+
+    class MultiLine(
+        val minHeightInLines: Int = 1,
+        val maxHeightInLines: Int = Int.MAX_VALUE,
+    ) : TextFieldLineLimits {
+
+        init {
+            require(minHeightInLines in 1..maxHeightInLines) {
+                "Expected 1 <= minHeightInLines <= maxHeightInLines, were $minHeightInLines, $maxHeightInLines"
+            }
+        }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is MultiLine) return false
+            return minHeightInLines == other.minHeightInLines && maxHeightInLines == other.maxHeightInLines
+        }
+
+        override fun hashCode(): Int = 31 * minHeightInLines + maxHeightInLines
+
+        override fun toString(): String =
+            "MultiLine(minHeightInLines=$minHeightInLines, maxHeightInLines=$maxHeightInLines)"
+    }
+
+    companion object {
+        val Default: TextFieldLineLimits = MultiLine()
+    }
+}
+
+internal fun TextFieldLineLimits.toUi(
+    lineHeight: Dp = Dp(16f),
+): cn.enaium.compencil.ui.TextFieldLineLimits = when (this) {
+    TextFieldLineLimits.SingleLine -> cn.enaium.compencil.ui.TextFieldLineLimits.SingleLine
+    is TextFieldLineLimits.MultiLine -> {
+        val unit = if (lineHeight.value > 0f) lineHeight else Dp(16f)
+        cn.enaium.compencil.ui.TextFieldLineLimits.MultiLine(
+            minHeight = Dp(unit.value * minHeightInLines),
+            maxHeight = if (maxHeightInLines == Int.MAX_VALUE) {
+                Dp(Float.POSITIVE_INFINITY)
+            } else {
+                Dp(unit.value * maxHeightInLines)
+            },
+        )
+    }
+}
 
 fun TextFieldState.setTextAndPlaceCursorAtEndCompat(text: String) = setTextAndPlaceCursorAtEnd(text)
 

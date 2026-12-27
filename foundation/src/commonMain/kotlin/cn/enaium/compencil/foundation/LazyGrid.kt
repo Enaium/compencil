@@ -23,9 +23,11 @@
 package cn.enaium.compencil.foundation
 
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Insets
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.*
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Modifier
@@ -47,6 +49,26 @@ sealed class GridCells {
             require(minSize.value > 0f) { "minSize must be positive: $minSize" }
         }
     }
+
+    data class FixedSize(val size: Dp) : GridCells() {
+        init {
+            require(size.value > 0f) { "size must be positive: $size" }
+        }
+    }
+}
+
+internal fun GridCells.laneCount(density: Density, crossContent: Int, crossGap: Int): Int = when (this) {
+    is GridCells.Fixed -> count
+    is GridCells.Adaptive -> {
+        val min = with(density) { minSize.toPx().roundToIntCompat() }.coerceAtLeast(1)
+        ((crossContent.toLong() + crossGap) / (min.toLong() + crossGap).coerceAtLeast(1))
+            .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    }
+    is GridCells.FixedSize -> {
+        val sizePx = with(density) { size.toPx().roundToIntCompat() }.coerceAtLeast(1)
+        ((crossContent.toLong() + crossGap) / (sizePx.toLong() + crossGap).coerceAtLeast(1))
+            .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    }
 }
 
 /** Number of cross-axis lanes occupied by a grid cell. */
@@ -55,15 +77,32 @@ value class GridItemSpan(val currentLineSpan: Int) {
     init { require(currentLineSpan > 0) { "Grid spans must be positive" } }
 }
 
-class LazyGridItemSpanScope internal constructor(val maxLineSpan: Int)
+class LazyGridItemSpanScope internal constructor(val maxLineSpan: Int) {
+    /** Maximum span available from the current position on the line. */
+    val maxCurrentLineSpan: Int get() = maxLineSpan
+}
 
 interface LazyGridScope : LazyItemsScope {
-    fun item(key: Any? = null, span: LazyGridItemSpanScope.() -> GridItemSpan, contentType: Any? = null,
-             content: @Composable LazyItemScope.() -> Unit)
-    fun items(count: Int, key: ((Int) -> Any?)? = null, span: LazyGridItemSpanScope.(Int) -> GridItemSpan,
-              contentType: ((Int) -> Any?)? = null, itemContent: @Composable LazyItemScope.(Int) -> Unit)
-    fun <T> items(items: List<T>, key: ((T) -> Any?)? = null, span: LazyGridItemSpanScope.(T) -> GridItemSpan,
-                  contentType: ((T) -> Any?)? = null, itemContent: @Composable LazyItemScope.(T) -> Unit)
+    fun item(
+        key: Any? = null,
+        span: (LazyGridItemSpanScope.() -> GridItemSpan)? = null,
+        contentType: Any? = null,
+        content: @Composable LazyItemScope.() -> Unit,
+    )
+    fun items(
+        count: Int,
+        key: ((Int) -> Any?)? = null,
+        span: (LazyGridItemSpanScope.(Int) -> GridItemSpan)? = null,
+        contentType: ((Int) -> Any?)? = null,
+        itemContent: @Composable LazyItemScope.(Int) -> Unit,
+    )
+    fun <T> items(
+        items: List<T>,
+        key: ((T) -> Any?)? = null,
+        span: (LazyGridItemSpanScope.(T) -> GridItemSpan)? = null,
+        contentType: ((T) -> Any?)? = null,
+        itemContent: @Composable LazyItemScope.(T) -> Unit,
+    )
 }
 
 typealias LazyGridItemScope = LazyItemScope
@@ -80,7 +119,12 @@ data class LazyGridItemInfo(
     val contentType: Any? = null,
     val mainAxisSize: Int = size,
     val crossAxisSize: Int = 0,
-)
+) {
+    companion object {
+        const val UnknownRow: Int = -1
+        const val UnknownColumn: Int = -1
+    }
+}
 
 /** Main-axis line counts are estimates until all custom spans have been packed. */
 data class LazyGridLayoutInfo(
@@ -97,6 +141,7 @@ data class LazyGridLayoutInfo(
     val crossAxisSize: Int = 0,
     val beforeContentPadding: Int = 0,
     val afterContentPadding: Int = 0,
+    val mainAxisItemSpacing: Int = 0,
 ) {
     val visibleItemIndices: List<Int> get() = visibleItems.map { it.index }
 
@@ -109,6 +154,7 @@ internal class GridLines(val items: LazyIntervals, val lanes: Int) {
     private class Run(val line: Int, val item: Int, val stride: Int)
     private val runs = ArrayList<Run>()
     private val spanScope = LazyGridItemSpanScope(lanes)
+    private var itemSpans = IntArray(0)
     private var nextItem = 0
     private var nextLine = 0
     private val dependencies = HashSet<Any>()
@@ -125,6 +171,7 @@ internal class GridLines(val items: LazyIntervals, val lanes: Int) {
         if (!dirty) return false
         dependencies.clear()
         runs.clear()
+        itemSpans = IntArray(0)
         nextLine = 0
         nextItem = 0
         dirty = false
@@ -142,9 +189,19 @@ internal class GridLines(val items: LazyIntervals, val lanes: Int) {
         }
     }
 
+    private fun evaluateSpan(item: Int, remaining: Int): Int {
+        val interval = items.at(item)
+        val span = interval.span ?: return 1
+        val scope = LazyGridItemSpanScope(remaining.coerceAtLeast(1))
+        val result = span.invoke(scope, item - interval.start).currentLineSpan
+        return result.coerceIn(1, lanes)
+    }
+
     fun span(item: Int): Int {
         val interval = items.at(item)
-        return interval.span?.invoke(spanScope, item - interval.start)?.currentLineSpan?.coerceAtMost(lanes) ?: 1
+        if (interval.span == null) return 1
+        if (item >= 0 && item < itemSpans.size && itemSpans[item] > 0) return itemSpans[item]
+        return interval.span.invoke(spanScope, item - interval.start).currentLineSpan.coerceIn(1, lanes)
     }
 
     private fun recordRun(item: Int, stride: Int) {
@@ -170,8 +227,10 @@ internal class GridLines(val items: LazyIntervals, val lanes: Int) {
             val start = nextItem
             var left = lanes
             while (nextItem < items.count && left > 0) {
-                val used = span(nextItem)
+                val used = evaluateSpan(nextItem, left)
                 if (used > left) break
+                if (itemSpans.size < items.count) itemSpans = itemSpans.copyOf(items.count)
+                itemSpans[nextItem] = used
                 left -= used
                 nextItem++
             }

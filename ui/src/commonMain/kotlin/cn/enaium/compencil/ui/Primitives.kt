@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
@@ -125,9 +126,10 @@ private object ColumnScopeInstance : ColumnScope
 fun Box(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopStart,
+    propagateMinConstraints: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val node = currentUiScope.obtainLayout("Box", boxPolicy(contentAlignment))
+    val node = currentUiScope.obtainLayout("Box", boxPolicy(contentAlignment, propagateMinConstraints))
     node.modifier = modifier
     node.composeInlineChildren(BoxScopeInstance, content)
 }
@@ -203,9 +205,16 @@ fun Text(
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtainText()
     node.update(text, resolvedStyle, resolvedColor, engine, softWrap, minLines, onTextLayout)
-    node.selectionRegistrar = registrar
+    node.selectionColor = LocalSelectionColors.current.backgroundColor
+    node.updateSelectionRegistrar(registrar)
     node.modifier = modifier
-    (registrar as? SelectionRegistry)?.register(node)
+    DisposableEffect(node, registrar) {
+        onDispose {
+            if (node.selectionRegistrar === registrar) {
+                (registrar as? SelectionRegistry)?.unregister(node)
+            }
+        }
+    }
 }
 
 @NonRestartableComposable
@@ -568,8 +577,15 @@ private fun BasicTextFieldCore(
     FieldSelectionOverlay(node)
 }
 
-private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
-    val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+private fun createBoxPolicy(
+    contentAlignment: Alignment,
+    propagateMinConstraints: Boolean,
+): MeasurePolicy = MeasurePolicy { scope, measurables, constraints ->
+    val childConstraints = if (propagateMinConstraints) {
+        constraints
+    } else {
+        constraints.copy(minWidth = 0, minHeight = 0)
+    }
     val count = measurables.size
     if (count == 0) {
         return@MeasurePolicy scope.layout(
@@ -620,23 +636,32 @@ private fun createBoxPolicy(contentAlignment: Alignment): MeasurePolicy = Measur
     }
 }
 
-private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart)
+private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart, false)
 
-private fun boxPolicy(contentAlignment: Alignment): MeasurePolicy {
-    if (contentAlignment == Alignment.TopStart) return DefaultBoxPolicy
+private fun boxPolicy(
+    contentAlignment: Alignment,
+    propagateMinConstraints: Boolean = false,
+): MeasurePolicy {
+    if (contentAlignment == Alignment.TopStart && !propagateMinConstraints) return DefaultBoxPolicy
     val composition = currentUiScope.composition
     val last = composition.lastBoxPolicy
-    if (last != null && contentAlignment == composition.lastBoxAlignment) return last
+    if (last != null &&
+        contentAlignment == composition.lastBoxAlignment &&
+        propagateMinConstraints == composition.lastBoxPropagate
+    ) return last
+    val key = contentAlignment to propagateMinConstraints
     val cache = composition.boxPolicyCache
-    cache[contentAlignment]?.let {
+    cache[key]?.let {
         composition.lastBoxAlignment = contentAlignment
+        composition.lastBoxPropagate = propagateMinConstraints
         composition.lastBoxPolicy = it
         return it
     }
     if (cache.size >= 64) cache.clear()
-    return createBoxPolicy(contentAlignment).also {
-        cache[contentAlignment] = it
+    return createBoxPolicy(contentAlignment, propagateMinConstraints).also {
+        cache[key] = it
         composition.lastBoxAlignment = contentAlignment
+        composition.lastBoxPropagate = propagateMinConstraints
         composition.lastBoxPolicy = it
     }
 }

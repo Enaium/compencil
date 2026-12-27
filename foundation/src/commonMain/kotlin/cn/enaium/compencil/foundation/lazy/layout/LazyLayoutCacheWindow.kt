@@ -50,4 +50,8 @@ object LazyListDefaults {
             behindFraction = 0f,
             isNonScrollCachingEnabled = true,
         )
+
+    @cn.enaium.compencil.runtime.Composable
+    fun cacheWindow(state: cn.enaium.compencil.foundation.LazyListState): LazyLayoutCacheWindow =
+        cacheWindow()
 }

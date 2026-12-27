@@ -35,6 +35,9 @@ interface LazyLayoutItemProvider {
 
     fun getContentType(index: Int): Any? = null
 
+    /** Index of [key], or -1 when the key is not currently present. */
+    fun getIndex(key: Any): Int = -1
+
     @Composable
     fun Item(index: Int, key: Any)
 }

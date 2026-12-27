@@ -416,8 +416,8 @@ public final class cn/enaium/compencil/ui/ClickableElement : cn/enaium/compencil
 }
 
 public final class cn/enaium/compencil/ui/ClickableTextKt {
-	public static final fun ClickableText (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun ClickableText$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun ClickableText (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/graphics/text/TextOverflow;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun ClickableText$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/graphics/text/TextOverflow;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/ui/ClipElement : cn/enaium/compencil/ui/ModifierElement {
@@ -2471,8 +2471,8 @@ public final class cn/enaium/compencil/ui/PrimitivesKt {
 	public static synthetic fun BasicTextField-NNiqh4Q$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;Lcn/enaium/compencil/ui/TextRange;Lkotlin/jvm/functions/Function0;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;Lcn/enaium/compencil/graphics/Brush;IILkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun BasicTextField-pj4AYKw (Lcn/enaium/compencil/ui/TextFieldValue;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;Lcn/enaium/compencil/graphics/Brush;IILkotlin/jvm/functions/Function1;)V
 	public static synthetic fun BasicTextField-pj4AYKw$default (Lcn/enaium/compencil/ui/TextFieldValue;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/Modifier;ZLcn/enaium/compencil/graphics/text/TextStyle;ZLcn/enaium/compencil/ui/MutableInteractionSource;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/geometry/Color;Ljava/lang/String;ZLcn/enaium/compencil/ui/VisualTransformation;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/ui/KeyboardOptions;Lcn/enaium/compencil/ui/KeyboardActions;Lcn/enaium/compencil/graphics/Brush;IILkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static final fun Box (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun Box$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun Box (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun Box$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun Canvas (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun Canvas$default (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun Column (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;)V
@@ -2719,11 +2719,25 @@ public final class cn/enaium/compencil/ui/Selection {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/ui/SelectionColors {
+	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-2rdLzZ0 ()J
+	public final fun component2-2rdLzZ0 ()J
+	public final fun copy-Yp12PLQ (JJ)Lcn/enaium/compencil/ui/SelectionColors;
+	public static synthetic fun copy-Yp12PLQ$default (Lcn/enaium/compencil/ui/SelectionColors;JJILjava/lang/Object;)Lcn/enaium/compencil/ui/SelectionColors;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackgroundColor-2rdLzZ0 ()J
+	public final fun getHandleColor-2rdLzZ0 ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/ui/SelectionKt {
 	public static final fun SelectionContainer (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/SelectionRegistrar;Lkotlin/jvm/functions/Function0;)V
 	public static final fun SelectionContainer (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)V
 	public static synthetic fun SelectionContainer$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/SelectionRegistrar;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static synthetic fun SelectionContainer$default (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun getLocalSelectionColors ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalSelectionRegistrar ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getSelectedText (Lcn/enaium/compencil/ui/SelectionRegistrar;)Lcn/enaium/compencil/graphics/text/AnnotatedString;
 	public static final fun rememberSelectionRegistrar ()Lcn/enaium/compencil/ui/SelectionRegistrar;
@@ -2732,14 +2746,24 @@ public final class cn/enaium/compencil/ui/SelectionKt {
 public abstract interface class cn/enaium/compencil/ui/SelectionRegistrar {
 	public abstract fun clearSelection ()V
 	public abstract fun copySelection ()Z
+	public fun extendSelectionByWord ()V
 	public fun getHasSelection ()Z
+	public fun getSelectableTexts ()Ljava/util/List;
+	public fun getSelectedRange ()Lcn/enaium/compencil/ui/TextRange;
 	public abstract fun getSelectedText ()Lcn/enaium/compencil/graphics/text/AnnotatedString;
 	public abstract fun getSelection ()Lcn/enaium/compencil/ui/Selection;
+	public fun getSelectionVersion ()I
+	public fun select (Lcn/enaium/compencil/ui/TextRange;)V
 	public abstract fun selectAll ()V
 }
 
 public final class cn/enaium/compencil/ui/SelectionRegistrar$DefaultImpls {
+	public static fun extendSelectionByWord (Lcn/enaium/compencil/ui/SelectionRegistrar;)V
 	public static fun getHasSelection (Lcn/enaium/compencil/ui/SelectionRegistrar;)Z
+	public static fun getSelectableTexts (Lcn/enaium/compencil/ui/SelectionRegistrar;)Ljava/util/List;
+	public static fun getSelectedRange (Lcn/enaium/compencil/ui/SelectionRegistrar;)Lcn/enaium/compencil/ui/TextRange;
+	public static fun getSelectionVersion (Lcn/enaium/compencil/ui/SelectionRegistrar;)I
+	public static fun select (Lcn/enaium/compencil/ui/SelectionRegistrar;Lcn/enaium/compencil/ui/TextRange;)V
 }
 
 public final class cn/enaium/compencil/ui/SemanticsConfiguration {
@@ -3282,7 +3306,8 @@ public final class cn/enaium/compencil/ui/TextNode : cn/enaium/compencil/ui/UiNo
 	public final fun getMinLines ()I
 	public final fun getOnTextLayout ()Lkotlin/jvm/functions/Function1;
 	public fun getSelectableNode ()Lcn/enaium/compencil/ui/UiNode;
-	public final fun getSelectionRegistrar ()Lcn/enaium/compencil/ui/SelectionRegistrar;
+	public final fun getSelectionColor-2rdLzZ0 ()J
+	public fun getSelectionRegistrar ()Lcn/enaium/compencil/ui/SelectionRegistrar;
 	public final fun getSoftWrap ()Z
 	public final fun getStyle ()Lcn/enaium/compencil/graphics/text/TextStyle;
 	public final fun getText ()Ljava/lang/String;
@@ -3290,7 +3315,8 @@ public final class cn/enaium/compencil/ui/TextNode : cn/enaium/compencil/ui/UiNo
 	public fun selectionHandlePosition (I)Lcn/enaium/compencil/geometry/Offset;
 	public fun selectionOffsetAt (Lcn/enaium/compencil/geometry/Offset;Z)Ljava/lang/Integer;
 	public fun selectionRects (Lcn/enaium/compencil/ui/TextRange;)Ljava/util/List;
-	public final fun setSelectionRegistrar (Lcn/enaium/compencil/ui/SelectionRegistrar;)V
+	public final fun setSelectionColor-zEESP0E (J)V
+	public fun setSelectionRegistrar (Lcn/enaium/compencil/ui/SelectionRegistrar;)V
 }
 
 public final class cn/enaium/compencil/ui/TextRange {

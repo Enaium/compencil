@@ -57,6 +57,10 @@ internal suspend fun animateScrollPixels(
     interrupted: () -> Boolean,
     target: () -> Long,
     apply: (Long) -> Unit,
+    ease: (Float) -> Float = { fraction ->
+        val remaining = 1f - fraction
+        1f - remaining * remaining * remaining
+    },
 ) {
     val startTime = withFrameNanos { it }
     while (true) {
@@ -64,8 +68,7 @@ internal suspend fun animateScrollPixels(
         if (interrupted()) return
         val fraction = ((now - startTime).toDouble() / durationNanos.coerceAtLeast(1L).toDouble())
             .coerceIn(0.0, 1.0)
-        val remaining = 1.0 - fraction
-        val eased = 1.0 - remaining * remaining * remaining
+        val eased = ease(fraction.toFloat()).toDouble()
         val goal = target()
         apply((start + (goal - start) * eased).toLong())
         if (fraction >= 1.0) return
@@ -273,6 +276,9 @@ internal class ScrollDrag(
     private var downY = 0f
     private var pointerId = -1
 
+    /** Optional gesture fling hook supplied by higher-level scroll containers. */
+    var customFling: (suspend (Float) -> Unit)? = null
+
     var reverseHorizontal: Boolean = false
 
     var reverseVertical: Boolean = false
@@ -361,9 +367,9 @@ internal class ScrollDrag(
                     }
                 }
                 val scope = change.coroutineScope
-                if (wasActive && scope != null && change.uptimeMillis - lastMoveTime in 0..100 &&
-                    abs(velocity) >= 40f
-                ) {
+                val shouldFling = customFling != null ||
+                    (change.uptimeMillis - lastMoveTime in 0..100 && abs(velocity) >= 40f)
+                if (wasActive && scope != null && shouldFling) {
                     startFling(scope, velocity)
                 } else {
                     updateActive(false)
@@ -394,19 +400,24 @@ internal class ScrollDrag(
         job = null
         previous?.cancel()
         var started: Job? = null
+        val custom = customFling
         started = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                var speed = initialVelocity
-                var previousTime = withFrameNanos { it }
-                while (abs(speed) >= 10f) {
-                    val now = withFrameNanos { it }
-                    if (now <= previousTime) continue
-                    val seconds = (now - previousTime) / 1_000_000_000.0
-                    previousTime = now
-                    val decay = exp(-5.0 * seconds).toFloat()
-                    val delta = speed * (1f - decay) / 5f
-                    if (abs(consume(delta) - delta) > 0.01f) break
-                    speed *= decay
+                if (custom != null) {
+                    custom(initialVelocity)
+                } else {
+                    var speed = initialVelocity
+                    var previousTime = withFrameNanos { it }
+                    while (abs(speed) >= 10f) {
+                        val now = withFrameNanos { it }
+                        if (now <= previousTime) continue
+                        val seconds = (now - previousTime) / 1_000_000_000.0
+                        previousTime = now
+                        val decay = exp(-5.0 * seconds).toFloat()
+                        val delta = speed * (1f - decay) / 5f
+                        if (abs(consume(delta) - delta) > 0.01f) break
+                        speed *= decay
+                    }
                 }
             } finally {
                 if (job === started) {

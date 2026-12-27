@@ -283,10 +283,11 @@ class UiComposition(
     private var onPlacedNodeCount = 0
     private val pendingBringIntoViews = ArrayList<UiNode>()
     private val layoutStateOwners = HashMap<Any, ArrayList<UiNode>>()
-    internal val boxPolicyCache = HashMap<Alignment, MeasurePolicy>()
+    internal val boxPolicyCache = HashMap<Pair<Alignment, Boolean>, MeasurePolicy>()
     internal val rowPolicyCache = HashMap<Pair<HorizontalArrangement, Alignment>, MeasurePolicy>()
     internal val columnPolicyCache = HashMap<Pair<VerticalArrangement, Alignment>, MeasurePolicy>()
     internal var lastBoxAlignment: Alignment? = null
+    internal var lastBoxPropagate: Boolean = false
     internal var lastBoxPolicy: MeasurePolicy? = null
     internal var lastRowArrangement: HorizontalArrangement? = null
     internal var lastRowAlignment: Alignment? = null
