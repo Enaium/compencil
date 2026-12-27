@@ -367,16 +367,14 @@ fun Slider(
     val dragging = remember { mutableStateOf(false) }
     val displayFraction = animatedSliderFraction(fraction, dragging.value)
     val handleWidth = with(density) { 4.dp.toPx() }
+    val pressedHandleWidth = with(density) { 2.dp.toPx() }
     val gap = with(density) { 6.dp.toPx() }
     val sideInset = handleWidth / 2f
     val trackHeight = with(density) { 16.dp.toPx() }
     val handleHalfHeight = with(density) { 22.dp.toPx() }
-    val handleCorner = with(density) { 2.dp.toPx() }
-    val active = animateFloatAsState(
-        if (dragging.value || source.isHovered.value) 1f else 0f,
-        ControlMotion,
-    ).value
-    val layer = maxOf(stateLayerAlpha(source, enabled), 0.12f * active)
+    val pressed = dragging.value || source.isPressed.value
+    val displayedHandleWidth = if (pressed) pressedHandleWidth else handleWidth
+    val displayedHandleHalfWidth = displayedHandleWidth / 2f
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
             if (change.type == PointerEventType.Press || (change.type == PointerEventType.Move && change.pressed)) {
@@ -420,8 +418,8 @@ fun Slider(
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
             val thumbX = sideInset + (size.width - sideInset * 2) * displayFraction
-            val activeEnd = (thumbX - gap - handleWidth / 2f).coerceAtLeast(0f)
-            val inactiveStart = (thumbX + gap + handleWidth / 2f).coerceAtMost(size.width)
+            val activeEnd = (thumbX - gap - displayedHandleHalfWidth).coerceAtLeast(0f)
+            val inactiveStart = (thumbX + gap + displayedHandleHalfWidth).coerceAtMost(size.width)
             if (activeEnd > 0f) {
                 drawRoundRect(Rect(0f, centerY - trackHeight / 2f, activeEnd, centerY + trackHeight / 2f),
                     trackHeight / 2f, activeColor)
@@ -435,23 +433,14 @@ fun Slider(
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
             val thumbX = sideInset + (size.width - sideInset * 2) * displayFraction
-            if (layer > 0f) {
-                val haloWidth = with(density) { 20.dp.toPx() }
-                drawRoundRect(
-                    Rect(thumbX - haloWidth / 2f, centerY - handleHalfHeight, thumbX + haloWidth / 2f, centerY + handleHalfHeight),
-                    haloWidth / 2f,
-                    thumbColor.withAlpha(layer),
-                )
-            }
-            val expanded = with(density) { 2.dp.toPx() } * active
             drawRoundRect(
                 Rect(
-                    thumbX - handleWidth / 2f - expanded,
+                    thumbX - displayedHandleHalfWidth,
                     centerY - handleHalfHeight,
-                    thumbX + handleWidth / 2f + expanded,
+                    thumbX + displayedHandleHalfWidth,
                     centerY + handleHalfHeight,
                 ),
-                handleCorner,
+                displayedHandleHalfWidth,
                 thumbColor,
             )
         }

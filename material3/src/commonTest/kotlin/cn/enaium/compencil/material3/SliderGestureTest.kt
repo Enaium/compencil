@@ -57,6 +57,52 @@ class SliderGestureTest {
     }
 
     @Test
+    fun hoverMatchesRestAndPressNarrowsTheThumb() {
+        UiComposition().use { ui ->
+            val value = mutableStateOf(0.5f)
+            val scheme = lightColorScheme()
+            ui.setContent { MaterialTheme(scheme) { Slider(value.value, { value.value = it }) } }
+            fun renderPixels(): List<Int> = SoftwareRenderer(120, 44, Color.White).use { renderer ->
+                renderer.render(ui.render(120, 44))
+                renderer.pixels.toList()
+            }
+
+            val rest = renderPixels()
+            assertEquals(scheme.secondaryContainer, Color.fromArgb(rest[22 * 120 + 100]))
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(80f, 22f)))
+            assertEquals(rest, renderPixels(), "slider hover must not add a halo or widen the thumb")
+
+            ui.pointerEvent(PointerEvent(PointerEventType.Press, Offset(60f, 22f)))
+            val pressed = renderPixels()
+            val primaryPixelsAtCenter = (54..66).count {
+                Color.fromArgb(pressed[22 * 120 + it]) == scheme.primary
+            }
+            assertEquals(2, primaryPixelsAtCenter, "pressed thumb must narrow from 4dp to 2dp")
+            ui.pointerEvent(PointerEvent(PointerEventType.Release, Offset(60f, 22f)))
+        }
+    }
+
+    @Test
+    fun statefulSliderHoverMatchesRest() {
+        UiComposition().use { ui ->
+            val state = SliderState(0.5f)
+            ui.setContent {
+                MaterialTheme(lightColorScheme()) {
+                    Slider(state = state, onValueChange = { state.value = it })
+                }
+            }
+            fun renderPixels(): List<Int> = SoftwareRenderer(120, 44, Color.White).use { renderer ->
+                renderer.render(ui.render(120, 44))
+                renderer.pixels.toList()
+            }
+
+            val rest = renderPixels()
+            ui.pointerEvent(PointerEvent(PointerEventType.Move, Offset(80f, 22f)))
+            assertEquals(rest, renderPixels(), "stateful slider hover must stay identical to rest")
+        }
+    }
+
+    @Test
     fun statefulSliderUsesCustomColors() {
         UiComposition().use { ui ->
             val state = SliderState(0.5f)
