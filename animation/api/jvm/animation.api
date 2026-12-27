@@ -491,16 +491,19 @@ public final class cn/enaium/compencil/animation/CapturedAnimatedVisibilityKt {
 
 public final class cn/enaium/compencil/animation/ContentTransform {
 	public fun <init> (Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;F)V
+	public synthetic fun <init> (Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcn/enaium/compencil/animation/EnterTransition;
 	public final fun component2 ()Lcn/enaium/compencil/animation/ExitTransition;
 	public final fun component3 ()Lcn/enaium/compencil/animation/SizeTransform;
-	public final fun copy (Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;)Lcn/enaium/compencil/animation/ContentTransform;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ContentTransform;Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;ILjava/lang/Object;)Lcn/enaium/compencil/animation/ContentTransform;
+	public final fun component4 ()F
+	public final fun copy (Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;F)Lcn/enaium/compencil/animation/ContentTransform;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/animation/ContentTransform;Lcn/enaium/compencil/animation/EnterTransition;Lcn/enaium/compencil/animation/ExitTransition;Lcn/enaium/compencil/animation/SizeTransform;FILjava/lang/Object;)Lcn/enaium/compencil/animation/ContentTransform;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEnter ()Lcn/enaium/compencil/animation/EnterTransition;
 	public final fun getExit ()Lcn/enaium/compencil/animation/ExitTransition;
 	public final fun getSizeTransform ()Lcn/enaium/compencil/animation/SizeTransform;
+	public final fun getTargetContentZIndex ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

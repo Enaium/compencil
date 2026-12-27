@@ -87,6 +87,7 @@ abstract class SdlApplicationActivity :
         get() = retainedViewModelStore
 
     private var initialSavedState: SavedState? = null
+    private var lastSavedState: SavedState? = null
 
     protected abstract val windowConfig: WindowConfig
     protected open val rendererPreference: SdlRendererPreference = SdlRendererPreference.Auto
@@ -156,6 +157,7 @@ abstract class SdlApplicationActivity :
 
     override fun onStop() {
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_STOP)
+        application?.saveSavedStateBlocking()?.let { lastSavedState = it }
         super.onStop()
     }
 
@@ -172,7 +174,9 @@ abstract class SdlApplicationActivity :
         RetainedState(viewModelStore, application?.saveSavedStateBlocking())
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val state = application?.saveSavedStateBlocking() ?: savedStateRegistry.performSave()
+        val state = application?.saveSavedStateBlocking()
+            ?: lastSavedState
+            ?: savedStateRegistry.performSave()
         runCatching { AndroidSavedStateBundle.encode(state) }
             .getOrNull()
             ?.let { outState.putBundle(SAVED_STATE_KEY, it) }

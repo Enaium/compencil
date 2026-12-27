@@ -87,6 +87,18 @@ class LifecycleRegistryTest {
     }
 
     @Test
+    fun observersAddedAfterDestructionAreIgnored() {
+        val owner = TestOwner()
+        owner.lifecycle.handleLifecycleEvent(LifecycleEvent.ON_DESTROY)
+        var calls = 0
+        val observer = LifecycleEventObserver { _, _ -> calls++ }
+        owner.lifecycle.addObserver(observer)
+
+        assertEquals(0, owner.lifecycle.observerCount)
+        assertEquals(0, calls)
+    }
+
+    @Test
     fun defaultObserverGetsNamedCallbacks() {
         val owner = TestOwner()
         val callbacks = mutableListOf<String>()

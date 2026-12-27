@@ -17,12 +17,16 @@
 
 package cn.enaium.compencil.navigation.scene
 
+import cn.enaium.compencil.animation.SharedTransitionScope
 import cn.enaium.compencil.navigation.runtime.NavEntry
+import cn.enaium.compencil.navigation.runtime.rememberDecoratedNavEntries
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.Immutable
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
 
 /** Calculates the scenes currently rendered by a navigation display. */
+@Immutable
 class SceneState<T : Any> internal constructor(
     val entries: List<NavEntry<T>>,
     val overlayScenes: List<OverlayScene<T>>,
@@ -59,23 +63,47 @@ fun <T : Any> rememberSceneState(
     entries: List<NavEntry<T>>,
     sceneStrategy: SceneStrategy<T>,
     onBack: () -> Unit,
-): SceneState<T> = rememberSceneState(entries, listOf(sceneStrategy), emptyList(), onBack)
+): SceneState<T> = rememberSceneState(
+    entries = entries,
+    sceneStrategies = listOf(sceneStrategy),
+    onBack = onBack,
+)
 
-/** Remembers the scene calculation for a list of strategies and scene decorators. */
+/** Remembers the scene calculation for strategies, decorators, and shared transitions. */
 @Composable
 fun <T : Any> rememberSceneState(
     entries: List<NavEntry<T>>,
     sceneStrategies: List<SceneStrategy<T>>,
     sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>> = emptyList(),
+    sharedTransitionScope: SharedTransitionScope? = null,
     onBack: () -> Unit,
 ): SceneState<T> {
     val latestOnBack = rememberUpdatedState(onBack)
     val stableOnBack: () -> Unit = remember { { latestOnBack.value() } }
-    return remember(entries, sceneStrategies, sceneDecoratorStrategies) {
-        val scope = SceneStrategyScope<T>(stableOnBack)
-        val decoratorScope = SceneDecoratorStrategyScope<T>(stableOnBack)
-
-        var scene = provideScene(scope, decoratorScope, entries, sceneStrategies, sceneDecoratorStrategies)
+    val sharedElementDecorator = sharedTransitionScope?.let {
+        rememberSharedEntryInSceneNavEntryDecorator<T>(it)
+    }
+    val decoratedEntries = rememberDecoratedNavEntries(
+        entries = entries,
+        entryDecorators = listOfNotNull(
+            sharedElementDecorator,
+            rememberSceneSetupNavEntryDecorator(),
+            rememberBackStackAwareLifecycleNavEntryDecorator(entries),
+        ),
+    )
+    return remember(
+        entries,
+        sceneStrategies.toList(),
+        sceneDecoratorStrategies.toList(),
+        sharedTransitionScope,
+    ) {
+        val scope = SceneDecoratorStrategyScope<T>(stableOnBack)
+        var scene = provideScene(
+            scope,
+            decoratedEntries,
+            sceneStrategies,
+            sceneDecoratorStrategies,
+        )
         val overlays = ArrayList<OverlayScene<T>>()
         var guard = 0
         while (scene is OverlayScene<T>) {
@@ -85,7 +113,12 @@ fun <T : Any> rememberSceneState(
             if (++guard > entries.size + 1) {
                 error("Overlay scenes form a cycle at ${scene.key}.")
             }
-            scene = provideScene(scope, decoratorScope, overlaid, sceneStrategies, sceneDecoratorStrategies)
+            scene = provideScene(
+                scope,
+                overlaid,
+                sceneStrategies,
+                sceneDecoratorStrategies,
+            )
         }
 
         val current = scene
@@ -98,7 +131,6 @@ fun <T : Any> rememberSceneState(
             }
             previous = provideScene(
                 scope,
-                decoratorScope,
                 previous.previousEntries,
                 sceneStrategies,
                 sceneDecoratorStrategies,
@@ -106,22 +138,20 @@ fun <T : Any> rememberSceneState(
             previousScenes.add(0, previous)
         }
 
-        SceneState(entries, overlays, current, previousScenes)
+        SceneState(decoratedEntries, overlays, current, previousScenes)
     }
 }
 
 private fun <T : Any> provideScene(
-    scope: SceneStrategyScope<T>,
-    decoratorScope: SceneDecoratorStrategyScope<T>,
+    scope: SceneDecoratorStrategyScope<T>,
     entries: List<NavEntry<T>>,
     sceneStrategies: List<SceneStrategy<T>>,
     sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>>,
 ): Scene<T> {
     var scene = calculateSceneWithSinglePaneFallback(sceneStrategies, scope, entries)
-    if (scene !is OverlayScene<T>) {
-        for (decorator in sceneDecoratorStrategies) {
-            scene = with(decorator) { decoratorScope.decorateScene(scene) }
-        }
+    for (decorator in sceneDecoratorStrategies) {
+        if (scene is OverlayScene<*>) break
+        scene = with(decorator) { scope.decorateScene(scene) }
     }
     return scene
 }

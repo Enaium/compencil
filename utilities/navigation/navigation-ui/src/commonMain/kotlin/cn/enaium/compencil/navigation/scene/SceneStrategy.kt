@@ -18,16 +18,31 @@
 package cn.enaium.compencil.navigation.scene
 
 import cn.enaium.compencil.navigation.runtime.NavEntry
+import cn.enaium.compencil.runtime.Immutable
 
 /** Context supplied to a [SceneStrategy]. */
+@Immutable
 open class SceneStrategyScope<T : Any>(
     val onBack: () -> Unit = {},
 )
 
 /** Chooses a [Scene] for a list of entries, or returns null to try the next strategy. */
+@Immutable
 fun interface SceneStrategy<T : Any> {
 
     fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>?
+
+    @Deprecated(
+        message = "Use a List<SceneStrategy> instead of chaining with then.",
+        replaceWith = ReplaceWith("listOf(this, sceneStrategy)"),
+    )
+    infix fun then(sceneStrategy: SceneStrategy<T>): SceneStrategy<T> {
+        val first = this
+        return SceneStrategy { entries ->
+            with(first) { calculateScene(entries) }
+                ?: with(sceneStrategy) { calculateScene(entries) }
+        }
+    }
 }
 
 /** Chooses a [Scene] using the first matching strategy, then a single-pane fallback. */

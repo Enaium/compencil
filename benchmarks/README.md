@@ -68,6 +68,28 @@ The existing focused benchmarks remain available: `compare.py` (layout only),
 (5k/10k moving rectangles in a real window), and the `benchmarks:compencil`
 `bouncingComponents` / `graphicsModifiers` tasks.
 
+## MVVM benchmark
+
+`./gradlew :benchmarks:mvvm:benchmark` runs the JVM MVVM suite with the same
+`-Pwarmup=20 -Psamples=100` defaults and fixed heap/SerialGC settings as the
+other focused benchmarks. It prints per-scenario `median_ns`, `p95_ns`, and
+mean timings for:
+
+- cached `ViewModelProvider` lookup and ViewModel creation +
+  `ViewModelStore.clear()`
+- `SavedStateHandle` get/set throughput, mutable state-flow writes, and
+  64-key save/restore with a nested provider
+- `LifecycleRegistry` transition dispatch to 64 observers and `currentStateFlow`
+- ViewModel-backed `UiComposition` state update, recomposition, and display-list
+  build
+
+Microbenchmarks run fixed operation batches and report nanoseconds per
+operation; the composition scenario reports one state update + recomposition +
+display-list build per sample. Each measured step asserts the observable result
+(ViewModel identity or clear count, saved values, observer callback count,
+recomposition and solid-rect output) so the benchmark fails rather than
+reporting a no-op optimization.
+
 ## Performance regression gate
 
  `./gradlew :benchmarks:compencil:performanceGate` runs a deterministic headless

@@ -27,8 +27,10 @@ import cn.enaium.compencil.runtime.staticCompositionLocalOf
 /**
  * Lifecycle supplied by the current window or navigation host.
  *
- * Hosts should provide a lifecycle whose state follows the surface lifetime.
- * It is nullable so code can run in tests or detached compositions without a
- * platform owner.
+ * Accessing it without an owner fails, matching AndroidX's
+ * `LocalLifecycleOwner` contract. Hosts provide the owner around their
+ * composition.
  */
-val LocalLifecycleOwner = staticCompositionLocalOf<LifecycleOwner?> { null }
+val LocalLifecycleOwner = staticCompositionLocalOf<LifecycleOwner> {
+    error("CompositionLocal LocalLifecycleOwner not present")
+}

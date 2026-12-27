@@ -44,10 +44,15 @@ class SavedStateRegistry {
     private val providers = LinkedHashMap<String, SavedStateProvider>()
     private var restoredState: SavedState? = null
 
+    /** Whether [restore] has been called for this registry. */
+    var isRestored: Boolean = false
+        private set
+
     /** Restores the state that will be consumed by providers. */
     fun restore(state: SavedState) {
         synchronized(lock) {
             restoredState = state
+            isRestored = true
         }
     }
 

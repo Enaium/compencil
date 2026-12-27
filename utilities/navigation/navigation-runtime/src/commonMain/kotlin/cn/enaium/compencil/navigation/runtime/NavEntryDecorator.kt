@@ -18,6 +18,7 @@
 package cn.enaium.compencil.navigation.runtime
 
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.Immutable
 
 /**
  * Wraps the content of a [NavEntry] with cross-cutting behavior such as saved
@@ -26,6 +27,7 @@ import cn.enaium.compencil.runtime.Composable
  * [onPop] runs when the last rendered entry with a content key leaves the
  * composition after being removed from the back stack.
  */
+@Immutable
 open class NavEntryDecorator<T : Any>(
     internal val onPop: (key: Any) -> Unit = {},
     internal val decorate: @Composable (entry: NavEntry<T>) -> Unit,

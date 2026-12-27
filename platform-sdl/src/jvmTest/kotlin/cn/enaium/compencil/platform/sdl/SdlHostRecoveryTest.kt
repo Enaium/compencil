@@ -29,8 +29,10 @@ import cn.enaium.compencil.graphics.text.TextMeasureRequest
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.mutableIntStateOf
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberSaveable
 import cn.enaium.compencil.runtime.withFrameNanos
 import cn.enaium.compencil.ui.BasicTextField
 import cn.enaium.compencil.ui.MutableInteractionSource
@@ -47,6 +49,46 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SdlHostRecoveryTest {
+    @Test
+    fun savedStateStoreRestoresAndPersistsCompositionState() {
+        var saved: cn.enaium.compencil.lifecycle.viewmodel.SavedState? = null
+        val firstApp = SdlApplication(
+            SdlRendererPreference.Software,
+            savedStateStore = object : SdlSavedStateStore {
+                override fun load(): cn.enaium.compencil.lifecycle.viewmodel.SavedState? = null
+                override fun save(state: cn.enaium.compencil.lifecycle.viewmodel.SavedState) {
+                    saved = state
+                }
+            },
+        )
+        firstApp.run(WindowConfig("state-save", 80, 60)) {
+            val count = rememberSaveable { mutableIntStateOf(0) }
+            Text(count.intValue.toString())
+            LaunchedEffect(Unit) {
+                count.intValue = 5
+                withFrameNanos { }
+                firstApp.requestExit()
+            }
+        }
+        val stored = saved
+        assertTrue(stored != null, "The store must receive saved composition state")
+
+        var restored = -1
+        val secondApp = SdlApplication(
+            SdlRendererPreference.Software,
+            savedStateStore = object : SdlSavedStateStore {
+                override fun load() = stored
+                override fun save(state: cn.enaium.compencil.lifecycle.viewmodel.SavedState) {}
+            },
+        )
+        secondApp.run(WindowConfig("state-restore", 80, 60)) {
+            val count = rememberSaveable { mutableIntStateOf(0) }
+            restored = count.intValue
+            LaunchedEffect(Unit) { withFrameNanos { secondApp.requestExit() } }
+        }
+        assertEquals(5, restored)
+    }
+
     @Test
     fun changingFramesReuseTheUnchangedLabelMask() {
         var labelLayouts = 0

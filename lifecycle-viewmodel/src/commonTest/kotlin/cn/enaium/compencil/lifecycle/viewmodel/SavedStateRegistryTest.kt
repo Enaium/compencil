@@ -59,7 +59,9 @@ class SavedStateRegistryTest {
         val owner = TestRegistryOwner()
         val controller = SavedStateRegistryController.create(owner)
         controller.performAttach()
+        kotlin.test.assertFalse(owner.savedStateRegistry.isRestored)
         controller.performRestore(mapOf("nested" to mapOf("value" to 7)))
+        kotlin.test.assertTrue(owner.savedStateRegistry.isRestored)
 
         val saved = mutableMapOf<String, Any?>()
         controller.performSave(saved)

@@ -28,6 +28,8 @@ import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableIntStateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -306,6 +308,163 @@ class LifecycleFlowTest {
                 state = flow.collectAsStateWithLifecycle(lifecycleOwner = owner)
             }
             assertEquals(9, state!!.value)
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun currentStateFlowAndAsStateTrackLifecycleTransitions() {
+        val owner = MutableLifecycleOwner(LifecycleState.INITIALIZED)
+        assertEquals(LifecycleState.INITIALIZED, owner.lifecycle.currentStateFlow.value)
+        owner.setCurrentState(LifecycleState.CREATED)
+        assertEquals(LifecycleState.CREATED, owner.lifecycle.currentStateFlow.value)
+
+        var state: State<LifecycleState>? = null
+        val composition = Composition()
+        try {
+            composition.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    state = owner.lifecycle.currentStateAsState()
+                }
+            }
+            assertEquals(LifecycleState.CREATED, state!!.value)
+            owner.setCurrentState(LifecycleState.STARTED)
+            composition.recomposer.performRecompose()
+            assertEquals(LifecycleState.STARTED, state!!.value)
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun withStateHelpersWaitForTargetAndFailWhenDestroyed() = runTest {
+        val owner = MutableLifecycleOwner(LifecycleState.CREATED)
+        var resumed = false
+        val job = launch {
+            owner.withResumed { resumed = true }
+        }
+        runCurrent()
+        assertFalse(resumed)
+        owner.setCurrentState(LifecycleState.RESUMED)
+        runCurrent()
+        assertTrue(resumed)
+        job.join()
+
+        val destroyed = MutableLifecycleOwner(LifecycleState.DESTROYED)
+        assertFailsWith<LifecycleDestroyedException> {
+            destroyed.withStarted { }
+        }
+
+        val waiting = MutableLifecycleOwner(LifecycleState.CREATED)
+        val cancelled = launch { waiting.withStarted { } }
+        runCurrent()
+        assertEquals(1, waiting.lifecycle.observerCount)
+        cancelled.cancel()
+        runCurrent()
+        assertEquals(0, waiting.lifecycle.observerCount)
+    }
+
+    @Test
+    fun dropUnlessHelpersRespectCurrentLifecycleState() {
+        val owner = MutableLifecycleOwner(LifecycleState.CREATED)
+        var started = 0
+        var resumed = 0
+        var startAction: (() -> Unit)? = null
+        var resumeAction: (() -> Unit)? = null
+        val composition = Composition()
+        try {
+            composition.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    startAction = dropUnlessStarted { started++ }
+                    resumeAction = dropUnlessResumed { resumed++ }
+                }
+            }
+            startAction!!()
+            resumeAction!!()
+            assertEquals(0, started)
+            assertEquals(0, resumed)
+
+            owner.setCurrentState(LifecycleState.STARTED)
+            startAction!!()
+            resumeAction!!()
+            assertEquals(1, started)
+            assertEquals(0, resumed)
+
+            owner.setCurrentState(LifecycleState.RESUMED)
+            startAction!!()
+            resumeAction!!()
+            assertEquals(2, started)
+            assertEquals(1, resumed)
+        } finally {
+            composition.close()
+        }
+    }
+
+    @Test
+    fun rememberLifecycleOwnerCapsStateAndDestroysWhenLeavingComposition() {
+        val parent = MutableLifecycleOwner(LifecycleState.CREATED)
+        var child: LifecycleOwner? = null
+        val composition = Composition()
+        try {
+            composition.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides parent) {
+                    child = rememberLifecycleOwner(maxLifecycle = LifecycleState.STARTED)
+                }
+            }
+            assertEquals(LifecycleState.CREATED, child!!.lifecycle.currentState)
+            parent.setCurrentState(LifecycleState.STARTED)
+            assertEquals(LifecycleState.STARTED, child!!.lifecycle.currentState)
+            parent.setCurrentState(LifecycleState.RESUMED)
+            assertEquals(LifecycleState.STARTED, child!!.lifecycle.currentState)
+        } finally {
+            composition.close()
+        }
+        assertEquals(LifecycleState.DESTROYED, child!!.lifecycle.currentState)
+    }
+
+    @Test
+    fun rememberLifecycleOwnerHandlesDestroyedParentsAndInitializedDisposal() {
+        var destroyedChild: LifecycleOwner? = null
+        val destroyedParent = MutableLifecycleOwner(LifecycleState.DESTROYED)
+        val destroyedComposition = Composition()
+        try {
+            destroyedComposition.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides destroyedParent) {
+                    destroyedChild = rememberLifecycleOwner()
+                }
+            }
+            assertEquals(LifecycleState.DESTROYED, destroyedChild!!.lifecycle.currentState)
+        } finally {
+            destroyedComposition.close()
+        }
+
+        var initializedChild: LifecycleOwner? = null
+        val initializedParent = MutableLifecycleOwner(LifecycleState.INITIALIZED)
+        val initializedComposition = Composition()
+        try {
+            initializedComposition.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides initializedParent) {
+                    initializedChild = rememberLifecycleOwner()
+                }
+            }
+            assertEquals(LifecycleState.INITIALIZED, initializedChild!!.lifecycle.currentState)
+        } finally {
+            initializedComposition.close()
+        }
+        assertEquals(LifecycleState.DESTROYED, initializedChild!!.lifecycle.currentState)
+    }
+
+    @Test
+    fun lifecycleEventEffectRejectsDestroyEvent() {
+        val owner = MutableLifecycleOwner(LifecycleState.CREATED)
+        val composition = Composition()
+        try {
+            assertFailsWith<IllegalArgumentException> {
+                composition.setContent {
+                    LifecycleEventEffect(LifecycleEvent.ON_DESTROY, owner) {}
+                }
+            }
         } finally {
             composition.close()
         }

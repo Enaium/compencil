@@ -17,87 +17,23 @@
 
 package cn.enaium.compencil.navigation.runtime
 
-import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.runtime.mutableStateListOf
+import cn.enaium.compencil.runtime.SnapshotStateList
+import kotlinx.serialization.Serializable
+import cn.enaium.compencil.navigation.runtime.serialization.NavBackStackSerializer
 
 /**
- * An observable mutable back stack of [NavKey] values.
+ * An observable mutable back stack of [NavKey] elements.
  *
- * Reads of [size], indexed values, and derived collection operations subscribe
- * the calling composition to changes. Every structural mutation invalidates
- * those subscribers.
+ * The stack is backed by a [SnapshotStateList], so mutations trigger
+ * recomposition in any observing composables.
  */
-class NavBackStack<T : NavKey> internal constructor(
-    private val base: MutableList<T>,
-) : AbstractMutableList<T>() {
+@Serializable(with = NavBackStackSerializer::class)
+class NavBackStack<T : NavKey>(
+    internal val base: SnapshotStateList<T>,
+) : MutableList<T> by base, RandomAccess {
 
-    private var version by mutableStateOf(0L)
+    constructor() : this(base = mutableStateListOf())
 
-    constructor() : this(ArrayList())
-
-    constructor(vararg elements: T) : this(elements.toMutableList())
-
-    override val size: Int
-        get() {
-            observe()
-            return base.size
-        }
-
-    override fun get(index: Int): T {
-        observe()
-        return base[index]
-    }
-
-    override fun add(index: Int, element: T) {
-        base.add(index, element)
-        bump()
-    }
-
-    override fun removeAt(index: Int): T {
-        observe()
-        return base.removeAt(index).also { bump() }
-    }
-
-    override fun set(index: Int, element: T): T {
-        observe()
-        return base.set(index, element).also { bump() }
-    }
-
-    override fun clear() {
-        if (base.isEmpty()) return
-        base.clear()
-        bump()
-    }
-
-    override fun addAll(index: Int, elements: Collection<T>): Boolean {
-        if (elements.isEmpty()) return false
-        observe()
-        val changed = base.addAll(index, elements)
-        if (changed) bump()
-        return changed
-    }
-
-    override fun removeAll(elements: Collection<T>): Boolean {
-        if (base.isEmpty() || elements.isEmpty()) return false
-        observe()
-        val changed = base.removeAll(elements.toSet())
-        if (changed) bump()
-        return changed
-    }
-
-    override fun retainAll(elements: Collection<T>): Boolean {
-        if (base.isEmpty()) return false
-        observe()
-        val changed = base.retainAll(elements.toSet())
-        if (changed) bump()
-        return changed
-    }
-
-    private fun observe() {
-        @Suppress("UNUSED_VARIABLE")
-        val observed = version
-    }
-
-    private fun bump() {
-        version++
-    }
+    constructor(vararg elements: T) : this(base = mutableStateListOf(*elements))
 }

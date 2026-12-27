@@ -52,6 +52,7 @@ class ViewModelProvider @JvmOverloads constructor(
             require(modelClass.isInstance(existing)) {
                 "The ViewModel for key '$key' is ${existing::class}, not $modelClass."
             }
+            (factory as? OnRequeryFactory)?.onRequery(existing)
             return existing as T
         }
         val created = store.getOrPut(key) {
@@ -105,6 +106,11 @@ class ViewModelProvider @JvmOverloads constructor(
         }
     }
 
+    /** Base class for factories notified when an existing instance is requeried. */
+    open class OnRequeryFactory {
+        open fun onRequery(viewModel: ViewModel) {}
+    }
+
     /**
      * A factory that creates no-argument ViewModels through the platform
      * default factory.
@@ -112,6 +118,11 @@ class ViewModelProvider @JvmOverloads constructor(
     open class NewInstanceFactory : Factory {
         override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
             DefaultViewModelProviderFactory.create(modelClass, extras)
+
+        companion object {
+            /** Singleton instance of [NewInstanceFactory]. */
+            val instance: NewInstanceFactory = NewInstanceFactory()
+        }
     }
 
     /** Creates ViewModels. Implementations may inspect [CreationExtras]. */
@@ -123,3 +134,6 @@ class ViewModelProvider @JvmOverloads constructor(
             create(modelClass, CreationExtras.Empty)
     }
 }
+
+/** Returns or creates the ViewModel for [VM] using this provider. */
+inline fun <reified VM : ViewModel> ViewModelProvider.get(): VM = get(VM::class)

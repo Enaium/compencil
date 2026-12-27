@@ -22,36 +22,12 @@
 
 package cn.enaium.compencil.lifecycle
 
-/**
- * Lifecycle states ordered from least to most active.
- *
- * [DESTROYED] is terminal and sorts below [INITIALIZED] so `isAtLeast` works
- * for every observable transition.
- */
-enum class LifecycleState {
-    DESTROYED,
-    INITIALIZED,
-    CREATED,
-    STARTED,
-    RESUMED;
-
-    fun isAtLeast(other: LifecycleState): Boolean = ordinal >= other.ordinal
-}
-
-/** A lifecycle transition. [ON_ANY] is a notification-only event, not a target state. */
-enum class LifecycleEvent(val targetState: LifecycleState?) {
-    ON_CREATE(LifecycleState.CREATED),
-    ON_START(LifecycleState.STARTED),
-    ON_RESUME(LifecycleState.RESUMED),
-    ON_PAUSE(LifecycleState.STARTED),
-    ON_STOP(LifecycleState.CREATED),
-    ON_DESTROY(LifecycleState.DESTROYED),
-    ON_ANY(null),
-}
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 
 /** Receives lifecycle state changes. */
 fun interface LifecycleEventObserver : LifecycleObserver {
-    fun onStateChanged(source: LifecycleOwner, event: LifecycleEvent)
+    fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event)
 }
 
 /** Marker interface for lifecycle observers. */
@@ -59,7 +35,7 @@ interface LifecycleObserver
 
 /**
  * Convenience observer with named callbacks. Implement this interface directly
- * instead of writing a `when` over [LifecycleEvent].
+ * instead of writing a `when` over [Lifecycle.Event].
  */
 interface DefaultLifecycleObserver : LifecycleObserver {
     fun onCreate(owner: LifecycleOwner) {}
@@ -78,9 +54,51 @@ interface LifecycleOwner {
 /** Observable lifecycle state. */
 abstract class Lifecycle {
 
-    abstract val currentState: LifecycleState
+    /**
+     * Lifecycle states ordered from least to most active.
+     *
+     * [DESTROYED] is terminal and sorts below [INITIALIZED] so `isAtLeast`
+     * works for every observable transition.
+     */
+    enum class State {
+        DESTROYED,
+        INITIALIZED,
+        CREATED,
+        STARTED,
+        RESUMED;
+
+        fun isAtLeast(other: State): Boolean = ordinal >= other.ordinal
+    }
+
+    /** A lifecycle transition. [ON_ANY] is a notification-only event, not a target state. */
+    enum class Event(val targetState: State?) {
+        ON_CREATE(State.CREATED),
+        ON_START(State.STARTED),
+        ON_RESUME(State.RESUMED),
+        ON_PAUSE(State.STARTED),
+        ON_STOP(State.CREATED),
+        ON_DESTROY(State.DESTROYED),
+        ON_ANY(null),
+    }
+
+    abstract var currentState: State
+
+    /** Emits the current lifecycle state and updates as the lifecycle transitions. */
+    abstract val currentStateFlow: StateFlow<State>
 
     abstract fun addObserver(observer: LifecycleObserver)
 
     abstract fun removeObserver(observer: LifecycleObserver)
 }
+
+/** Compatibility alias for the canonical [Lifecycle.State] enum. */
+typealias LifecycleState = Lifecycle.State
+
+/** Compatibility alias for the canonical [Lifecycle.Event] enum. */
+typealias LifecycleEvent = Lifecycle.Event
+
+/**
+ * Thrown when a coroutine waiting for a lifecycle state is cancelled because
+ * the lifecycle reached [Lifecycle.State.DESTROYED].
+ */
+class LifecycleDestroyedException : CancellationException(null as String?)

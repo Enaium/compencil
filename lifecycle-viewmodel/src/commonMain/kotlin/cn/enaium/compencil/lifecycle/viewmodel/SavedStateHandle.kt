@@ -60,17 +60,23 @@ class SavedStateContainer internal constructor(
 
     fun saveState(): SavedState = saveSnapshot(snapshot())
 
+    internal fun saveValues(snapshot: List<Pair<String, Any?>>): SavedState {
+        val result = LinkedHashMap<String, Any?>()
+        for ((key, value) in snapshot) result[key] = saveValue(value)
+        return result
+    }
+
+    internal fun saveValue(value: Any?): Any? = when (value) {
+        is SavedStateHandle -> value.savedStateProvider().saveState()
+        is SavedStateContainer -> value.saveState()
+        else -> value
+    }
+
     internal fun saveSnapshot(snapshot: Snapshot): SavedState {
         val result = LinkedHashMap<String, Any?>()
         for ((key, value) in snapshot.values) result[key] = saveValue(value)
         for ((key, provider) in snapshot.providers) result[key] = provider.saveState()
         return result
-    }
-
-    private fun saveValue(value: Any?): Any? = when (value) {
-        is SavedStateHandle -> value.savedStateProvider().saveState()
-        is SavedStateContainer -> value.saveState()
-        else -> value
     }
 }
 
@@ -96,9 +102,12 @@ class SavedStateHandle internal constructor(
 
     /** Returns the stored value, or null when absent. */
     @Suppress("UNCHECKED_CAST")
-    operator fun <T> get(key: String): T? = synchronized(lock) { values[key] as T? }
+    operator fun <T> get(key: String): T? = synchronized(lock) {
+        val flow = flows[key]
+        (if (flow != null) flow.value else values[key]) as T?
+    }
 
-    /** Stores [value] and updates an existing state flow. */
+    /** Stores [value] and updates any active state flow for [key]. */
     operator fun <T> set(key: String, value: T?) {
         require(validateValue(value)) {
             "Can't put value with type ${value?.let { it::class }} into saved state"
@@ -111,18 +120,27 @@ class SavedStateHandle internal constructor(
 
     fun contains(key: String): Boolean = synchronized(lock) { container.contains(key) }
 
-    fun keys(): Set<String> = synchronized(lock) { container.keys() }
+    fun keys(): Set<String> = synchronized(lock) { container.keys() + flows.keys }
 
     /** Removes the value and detaches any flow created for it. */
     @Suppress("UNCHECKED_CAST")
     fun <T> remove(key: String): T? = synchronized(lock) {
-        flows.remove(key)
-        values.remove(key) as T?
+        val flow = flows.remove(key)
+        val stored = values.remove(key)
+        (if (flow != null) flow.value else stored) as T?
     }
 
     /** Returns a read-only state flow that starts with the stored value. */
-    fun <T> getStateFlow(key: String, initialValue: T): StateFlow<T> =
-        getMutableStateFlow(key, initialValue).asStateFlow()
+    fun <T> getStateFlow(key: String, initialValue: T): StateFlow<T> {
+        val flow = synchronized(lock) {
+            flows[key] ?: run {
+                if (!values.containsKey(key)) values[key] = initialValue
+                MutableStateFlow(values[key]).also { flows[key] = it }
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        return (flow as MutableStateFlow<T>).asStateFlow()
+    }
 
     /** Returns the mutable state flow for [key], creating it with [initialValue]. */
     fun <T> getMutableStateFlow(key: String, initialValue: T): MutableStateFlow<T> {
@@ -136,10 +154,23 @@ class SavedStateHandle internal constructor(
         return flow as MutableStateFlow<T>
     }
 
+    private fun syncFlowsLocked() {
+        for ((key, flow) in flows) {
+            values[key] = flow.value
+        }
+    }
+
     /** Saves regular values and any registered [SavedStateProvider] values. */
     fun savedStateProvider(): SavedStateProvider = SavedStateProvider {
-        val snapshot = synchronized(lock) { container.snapshot() }
-        container.saveSnapshot(snapshot)
+        val (providersSnapshot, valuesSnapshot) = synchronized(lock) {
+            syncFlowsLocked()
+            providers.toMap() to values.toList()
+        }
+        val result = LinkedHashMap(container.saveValues(valuesSnapshot))
+        for ((key, provider) in providersSnapshot) {
+            result[key] = container.saveValue(provider.saveState())
+        }
+        result
     }
 
     /** Registers a nested provider for a key whose value needs custom saving. */
@@ -158,6 +189,7 @@ class SavedStateHandle internal constructor(
     /** Retrieves or creates a child container under [key]. */
     fun getOrCreateContainer(key: String): SavedStateContainer {
         synchronized(lock) {
+            syncFlowsLocked()
             val existing = values[key]
             if (existing is SavedStateContainer) return existing
             if (existing is SavedStateHandle) return existing.asContainer()
@@ -173,6 +205,7 @@ class SavedStateHandle internal constructor(
     /** Retrieves or creates a child handle under [key]. */
     fun getOrCreateSavedStateHandle(key: String): SavedStateHandle {
         synchronized(lock) {
+            syncFlowsLocked()
             val existing = values[key]
             if (existing is SavedStateHandle) return existing
             val container = when (existing) {

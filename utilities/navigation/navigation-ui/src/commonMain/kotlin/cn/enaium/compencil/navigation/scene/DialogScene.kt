@@ -18,65 +18,45 @@
 package cn.enaium.compencil.navigation.scene
 
 import cn.enaium.compencil.geometry.Color
-import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.lifecycle.LocalLifecycleOwner
+import cn.enaium.compencil.lifecycle.rememberLifecycleOwner
 import cn.enaium.compencil.navigation.runtime.NavEntry
 import cn.enaium.compencil.navigation.runtime.NavMetadataKey
 import cn.enaium.compencil.navigation.runtime.get
 import cn.enaium.compencil.navigation.runtime.metadata
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.Dialog
+import cn.enaium.compencil.ui.DialogProperties
 import cn.enaium.compencil.ui.Modifier
-import cn.enaium.compencil.ui.Popup
-import cn.enaium.compencil.ui.PopupPositionProvider
-import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.padding
 
-private val CenteredDialogPositionProvider = PopupPositionProvider { _, window, _, popup ->
-    IntOffset(
-        (window.width - popup.width) / 2,
-        (window.height - popup.height) / 2,
-    )
-}
-
-/** Visual and input properties of a dialog scene. */
-data class DialogProperties(
-    val dismissOnBackPress: Boolean = true,
-    val scrimAlpha: Float = 0.32f,
-    val containerColor: Color = Color.White,
-)
-
-/** A dialog rendered above the entries underneath it. */
-class DialogScene<T : Any>(
+/** An [OverlayScene] that renders an [entry] within a [Dialog]. */
+internal class DialogScene<T : Any>(
     override val key: Any,
-    val entry: NavEntry<T>,
+    private val entry: NavEntry<T>,
     override val previousEntries: List<NavEntry<T>>,
     override val overlaidEntries: List<NavEntry<T>>,
-    val dialogProperties: DialogProperties = DialogProperties(),
-    onBack: () -> Unit,
+    private val dialogProperties: DialogProperties,
+    private val onBack: () -> Unit,
 ) : OverlayScene<T> {
 
     override val entries: List<NavEntry<T>> = listOf(entry)
 
     override val content: @Composable () -> Unit = {
-        Popup(
-            popupPositionProvider = CenteredDialogPositionProvider,
-            onDismissRequest = { if (dialogProperties.dismissOnBackPress) onBack() },
-            properties = PopupProperties(
-                focusable = true,
-                dismissOnBackPress = dialogProperties.dismissOnBackPress,
-                dismissOnClickOutside = true,
-                scrimAlpha = dialogProperties.scrimAlpha.coerceIn(0f, 1f),
-                scrimColor = Color.Black,
-            ),
-        ) {
-            Box(
-                modifier = Modifier
-                    .background(dialogProperties.containerColor)
-                    .padding(24.dp),
-            ) {
-                entry.Content()
+        val lifecycleOwner = rememberLifecycleOwner()
+        Dialog(onDismissRequest = onBack, properties = dialogProperties) {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                Box(
+                    modifier = Modifier
+                        .background(Color.White)
+                        .padding(24.dp),
+                ) {
+                    entry.Content()
+                }
             }
         }
     }
@@ -86,17 +66,17 @@ class DialogScene<T : Any>(
         if (other == null || this::class != other::class) return false
         other as DialogScene<*>
         return key == other.key &&
-            entry == other.entry &&
             previousEntries == other.previousEntries &&
             overlaidEntries == other.overlaidEntries &&
+            entry == other.entry &&
             dialogProperties == other.dialogProperties
     }
 
     override fun hashCode(): Int {
         var result = key.hashCode()
-        result = 31 * result + entry.hashCode()
         result = 31 * result + previousEntries.hashCode()
         result = 31 * result + overlaidEntries.hashCode()
+        result = 31 * result + entry.hashCode()
         result = 31 * result + dialogProperties.hashCode()
         return result
     }
@@ -106,16 +86,18 @@ class DialogScene<T : Any>(
             "overlaidEntries=$overlaidEntries, dialogProperties=$dialogProperties)"
 }
 
-/** Displays entries marked with [DialogSceneStrategy.DialogKey] in a dialog overlay. */
+/**
+ * Displays entries with [DialogSceneStrategy.DialogKey] metadata inside a
+ * [Dialog] overlay.
+ */
 class DialogSceneStrategy<T : Any> : SceneStrategy<T> {
 
     override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
-        val last = entries.lastOrNull() ?: return null
-        val properties: DialogProperties =
-            last.metadata.get<DialogProperties>(DialogKey) ?: return null
+        val lastEntry = entries.lastOrNull() ?: return null
+        val properties = lastEntry.metadata.get(DialogKey) ?: return null
         return DialogScene(
-            key = last.contentKey,
-            entry = last,
+            key = lastEntry.contentKey,
+            entry = lastEntry,
             previousEntries = entries.dropLast(1),
             overlaidEntries = entries.dropLast(1),
             dialogProperties = properties,
@@ -123,12 +105,16 @@ class DialogSceneStrategy<T : Any> : SceneStrategy<T> {
         )
     }
 
+    override fun equals(other: Any?): Boolean = other is DialogSceneStrategy<*>
+
+    override fun hashCode(): Int = DialogSceneStrategy::class.hashCode()
+
     companion object {
 
-        /** Metadata key that marks an entry as a dialog. */
+        /** Metadata key marking an entry as a dialog. */
         object DialogKey : NavMetadataKey<DialogProperties>
 
-        /** Builds the metadata for a dialog entry. */
+        /** Builds metadata marking an entry as a dialog. */
         fun dialog(dialogProperties: DialogProperties = DialogProperties()): Map<String, Any> =
             metadata { put(DialogKey, dialogProperties) }
     }

@@ -41,6 +41,8 @@ kotlin {
             api(projects.lifecycle)
             api(projects.runtime)
             api(libs.kotlinx.coroutines.core)
+            api(libs.kotlinx.serialization.core)
+            api(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.atomicfu)
         }
         androidMain.dependencies {

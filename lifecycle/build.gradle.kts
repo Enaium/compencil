@@ -35,7 +35,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.runtime)
+            api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

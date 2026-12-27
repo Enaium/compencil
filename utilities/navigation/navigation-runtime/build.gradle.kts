@@ -18,6 +18,7 @@
 plugins {
     id("cn.enaium.compencil.kmp")
     id("cn.enaium.compencil.compiler")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 mavenPublishing {
@@ -35,6 +36,8 @@ kotlin {
         commonMain.dependencies {
             api(projects.runtime)
             api(projects.lifecycleViewmodel)
+            api(libs.kotlinx.serialization.core)
+            api(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(projects.ui)

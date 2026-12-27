@@ -39,31 +39,49 @@ public final class cn/enaium/compencil/navigation/runtime/MetadataScope {
 	public final fun put (Lcn/enaium/compencil/navigation/runtime/NavMetadataKey;Ljava/lang/Object;)V
 }
 
-public final class cn/enaium/compencil/navigation/runtime/NavBackStack : kotlin/collections/AbstractMutableList {
+public final class cn/enaium/compencil/navigation/runtime/NavBackStack : java/util/List, java/util/RandomAccess, kotlin/jvm/internal/markers/KMutableList {
+	public static final field Companion Lcn/enaium/compencil/navigation/runtime/NavBackStack$Companion;
 	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/runtime/SnapshotStateList;)V
 	public fun <init> ([Lcn/enaium/compencil/navigation/runtime/NavKey;)V
 	public fun add (ILcn/enaium/compencil/navigation/runtime/NavKey;)V
 	public synthetic fun add (ILjava/lang/Object;)V
+	public fun add (Lcn/enaium/compencil/navigation/runtime/NavKey;)Z
+	public synthetic fun add (Ljava/lang/Object;)Z
 	public fun addAll (ILjava/util/Collection;)Z
+	public fun addAll (Ljava/util/Collection;)Z
 	public fun clear ()V
 	public fun contains (Lcn/enaium/compencil/navigation/runtime/NavKey;)Z
 	public final fun contains (Ljava/lang/Object;)Z
+	public fun containsAll (Ljava/util/Collection;)Z
 	public fun get (I)Lcn/enaium/compencil/navigation/runtime/NavKey;
 	public synthetic fun get (I)Ljava/lang/Object;
 	public fun getSize ()I
 	public fun indexOf (Lcn/enaium/compencil/navigation/runtime/NavKey;)I
 	public final fun indexOf (Ljava/lang/Object;)I
+	public fun isEmpty ()Z
+	public fun iterator ()Ljava/util/Iterator;
 	public fun lastIndexOf (Lcn/enaium/compencil/navigation/runtime/NavKey;)I
 	public final fun lastIndexOf (Ljava/lang/Object;)I
+	public fun listIterator ()Ljava/util/ListIterator;
+	public fun listIterator (I)Ljava/util/ListIterator;
 	public final fun remove (I)Lcn/enaium/compencil/navigation/runtime/NavKey;
+	public synthetic fun remove (I)Ljava/lang/Object;
 	public fun remove (Lcn/enaium/compencil/navigation/runtime/NavKey;)Z
 	public final fun remove (Ljava/lang/Object;)Z
 	public fun removeAll (Ljava/util/Collection;)Z
 	public fun removeAt (I)Lcn/enaium/compencil/navigation/runtime/NavKey;
-	public synthetic fun removeAt (I)Ljava/lang/Object;
 	public fun retainAll (Ljava/util/Collection;)Z
 	public fun set (ILcn/enaium/compencil/navigation/runtime/NavKey;)Lcn/enaium/compencil/navigation/runtime/NavKey;
 	public synthetic fun set (ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun size ()I
+	public fun subList (II)Ljava/util/List;
+	public fun toArray ()[Ljava/lang/Object;
+	public fun toArray ([Ljava/lang/Object;)[Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/NavBackStack$Companion {
+	public final fun serializer (Lkotlinx/serialization/KSerializer;)Lkotlinx/serialization/KSerializer;
 }
 
 public final class cn/enaium/compencil/navigation/runtime/NavEntry {
@@ -100,6 +118,7 @@ public final class cn/enaium/compencil/navigation/runtime/NavMetadataKt {
 }
 
 public final class cn/enaium/compencil/navigation/runtime/RememberNavBackStackKt {
+	public static final fun rememberNavBackStack (Lcn/enaium/compencil/lifecycle/serialization/SavedStateConfiguration;[Lcn/enaium/compencil/navigation/runtime/NavKey;)Lcn/enaium/compencil/navigation/runtime/NavBackStack;
 	public static final fun rememberNavBackStack ([Lcn/enaium/compencil/navigation/runtime/NavKey;)Lcn/enaium/compencil/navigation/runtime/NavBackStack;
 }
 
@@ -118,5 +137,211 @@ public final class cn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntry
 public final class cn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecoratorKt {
 	public static final fun rememberViewModelStoreNavEntryDecorator (Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;)Lcn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecorator;
 	public static synthetic fun rememberViewModelStoreNavEntryDecorator$default (Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;ILjava/lang/Object;)Lcn/enaium/compencil/navigation/runtime/ViewModelStoreNavEntryDecorator;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/BackStackMatchResult : cn/enaium/compencil/navigation/runtime/deeplink/WrappedMatchResult {
+	public final fun getBackStack ()Ljava/util/List;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/BackStackMatcher : cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher {
+	public synthetic fun matchRequest (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/BackStackMatcherKt {
+	public static final fun withBackStack (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/navigation/runtime/deeplink/BackStackMatcher;
+}
+
+public abstract class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher {
+	public static final field Companion Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun match (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;
+	protected abstract fun matchRequest (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$Companion {
+	public final fun mimeTypeFilter (Ljava/lang/String;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$Filter;
+}
+
+public abstract interface class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$Filter {
+	public abstract fun filterRequest (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest;)Z
+}
+
+public class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult : java/lang/Comparable {
+	public fun <init> (Ljava/lang/Object;)V
+	public fun compareTo (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public final fun getKey ()Ljava/lang/Object;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcherKt {
+	public static final fun actionFilter (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$Companion;Ljava/lang/String;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$Filter;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest {
+	public static final field Companion Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getExtras ()Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+	public final fun getUri ()Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest$Companion {
+	public final fun mimeTypeExtra (Ljava/lang/String;)Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest$Companion$MimeTypeExtrasKey : cn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKey {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest$Companion$MimeTypeExtrasKey;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequestKt {
+	public static final fun actionExtra (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest$Companion;Ljava/lang/String;)Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+	public static final fun getActionExtrasKey (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest$Companion;)Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKey;
+}
+
+public abstract class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkSerializer : kotlinx/serialization/KSerializer {
+	public fun <init> ()V
+	public abstract fun deserialize (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public abstract fun getSerialName ()Ljava/lang/String;
+	public abstract fun serialize (Ljava/lang/Object;)Ljava/lang/String;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public abstract class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri {
+	public fun <init> ()V
+	public abstract fun getAuthority ()Ljava/lang/String;
+	public abstract fun getFragment ()Ljava/lang/String;
+	public abstract fun getPathSegments ()Ljava/util/List;
+	public abstract fun getQuery ()Ljava/lang/String;
+	public fun getQueryParameterNames ()Ljava/util/Set;
+	public fun getQueryParameters (Ljava/lang/String;)Ljava/util/List;
+	public abstract fun getScheme ()Ljava/lang/String;
+	public abstract fun isHierarchical ()Z
+	public abstract fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUriKt {
+	public static final fun DeepLinkUri (Ljava/lang/String;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/RequestExtras {
+	public fun <init> ()V
+	public final fun contains (Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKey;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun get (Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKey;)Ljava/lang/Object;
+	public final fun getSize ()I
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+	public final fun isNotEmpty ()Z
+	public final fun minus (Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;)Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+	public final fun plus (Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;)Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class cn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasDsl : java/lang/annotation/Annotation {
+}
+
+public abstract interface class cn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKey {
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKt {
+	public static final fun emptyRequestExtras ()Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+	public static final fun requestExtras (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasScope {
+	public fun <init> ()V
+	public final fun build ()Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtras;
+	public final fun put (Lcn/enaium/compencil/navigation/runtime/deeplink/RequestExtrasKey;Ljava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/navigation/runtime/deeplink/StaticKeyDeepLinkMatcher : cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher {
+	public fun <init> (Ljava/lang/Object;Ljava/util/List;)V
+	public final fun getKey ()Ljava/lang/Object;
+}
+
+public class cn/enaium/compencil/navigation/runtime/deeplink/UriDeepLinkMatcher : cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher {
+	public fun <init> (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;Lkotlinx/serialization/KSerializer;Ljava/util/List;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;Lkotlinx/serialization/KSerializer;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun matchArguments (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lcn/enaium/compencil/navigation/runtime/deeplink/UriMatchResult;
+	public static synthetic fun matchArguments$default (Lcn/enaium/compencil/navigation/runtime/deeplink/UriDeepLinkMatcher;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcn/enaium/compencil/navigation/runtime/deeplink/UriMatchResult;
+	public synthetic fun matchRequest (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest;)Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;
+	protected fun matchRequest (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkRequest;)Lcn/enaium/compencil/navigation/runtime/deeplink/UriMatchResult;
+	protected fun matchUri (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkUri;)Lcn/enaium/compencil/navigation/runtime/deeplink/UriMatchResult;
+}
+
+public class cn/enaium/compencil/navigation/runtime/deeplink/UriMatchResult : cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult {
+	public fun <init> (Ljava/lang/Object;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun compareTo (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public final fun getArguments ()Ljava/util/Map;
+	protected final fun isExactPath ()Z
+	protected final fun setExactPath (Z)V
+}
+
+public abstract class cn/enaium/compencil/navigation/runtime/deeplink/WrappedMatchResult : cn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult {
+	public fun <init> (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;)V
+	public fun compareTo (Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public final fun getMatchResult ()Lcn/enaium/compencil/navigation/runtime/deeplink/DeepLinkMatcher$MatchResult;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/result/LocalResultEventBus {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/runtime/result/LocalResultEventBus;
+	public final fun getCurrent ()Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;
+	public final fun provides (Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;)Lcn/enaium/compencil/runtime/ProvidedValue;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/result/ResultEffectKt {
+	public static final fun ResultEffect (Ljava/lang/String;Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun ResultEffect$default (Ljava/lang/String;Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/navigation/runtime/result/ResultEventBus {
+	public fun <init> ()V
+	public final fun conflateAsState (Ljava/lang/String;Ljava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public final fun removeResult (Ljava/lang/String;)V
+	public final fun sendResult (Ljava/lang/String;Ljava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/navigation/runtime/result/ResultEventBusKt {
+	public static final fun rememberResultEventBus ()Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/result/ResultEventBusNavEntryDecorator : cn/enaium/compencil/navigation/runtime/NavEntryDecorator {
+	public fun <init> ()V
+	public fun <init> (Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class cn/enaium/compencil/navigation/runtime/result/ResultEventBusNavEntryDecoratorKt {
+	public static final fun rememberResultEventBusNavEntryDecorator (Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;)Lcn/enaium/compencil/navigation/runtime/result/ResultEventBusNavEntryDecorator;
+	public static synthetic fun rememberResultEventBusNavEntryDecorator$default (Lcn/enaium/compencil/navigation/runtime/result/ResultEventBus;ILjava/lang/Object;)Lcn/enaium/compencil/navigation/runtime/result/ResultEventBusNavEntryDecorator;
+}
+
+public final class cn/enaium/compencil/navigation/runtime/serialization/NavBackStackSerializer : kotlinx/serialization/KSerializer {
+	public fun <init> (Lkotlinx/serialization/KSerializer;)V
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcn/enaium/compencil/navigation/runtime/NavBackStack;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcn/enaium/compencil/navigation/runtime/NavBackStack;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public class cn/enaium/compencil/navigation/runtime/serialization/NavKeySerializer : kotlinx/serialization/KSerializer {
+	public fun <init> ()V
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcn/enaium/compencil/navigation/runtime/NavKey;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcn/enaium/compencil/navigation/runtime/NavKey;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
 }
 

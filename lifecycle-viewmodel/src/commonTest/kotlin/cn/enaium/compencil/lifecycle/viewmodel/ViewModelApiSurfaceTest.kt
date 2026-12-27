@@ -25,6 +25,7 @@ package cn.enaium.compencil.lifecycle.viewmodel
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class ViewModelApiSurfaceTest {
@@ -42,7 +43,7 @@ class ViewModelApiSurfaceTest {
 
         val provider = ViewModelProvider.create(owner, factory, extras)
         val first = provider[ApiViewModel::class]
-        val second = provider[ApiViewModel::class]
+        val second = provider.get<ApiViewModel>()
         assertSame(first, second)
         assertEquals("value", first.value)
 
@@ -62,10 +63,33 @@ class ViewModelApiSurfaceTest {
     @Test
     fun publicProviderConstructorAndNewInstanceFactoryWork() {
         val store = ViewModelStore()
-        val provider = ViewModelProvider(store, ViewModelProvider.NewInstanceFactory())
+        val provider = ViewModelProvider(store, ViewModelProvider.NewInstanceFactory.instance)
         val first = provider[NoArgViewModel::class]
         val second = provider[NoArgViewModel::class]
         assertSame(first, second)
+        store.clear()
+    }
+
+    @Test
+    fun onRequeryFactoryReceivesExistingViewModel() {
+        var requeried: ViewModel? = null
+        val factory = object : ViewModelProvider.OnRequeryFactory(), ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(
+                modelClass: KClass<T>,
+                extras: CreationExtras,
+            ): T = NoArgViewModel() as T
+
+            override fun onRequery(viewModel: ViewModel) {
+                requeried = viewModel
+            }
+        }
+        val store = ViewModelStore()
+        val provider = ViewModelProvider(store, factory)
+        val first = provider[NoArgViewModel::class]
+        assertNull(requeried)
+        val second = provider[NoArgViewModel::class]
+        assertSame(first, second)
+        assertSame(first, requeried)
         store.clear()
     }
 

@@ -22,8 +22,12 @@
 
 package cn.enaium.compencil.lifecycle
 
+import kotlin.jvm.JvmName
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Thread-safe lifecycle state holder.
@@ -36,32 +40,47 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
 
     private val lock = SynchronizedObject()
     private val observers = LinkedHashMap<LifecycleObserver, ObserverState>()
-    private var state = LifecycleState.INITIALIZED
+    private var state = Lifecycle.State.INITIALIZED
+    private val stateFlow = MutableStateFlow(Lifecycle.State.INITIALIZED)
 
-    override val currentState: LifecycleState
+    override var currentState: Lifecycle.State
         get() = synchronized(lock) { state }
+        set(value) = setCurrentState(value)
 
-    /** Moves the lifecycle to the target of [event]. [LifecycleEvent.ON_ANY] is ignored. */
-    fun handleLifecycleEvent(event: LifecycleEvent) {
+    override val currentStateFlow: StateFlow<Lifecycle.State>
+        get() = stateFlow.asStateFlow()
+
+    /** Number of registered observers. */
+    val observerCount: Int
+        get() = synchronized(lock) { observers.size }
+
+    /** Moves the lifecycle to the target of [event]. [Lifecycle.Event.ON_ANY] is ignored. */
+    fun handleLifecycleEvent(event: Lifecycle.Event) {
         val target = event.targetState ?: return
         setCurrentState(target)
     }
 
     /** Moves the lifecycle to [target] and replays the intermediate events. */
-    fun setCurrentState(target: LifecycleState) {
-        if (target == LifecycleState.INITIALIZED) return
+    @JvmName("setLifecycleState")
+    fun setCurrentState(target: Lifecycle.State) {
+        if (target == Lifecycle.State.INITIALIZED) return
         synchronized(lock) {
-            if (state == LifecycleState.DESTROYED || state == target) return
+            if (state == Lifecycle.State.DESTROYED || state == target) return
             state = target
+            stateFlow.value = target
             reconcileObservers()
+            if (target == Lifecycle.State.DESTROYED) observers.clear()
         }
     }
 
     override fun addObserver(observer: LifecycleObserver) {
         if (observer !is LifecycleEventObserver && observer !is DefaultLifecycleObserver) return
         synchronized(lock) {
-            if (observer in observers) return
-            observers[observer] = ObserverState(observer)
+            if (state == Lifecycle.State.DESTROYED || observer in observers) return
+            observers[observer] = ObserverState(
+                observer = observer,
+                initialState = Lifecycle.State.INITIALIZED,
+            )
             reconcileObservers()
         }
     }
@@ -79,7 +98,7 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
         while (true) {
             for (entry in observers.values.toList()) {
                 while (observers[entry.observer] === entry &&
-                    entry.observerState != LifecycleState.DESTROYED
+                    entry.observerState != Lifecycle.State.DESTROYED
                 ) {
                     val target = state
                     if (entry.observerState == target) break
@@ -87,24 +106,29 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
                 }
             }
             val settled = observers.values.all {
-                it.observerState == LifecycleState.DESTROYED || it.observerState == state
+                it.observerState == Lifecycle.State.DESTROYED || it.observerState == state
             }
             if (settled) return
         }
     }
 
-    private inner class ObserverState(val observer: LifecycleObserver) {
+    private inner class ObserverState(
+        val observer: LifecycleObserver,
+        initialState: Lifecycle.State,
+    ) {
 
-        var observerState = LifecycleState.INITIALIZED
+        var observerState: Lifecycle.State = initialState
 
-        fun step(target: LifecycleState): Boolean {
-            if (observerState == LifecycleState.DESTROYED) return false
-            if (target == LifecycleState.DESTROYED) {
-                observerState = LifecycleState.DESTROYED
-                dispatch(LifecycleEvent.ON_DESTROY)
+        fun step(target: Lifecycle.State): Boolean {
+            if (observerState == Lifecycle.State.DESTROYED) return false
+            if (observerState == target) return false
+            if (observerState == Lifecycle.State.INITIALIZED &&
+                target == Lifecycle.State.DESTROYED
+            ) {
+                observerState = Lifecycle.State.DESTROYED
+                dispatch(Lifecycle.Event.ON_DESTROY)
                 return true
             }
-            if (observerState == target) return false
             val event = if (observerState.isAtLeast(target)) {
                 downFrom(observerState)
             } else {
@@ -116,33 +140,38 @@ class LifecycleRegistry(private val owner: LifecycleOwner) : Lifecycle() {
             return true
         }
 
-        private fun dispatch(event: LifecycleEvent) {
+        private fun dispatch(event: Lifecycle.Event) {
             when (observer) {
                 is LifecycleEventObserver -> observer.onStateChanged(owner, event)
                 is DefaultLifecycleObserver -> when (event) {
-                    LifecycleEvent.ON_CREATE -> observer.onCreate(owner)
-                    LifecycleEvent.ON_START -> observer.onStart(owner)
-                    LifecycleEvent.ON_RESUME -> observer.onResume(owner)
-                    LifecycleEvent.ON_PAUSE -> observer.onPause(owner)
-                    LifecycleEvent.ON_STOP -> observer.onStop(owner)
-                    LifecycleEvent.ON_DESTROY -> observer.onDestroy(owner)
-                    LifecycleEvent.ON_ANY -> Unit
+                    Lifecycle.Event.ON_CREATE -> observer.onCreate(owner)
+                    Lifecycle.Event.ON_START -> observer.onStart(owner)
+                    Lifecycle.Event.ON_RESUME -> observer.onResume(owner)
+                    Lifecycle.Event.ON_PAUSE -> observer.onPause(owner)
+                    Lifecycle.Event.ON_STOP -> observer.onStop(owner)
+                    Lifecycle.Event.ON_DESTROY -> observer.onDestroy(owner)
+                    Lifecycle.Event.ON_ANY -> Unit
                 }
             }
         }
     }
 
-    private fun upFrom(state: LifecycleState): LifecycleEvent = when (state) {
-        LifecycleState.INITIALIZED -> LifecycleEvent.ON_CREATE
-        LifecycleState.CREATED -> LifecycleEvent.ON_START
-        LifecycleState.STARTED -> LifecycleEvent.ON_RESUME
+    private fun upFrom(state: Lifecycle.State): Lifecycle.Event = when (state) {
+        Lifecycle.State.INITIALIZED -> Lifecycle.Event.ON_CREATE
+        Lifecycle.State.CREATED -> Lifecycle.Event.ON_START
+        Lifecycle.State.STARTED -> Lifecycle.Event.ON_RESUME
         else -> error("Cannot move up from $state")
     }
 
-    private fun downFrom(state: LifecycleState): LifecycleEvent = when (state) {
-        LifecycleState.RESUMED -> LifecycleEvent.ON_PAUSE
-        LifecycleState.STARTED -> LifecycleEvent.ON_STOP
-        LifecycleState.CREATED -> LifecycleEvent.ON_DESTROY
+    private fun downFrom(state: Lifecycle.State): Lifecycle.Event = when (state) {
+        Lifecycle.State.RESUMED -> Lifecycle.Event.ON_PAUSE
+        Lifecycle.State.STARTED -> Lifecycle.Event.ON_STOP
+        Lifecycle.State.CREATED -> Lifecycle.Event.ON_DESTROY
         else -> error("Cannot move down from $state")
+    }
+
+    companion object {
+        /** Creates a registry without main-thread checks, matching lifecycle 2.x. */
+        fun createUnsafe(owner: LifecycleOwner): LifecycleRegistry = LifecycleRegistry(owner)
     }
 }

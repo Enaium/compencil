@@ -17,21 +17,39 @@
 
 package cn.enaium.compencil.navigation.scene
 
+import cn.enaium.compencil.navigation.event.compose.NavigationBackHandler
+import cn.enaium.compencil.navigation.event.compose.NavigationEventState
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.ui.BackHandler
 
-/**
- * Connects the current [SceneState] to the window back dispatcher.
- *
- * Back is enabled while an overlay is visible or while the current scene has
- * entries underneath it. The callback performs one navigation pop.
- */
+/** Handles back navigation gestures for [sceneState] driven by [state]. */
+@Composable
+fun <T : Any> NavigationBackHandler(
+    sceneState: SceneState<T>,
+    state: NavigationEventState<SceneInfo<T>> = rememberNavigationEventState(sceneState),
+    onBackCancelled: () -> Unit = {},
+    onBackCompleted: () -> Unit,
+) {
+    NavigationBackHandler(
+        state = state,
+        isBackEnabled = sceneState.currentScene.previousEntries.isNotEmpty(),
+        onBackCancelled = onBackCancelled,
+        onBackCompleted = {
+            repeat(sceneState.entries.size - sceneState.currentScene.previousEntries.size) {
+                onBackCompleted()
+            }
+        },
+    )
+}
+
+/** Compatibility overload using the scene state to remember its event state. */
 @Composable
 fun <T : Any> NavigationBackHandler(
     sceneState: SceneState<T>,
     onBackCompleted: () -> Unit,
 ) {
-    val enabled = sceneState.overlayScenes.isNotEmpty() ||
-        sceneState.currentScene.previousEntries.isNotEmpty()
-    BackHandler(enabled = enabled, onBack = onBackCompleted)
+    NavigationBackHandler(
+        sceneState = sceneState,
+        state = rememberNavigationEventState(sceneState),
+        onBackCompleted = onBackCompleted,
+    )
 }

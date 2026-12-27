@@ -42,12 +42,16 @@ import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistry
 import cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryOwner
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwner
+import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwnerHostDefaultKey
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModelStoreOwnerImpl
 import cn.enaium.compencil.lifecycle.viewmodel.defaultViewModelCreationExtras
 import cn.enaium.compencil.lifecycle.viewmodel.defaultViewModelProviderFactory
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.CompositionLocalContext
+import cn.enaium.compencil.runtime.HostDefaultKey
+import cn.enaium.compencil.runtime.HostDefaultProvider
+import cn.enaium.compencil.runtime.LocalHostDefaultProvider
 import cn.enaium.compencil.runtime.LocalSaveableStatePath
 import cn.enaium.compencil.runtime.LocalSaveableStateRegistry
 import cn.enaium.compencil.runtime.Recomposer
@@ -146,6 +150,16 @@ class UiComposition(
         defaultCreationExtras = viewModelStoreOwner.defaultViewModelCreationExtras,
         defaultFactory = viewModelStoreOwner.defaultViewModelProviderFactory,
     )
+
+    private val hostDefaultProvider: HostDefaultProvider = object : HostDefaultProvider {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> getHostDefault(key: HostDefaultKey<T>): T? =
+            if (key === ViewModelStoreOwnerHostDefaultKey) {
+                localViewModelStoreOwner as T?
+            } else {
+                null
+            }
+    }
 
     override val backDispatcher: BackDispatcher = BackDispatcherImpl()
 
@@ -377,7 +391,7 @@ class UiComposition(
                     LocalBackDispatcher provides backDispatcher,
                     LocalLifecycleOwner provides lifecycleOwner,
                     LocalSavedStateRegistryOwner provides savedStateRegistryOwner,
-                    LocalViewModelStoreOwner provides localViewModelStoreOwner,
+                    LocalHostDefaultProvider provides hostDefaultProvider,
                 ) {
                     val scope = UiScope(rootNode)
                     val previous = ActiveUiScope.current

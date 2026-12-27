@@ -60,6 +60,18 @@ documentation.
   `LifecycleOwner`. Navigation's default `NavDisplay` entry decorators include
   `rememberViewModelStoreNavEntryDecorator()`, giving each back-stack entry an
   isolated `ViewModelStore` and `SavedStateRegistry` cleared on pop.
+  `NavDisplay` now also provides an entry-scoped `LifecycleOwner` capped by
+  scene/overlay state (active RESUMED, covered/background STARTED or CREATED,
+  popped DESTROYED). `SavedStateHandle` synchronizes direct
+  `getMutableStateFlow` writes, adds `saveable` Saver interop, and provides
+  JSON-backed `saved` serialization delegates. Lifecycle adds
+  `currentStateFlow`, `currentStateAsState`, `withStateAtLeast`/`withCreated`/
+  `withStarted`/`withResumed`, drop-unless guards, `rememberLifecycleOwner`,
+  a non-null `LocalLifecycleOwner`, and aligned effect scopes. `UiComposition`
+  resolves `LocalViewModelStoreOwner` through `LocalHostDefaultProvider`;
+  `SdlApplication` can automatically restore/save composition state through an
+  `SdlSavedStateStore`, and Android JVM caches the last composition state on
+  stop so timeout fallbacks do not lose `rememberSaveable` values.
 - **Components and API**: `FlowRow` adds `itemVerticalAlignment`, `FlowColumn`
   adds `itemHorizontalAlignment`, and `PullToRefreshBox` accepts a remembered
   `PullToRefreshState`, content alignment, and an indicator slot with
@@ -69,9 +81,14 @@ documentation.
 ## Artifacts
 
 Core libraries and `cn.enaium.compencil:compencil-compiler` use `0.1.6`.
-Utilities keep their independent versions (`navigationUtilities = 0.1.2`,
+Utilities keep their independent versions (`navigationUtilities = 0.1.3`,
 `koinUtilities = 0.1.0`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.0`);
-the Gradle plugin remains `0.1.1`.
+the Gradle plugin remains `0.1.1`. Navigation `0.1.3` carries the full
+Navigation3 1.2.2 port (serialized back stacks, result bus, deep links, scene
+decorators, animated/shared transitions, predictive-back `NavigationEvent`
+state, transition metadata, and all `NavDisplay` overloads) plus the per-entry
+lifecycle/ViewModel/SavedState integration. Compencil-specific notes are
+recorded in [`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 ## Known limitations
 
@@ -87,6 +104,7 @@ large/anisotropic/Progressive layers use isolated CPU layer fallbacks. Hardware
 runtime coverage for Windows, Linux, iOS devices, tvOS, and watchOS and
 long-soak/GPU-memory qualification remain open. Non-JVM no-arg ViewModel
 creation still requires an explicit factory, and JVM desktop/Linux/Windows
-hosts must provide their own persistent state store. See
+hosts may supply an `SdlSavedStateStore` to `SdlApplication` or persist
+`saveSavedState()` manually. See
 [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md) and
 [`COMPATIBILITY.md`](COMPATIBILITY.md).

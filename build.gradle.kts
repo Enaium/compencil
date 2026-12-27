@@ -25,6 +25,7 @@ import org.gradle.api.tasks.testing.Test
 plugins {
     id("org.jetbrains.kotlin.multiplatform") apply false
     id("org.jetbrains.kotlin.jvm") apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version libs.versions.kotlin.get() apply false
     id("com.android.kotlin.multiplatform.library") apply false
     id("com.android.application") apply false
     id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2"
@@ -60,6 +61,7 @@ apiValidation {
         "tiny",
         "text",
         "compencil",
+        "mvvm",
         "compencil-bom",
         "compiler-contract",
     )

@@ -34,6 +34,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.utilities.navigation.navigationRuntime)
             api(projects.ui)
+            api(projects.animation)
         }
         commonTest.dependencies {
             implementation(projects.renderer)

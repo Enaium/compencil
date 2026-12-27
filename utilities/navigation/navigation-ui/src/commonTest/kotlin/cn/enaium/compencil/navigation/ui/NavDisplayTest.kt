@@ -17,6 +17,11 @@
 
 package cn.enaium.compencil.navigation.ui
 
+import cn.enaium.compencil.lifecycle.Lifecycle
+import cn.enaium.compencil.lifecycle.LifecycleResumeEffect
+import cn.enaium.compencil.lifecycle.LifecycleState
+import cn.enaium.compencil.lifecycle.LocalLifecycleOwner
+import cn.enaium.compencil.lifecycle.viewmodel.LocalSavedStateRegistryOwner
 import cn.enaium.compencil.lifecycle.viewmodel.SavedState
 import cn.enaium.compencil.lifecycle.viewmodel.SavedStateHandle
 import cn.enaium.compencil.lifecycle.viewmodel.ViewModel
@@ -76,6 +81,109 @@ class NavDisplayTest {
             ui.render(320, 240)
             assertEquals(listOf("Home"), labels(ui.semanticsTree()))
             assertFalse(ui.dispatchBack())
+        }
+    }
+
+    @Test
+    fun entryLifecyclesAreCappedByDialogOverlay() {
+        val stack = NavBackStack<NavKey>(Home)
+        var homeLifecycle: Lifecycle? = null
+        var dialogLifecycle: Lifecycle? = null
+        var homeResumes = 0
+        var homePauses = 0
+        UiComposition().use { ui ->
+            ui.setContent {
+                NavDisplay(
+                    backStack = stack,
+                    onBack = { stack.removeLastOrNull() },
+                    sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
+                    entryProvider = { key ->
+                        when (key) {
+                            Home -> NavEntry(key) {
+                                homeLifecycle = LocalLifecycleOwner.current.lifecycle
+                                LifecycleResumeEffect("home") {
+                                    homeResumes++
+                                    onPauseOrDispose { homePauses++ }
+                                }
+                                Text("Home")
+                            }
+                            Dialog -> NavEntry(
+                                key,
+                                metadata = DialogSceneStrategy.dialog(),
+                            ) {
+                                dialogLifecycle = LocalLifecycleOwner.current.lifecycle
+                                Text("Dialog")
+                            }
+                            else -> NavEntry(key) { Text("Unknown") }
+                        }
+                    },
+                )
+            }
+            ui.render(320, 240)
+            val home = requireNotNull(homeLifecycle)
+            assertNotSame(ui.lifecycleOwner.lifecycle, home)
+            assertEquals(LifecycleState.RESUMED, home.currentState)
+            assertEquals(1, homeResumes)
+
+            stack.add(Dialog)
+            ui.render(320, 240)
+            assertEquals(LifecycleState.STARTED, home.currentState)
+            assertEquals(1, homePauses)
+            val dialog = requireNotNull(dialogLifecycle)
+            assertNotSame(home, dialog)
+            assertEquals(LifecycleState.RESUMED, dialog.currentState)
+
+            stack.removeLastOrNull()
+            ui.render(320, 240)
+            assertEquals(LifecycleState.RESUMED, home.currentState)
+            assertEquals(2, homeResumes)
+            assertEquals(LifecycleState.DESTROYED, dialog.currentState)
+        }
+    }
+
+    @Test
+    fun stackedEntryLifecyclesMoveToCreatedAndDestroyOnPop() {
+        val stack = NavBackStack<NavKey>(Home)
+        var homeLifecycle: Lifecycle? = null
+        var detailLifecycle: Lifecycle? = null
+        var detailSavedStateLifecycle: Lifecycle? = null
+        UiComposition().use { ui ->
+            ui.setContent {
+                NavDisplay(
+                    backStack = stack,
+                    onBack = { stack.removeLastOrNull() },
+                    entryProvider = { key ->
+                        when (key) {
+                            Home -> NavEntry(key) {
+                                homeLifecycle = LocalLifecycleOwner.current.lifecycle
+                                Text("Home")
+                            }
+                            is Detail -> NavEntry(key) {
+                                detailLifecycle = LocalLifecycleOwner.current.lifecycle
+                                detailSavedStateLifecycle =
+                                    LocalSavedStateRegistryOwner.current?.lifecycle
+                                Text("Detail ${key.id}")
+                            }
+                            else -> NavEntry(key) { Text("Unknown") }
+                        }
+                    },
+                )
+            }
+            ui.render(320, 240)
+            val home = requireNotNull(homeLifecycle)
+            assertEquals(LifecycleState.RESUMED, home.currentState)
+
+            stack.add(Detail(1))
+            ui.render(320, 240)
+            val detail = requireNotNull(detailLifecycle)
+            assertEquals(LifecycleState.CREATED, home.currentState)
+            assertEquals(LifecycleState.RESUMED, detail.currentState)
+            assertSame(detail, detailSavedStateLifecycle)
+
+            stack.removeLastOrNull()
+            ui.render(320, 240)
+            assertEquals(LifecycleState.RESUMED, home.currentState)
+            assertEquals(LifecycleState.DESTROYED, detail.currentState)
         }
     }
 

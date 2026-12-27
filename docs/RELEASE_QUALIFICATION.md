@@ -118,9 +118,10 @@ not be read as a complete 0.1.5 audit.
   not call `present()`, so its GPU submission/rasterization is outside the
   comparison.
 - Utility artifacts: Coil was bumped to `0.1.1` after its compiled API surface
-  changed against the 0.1.5 core. Navigation remains `0.1.2`; Koin and Paging
-  remain `0.1.0` and their library sources did not change after the initial
-  utility release.
+  changed against the 0.1.5 core. Navigation was bumped to `0.1.3` for the
+  Navigation3 1.2.2 parity port and per-entry lifecycle/ViewModel/SavedState
+  work; Koin and Paging remain `0.1.0` and their library sources did not change
+  after the initial utility release.
 - Documentation: English and Chinese VitePress guides cover rich text/font
   resources, selection, animated images/vectors, shapes/shaders/filters,
   gesture helpers, platform services, keyboard shortcuts/clipboard, nested

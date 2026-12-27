@@ -33,12 +33,12 @@ import cn.enaium.compencil.navigation.runtime.NavBackStack
 import cn.enaium.compencil.navigation.runtime.NavKey
 import cn.enaium.compencil.navigation.runtime.entryProvider
 import cn.enaium.compencil.navigation.runtime.rememberNavBackStack
-import cn.enaium.compencil.navigation.scene.DialogProperties
 import cn.enaium.compencil.navigation.scene.DialogSceneStrategy
 import cn.enaium.compencil.navigation.scene.SinglePaneSceneStrategy
 import cn.enaium.compencil.navigation.ui.NavDisplay
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.DialogProperties
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
@@ -82,9 +82,7 @@ internal fun NavigationSampleContent(backStack: NavBackStack<NavKey>) {
         }
         entry(
             AboutDialog,
-            metadata = DialogSceneStrategy.dialog(
-                DialogProperties(containerColor = MaterialTheme.colorScheme.surface),
-            ),
+            metadata = DialogSceneStrategy.dialog(DialogProperties()),
         ) {
             AboutDialogContent(onClose = { backStack.removeLastOrNull() })
         }

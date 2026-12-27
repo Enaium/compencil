@@ -42,6 +42,7 @@ import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.key
 import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.scale
+import cn.enaium.compencil.ui.zIndex
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -62,7 +63,14 @@ data class ContentTransform(
     val enter: EnterTransition,
     val exit: ExitTransition,
     val sizeTransform: SizeTransform? = null,
-)
+    val targetContentZIndex: Float = 0f,
+) {
+    constructor(
+        enter: EnterTransition,
+        exit: ExitTransition,
+        sizeTransform: SizeTransform?,
+    ) : this(enter, exit, sizeTransform, 0f)
+}
 
 infix fun EnterTransition.togetherWith(exit: ExitTransition): ContentTransform = ContentTransform(this, exit)
 
@@ -273,8 +281,14 @@ fun <S> AnimatedContent(
             key(contentKey(layer.state)) {
                 val total = animation.totalDurationMillis
                 val progress = animation.progress
+                val layerZIndex = if (layer.state == animation.currentTarget) {
+                    animation.targetZIndex
+                } else {
+                    0f
+                }
                 Box(
                     Modifier
+                        .zIndex(layerZIndex)
                         .graphicsLayer {
                             alpha = layer.alpha(progress, total)
                             val scale = layer.scale(progress, total)
@@ -435,6 +449,8 @@ private class AnimatedContentAnimation<S>(initial: S) {
         private set
     var currentTarget: S = initial
         private set
+    var targetZIndex by mutableStateOf(0f)
+        private set
 
     suspend fun animateTo(
         target: S,
@@ -443,6 +459,7 @@ private class AnimatedContentAnimation<S>(initial: S) {
         containerHeight: Int,
         density: Density,
     ) {
+        targetZIndex = transform.targetContentZIndex
         val displayed = layers.map { layer ->
             DisplayedLayer(
                 state = layer.state,

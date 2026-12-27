@@ -40,8 +40,8 @@ public final class cn/enaium/compencil/platform/sdl/MenuScope$DefaultImpls {
 
 public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/compencil/platform/ApplicationHost, cn/enaium/compencil/platform/PlatformBackBridge {
 	public fun <init> ()V
-	public fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/platform/sdl/SdlSavedStateStore;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;FLjava/lang/Float;FLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/lifecycle/LifecycleOwner;Lcn/enaium/compencil/lifecycle/viewmodel/ViewModelStoreOwner;Lcn/enaium/compencil/lifecycle/viewmodel/SavedStateRegistryOwner;Ljava/util/Map;Lcn/enaium/compencil/platform/sdl/SdlSavedStateStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun dispatchBack ()Z
 	public fun dispatchBack (Lcn/enaium/compencil/ui/BackEvent;Lkotlin/jvm/functions/Function1;)Z
 	public final fun dispatchBackCancelled ()Z
@@ -107,6 +107,11 @@ public final class cn/enaium/compencil/platform/sdl/SdlRendererPreference : java
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;
 	public static fun values ()[Lcn/enaium/compencil/platform/sdl/SdlRendererPreference;
+}
+
+public abstract interface class cn/enaium/compencil/platform/sdl/SdlSavedStateStore {
+	public abstract fun load ()Ljava/util/Map;
+	public abstract fun save (Ljava/util/Map;)V
 }
 
 public final class cn/enaium/compencil/platform/sdl/SdlWindowHost : cn/enaium/compencil/platform/ApplicationHost, cn/enaium/compencil/platform/WindowHost {

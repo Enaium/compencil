@@ -79,6 +79,11 @@ open class AndroidViewModelFactory(
         /** CreationExtras key carrying the Android [Application]. */
         val APPLICATION_KEY: CreationExtras.Key<Application>
             get() = cn.enaium.compencil.lifecycle.viewmodel.APPLICATION_KEY
+
+        /** Returns a factory bound to [application]. */
+        @JvmStatic
+        fun getInstance(application: Application): AndroidViewModelFactory =
+            AndroidViewModelFactory(application)
     }
 }
 

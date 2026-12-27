@@ -18,7 +18,7 @@
 package cn.enaium.compencil.navigation.runtime
 
 import cn.enaium.compencil.lifecycle.Lifecycle
-import cn.enaium.compencil.lifecycle.LifecycleOwner
+import cn.enaium.compencil.lifecycle.LocalLifecycleOwner
 import cn.enaium.compencil.lifecycle.viewmodel.LocalSavedStateRegistryOwner
 import cn.enaium.compencil.lifecycle.viewmodel.LocalViewModelStoreOwner
 import cn.enaium.compencil.lifecycle.viewmodel.SavedStateProvider
@@ -72,7 +72,10 @@ class ViewModelStoreNavEntryDecorator<T : Any> internal constructor(
         savedStateHost?.remove(key)
     },
     decorate = { entry ->
-        val registryOwner = savedStateHost?.ownerFor(entry.contentKey)
+        val registryOwner = savedStateHost?.ownerFor(
+            entry.contentKey,
+            LocalLifecycleOwner.current.lifecycle,
+        )
         val owner = rememberViewModelStoreOwner(
             key = entry.contentKey,
             provider = provider,
@@ -102,11 +105,14 @@ internal class EntrySavedStateHost(
     private val hostOwner: SavedStateRegistryOwner,
 ) {
 
-    private val owners = LinkedHashMap<Any, SavedStateRegistryOwner>()
+    private val owners = LinkedHashMap<Any, EntrySavedStateRegistryOwner>()
     private val keys = LinkedHashMap<Any, String>()
 
-    fun ownerFor(key: Any): SavedStateRegistryOwner {
-        owners[key]?.let { return it }
+    fun ownerFor(key: Any, lifecycle: Lifecycle): SavedStateRegistryOwner {
+        owners[key]?.let { owner ->
+            owner.lifecycle = lifecycle
+            return owner
+        }
         val stateKey = hostKey(key)
         keys[key] = stateKey
         val registry = SavedStateRegistry()
@@ -115,7 +121,7 @@ internal class EntrySavedStateHost(
             stateKey,
             SavedStateProvider { registry.performSave() },
         )
-        return EntrySavedStateRegistryOwner(hostOwner, registry).also { owners[key] = it }
+        return EntrySavedStateRegistryOwner(lifecycle, registry).also { owners[key] = it }
     }
 
     fun remove(key: Any) {
@@ -140,8 +146,8 @@ internal class EntrySavedStateHost(
 }
 
 private class EntrySavedStateRegistryOwner(
-    private val lifecycleOwner: LifecycleOwner,
+    lifecycle: Lifecycle,
     override val savedStateRegistry: SavedStateRegistry,
 ) : SavedStateRegistryOwner {
-    override val lifecycle: Lifecycle get() = lifecycleOwner.lifecycle
+    override var lifecycle: Lifecycle = lifecycle
 }

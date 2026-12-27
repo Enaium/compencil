@@ -17,7 +17,10 @@
 
 package cn.enaium.compencil.navigation.scene
 
+import cn.enaium.compencil.runtime.Immutable
+
 /** Context supplied to a [SceneDecoratorStrategy]. */
+@Immutable
 class SceneDecoratorStrategyScope<T : Any>(
     onBack: () -> Unit = {},
 ) : SceneStrategyScope<T>(onBack)

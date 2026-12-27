@@ -22,8 +22,14 @@
 
 package cn.enaium.compencil.lifecycle.viewmodel
 
+import cn.enaium.compencil.lifecycle.serialization.SavedStateConfiguration
+import cn.enaium.compencil.lifecycle.serialization.saved
+import cn.enaium.compencil.runtime.MutableState
+import cn.enaium.compencil.runtime.autoSaver
+import cn.enaium.compencil.runtime.mutableStateOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -139,5 +145,138 @@ class SavedStateHandleTest {
         val extras = MutableCreationExtras()
         extras[SavedStateHandleSupport.SAVED_STATE_HANDLE_KEY] = supplied
         assertEquals(9, extras.createSavedStateHandle().get<Int>("value"))
+    }
+
+    @Test
+    fun mutableStateFlowUpdatesAreVisibleAndSaved() {
+        val handle = SavedStateHandle()
+        val count = handle.getMutableStateFlow("count", 0)
+        count.value = 7
+        assertEquals(7, handle.get<Int>("count"))
+        assertEquals(7, handle.getStateFlow("count", -1).value)
+        assertSame(count, handle.getMutableStateFlow("count", -1))
+        assertEquals(7, handle.savedStateProvider().saveState()["count"])
+        assertEquals(7, handle.remove<Int>("count"))
+        assertNull(handle.get<Int>("count"))
+    }
+
+    @Test
+    fun savingDoesNotWriteProviderResultsIntoLiveValues() {
+        val handle = SavedStateHandle()
+        var provided = 1
+        handle.setSavedStateProvider("custom") { mapOf("value" to provided) }
+
+        assertEquals(mapOf("value" to 1), handle.savedStateProvider().saveState()["custom"])
+        assertNull(handle.get<Any?>("custom"))
+        assertEquals(mapOf("value" to 1), handle.savedStateProvider().saveState()["custom"])
+
+        provided = 2
+        assertEquals(mapOf("value" to 2), handle.savedStateProvider().saveState()["custom"])
+        assertNull(handle.get<Any?>("custom"))
+    }
+
+    @Test
+    @OptIn(SavedStateHandleSaveableApi::class)
+    fun saveablePersistsValuesAndMutableState() {
+        val handle = SavedStateHandle()
+        val value = handle.saveable("value") { "initial" }
+        val state = handle.saveable(
+            "state",
+            stateSaver = autoSaver<Int>(),
+        ) { mutableStateOf(0) }
+        assertEquals("initial", value)
+        state.value = 4
+
+        val saved = handle.savedStateProvider().saveState()
+        val restored = SavedStateHandle.createHandle(saved)
+        assertEquals("initial", restored.saveable("value") { "other" })
+        val restoredState = restored.saveable(
+            "state",
+            stateSaver = autoSaver<Int>(),
+        ) { mutableStateOf(0) }
+        assertEquals(4, restoredState.value)
+    }
+
+    @Test
+    @OptIn(SavedStateHandleSaveableApi::class)
+    fun saveablePropertyDelegatesPersistValuesAndState() {
+        val first = SavedStateHandle()
+        val firstHolder = DelegateHolder(first)
+        val firstStateHolder = MutableDelegateHolder(first)
+        assertEquals(1, firstHolder.count)
+        firstHolder.count = 5
+        assertEquals(5, firstHolder.count)
+        firstStateHolder.count = 9
+        assertEquals(9, firstStateHolder.count)
+        val saved = first.savedStateProvider().saveState()
+
+        val restored = DelegateHolder(SavedStateHandle.createHandle(saved))
+        assertEquals(5, restored.count)
+        val restoredState = MutableDelegateHolder(SavedStateHandle.createHandle(saved))
+        assertEquals(9, restoredState.count)
+    }
+
+    @Test
+    @OptIn(SavedStateHandleSaveableApi::class)
+    fun saveableMutableStatePropertyPersistsInnerValue() {
+        val handle = SavedStateHandle()
+        val holder = StateDelegateHolder(handle)
+        assertEquals(1, holder.state.value)
+        holder.state.value = 8
+        val restored = StateDelegateHolder(
+            SavedStateHandle.createHandle(handle.savedStateProvider().saveState()),
+        )
+        assertEquals(8, restored.state.value)
+    }
+
+    @Test
+    fun serializationDelegateRoundTripsStringValue() {
+        val handle = SavedStateHandle()
+        val holder = SerializedHolder(handle)
+        assertEquals("initial", holder.value)
+        holder.value = "persisted"
+        val saved = handle.savedStateProvider().saveState()
+
+        val restored = SerializedHolder(SavedStateHandle.createHandle(saved))
+        assertEquals("persisted", restored.value)
+    }
+
+    @OptIn(SavedStateHandleSaveableApi::class)
+    private class DelegateHolder(handle: SavedStateHandle) {
+        var count: Int by handle.saveable(saver = autoSaver()) { 1 }
+    }
+
+    @OptIn(SavedStateHandleSaveableApi::class)
+    private class MutableDelegateHolder(handle: SavedStateHandle) {
+        var count: Int by handle.saveable { mutableStateOf(1) }
+    }
+
+    @Test
+    fun reifiedSerializationDelegateRoundTrips() {
+        val handle = SavedStateHandle()
+        val holder = ReifiedSerializedHolder(handle)
+        assertEquals("initial", holder.value)
+        holder.value = "updated"
+        val restored = ReifiedSerializedHolder(
+            SavedStateHandle.createHandle(handle.savedStateProvider().saveState()),
+        )
+        assertEquals("updated", restored.value)
+    }
+
+    @OptIn(SavedStateHandleSaveableApi::class)
+    private class StateDelegateHolder(handle: SavedStateHandle) {
+        val state: MutableState<Int> by handle.saveable(saver = autoSaver()) { mutableStateOf(1) }
+    }
+
+    private class SerializedHolder(handle: SavedStateHandle) {
+        var value by handle.saved(
+            serializer = String.serializer(),
+            key = "serialized",
+            configuration = SavedStateConfiguration.DEFAULT,
+        ) { "initial" }
+    }
+
+    private class ReifiedSerializedHolder(handle: SavedStateHandle) {
+        var value by handle.saved { "initial" }
     }
 }

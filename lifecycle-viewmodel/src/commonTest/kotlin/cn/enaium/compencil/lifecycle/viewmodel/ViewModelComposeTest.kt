@@ -22,9 +22,15 @@
 
 package cn.enaium.compencil.lifecycle.viewmodel
 
+import cn.enaium.compencil.lifecycle.LifecycleState
+import cn.enaium.compencil.lifecycle.LocalLifecycleOwner
+import cn.enaium.compencil.lifecycle.MutableLifecycleOwner
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.Composition
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.HostDefaultKey
+import cn.enaium.compencil.runtime.HostDefaultProvider
+import cn.enaium.compencil.runtime.LocalHostDefaultProvider
 import cn.enaium.compencil.runtime.currentCompositeKeyHashCode
 import kotlin.test.Test
 import kotlin.test.assertNotSame
@@ -37,11 +43,15 @@ class ViewModelComposeTest {
     @Test
     fun rememberedOwnerClearsViewModelsWhenCompositionLeaves() {
         val parent = ViewModelStoreOwnerImpl()
+        val lifecycleOwner = MutableLifecycleOwner(LifecycleState.RESUMED)
         var scoped: TestViewModel? = null
         val composition = Composition()
         try {
             composition.setContent {
-                CompositionLocalProvider(LocalViewModelStoreOwner provides parent) {
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides parent,
+                    LocalLifecycleOwner provides lifecycleOwner,
+                ) {
                     val owner = rememberViewModelStoreOwner()
                     scoped = viewModel<TestViewModel>(viewModelStoreOwner = owner) { TestViewModel() }
                 }
@@ -68,12 +78,16 @@ class ViewModelComposeTest {
     @Test
     fun providersAtDifferentCallSitesUseDistinctState() {
         val parent = ViewModelStoreOwnerImpl()
+        val lifecycleOwner = MutableLifecycleOwner(LifecycleState.RESUMED)
         val composition = Composition()
         var providerA: ViewModelStoreProvider? = null
         var providerB: ViewModelStoreProvider? = null
         try {
             composition.setContent {
-                CompositionLocalProvider(LocalViewModelStoreOwner provides parent) {
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides parent,
+                    LocalLifecycleOwner provides lifecycleOwner,
+                ) {
                     val a = rememberViewModelStoreProvider()
                     val b = rememberViewModelStoreProvider()
                     providerA = a
@@ -87,6 +101,32 @@ class ViewModelComposeTest {
         } finally {
             composition.close()
             parent.clear()
+        }
+    }
+
+    @Test
+    fun hostDefaultProviderResolvesLocalViewModelStoreOwner() {
+        val owner = ViewModelStoreOwnerImpl()
+        val provider = object : HostDefaultProvider {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T> getHostDefault(key: HostDefaultKey<T>): T? =
+                if (key === ViewModelStoreOwnerHostDefaultKey) owner as T? else null
+        }
+        var resolved: ViewModelStoreOwner? = null
+        var created: TestViewModel? = null
+        val composition = Composition()
+        try {
+            composition.setContent {
+                CompositionLocalProvider(LocalHostDefaultProvider provides provider) {
+                    resolved = LocalViewModelStoreOwner.current
+                    created = viewModel<TestViewModel> { TestViewModel() }
+                }
+            }
+            assertSame(owner, resolved)
+            assertSame(created, ViewModelProvider.create(owner)[TestViewModel::class])
+        } finally {
+            composition.close()
+            owner.clear()
         }
     }
 

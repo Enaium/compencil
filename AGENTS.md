@@ -49,11 +49,20 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
 | `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
 | `benchmarks:compencil` | JVM layout, graphics-modifier, real-window, back-dispatch, and bouncing-square benchmarks |
+| `benchmarks:mvvm` | JVM ViewModel, SavedStateHandle, Lifecycle, and ViewModel-backed composition benchmarks |
 | `benchmarks:native` | Kotlin/Native window, graphics-modifier, and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
-The Navigation utility publishes `cn.enaium.compencil:navigation-runtime` and
-`cn.enaium.compencil:navigation-ui`. The Koin utility publishes
+The Navigation utility (`navigationUtilities = 0.1.3`) publishes
+`cn.enaium.compencil:navigation-runtime` and
+`cn.enaium.compencil:navigation-ui`. It ports the Navigation3 1.2.2 surface:
+serialized back stacks, result-event bus, deep-link URI/matcher package,
+scene strategies/decorators, shared and movable scene transitions,
+`NavigationEvent`/predictive back, transition metadata, and all `NavDisplay`
+overloads. See `docs/COMPATIBILITY.md` for Compencil-specific notes
+(`SavedStateConfiguration` persistence, bundled navigation-event types, and
+immediate default `NavDisplay` transitions versus explicit 700 ms defaults).
+The Koin utility publishes
 `cn.enaium.compencil:koin-core`, `koin-compose`, and `koin-compose-viewmodel`.
 The Coil utility publishes `cn.enaium.compencil:coil-core`,
 `coil`, `coil-compose`, `coil-network-core`, and
@@ -126,6 +135,8 @@ npm run preview    # serve the production build
   -Pwarmup=20 -Psamples=100                         # Koin resolution and composition benchmark
 ./gradlew :benchmarks:compencil:graphicsModifiers \
   -Pwarmup=120 -Psamples=600 -Pcount=64             # Animated graphics modifiers (-Pheadless=true for offscreen)
+./gradlew :benchmarks:mvvm:benchmark \
+  -Pwarmup=20 -Psamples=100                         # ViewModel/SavedStateHandle/Lifecycle MVVM benchmark
 ```
 
 Release verifier:
@@ -201,14 +212,18 @@ while debug APKs intentionally carry all four for adb testing.
   `SavedStateRegistry` providers (including `SavedStateHandle`) with
   `rememberSaveable` fields, and `rememberSaveable` state is restored into the
   new composition.
-- MVVM lifecycle: `viewModel()` resolves per `LocalViewModelStoreOwner`; the
-  default Navigation `NavDisplay` entry decorators include
-  `rememberViewModelStoreNavEntryDecorator()`, scoping ViewModels and
-  `SavedStateHandle` per `NavEntry.contentKey` and clearing them on pop. Android
+- MVVM lifecycle: `viewModel()` resolves per `LocalViewModelStoreOwner`, which
+  `UiComposition` also exposes through `LocalHostDefaultProvider`; the default
+  Navigation `NavDisplay` entry decorators scope `ViewModelStore`,
+  `SavedStateRegistry`, and an entry `LifecycleOwner` (capped by overlay and
+  back-stack state) per `NavEntry.contentKey` and clear them on pop. Android
   hosts supply `APPLICATION_KEY` through `SdlApplicationActivity` and persist
   composition/ViewModel saved state through `onSaveInstanceState`;
-  `lifecycleScope` and `flowWithLifecycle` are available from
-  `lifecycle-viewmodel`.
+  `SdlSavedStateStore` optionally automates desktop/native host capture. The
+  lifecycle package includes nested `Lifecycle.State`/`Event`, `currentStateFlow`,
+  await/drop-unless helpers, and `rememberLifecycleOwner`; `lifecycleScope`,
+  `flowWithLifecycle`, `SavedStateHandle.saveable`, and serialization `saved`
+  delegates are available from `lifecycle-viewmodel`.
 - Accessibility fallback bridges retain the semantics tree; hosts with a native
   bridge publish it to Web DOM (JS/Wasm), SDL Wasm DOM, Android JVM virtual
   nodes, macOS AppKit, and iOS/tvOS UIKit. Android Native serializes its tree to

@@ -19,11 +19,13 @@ package cn.enaium.compencil.navigation.scene
 
 import cn.enaium.compencil.navigation.runtime.NavEntry
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.Immutable
 
 /**
  * A set of entries that a [cn.enaium.compencil.navigation.ui.NavDisplay] renders
  * as one visual unit.
  */
+@Immutable
 interface Scene<T : Any> {
 
     /** Stable identity used to preserve scene-specific composition state. */

@@ -145,6 +145,7 @@ class SdlApplication(
     private val externalViewModelStoreOwner: ViewModelStoreOwner? = null,
     private val externalSavedStateRegistryOwner: cn.enaium.compencil.lifecycle.viewmodel.SavedStateRegistryOwner? = null,
     private val initialSavedState: SavedState? = null,
+    private val savedStateStore: SdlSavedStateStore? = null,
 ) : ApplicationHost, PlatformBackBridge {
     init {
         require(unfocusedRefreshRate > 0f) { "unfocusedRefreshRate must be positive" }
@@ -378,11 +379,13 @@ class SdlApplication(
         val window = surface.window
         val mainLoop = sdlMainLoop()
         DeviceResources().use { resources ->
+            val restoredState = initialSavedState
+                ?: savedStateStore?.let { runCatching { it.load() }.getOrNull() }
             val ui = UiComposition(
                 externalViewModelStoreOwner = externalViewModelStoreOwner,
                 externalLifecycleOwner = externalLifecycleOwner,
                 externalSavedStateRegistryOwner = externalSavedStateRegistryOwner,
-                initialSavedState = initialSavedState,
+                initialSavedState = restoredState,
                 clipboardManager = SdlClipboardManager(),
             )
             activeComposition = ui
@@ -795,6 +798,9 @@ class SdlApplication(
                 renderJob?.let { job -> blockForResult { job.join() } }
                 renderScope.cancel()
                 flushSaveRequests(ui)
+                savedStateStore?.let { store ->
+                    runCatching { store.save(ui.saveSavedState()) }
+                }
                 running = false
                 if (activeComposition === ui) activeComposition = null
                 if (activeAccessibility === accessibility) activeAccessibility = null

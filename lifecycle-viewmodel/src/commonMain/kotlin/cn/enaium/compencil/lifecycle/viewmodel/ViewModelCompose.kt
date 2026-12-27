@@ -90,12 +90,12 @@ fun rememberViewModelStoreProvider(
             defaultFactory = defaultFactory,
         )
     }
-    val lifecycle = LocalLifecycleOwner.current?.lifecycle
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(provider, lifecycle) {
         val token = provider.acquireToken(ViewModelStoreProvider.ProviderMarkerKey)
         onDispose {
             token.close()
-            if (lifecycle == null || lifecycle.currentState.isAtLeast(LifecycleState.CREATED)) {
+            if (lifecycle.currentState.isAtLeast(LifecycleState.CREATED)) {
                 provider.clearAllKeys()
             }
         }
@@ -123,12 +123,12 @@ fun rememberViewModelStoreProvider(
             defaultFactory = defaultFactory,
         )
     }
-    val lifecycle = LocalLifecycleOwner.current?.lifecycle
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(provider, lifecycle) {
         val token = provider.acquireToken(ViewModelStoreProvider.ProviderMarkerKey)
         onDispose {
             token.close()
-            if (lifecycle == null || lifecycle.currentState.isAtLeast(LifecycleState.CREATED)) {
+            if (lifecycle.currentState.isAtLeast(LifecycleState.CREATED)) {
                 provider.clearAllKeys()
             }
         }

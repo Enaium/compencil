@@ -18,6 +18,7 @@
 package cn.enaium.compencil.navigation.runtime
 
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.Immutable
 
 /**
  * A destination resolved from a [NavKey].
@@ -25,6 +26,7 @@ import cn.enaium.compencil.runtime.Composable
  * [contentKey] identifies the content and decorator state across back-stack
  * changes. Entries that share a content key are treated as the same screen.
  */
+@Immutable
 class NavEntry<T : Any>(
     private val key: T,
     val contentKey: Any = defaultContentKey(key),

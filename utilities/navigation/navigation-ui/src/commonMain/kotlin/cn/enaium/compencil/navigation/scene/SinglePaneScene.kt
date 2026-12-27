@@ -66,4 +66,8 @@ class SinglePaneSceneStrategy<T : Any> : SceneStrategy<T> {
             entries = listOf(entries.last()),
         )
     }
+
+    override fun equals(other: Any?): Boolean = other is SinglePaneSceneStrategy<*>
+
+    override fun hashCode(): Int = SinglePaneSceneStrategy::class.hashCode()
 }
