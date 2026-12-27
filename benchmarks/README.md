@@ -102,3 +102,51 @@ reporting a no-op optimization.
  CPU/front-end and display-list build gate; GPU submission, presentation, and
  scanout are measured by the dedicated benchmark harnesses instead. The CI
  `verify` job runs the gate alongside `jvmTest`, compiler tests, and `apiCheck`.
+
+## Kotlin Multiplatform and native targets
+
+`benchmarks:compencil` and `benchmarks:mvvm` are Kotlin Multiplatform projects
+with a JVM target and desktop native targets (`macosArm64`, `macosX64`,
+`linuxX64`, `linuxArm64`, `mingwX64`). `benchmarks:native` builds the
+Kotlin/Native window and scenario harnesses for the same desktop target matrix.
+The existing Python scripts and JVM Gradle task names (`installDist`,
+`installWindowFrames`, `performanceGate`, `backDispatch`, `scenarios`,
+`bouncingSquares`, `bouncingComponents`, `graphicsModifiers`, `benchmark`)
+remain compatible.
+
+Link and run the focused Kotlin/Native release benchmarks on macOS arm64:
+
+```bash
+./gradlew :benchmarks:compencil:linkLayoutReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkBackDispatchReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkPerformanceGateReleaseExecutableMacosArm64 \
+  :benchmarks:mvvm:linkMvvmReleaseExecutableMacosArm64
+
+benchmarks/compencil/build/bin/macosArm64/layoutReleaseExecutable/compencil-layout-native.kexe \
+  16 12 24 20 256 101
+./gradlew :benchmarks:compencil:runBackDispatchReleaseExecutableMacosArm64
+./gradlew :benchmarks:compencil:runPerformanceGateReleaseExecutableMacosArm64
+./gradlew :benchmarks:mvvm:runMvvmReleaseExecutableMacosArm64
+```
+
+Replace `MacosArm64` and `macosArm64` with the host target (`MacosX64`,
+`macosX64`, `LinuxX64`, `linuxX64`, `LinuxArm64`, or `MingwX64`/`mingwX64`)
+on other hosts. `layoutReleaseExecutable` takes six positional arguments:
+`columns rows tile_width tile_height warmup samples`. The MVVM native executable
+accepts the same optional `warmup` and `samples` positional arguments as the JVM
+task.
+
+On an Apple M5 host (`macosArm64`, Kotlin/Native 2.4.21 release binaries), the
+latest focused run reported:
+
+| Benchmark | Native result |
+| --- | ---: |
+| Layout, 16×12 tiles, 101 samples | median 0.101 ms, p95 0.213 ms |
+| Back dispatch, 1000 handlers, top consumer | 3.60 µs/op |
+| Performance gate, 192 cards, 60 warmup / 180 samples | median 0.114 ms, p95 0.229 ms, PASS |
+| MVVM cached ViewModel lookup | median 124 ns |
+| MVVM `SavedStateHandle` get/set | median 76 ns |
+| MVVM ViewModel recompose + render | median 4.792 µs |
+
+These focused microbenchmarks are single-run host measurements and are
+separate from the real-window and GPU scenario results above.

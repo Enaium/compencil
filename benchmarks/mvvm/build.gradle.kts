@@ -20,30 +20,47 @@
  * SOFTWARE.
  */
 
+import org.gradle.api.tasks.JavaExec
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.multiplatform")
     id("cn.enaium.compencil.compiler")
-    application
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    jvmToolchain(21)
 
-dependencies {
-    implementation(projects.lifecycle)
-    implementation(projects.lifecycleViewmodel)
-    implementation(projects.ui)
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_21)
+        }
+    }
+
+    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { target ->
+        target.binaries.executable("mvvm") {
+            entryPoint = "cn.enaium.compencil.mvvm.benchmark.main"
+            baseName = "compencil-mvvm-benchmark-native"
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(projects.lifecycle)
+            implementation(projects.lifecycleViewmodel)
+            implementation(projects.ui)
+        }
+    }
 }
 
-application {
-    applicationName = "compencil-mvvm-benchmark"
-    mainClass.set("cn.enaium.compencil.mvvm.benchmark.MvvmBenchmarkMainKt")
-    applicationDefaultJvmArgs = listOf("-Xms256m", "-Xmx512m", "-XX:+UseSerialGC")
-}
+val jvmMainCompilation = kotlin.jvm().compilations.getByName("main")
+val jvmMainClasspath = jvmMainCompilation.output.allOutputs + jvmMainCompilation.runtimeDependencyFiles
 
 tasks.register<JavaExec>("benchmark") {
     group = "benchmark"
     description = "Measures ViewModel, SavedStateHandle, Lifecycle, and Compose binding paths."
-    classpath = sourceSets.main.get().runtimeClasspath
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
     mainClass.set("cn.enaium.compencil.mvvm.benchmark.MvvmBenchmarkMainKt")
     args(
         providers.gradleProperty("warmup").getOrElse("20"),

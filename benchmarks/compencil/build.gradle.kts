@@ -20,53 +20,88 @@
  * SOFTWARE.
  */
 
+import org.gradle.api.tasks.JavaExec
+import org.gradle.api.tasks.Sync
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    id("org.jetbrains.kotlin.jvm")
-    application
+    id("org.jetbrains.kotlin.multiplatform")
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    jvmToolchain(21)
 
-dependencies { implementation(projects.ui) }
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_21)
+        }
+    }
 
-application {
-    applicationName = "compencil-layout"
-    mainClass.set("cn.enaium.compencil.benchmarks.LayoutKt")
-    applicationDefaultJvmArgs = listOf("-Xms256m", "-Xmx256m", "-XX:+UseSerialGC")
+    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { target ->
+        target.binaries.executable("layout") {
+            entryPoint = "cn.enaium.compencil.benchmarks.native.layout.main"
+            baseName = "compencil-layout-native"
+        }
+        target.binaries.executable("backDispatch") {
+            entryPoint = "cn.enaium.compencil.benchmarks.native.backdispatch.main"
+            baseName = "compencil-back-dispatch-native"
+        }
+        target.binaries.executable("performanceGate") {
+            entryPoint = "cn.enaium.compencil.benchmarks.native.gate.main"
+            baseName = "compencil-performance-gate-native"
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(projects.ui)
+        }
+        getByName("jvmMain").apply {
+            kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
+            kotlin.exclude("cn/enaium/compencil/benchmarks/scenarios/BenchmarkTextEngine.kt")
+            dependencies {
+                implementation(projects.foundation)
+                implementation(projects.platformSdl)
+                implementation(projects.thorvg)
+            }
+        }
+    }
 }
 
-val windowFrames = sourceSets.create("windowFrames")
-windowFrames.kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
-windowFrames.kotlin.exclude("cn/enaium/compencil/benchmarks/scenarios/BenchmarkTextEngine.kt")
-
-dependencies {
-    add(windowFrames.implementationConfigurationName, projects.foundation)
-    add(windowFrames.implementationConfigurationName, projects.platformSdl)
-    add(windowFrames.implementationConfigurationName, projects.thorvg)
-}
-
-tasks.register<Sync>("installWindowFrames") {
-    group = "application"
-    description = "Installs the finite, real-window scrolling benchmark."
-    dependsOn(windowFrames.classesTaskName)
-    into(layout.buildDirectory.dir("windowFrames"))
-    from(windowFrames.output) { into("classes") }
-    from(configurations.named(windowFrames.runtimeClasspathConfigurationName)) { into("lib") }
-}
+val jvmMainCompilation = kotlin.jvm().compilations.getByName("main")
+val jvmMainClasspath = jvmMainCompilation.output.allOutputs + jvmMainCompilation.runtimeDependencyFiles
 
 tasks.register<JavaExec>("backDispatch") {
     group = "application"
     description = "Measures BackDispatcher lookup and full-chain traversal with 1000 handlers."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("cn.enaium.compencil.benchmarks.BackDispatchKt")
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.BackDispatchJvmKt")
+    jvmArgs("-Xms256m", "-Xmx256m", "-XX:+UseSerialGC")
+}
+
+tasks.register<JavaExec>("performanceGate") {
+    group = "verification"
+    description = "Runs the headless composition/render performance regression gate."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.PerformanceGateJvmKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
+            providers.gradleProperty("samples").orNull?.let { "--samples=$it" },
+            providers.gradleProperty("gateMedianMs").orNull?.let { "--median-budget-ms=$it" },
+            providers.gradleProperty("gateP95Ms").orNull?.let { "--p95-budget-ms=$it" },
+        ),
+    )
     jvmArgs("-Xms256m", "-Xmx256m", "-XX:+UseSerialGC")
 }
 
 tasks.register<JavaExec>("bouncingSquares") {
     group = "application"
     description = "Runs 5000 moving, edge-bouncing rectangles in a real window."
-    dependsOn(windowFrames.classesTaskName)
-    classpath = windowFrames.runtimeClasspath
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
     mainClass.set("cn.enaium.compencil.benchmarks.BouncingSquaresKt")
     args(
         providers.gradleProperty("warmup").getOrElse("120"),
@@ -79,8 +114,8 @@ tasks.register<JavaExec>("bouncingSquares") {
 tasks.register<JavaExec>("bouncingComponents") {
     group = "application"
     description = "Runs 3000 moving, edge-bouncing UI components in a real window."
-    dependsOn(windowFrames.classesTaskName)
-    classpath = windowFrames.runtimeClasspath
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
     mainClass.set("cn.enaium.compencil.benchmarks.components.BouncingComponentsKt")
     args(
         listOfNotNull(
@@ -96,8 +131,8 @@ tasks.register<JavaExec>("bouncingComponents") {
 tasks.register<JavaExec>("graphicsModifiers") {
     group = "application"
     description = "Benchmarks animated UI nodes exercising graphics modifiers."
-    dependsOn(windowFrames.classesTaskName)
-    classpath = windowFrames.runtimeClasspath
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
     mainClass.set("cn.enaium.compencil.benchmarks.graphicsmodifiers.GraphicsModifiersKt")
     args(
         listOfNotNull(
@@ -113,27 +148,11 @@ tasks.register<JavaExec>("graphicsModifiers") {
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 
-tasks.register<JavaExec>("performanceGate") {
-    group = "verification"
-    description = "Runs the headless composition/render performance regression gate."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("cn.enaium.compencil.benchmarks.PerformanceGateKt")
-    args(
-        listOfNotNull(
-            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
-            providers.gradleProperty("samples").orNull?.let { "--samples=$it" },
-            providers.gradleProperty("gateMedianMs").orNull?.let { "--median-budget-ms=$it" },
-            providers.gradleProperty("gateP95Ms").orNull?.let { "--p95-budget-ms=$it" },
-        ),
-    )
-    jvmArgs("-Xms256m", "-Xmx256m", "-XX:+UseSerialGC")
-}
-
 tasks.register<JavaExec>("scenarios") {
     group = "application"
     description = "Runs multi-scenario UI workloads (layout, effects, text, shapes, lazy)."
-    dependsOn(windowFrames.classesTaskName)
-    classpath = windowFrames.runtimeClasspath
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
     mainClass.set("cn.enaium.compencil.benchmarks.scenarios.ScenariosKt")
     args(
         listOfNotNull(
@@ -145,4 +164,57 @@ tasks.register<JavaExec>("scenarios") {
     )
     jvmArgs("-Xms768m", "-Xmx768m", "-XX:+UseSerialGC")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
+tasks.register<Sync>("installWindowFrames") {
+    group = "application"
+    description = "Installs the finite, real-window scrolling benchmark."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    into(layout.buildDirectory.dir("windowFrames"))
+    from(jvmMainCompilation.output.allOutputs) { into("classes") }
+    from(jvmMainCompilation.runtimeDependencyFiles) { into("lib") }
+}
+
+val layoutDistDir = layout.buildDirectory.dir("install/compencil-layout")
+tasks.register<Sync>("installDist") {
+    group = "distribution"
+    description = "Installs the layout benchmark distribution."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    into(layoutDistDir)
+    from(jvmMainCompilation.output.allOutputs) { into("classes") }
+    from(jvmMainCompilation.runtimeDependencyFiles) { into("lib") }
+    val unixScript = layoutDistDir.map { it.file("bin/compencil-layout") }
+    val windowsScript = layoutDistDir.map { it.file("bin/compencil-layout.bat") }
+    outputs.file(unixScript)
+    outputs.file(windowsScript)
+    doLast {
+        val unix = unixScript.get().asFile
+        unix.parentFile.mkdirs()
+        unix.writeText(
+            """
+            |#!/bin/sh
+            |APP_HOME=${'$'}(CDPATH= cd -- "${'$'}(dirname -- "${'$'}0")/.." && pwd)
+            |if [ -n "${'$'}JAVA_HOME" ]; then
+            |    JAVA="${'$'}JAVA_HOME/bin/java"
+            |else
+            |    JAVA=java
+            |fi
+            |exec "${'$'}JAVA" -Xms256m -Xmx256m -XX:+UseSerialGC -cp "${'$'}APP_HOME/classes:${'$'}APP_HOME/lib/*" cn.enaium.compencil.benchmarks.LayoutJvmKt "${'$'}@"
+            |""".trimMargin(),
+        )
+        unix.setExecutable(true)
+        val windows = windowsScript.get().asFile
+        windows.writeText(
+            """
+            |@echo off
+            |set APP_HOME=%~dp0..
+            |if defined JAVA_HOME (
+            |  set JAVA_EXE=%JAVA_HOME%\bin\java.exe
+            |) else (
+            |  set JAVA_EXE=java
+            |)
+            |"%JAVA_EXE%" -Xms256m -Xmx256m -XX:+UseSerialGC -cp "%APP_HOME%\classes;%APP_HOME%\lib\*" cn.enaium.compencil.benchmarks.LayoutJvmKt %*
+            |""".trimMargin(),
+        )
+    }
 }

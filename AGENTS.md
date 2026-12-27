@@ -48,9 +48,9 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
 | `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
-| `benchmarks:compencil` | JVM layout, graphics-modifier, real-window, back-dispatch, and bouncing-square benchmarks |
-| `benchmarks:mvvm` | JVM ViewModel, SavedStateHandle, Lifecycle, and ViewModel-backed composition benchmarks |
-| `benchmarks:native` | Kotlin/Native window, graphics-modifier, and bouncing-square benchmarks |
+| `benchmarks:compencil` | KMP (JVM + Native) layout, back-dispatch, performance-gate, graphics-modifier, real-window, and bouncing-square benchmarks |
+| `benchmarks:mvvm` | KMP (JVM + Native) ViewModel, SavedStateHandle, Lifecycle, and ViewModel-backed composition benchmarks |
+| `benchmarks:native` | Kotlin/Native desktop window, graphics-modifier, scenario, and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
 The Navigation utility (`navigationUtilities = 0.1.3`) publishes
@@ -169,6 +169,11 @@ npm run preview    # serve the production build
   -Pwarmup=120 -Psamples=600 -Pcount=64             # Animated graphics modifiers (-Pheadless=true for offscreen)
 ./gradlew :benchmarks:mvvm:benchmark \
   -Pwarmup=20 -Psamples=100                         # ViewModel/SavedStateHandle/Lifecycle MVVM benchmark
+./gradlew :benchmarks:compencil:linkLayoutReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkBackDispatchReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkPerformanceGateReleaseExecutableMacosArm64 \
+  :benchmarks:mvvm:linkMvvmReleaseExecutableMacosArm64 \
+  :benchmarks:native:linkScenariosReleaseExecutableMacosArm64
 ```
 
 Release verifier:
@@ -183,6 +188,11 @@ Release verifier:
 The JVM gallery and tests package the host `compencil_jni` library from
 `platform-sdl/native`; Android packages all four ABIs as `jniLibs`. Native
 targets use Kotlin/Native cinterop and do not depend on JNI or JNA.
+`benchmarks:compencil` and `benchmarks:mvvm` are Kotlin Multiplatform modules
+with a JVM target and `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`, and
+`mingwX64` native targets; `benchmarks:native` builds the window/scenario
+harness for the same desktop native target matrix. On a non-macOS host replace
+`MacosArm64`/`macosArm64` with the host target in the link/run task names.
 
 JVM, Android, and Kotlin/Native text use
 `cn.enaium.harfbuzz:harfbuzz-kmp:1.0.0-fixed.15.2.0` from Maven Central. No
@@ -404,7 +414,9 @@ photon latency. Full JVM/Vulkan/Metal artifacts and historical runs are under
  composition/render gate for 192 animated cards and fails when the median frame
  exceeds 16 ms or p95 exceeds 32 ms; `-PgateMedianMs`/`-PgateP95Ms` override the
  budgets. The gate verifies every simulated frame actually recomposes and
- produces 192 solid-card commands before timing it. See `benchmarks/README.md`
+ produces 192 solid-card commands before timing it. The compatible native gate
+ is `:benchmarks:compencil:runPerformanceGateReleaseExecutableMacosArm64` (or
+ the host target equivalent). See `benchmarks/README.md`
  for the reported numbers and the measurement contract.
 
 `python3 benchmarks/scenarios.py` runs the multi-scenario suite
