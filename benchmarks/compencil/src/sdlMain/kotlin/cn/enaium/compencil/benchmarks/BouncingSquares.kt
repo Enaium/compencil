@@ -22,122 +22,32 @@
 
 package cn.enaium.compencil.benchmarks
 
-import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
-import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.sdl.SdlApplication
 import cn.enaium.compencil.platform.sdl.SdlOffscreenWindow
 import cn.enaium.compencil.platform.sdl.SdlRendererPreference
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.withFrameNanos
-import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.UiComposition
-import cn.enaium.compencil.ui.Modifier
-import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.currentUiScope
-import cn.enaium.compencil.ui.fillMaxSize
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.time.TimeSource
-
-private const val DefaultCount = 5000
-private const val Width = 1280f
-private const val Height = 800f
-private const val Seed = 42
-private const val Background = 0xFF1E1E1E.toInt()
-
-// Kotlin/Native has no System.nanoTime; a monotonic TimeSource is available on every target.
-private val monotonic = TimeSource.Monotonic.markNow()
-private fun nanoTime(): Long = monotonic.elapsedNow().inWholeNanoseconds
-
-/** A 32-bit LCG so the JVM and GPUI workloads consume the same random sequence. */
-private class Lcg(seed: Int) {
-    private var state = seed
-
-    fun next(): Int {
-        state = state * 1664525 + 1013904223
-        return state
-    }
-
-    fun nextFloat(): Float = (next().ushr(8) and 0xFFFFFF) / 16777216f
-}
-
-private class Squares(val count: Int) {
-    val x = FloatArray(count)
-    val y = FloatArray(count)
-    val vx = FloatArray(count)
-    val vy = FloatArray(count)
-    val size = FloatArray(count)
-    val colors = Array(count) { Color.Black }
-
-    init {
-        val random = Lcg(Seed)
-        for (index in 0 until count) {
-            val side = 8f + random.nextFloat() * 64f
-            size[index] = side
-            x[index] = random.nextFloat() * (Width - side)
-            y[index] = random.nextFloat() * (Height - side)
-            vx[index] = (random.nextFloat() * 2f - 1f) * 360f
-            vy[index] = (random.nextFloat() * 2f - 1f) * 360f
-            val rgb = random.next()
-            colors[index] = Color.fromArgb((0xFF000000.toInt()) or (rgb and 0xFFFFFF))
-        }
-    }
-
-    fun update(delta: Float) {
-        val step = min(max(delta, 0f), 0.05f)
-        for (index in 0 until count) {
-            var nextX = x[index] + vx[index] * step
-            if (nextX < 0f) {
-                nextX = 0f
-                vx[index] = -vx[index]
-            } else if (nextX > Width - size[index]) {
-                nextX = Width - size[index]
-                vx[index] = -vx[index]
-            }
-            x[index] = nextX
-
-            var nextY = y[index] + vy[index] * step
-            if (nextY < 0f) {
-                nextY = 0f
-                vy[index] = -vy[index]
-            } else if (nextY > Height - size[index]) {
-                nextY = Height - size[index]
-                vy[index] = -vy[index]
-            }
-            y[index] = nextY
-        }
-    }
-}
 
 /**
  * Independently moving, edge-bouncing rectangles rendered in one canvas.
  * The callback interval and CPU work are recorded separately.
  */
 private fun headless(warmup: Int, samples: Int, count: Int, preference: SdlRendererPreference) {
-    val squares = Squares(count)
+    val squares = BouncingSquaresSimulation(count)
     val frames = LongArray(samples)
     val updates = LongArray(samples)
     val builds = LongArray(samples)
     val draws = LongArray(samples)
     var drawPasses = 0
     UiComposition().use { ui ->
-        SdlOffscreenWindow(Width.toInt(), Height.toInt(), preference).use { surface ->
-            ui.density = Density(surface.width / Width, 1f)
+        SdlOffscreenWindow(BouncingSquaresWidth.toInt(), BouncingSquaresHeight.toInt(), preference).use { surface ->
+            ui.density = Density(surface.width / BouncingSquaresWidth, 1f)
             ui.setContent {
-                Canvas(Modifier.fillMaxSize().background(Color.fromArgb(Background))) {
-                    drawPasses++
-                    val densityScale = density.density
-                    for (index in 0 until count) {
-                        val left = squares.x[index] * densityScale
-                        val top = squares.y[index] * densityScale
-                        drawRect(
-                            Rect(left, top, left + squares.size[index] * densityScale, top + squares.size[index] * densityScale),
-                            squares.colors[index],
-                        )
-                    }
-                }
+                BouncingSquaresCanvas(squares, onPaint = { drawPasses++ })
             }
             repeat(warmup) {
                 squares.update(1f / 60f)
@@ -146,23 +56,23 @@ private fun headless(warmup: Int, samples: Int, count: Int, preference: SdlRende
             }
             check(drawPasses >= warmup) { "Canvas did not redraw during headless warmup" }
             for (index in 0 until samples) {
-                val start = nanoTime()
-                val updateStart = nanoTime()
+                val start = benchmarkNanoTime()
+                val updateStart = benchmarkNanoTime()
                 squares.update(1f / 60f)
-                updates[index] = nanoTime() - updateStart
+                updates[index] = benchmarkNanoTime() - updateStart
                 ui.requestFrame()
-                val buildStart = nanoTime()
+                val buildStart = benchmarkNanoTime()
                 val list = ui.render(surface.width, surface.height)
-                builds[index] = nanoTime() - buildStart
-                val drawStart = nanoTime()
+                builds[index] = benchmarkNanoTime() - buildStart
+                val drawStart = benchmarkNanoTime()
                 surface.draw(list)
-                draws[index] = nanoTime() - drawStart
-                frames[index] = nanoTime() - start
+                draws[index] = benchmarkNanoTime() - drawStart
+                frames[index] = benchmarkNanoTime() - start
             }
             check(drawPasses >= warmup + samples) { "Canvas draw was skipped during sampled frames" }
             // A single download after the measured frames waits for all submitted GPU work.
             surface.readPixels()
-            println("configuration $count ${Width.toInt()} ${Height.toInt()} $Seed")
+            println("configuration $count ${BouncingSquaresWidth.toInt()} ${BouncingSquaresHeight.toInt()} $BouncingSquaresSeed")
             println("renderer ${surface.rendererName}")
             println("framebuffer ${surface.width} ${surface.height}")
             for (index in 0 until samples) {
@@ -180,7 +90,7 @@ fun main(args: Array<String>) {
     val warmup = args[0].toInt()
     val samples = args[1].toInt()
     var headlessMode = false
-    var count = DefaultCount
+    var count = BouncingSquaresDefaultCount
     var preference = SdlRendererPreference.Metal
     var unfocusedRefreshRate = 30f
     for (argument in args.drop(2)) {
@@ -203,32 +113,34 @@ fun main(args: Array<String>) {
         headless(warmup, samples, count, preference)
         return
     }
-    val squares = Squares(count)
+    val squares = BouncingSquaresSimulation(count)
     val intervals = LongArray(samples)
     val updates = LongArray(samples)
     val paints = LongArray(samples)
+    val painted = BooleanArray(samples)
     val host = SdlApplication(preference, unfocusedRefreshRate = unfocusedRefreshRate)
     var sample = -1
     var previous = 0L
     var completed = false
     var failure: Throwable? = null
-    host.run(WindowConfig("Compencil $count squares", Width.toInt(), Height.toInt(), resizable = false)) {
+    host.run(
+        WindowConfig(
+            "Compencil $count squares",
+            BouncingSquaresWidth.toInt(),
+            BouncingSquaresHeight.toInt(),
+            resizable = false,
+        ),
+    ) {
         val ui = currentUiScope.composition
-        Canvas(Modifier.fillMaxSize().background(Color.fromArgb(Background))) {
-            val densityScale = density.density
-            val start = nanoTime()
-            for (index in 0 until count) {
-                val left = squares.x[index] * densityScale
-                val top = squares.y[index] * densityScale
-                drawRect(
-                    Rect(left, top, left + squares.size[index] * densityScale, top + squares.size[index] * densityScale),
-                    squares.colors[index],
-                )
-            }
-            if (sample in 0 until samples) {
-                paints[sample] = nanoTime() - start
-            }
-        }
+        BouncingSquaresCanvas(
+            squares,
+            onPaint = { elapsed ->
+                if (sample in 0 until samples) {
+                    paints[sample] = elapsed
+                    painted[sample] = true
+                }
+            },
+        )
         LaunchedEffect(Unit) {
             try {
                 val end = warmup + samples
@@ -237,9 +149,9 @@ fun main(args: Array<String>) {
                         if (frame in (warmup + 1)..end) {
                             sample = frame - warmup - 1
                             if (previous != 0L) intervals[sample] = now - previous
-                            val start = nanoTime()
+                            val start = benchmarkNanoTime()
                             squares.update(if (previous == 0L) 0f else (now - previous) / 1_000_000_000f)
-                            updates[sample] = nanoTime() - start
+                            updates[sample] = benchmarkNanoTime() - start
                             ui.requestFrame()
                         } else {
                             sample = -1
@@ -259,8 +171,8 @@ fun main(args: Array<String>) {
     }
     failure?.let { throw it }
     check(completed) { "Window closed before the benchmark completed" }
-    check(paints.all { it > 0 }) { "Canvas draw was skipped during sampled frames" }
-    println("configuration $count ${Width.toInt()} ${Height.toInt()} $Seed")
+    check(painted.all { it }) { "Canvas draw was skipped during sampled frames" }
+    println("configuration $count ${BouncingSquaresWidth.toInt()} ${BouncingSquaresHeight.toInt()} $BouncingSquaresSeed")
     println("renderer ${host.activeRendererName}")
     for (index in 0 until samples) {
         println("sample_ns ${intervals[index]}")

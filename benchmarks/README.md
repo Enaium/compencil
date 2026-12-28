@@ -70,7 +70,7 @@ The existing focused benchmarks remain available: `compare.py` (layout only),
 
 ## Offscreen rendering benchmark
 
-The offscreen benchmark lives in `benchmarks/compencil/src/commonMain` and runs
+The offscreen benchmark lives in `benchmarks/compencil/src/sdlMain` and runs
 on both JVM and desktop native targets. On the JVM:
 
 ```bash
@@ -156,19 +156,51 @@ reporting a no-op optimization.
  scanout are measured by the dedicated benchmark harnesses instead. The CI
  `verify` job runs the gate alongside `jvmTest`, compiler tests, and `apiCheck`.
 
-## Kotlin Multiplatform and native targets
+## Kotlin Multiplatform, native, and browser targets
 
 `benchmarks:compencil` and `benchmarks:mvvm` are Kotlin Multiplatform projects
 with a JVM target and desktop native targets (`macosArm64`, `macosX64`,
-`linuxX64`, `linuxArm64`, `mingwX64`). All benchmark implementations live in
-`commonMain`; JVM and native source sets contain only thin entry points and
-platform text/file hooks. Both runtimes expose the same benchmarks: layout,
-back-dispatch, performance-gate, offscreen, bouncing-squares,
-bouncing-components, graphics-modifiers, real-window, scenarios, and MVVM.
+`linuxX64`, `linuxArm64`, `mingwX64`). `benchmarks:compencil` also has `js` and
+`wasmJs` browser targets. Pure benchmark logic and the shared bouncing-squares
+simulation/canvas live in `commonMain`; SDL desktop hosts live in `sdlMain`
+(JVM + native), browser hosts live in `browserMain` (JS + WasmJS), and the
+platform source sets contain thin entry points and text/file hooks. Desktop
+runtimes expose layout, back-dispatch, performance-gate, offscreen,
+bouncing-squares, bouncing-components, graphics-modifiers, real-window,
+scenarios, and the MVVM module benchmarks. JS/WasmJS browser distributions
+currently expose the bouncing-squares benchmark through `platform-web`.
 The existing Python scripts and JVM Gradle task names (`installDist`,
 `installWindowFrames`, `performanceGate`, `backDispatch`, `scenarios`,
 `bouncingSquares`, `bouncingComponents`, `graphicsModifiers`, `offscreen`,
 `benchmark`) remain compatible.
+
+Browser bouncing-squares coverage:
+
+```bash
+# Run in a browser development server (query parameters configure the run)
+./gradlew :benchmarks:compencil:jsBrowserDevelopmentRun
+./gradlew :benchmarks:compencil:wasmJsBrowserDevelopmentRun
+
+# Build the production distributions
+./gradlew :benchmarks:compencil:jsBrowserDistribution \
+  :benchmarks:compencil:wasmJsBrowserDistribution
+
+# Run the browser regression tests on both targets
+./gradlew :benchmarks:compencil:jsBrowserTest \
+  :benchmarks:compencil:wasmJsBrowserTest
+```
+
+Browser query parameters are `warmup` (default 30), `samples` (120), `count`
+(5000), `backend` (`webgpu` default with WebGL2/software fallback, or
+`webgl2`/`software`), and optional `width`/`height`. `WebApplicationHost` caps
+the logical surface to the browser viewport (with a 320×240 minimum), and the
+runner fits the square simulation to that resolved surface. The page prints
+`configuration` (actual logical size), `renderer`, `framebuffer` (canvas pixel
+size, including device-pixel ratio up to 2x), `platform`, `status`, and
+per-sample `sample_ns`/`update_ns`/`paint_ns` lines to the console and to
+`#benchmark-output`. The browser tests verify the simulation stays in bounds
+with velocity reversal after edge collisions and that the browser host renders
+and completes the sampled frames on both JS and WasmJS.
 
 Link and run the Kotlin/Native release benchmarks on macOS arm64:
 

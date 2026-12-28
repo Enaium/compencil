@@ -35,10 +35,10 @@ float coverage(vec2 point, vec2 size, vec4 r) {
 float pathCoverage(vec2 point, int first, int count, bool evenOdd) {
     if (count == 0) return 1.0;
     float covered = 0.0;
-    for (int sample = 0; sample < 4; ++sample) {
+    for (int sampleIndex = 0; sampleIndex < 4; ++sampleIndex) {
         vec2 samplePoint = point + vec2(
-            (sample == 0 || sample == 2) ? -0.25 : 0.25,
-            sample < 2 ? -0.25 : 0.25
+            (sampleIndex == 0 || sampleIndex == 2) ? -0.25 : 0.25,
+            sampleIndex < 2 ? -0.25 : 0.25
         );
         int winding = 0;
         bool inside = false;

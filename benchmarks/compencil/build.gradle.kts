@@ -37,6 +37,30 @@ kotlin {
         }
     }
 
+    js {
+        browser {
+            testTask {
+                useKarma {
+                    useChromeHeadless()
+                }
+            }
+        }
+        binaries.executable()
+    }
+
+    wasmJs {
+        browser {
+            testTask {
+                useKarma {
+                    useChromeHeadless()
+                }
+            }
+        }
+        binaries.executable()
+    }
+
+    applyDefaultHierarchyTemplate()
+
     listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64(), mingwX64()).forEach { target ->
         target.binaries.executable("layout") {
             entryPoint = "cn.enaium.compencil.benchmarks.native.layout.main"
@@ -80,11 +104,36 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.ui)
             implementation(projects.foundation)
-            implementation(projects.platformSdl)
-            implementation(projects.renderer)
-            implementation(projects.thorvg)
-            implementation(libs.kotlinx.io.core)
         }
+        val sdlMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                implementation(projects.platformSdl)
+                implementation(projects.renderer)
+                implementation(projects.thorvg)
+                implementation(libs.kotlinx.io.core)
+            }
+        }
+        val browserMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                implementation(projects.platformWeb)
+                implementation(libs.kotlinx.browser)
+            }
+        }
+        jvmMain.get().dependsOn(sdlMain)
+        nativeMain.get().dependsOn(sdlMain)
+        jsMain.get().dependsOn(browserMain)
+        wasmJsMain.get().dependsOn(browserMain)
+        val browserTest by creating {
+            dependsOn(commonTest.get())
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.test)
+            }
+        }
+        jsTest.get().dependsOn(browserTest)
+        wasmJsTest.get().dependsOn(browserTest)
     }
 }
 

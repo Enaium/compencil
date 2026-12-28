@@ -83,6 +83,8 @@ jobs:
           :samples:tiny:wasmJsBrowserDistribution
           :samples:text:jsBrowserDistribution
           :samples:text:wasmJsBrowserDistribution
+          :benchmarks:compencil:jsBrowserDistribution
+          :benchmarks:compencil:wasmJsBrowserDistribution
 
       - name: Run headless WASI checks
         run: >

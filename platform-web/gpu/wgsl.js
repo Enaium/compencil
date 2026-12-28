@@ -25,9 +25,9 @@ fn coverage(point: vec2f, size: vec2f, r: vec4f) -> f32 {
 fn pathCoverage(point: vec2f, first: u32, count: u32, evenOdd: bool) -> f32 {
     if (count == 0u) { return 1.0; }
     var covered = 0.0;
-    for (var sample = 0; sample < 4; sample++) {
-        let sx: f32 = select(-0.25, 0.25, sample == 1 || sample == 3);
-        let sy: f32 = select(-0.25, 0.25, sample >= 2);
+    for (var sampleIndex = 0; sampleIndex < 4; sampleIndex++) {
+        let sx: f32 = select(-0.25, 0.25, sampleIndex == 1 || sampleIndex == 3);
+        let sy: f32 = select(-0.25, 0.25, sampleIndex >= 2);
         let samplePoint = point + vec2f(sx, sy);
         var winding: i32 = 0;
         var inside = false;
