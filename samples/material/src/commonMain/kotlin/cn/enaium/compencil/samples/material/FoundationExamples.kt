@@ -22,12 +22,14 @@
 
 package cn.enaium.compencil.samples.material
 
+import cn.enaium.compencil.foundation.Canvas
 import cn.enaium.compencil.foundation.FlowColumn
 import cn.enaium.compencil.foundation.FlowRow
 import cn.enaium.compencil.foundation.GridCells
 import cn.enaium.compencil.foundation.GridItemSpan
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
+import cn.enaium.compencil.foundation.Image
 import cn.enaium.compencil.foundation.LazyColumn
 import cn.enaium.compencil.foundation.LazyGridScope
 import cn.enaium.compencil.foundation.LazyHorizontalGrid
@@ -38,6 +40,8 @@ import cn.enaium.compencil.foundation.horizontalScroll
 import cn.enaium.compencil.foundation.rememberLazyGridState
 import cn.enaium.compencil.foundation.rememberLazyListState
 import cn.enaium.compencil.foundation.rememberScrollState
+import cn.enaium.compencil.foundation.text.BasicText
+import cn.enaium.compencil.foundation.text.BasicTextField
 import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Offset
@@ -56,18 +60,15 @@ import cn.enaium.compencil.material3.MaterialTheme
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
-import cn.enaium.compencil.ui.BasicText
-import cn.enaium.compencil.ui.BasicTextField
 import cn.enaium.compencil.ui.BorderStroke
 import cn.enaium.compencil.ui.Box
-import cn.enaium.compencil.ui.Canvas
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.ContentScale
 import cn.enaium.compencil.ui.Divider
 import cn.enaium.compencil.ui.HorizontalArrangement
-import cn.enaium.compencil.ui.Image
 import cn.enaium.compencil.ui.rememberVectorPainter
 import cn.enaium.compencil.ui.Layout
+import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
@@ -250,10 +251,22 @@ private fun EditorExample() {
     val name = remember { mutableStateOf("Cedar Ridge") }
     val scheme = MaterialTheme.colorScheme
     SampleGroup("Trail name") {
-        BasicTextField(name.value, { name.value = it }, Modifier.fillMaxWidth().height(48.dp)
-            .border(1.dp, scheme.outline, MaterialTheme.shapes.small).padding(10.dp)
-            .semantics { role = SemanticsRole.TextField; label = "Trail name" },
-            singleLine = true, placeholder = "Enter a trail name", cursorColor = scheme.primary, textColor = scheme.onSurface)
+        BasicTextField(
+            value = name.value,
+            onValueChange = { name.value = it },
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+                .border(1.dp, scheme.outline, MaterialTheme.shapes.small).padding(10.dp)
+                .semantics { role = SemanticsRole.TextField; label = "Trail name" },
+            singleLine = true,
+            textStyle = LocalTextStyle.current.copy(color = scheme.onSurface),
+            cursorBrush = Brush.solid(scheme.primary),
+            decorationBox = { innerTextField ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (name.value.isEmpty()) Text("Enter a trail name", color = scheme.onSurfaceVariant)
+                    innerTextField()
+                }
+            },
+        )
         SampleNote("Preview")
         Text(name.value.ifBlank { "Untitled trail" }, style = MaterialTheme.typography.titleLarge)
     }

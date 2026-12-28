@@ -26,11 +26,27 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
+import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Orientation
 import cn.enaium.compencil.ui.ScrollElement
 import cn.enaium.compencil.ui.then
+
+/**
+ * Rejects scrollable containers measured with infinite constraints on their
+ * scrolling axis, which would make the scroll range indeterminate.
+ */
+fun checkScrollableContainerConstraints(constraints: Constraints, orientation: Orientation) {
+    when (orientation) {
+        Orientation.Vertical -> check(constraints.maxHeight != Constraints.Infinity) {
+            "Vertically scrollable component was measured with an infinity maximum height constraint"
+        }
+        Orientation.Horizontal -> check(constraints.maxWidth != Constraints.Infinity) {
+            "Horizontally scrollable component was measured with an infinity maximum width constraint"
+        }
+    }
+}
 
 /** Called with the amount scrolled by a programmatic scroll operation. */
 fun interface ScrollScope {

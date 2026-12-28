@@ -27,15 +27,19 @@ import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.FilterQuality
+import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageVector
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathBuilder
 import cn.enaium.compencil.graphics.StrokeCap
 import cn.enaium.compencil.graphics.StrokeJoin
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.BitmapPainter
 import cn.enaium.compencil.ui.Image
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Painter
 import cn.enaium.compencil.ui.rememberVectorPainter
 import cn.enaium.compencil.ui.size
 
@@ -46,11 +50,51 @@ fun Icon(
     modifier: Modifier = Modifier.size(24.dp),
     tint: Color = LocalContentColor.current,
 ) {
-    Image(
+    Icon(
         painter = rememberVectorPainter(image),
         contentDescription = contentDescription,
         modifier = modifier,
+        tint = tint,
+    )
+}
+
+/** Foundation icon for a [Painter], tinted with [tint]. */
+@Composable
+fun Icon(
+    painter: Painter,
+    contentDescription: String?,
+    modifier: Modifier = Modifier.size(24.dp),
+    tint: Color = LocalContentColor.current,
+    filterQuality: FilterQuality = FilterQuality.Low,
+    clipToBounds: Boolean = true,
+) {
+    Image(
+        painter = painter,
+        contentDescription = contentDescription,
+        modifier = modifier,
         colorFilter = ColorFilter.tint(tint),
+        filterQuality = filterQuality,
+        clipToBounds = clipToBounds,
+    )
+}
+
+/** Foundation icon for an [ImageBitmap], tinted with [tint]. */
+@Composable
+fun Icon(
+    image: ImageBitmap,
+    contentDescription: String?,
+    modifier: Modifier = Modifier.size(24.dp),
+    tint: Color = LocalContentColor.current,
+    filterQuality: FilterQuality = FilterQuality.Low,
+    clipToBounds: Boolean = true,
+) {
+    Icon(
+        painter = BitmapPainter(image),
+        contentDescription = contentDescription,
+        modifier = modifier,
+        tint = tint,
+        filterQuality = filterQuality,
+        clipToBounds = clipToBounds,
     )
 }
 

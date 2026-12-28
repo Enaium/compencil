@@ -325,6 +325,10 @@ public final class cn/enaium/compencil/foundation/GridItemSpan {
 public final class cn/enaium/compencil/foundation/IconKt {
 	public static final fun Icon-W1fyV6c (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;J)V
 	public static synthetic fun Icon-W1fyV6c$default (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;JILjava/lang/Object;)V
+	public static final fun Icon-tEraCqQ (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;JLcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static final fun Icon-tEraCqQ (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;JLcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static synthetic fun Icon-tEraCqQ$default (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;JLcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
+	public static synthetic fun Icon-tEraCqQ$default (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;JLcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
 	public static final fun getDefault (Lcn/enaium/compencil/foundation/Icons;)Lcn/enaium/compencil/foundation/Icons;
 }
 
@@ -342,6 +346,19 @@ public final class cn/enaium/compencil/foundation/Icons {
 	public final fun getSearch ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getSettings ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getStar ()Lcn/enaium/compencil/graphics/ImageVector;
+}
+
+public final class cn/enaium/compencil/foundation/ImageKt {
+	public static final fun AnimatedImage (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Integer;Ljava/lang/Integer;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/ColorFilter;ZILjava/lang/Integer;)V
+	public static synthetic fun AnimatedImage$default (Lcn/enaium/compencil/graphics/ImageSource;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Ljava/lang/Integer;Ljava/lang/Integer;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/FilterQuality;Lcn/enaium/compencil/graphics/ColorFilter;ZILjava/lang/Integer;ILjava/lang/Object;)V
+	public static final fun Image (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static final fun Image (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static final fun Image (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
+	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
+	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
+	public static synthetic fun Image$default (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
+	public static final fun imageResource (I)Lcn/enaium/compencil/graphics/ImageBitmap;
+	public static final fun painterResource (I)Lcn/enaium/compencil/ui/Painter;
 }
 
 public final class cn/enaium/compencil/foundation/LazyCacheWindowKt {
@@ -940,12 +957,6 @@ public final class cn/enaium/compencil/foundation/PrimitivesKt {
 	public static final fun Canvas (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun Canvas$default (Lcn/enaium/compencil/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static synthetic fun Canvas$default (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static final fun Image (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;)V
-	public static final fun Image (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
-	public static final fun Image (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;)V
-	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ILjava/lang/Object;)V
-	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageVector;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
-	public static synthetic fun Image$default (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/foundation/ScrollKt {
@@ -982,6 +993,7 @@ public final class cn/enaium/compencil/foundation/ScrollState : cn/enaium/compen
 }
 
 public final class cn/enaium/compencil/foundation/ScrollableKt {
+	public static final fun checkScrollableContainerConstraints (Lcn/enaium/compencil/ui/Constraints;Lcn/enaium/compencil/ui/Orientation;)V
 	public static final fun rememberScrollableState (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/foundation/ScrollableState;
 	public static final fun scrollable (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/ScrollableState;Lcn/enaium/compencil/ui/Orientation;ZZLcn/enaium/compencil/ui/MutableInteractionSource;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun scrollable$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/ScrollableState;Lcn/enaium/compencil/ui/Orientation;ZZLcn/enaium/compencil/ui/MutableInteractionSource;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
@@ -1078,6 +1090,10 @@ public final class cn/enaium/compencil/foundation/StaggeredGridCells$FixedSize :
 	public final fun getSize-bmd1Vgg ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/foundation/SystemThemeKt {
+	public static final fun isSystemInDarkTheme ()Z
 }
 
 public final class cn/enaium/compencil/foundation/lazy/layout/LazyLayoutCacheWindowKt {

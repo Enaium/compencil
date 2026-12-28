@@ -22,20 +22,11 @@
 
 package cn.enaium.compencil.foundation
 
-import cn.enaium.compencil.geometry.Alignment
-import cn.enaium.compencil.graphics.ColorFilter
-import cn.enaium.compencil.graphics.FilterQuality
-import cn.enaium.compencil.graphics.ImageBitmap
-import cn.enaium.compencil.graphics.ImageVector
 import cn.enaium.compencil.runtime.Composable
-import cn.enaium.compencil.ui.ContentScale
 import cn.enaium.compencil.ui.DrawScope
 import cn.enaium.compencil.ui.Modifier
-import cn.enaium.compencil.ui.Painter
-import cn.enaium.compencil.ui.rememberVectorPainter
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.Canvas as UiCanvas
-import cn.enaium.compencil.ui.Image as UiImage
 
 /** Foundation drawing surface. */
 @Composable
@@ -56,73 +47,5 @@ fun Canvas(
     UiCanvas(
         modifier = modifier.semantics { this.contentDescription = contentDescription },
         onDraw = onDraw,
-    )
-}
-
-/** Foundation image for a [Painter]. */
-@Composable
-fun Image(
-    painter: Painter,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    alignment: Alignment = Alignment.Center,
-    contentScale: ContentScale = ContentScale.Fit,
-    alpha: Float = 1f,
-    colorFilter: ColorFilter? = null,
-) {
-    UiImage(
-        painter = painter,
-        contentDescription = contentDescription,
-        modifier = modifier,
-        alignment = alignment,
-        contentScale = contentScale,
-        alpha = alpha,
-        colorFilter = colorFilter,
-    )
-}
-
-/** Foundation image for an [ImageBitmap]. */
-@Composable
-fun Image(
-    bitmap: ImageBitmap,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    alignment: Alignment = Alignment.Center,
-    contentScale: ContentScale = ContentScale.Fit,
-    alpha: Float = 1f,
-    colorFilter: ColorFilter? = null,
-    filterQuality: FilterQuality = FilterQuality.Low,
-) {
-    UiImage(
-        image = bitmap,
-        contentDescription = contentDescription,
-        modifier = modifier,
-        alignment = alignment,
-        contentScale = contentScale,
-        alpha = alpha,
-        colorFilter = colorFilter,
-        filterQuality = filterQuality,
-    )
-}
-
-/** Foundation image for an [ImageVector]. */
-@Composable
-fun Image(
-    imageVector: ImageVector,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    alignment: Alignment = Alignment.Center,
-    contentScale: ContentScale = ContentScale.Fit,
-    alpha: Float = 1f,
-    colorFilter: ColorFilter? = null,
-) {
-    Image(
-        painter = rememberVectorPainter(imageVector),
-        contentDescription = contentDescription,
-        modifier = modifier,
-        alignment = alignment,
-        contentScale = contentScale,
-        alpha = alpha,
-        colorFilter = colorFilter,
     )
 }
