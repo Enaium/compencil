@@ -25,4 +25,4 @@ package cn.enaium.compencil.benchmarks.scenarios
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.thorvg.loadDesktopTextEngine
 
-internal fun benchmarkDesktopTextEngine(): TextEngine? = loadDesktopTextEngine()
+internal actual fun benchmarkDesktopTextEngine(): TextEngine? = loadDesktopTextEngine()

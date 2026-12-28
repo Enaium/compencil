@@ -163,14 +163,14 @@ def main():
         else:
             target, target_dir = "MacosX64", "macosX64"
         subprocess.run(
-            [gradlew, "--console=plain", f":benchmarks:native:linkScenariosReleaseExecutable{target}"],
+            [gradlew, "--console=plain", f":benchmarks:compencil:linkScenariosReleaseExecutable{target}"],
             cwd=ROOT,
             env=env,
             stdout=sys.stderr,
             check=True,
         )
         compencil_binary = (
-            BENCH / "native" / "build" / "bin" / target_dir / "scenariosReleaseExecutable" /
+            BENCH / "compencil" / "build" / "bin" / target_dir / "scenariosReleaseExecutable" /
             "compencil-scenarios-native.kexe"
         )
         if not compencil_binary.is_file():

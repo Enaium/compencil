@@ -50,20 +50,40 @@ kotlin {
             entryPoint = "cn.enaium.compencil.benchmarks.native.gate.main"
             baseName = "compencil-performance-gate-native"
         }
+        target.binaries.executable("offscreen") {
+            entryPoint = "cn.enaium.compencil.benchmarks.native.offscreen.main"
+            baseName = "compencil-offscreen-native"
+        }
+        target.binaries.executable("bouncingSquares") {
+            entryPoint = "cn.enaium.compencil.benchmarks.main"
+            baseName = "compencil-bouncing-native"
+        }
+        target.binaries.executable("bouncingComponents") {
+            entryPoint = "cn.enaium.compencil.benchmarks.components.main"
+            baseName = "compencil-components-native"
+        }
+        target.binaries.executable("graphicsModifiers") {
+            entryPoint = "cn.enaium.compencil.benchmarks.graphicsmodifiers.main"
+            baseName = "compencil-graphics-modifiers-native"
+        }
+        target.binaries.executable("scenarios") {
+            entryPoint = "cn.enaium.compencil.benchmarks.scenarios.main"
+            baseName = "compencil-scenarios-native"
+        }
+        target.binaries.executable("windowFrames") {
+            entryPoint = "cn.enaium.compencil.benchmarks.native.windowframes.main"
+            baseName = "compencil-window-frames-native"
+        }
     }
 
     sourceSets {
         commonMain.dependencies {
             implementation(projects.ui)
-        }
-        getByName("jvmMain").apply {
-            kotlin.srcDir(layout.projectDirectory.dir("../shared/src"))
-            kotlin.exclude("cn/enaium/compencil/benchmarks/scenarios/BenchmarkTextEngine.kt")
-            dependencies {
-                implementation(projects.foundation)
-                implementation(projects.platformSdl)
-                implementation(projects.thorvg)
-            }
+            implementation(projects.foundation)
+            implementation(projects.platformSdl)
+            implementation(projects.renderer)
+            implementation(projects.thorvg)
+            implementation(libs.kotlinx.io.core)
         }
     }
 }

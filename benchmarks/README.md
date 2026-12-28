@@ -70,8 +70,24 @@ The existing focused benchmarks remain available: `compare.py` (layout only),
 
 ## Offscreen rendering benchmark
 
-`./gradlew :benchmarks:compencil:offscreen -Pwarmup=20 -Psamples=60 -Pwidth=640 -Pheight=360 -PcpuWidth=320 -PcpuHeight=180`
-measures the external-frame pipeline on the JVM. It reports:
+The offscreen benchmark lives in `benchmarks/compencil/src/commonMain` and runs
+on both JVM and desktop native targets. On the JVM:
+
+```bash
+./gradlew :benchmarks:compencil:offscreen \
+  -Pwarmup=20 -Psamples=60 -Pwidth=640 -Pheight=360 \
+  -PcpuWidth=320 -PcpuHeight=180
+```
+
+Native macOS arm64:
+
+```bash
+./gradlew :benchmarks:compencil:linkOffscreenReleaseExecutableMacosArm64
+benchmarks/compencil/build/bin/macosArm64/offscreenReleaseExecutable/compencil-offscreen-native.kexe \
+  --warmup=20 --samples=60 --width=640 --height=360 --cpu-width=320 --cpu-height=180
+```
+
+Both runners report:
 
 - `frame-pool roundtrip`: latest-frame-wins publish/acquire/release cost with
   three custom-handle slots and no UI.
@@ -87,23 +103,23 @@ measures the external-frame pipeline on the JVM. It reports:
   OpenGL is unavailable the task prints why and continues; pass
   `-Pbackend=none` to skip it.
 
-On an Apple M5 with OpenGL 4.1 Metal 91.7, a 640x360 request creates a
-1280x720 pixel hidden surface. A 20-warmup, 60-sample run produced:
+On an Apple M5 with OpenGL 4.1 Metal 91.7, Kotlin 2.4.21, a 640x360 request
+creates a 1280x720 pixel hidden surface. A 20-warmup, 60-sample run produced:
 
-| Workload | Median | p95 | Notes |
+| Workload | JVM median (p95) | Native median (p95) | Notes |
 | --- | ---: | ---: | --- |
-| Frame-pool roundtrip (640x360) | 0.009 ms | 0.018 ms | 108,589 frames/s, 3 buffers |
-| UI display list + publish (640x360) | 0.029 ms | 0.052 ms | 34,237 frames/s, 0 recompositions |
-| CPU fallback software render (320x180) | 0.092 ms | 0.108 ms | 10,845 frames/s |
-| OpenGL zero-copy GPU submission (1280x720) | 0.076 ms | 0.154 ms | 13,136 submissions/s |
-| OpenGL zero-copy full frame with fence wait (1280x720) | 1.343 ms | 1.444 ms | 745 frames/s when producer is unthrottled |
+| Frame-pool roundtrip (640x360) | 5.2 us (8.3 us) | 0.375 us (0.416 us) | 3 buffers |
+| UI display list + publish (640x360) | 30.4 us (46.1 us) | 2.25 us (4.79 us) | 0 recompositions |
+| CPU fallback software render (320x180) | 156.2 us (201.5 us) | 109.0 us (122.1 us) | aligned 1:1 fast path |
+| OpenGL zero-copy GPU submission (1280x720) | 71.8 us (89.9 us) | 46.9 us (60.3 us) | shared texture/FBO path |
+| OpenGL zero-copy full frame with fence wait (1280x720) | 1.339 ms (1.369 ms) | 1.329 ms (1.338 ms) | producer unthrottled |
 
 The benchmark runs producer and consumer back-to-back without display pacing,
 so `opengl-acquire-wait` reflects real GPU frame completion backpressure
-(1.232 ms median here); at 60 Hz display pacing it is hidden by the frame
-interval. The zero-copy path avoids the per-frame parameter texture upload
-(once a display list's parameter table is unchanged) and the aligned software
-fast path avoids bilinear sampling for exact 1:1 CPU frames.
+(1.229 ms JVM, 1.278 ms Native here); at 60 Hz display pacing it is hidden by
+the frame interval. The zero-copy path avoids the per-frame parameter texture
+upload (once a display list's parameter table is unchanged) and the aligned
+software fast path avoids bilinear sampling for exact 1:1 CPU frames.
 
 ## MVVM benchmark
 
@@ -144,19 +160,28 @@ reporting a no-op optimization.
 
 `benchmarks:compencil` and `benchmarks:mvvm` are Kotlin Multiplatform projects
 with a JVM target and desktop native targets (`macosArm64`, `macosX64`,
-`linuxX64`, `linuxArm64`, `mingwX64`). `benchmarks:native` builds the
-Kotlin/Native window and scenario harnesses for the same desktop target matrix.
+`linuxX64`, `linuxArm64`, `mingwX64`). All benchmark implementations live in
+`commonMain`; JVM and native source sets contain only thin entry points and
+platform text/file hooks. Both runtimes expose the same benchmarks: layout,
+back-dispatch, performance-gate, offscreen, bouncing-squares,
+bouncing-components, graphics-modifiers, real-window, scenarios, and MVVM.
 The existing Python scripts and JVM Gradle task names (`installDist`,
 `installWindowFrames`, `performanceGate`, `backDispatch`, `scenarios`,
- `bouncingSquares`, `bouncingComponents`, `graphicsModifiers`, `offscreen`, `benchmark`)
-remain compatible.
+`bouncingSquares`, `bouncingComponents`, `graphicsModifiers`, `offscreen`,
+`benchmark`) remain compatible.
 
-Link and run the focused Kotlin/Native release benchmarks on macOS arm64:
+Link and run the Kotlin/Native release benchmarks on macOS arm64:
 
 ```bash
 ./gradlew :benchmarks:compencil:linkLayoutReleaseExecutableMacosArm64 \
   :benchmarks:compencil:linkBackDispatchReleaseExecutableMacosArm64 \
   :benchmarks:compencil:linkPerformanceGateReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkOffscreenReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkBouncingSquaresReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkBouncingComponentsReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkGraphicsModifiersReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkScenariosReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkWindowFramesReleaseExecutableMacosArm64 \
   :benchmarks:mvvm:linkMvvmReleaseExecutableMacosArm64
 
 benchmarks/compencil/build/bin/macosArm64/layoutReleaseExecutable/compencil-layout-native.kexe \
@@ -181,6 +206,9 @@ latest focused run reported:
 | Layout, 16×12 tiles, 101 samples | median 0.101 ms, p95 0.213 ms |
 | Back dispatch, 1000 handlers, top consumer | 3.60 µs/op |
 | Performance gate, 192 cards, 60 warmup / 180 samples | median 0.114 ms, p95 0.229 ms, PASS |
+| Offscreen frame pool, 640×360 | see Offscreen rendering benchmark |
+| Offscreen CPU fallback software render, 320×180 | see Offscreen rendering benchmark |
+| Offscreen OpenGL zero-copy submission, 1280×720 | see Offscreen rendering benchmark |
 | MVVM cached ViewModel lookup | median 124 ns |
 | MVVM `SavedStateHandle` get/set | median 76 ns |
 | MVVM ViewModel recompose + render | median 4.792 µs |

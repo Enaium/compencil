@@ -48,9 +48,8 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
 | `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
-| `benchmarks:compencil` | KMP (JVM + Native) layout, back-dispatch, performance-gate, graphics-modifier, real-window, and bouncing-square benchmarks |
+| `benchmarks:compencil` | KMP (JVM + Native) layout, back-dispatch, performance-gate, offscreen external-frame, bouncing-square/component, graphics-modifier, real-window, and scenario benchmarks |
 | `benchmarks:mvvm` | KMP (JVM + Native) ViewModel, SavedStateHandle, Lifecycle, and ViewModel-backed composition benchmarks |
-| `benchmarks:native` | Kotlin/Native desktop window, graphics-modifier, scenario, and bouncing-square benchmarks |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
 The Navigation utility (`navigationUtilities = 0.1.3`) publishes
@@ -172,8 +171,9 @@ npm run preview    # serve the production build
 ./gradlew :benchmarks:compencil:linkLayoutReleaseExecutableMacosArm64 \
   :benchmarks:compencil:linkBackDispatchReleaseExecutableMacosArm64 \
   :benchmarks:compencil:linkPerformanceGateReleaseExecutableMacosArm64 \
-  :benchmarks:mvvm:linkMvvmReleaseExecutableMacosArm64 \
-  :benchmarks:native:linkScenariosReleaseExecutableMacosArm64
+  :benchmarks:compencil:linkOffscreenReleaseExecutableMacosArm64 \
+  :benchmarks:compencil:linkScenariosReleaseExecutableMacosArm64 \
+  :benchmarks:mvvm:linkMvvmReleaseExecutableMacosArm64
 ```
 
 Release verifier:
@@ -190,8 +190,11 @@ The JVM gallery and tests package the host `compencil_jni` library from
 targets use Kotlin/Native cinterop and do not depend on JNI or JNA.
 `benchmarks:compencil` and `benchmarks:mvvm` are Kotlin Multiplatform modules
 with a JVM target and `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`, and
-`mingwX64` native targets; `benchmarks:native` builds the window/scenario
-harness for the same desktop native target matrix. On a non-macOS host replace
+`mingwX64` native targets. Benchmark implementations live in `commonMain` with
+thin JVM and native entry points so every benchmark runs on both runtimes.
+Desktop native executables cover layout, back-dispatch, performance-gate,
+offscreen, bouncing-squares, bouncing-components, graphics-modifiers,
+real-window, and scenarios. On a non-macOS host replace
 `MacosArm64`/`macosArm64` with the host target in the link/run task names.
 
 JVM, Android, and Kotlin/Native text use

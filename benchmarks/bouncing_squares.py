@@ -165,9 +165,9 @@ def main():
             target, target_dir = "MacosArm64", "macosArm64"
         else:
             target, target_dir = "MacosX64", "macosX64"
-        subprocess.run([gradlew, "--console=plain", f":benchmarks:native:linkReleaseExecutable{target}"],
+        subprocess.run([gradlew, "--console=plain", f":benchmarks:compencil:linkBouncingSquaresReleaseExecutable{target}"],
                        cwd=ROOT, env=env, stdout=sys.stderr, check=True)
-        compencil_binary = (BENCH / "native" / "build" / "bin" / target_dir / "releaseExecutable" /
+        compencil_binary = (BENCH / "compencil" / "build" / "bin" / target_dir / "bouncingSquaresReleaseExecutable" /
                             "compencil-bouncing-native.kexe")
         if not compencil_binary.is_file():
             raise SystemExit(f"Native benchmark was not linked: {compencil_binary}")
