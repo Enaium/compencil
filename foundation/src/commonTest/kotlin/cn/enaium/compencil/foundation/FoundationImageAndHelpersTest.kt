@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageAnimationInfo
 import cn.enaium.compencil.graphics.ImageBitmap
@@ -110,6 +111,8 @@ class FoundationImageAndHelpersTest {
                     )
                 }
                 val list = ui.render(4, 4)
+                val drawImage = list.commands.filterIsInstance<DrawCommand.DrawImage>().single()
+                assertEquals(FilterQuality.Nearest, drawImage.filterQuality)
                 renderer.render(list)
                 assertEquals(Color.Red.toArgb(), renderer.pixels[0])
                 val semantics = assertNotNull(
@@ -120,6 +123,36 @@ class FoundationImageAndHelpersTest {
         } finally {
             renderer.close()
         }
+    }
+
+    @Test
+    fun foundationImageClipControlsOverflowingNoneScaleContent() {
+        val bitmap = ImageBitmap.filled(4, 4, Color.Red.toArgb())
+        fun overflowPixel(clipToBounds: Boolean): Int {
+            val renderer = SoftwareRenderer(4, 4, Color.Transparent)
+            try {
+                UiComposition().use { ui ->
+                    ui.density = Density(1f, 1f)
+                    ui.setContent {
+                        Box(Modifier.size(2.dp)) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = null,
+                                modifier = Modifier.size(2.dp),
+                                contentScale = ContentScale.None,
+                                clipToBounds = clipToBounds,
+                            )
+                        }
+                    }
+                    renderer.render(ui.render(4, 4))
+                    return renderer.pixels[2 * 4 + 2]
+                }
+            } finally {
+                renderer.close()
+            }
+        }
+        assertEquals(Color.Transparent.toArgb(), overflowPixel(true))
+        assertEquals(Color.Red.toArgb(), overflowPixel(false))
     }
 
     @Test
@@ -137,20 +170,25 @@ class FoundationImageAndHelpersTest {
                 ui.density = Density(1f, 1f)
                 ui.setContent {
                     CompositionLocalProvider(LocalResources provides resources) {
-                        Box(Modifier.size(4.dp)) {
-                            Image(painterResource(7), "resource image", Modifier.size(4.dp))
-                            Image(
-                                bitmap = requireNotNull(imageResource(7)),
-                                contentDescription = "bitmap image",
-                                modifier = Modifier.size(4.dp),
-                            )
-                        }
+                        Image(painterResource(7), "resource image", Modifier.size(4.dp))
                     }
                 }
-                val list = ui.render(4, 4)
-                assertNotNull(findSemantics(ui.semanticsTree()) { it.properties.contentDescription == "bitmap image" })
-                renderer.render(list)
+                renderer.render(ui.render(4, 4))
                 assertEquals(Color.Blue.toArgb(), renderer.pixels[0])
+                assertNotNull(findSemantics(ui.semanticsTree()) { it.properties.contentDescription == "resource image" })
+
+                ui.setContent {
+                    CompositionLocalProvider(LocalResources provides resources) {
+                        Image(
+                            bitmap = requireNotNull(imageResource(7)),
+                            contentDescription = "bitmap image",
+                            modifier = Modifier.size(4.dp),
+                        )
+                    }
+                }
+                renderer.render(ui.render(4, 4))
+                assertEquals(Color.Blue.toArgb(), renderer.pixels[0])
+                assertNotNull(findSemantics(ui.semanticsTree()) { it.properties.contentDescription == "bitmap image" })
 
                 ui.setContent {
                     AnimatedImage(source, "animated image", Modifier.size(4.dp), frame = 1)
@@ -222,13 +260,20 @@ class FoundationImageAndHelpersTest {
 
     @Test
     fun scrollableContainerConstraintsRejectUnboundedMainAxis() {
-        val unbounded = Constraints(0, Constraints.Infinity, 0, Constraints.Infinity)
         assertFailsWith<IllegalStateException> {
-            checkScrollableContainerConstraints(unbounded, Orientation.Vertical)
+            checkScrollableContainerConstraints(
+                Constraints(0, 100, 0, Constraints.Infinity),
+                Orientation.Vertical,
+            )
         }
         assertFailsWith<IllegalStateException> {
-            checkScrollableContainerConstraints(unbounded, Orientation.Horizontal)
+            checkScrollableContainerConstraints(
+                Constraints(0, Constraints.Infinity, 0, 100),
+                Orientation.Horizontal,
+            )
         }
+        checkScrollableContainerConstraints(Constraints(0, Constraints.Infinity, 0, 100), Orientation.Vertical)
+        checkScrollableContainerConstraints(Constraints(0, 100, 0, Constraints.Infinity), Orientation.Horizontal)
         checkScrollableContainerConstraints(Constraints.fixed(10, 10), Orientation.Vertical)
         checkScrollableContainerConstraints(Constraints.fixed(10, 10), Orientation.Horizontal)
     }

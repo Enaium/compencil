@@ -68,7 +68,6 @@ import cn.enaium.compencil.ui.Divider
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.rememberVectorPainter
 import cn.enaium.compencil.ui.Layout
-import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
@@ -258,14 +257,9 @@ private fun EditorExample() {
                 .border(1.dp, scheme.outline, MaterialTheme.shapes.small).padding(10.dp)
                 .semantics { role = SemanticsRole.TextField; label = "Trail name" },
             singleLine = true,
-            textStyle = LocalTextStyle.current.copy(color = scheme.onSurface),
-            cursorBrush = Brush.solid(scheme.primary),
-            decorationBox = { innerTextField ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (name.value.isEmpty()) Text("Enter a trail name", color = scheme.onSurfaceVariant)
-                    innerTextField()
-                }
-            },
+            placeholder = "Enter a trail name",
+            cursorColor = scheme.primary,
+            textColor = scheme.onSurface,
         )
         SampleNote("Preview")
         Text(name.value.ifBlank { "Untitled trail" }, style = MaterialTheme.typography.titleLarge)

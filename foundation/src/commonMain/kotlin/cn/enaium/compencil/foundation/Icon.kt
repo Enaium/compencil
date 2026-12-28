@@ -35,6 +35,7 @@ import cn.enaium.compencil.graphics.PathBuilder
 import cn.enaium.compencil.graphics.StrokeCap
 import cn.enaium.compencil.graphics.StrokeJoin
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BitmapPainter
 import cn.enaium.compencil.ui.Image
 import cn.enaium.compencil.ui.LocalContentColor
@@ -89,7 +90,7 @@ fun Icon(
     clipToBounds: Boolean = true,
 ) {
     Icon(
-        painter = BitmapPainter(image),
+        painter = remember(image) { BitmapPainter(image) },
         contentDescription = contentDescription,
         modifier = modifier,
         tint = tint,

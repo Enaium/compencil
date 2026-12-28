@@ -31,6 +31,7 @@ import cn.enaium.compencil.ui.Measurable
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.LocalViewConfiguration
+import cn.enaium.compencil.ui.Orientation
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.ViewConfiguration
 import cn.enaium.compencil.ui.pointerInput
@@ -204,6 +205,10 @@ private data class ScrollModifier(
     override val horizontalReverse: Boolean get() = horizontal && state.horizontalReverse
 
     override fun measure(scope: MeasureScope, measurable: Measurable, constraints: Constraints): MeasureResult {
+        checkScrollableContainerConstraints(
+            constraints,
+            if (horizontal) Orientation.Horizontal else Orientation.Vertical,
+        )
         if (horizontal) state.horizontalReverse = scope.layoutDirection.isRtl
         val childConstraints = if (horizontal) {
             constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
