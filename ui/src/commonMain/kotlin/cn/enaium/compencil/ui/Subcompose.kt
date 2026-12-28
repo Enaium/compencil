@@ -94,6 +94,7 @@ internal class SubcomposeNode internal constructor(
             subcomposePolicy = policy
             this.locals = locals
             policyVersion++
+            for (slot in slots.values) slot.holder.deferPendingContentScopes()
             invalidateMeasure()
         }
     }
@@ -213,6 +214,11 @@ internal class SubcomposeNode internal constructor(
         var childVersion: Long = -1L
         var measurables: List<Measurable> = emptyList()
     }
+}
+
+private fun UiNode.deferPendingContentScopes() {
+    contentScope?.deferUntilContentUpdate()
+    for (child in children) child.deferPendingContentScopes()
 }
 
 internal class SubcomposeSlotNode internal constructor(

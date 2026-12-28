@@ -69,6 +69,31 @@ class TextFieldStateTest {
     }
 
     @Test
+    fun stateBasicTextFieldKeepsCursorAtEndWhenTypingAtEnd() {
+        val state = TextFieldState("abc")
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(
+                    state = state,
+                    modifier = Modifier.size(160.dp, 30.dp),
+                )
+            }
+            ui.render(160, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.render(160, 30)
+            assertEquals(TextRange(3), state.selection)
+            ui.textInput("d")
+            ui.render(160, 30)
+            assertEquals("abcd", state.text)
+            assertEquals(TextRange(4), state.selection)
+            ui.textInput("e")
+            ui.render(160, 30)
+            assertEquals("abcde", state.text)
+            assertEquals(TextRange(5), state.selection)
+        }
+    }
+
+    @Test
     fun keyboardActionHandlerRunsOnEnterForSingleLineFields() {
         val state = TextFieldState()
         var actions = 0

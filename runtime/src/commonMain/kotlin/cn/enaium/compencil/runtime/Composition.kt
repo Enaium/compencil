@@ -804,6 +804,10 @@ class RecomposeScope internal constructor(
     @Volatile
     internal var scheduled = false
 
+    internal var wavePending = false
+
+    internal var deferred = false
+
     @Volatile
     internal var disposed = false
 
@@ -847,9 +851,20 @@ class RecomposeScope internal constructor(
         execute()
     }
 
+    /**
+     * Defers a pending recomposition until the host refreshes this scope's
+     * content lambda. Returns true when the scope is deferred.
+     */
+    fun deferUntilContentUpdate(): Boolean = recomposer.deferRecomposition(this)
+
     internal fun execute() {
         if (disposed) return
         scheduled = false
+        wavePending = false
+        if (deferred) {
+            deferred = false
+            recomposer.removeDeferred(this)
+        }
         val previousComposer = ActiveComposition.composer
         val previousLocals = ActiveComposition.locals
         val previousReadObserver = SnapshotObservation.readObserver
@@ -960,6 +975,8 @@ class Recomposer(
 
     private val invalidScopes = LinkedHashSet<RecomposeScope>()
 
+    private val deferredScopes = LinkedHashSet<RecomposeScope>()
+
     private var nextScopeOrder: Long = 0L
 
     private val afterComposition = ArrayList<() -> Unit>()
@@ -973,7 +990,7 @@ class Recomposer(
 
     val hasPendingWork: Boolean
         get() = lock.withLock {
-            invalidScopes.isNotEmpty() || afterComposition.isNotEmpty()
+            invalidScopes.isNotEmpty() || afterComposition.isNotEmpty() || deferredScopes.isNotEmpty()
         } || frameClock.hasAwaiters()
 
     private fun updateState() {
@@ -1043,7 +1060,7 @@ class Recomposer(
         createScope(content).also { it.allowChildRestarts = true }
 
     internal fun schedule(scope: RecomposeScope) {
-        if (closed || scope.disposed) return
+        if (closed || scope.disposed || scope.deferred) return
         var changed = false
         lock.withLock {
             if (!scope.scheduled) {
@@ -1053,6 +1070,52 @@ class Recomposer(
             }
         }
         if (changed) updateState()
+    }
+
+    internal fun deferRecomposition(scope: RecomposeScope): Boolean {
+        var deferred = false
+        lock.withLock {
+            if (closed || scope.disposed) return false
+            if (scope.deferred) return true
+            if (!scope.scheduled && !scope.wavePending) return false
+            invalidScopes.remove(scope)
+            scope.scheduled = false
+            scope.deferred = true
+            deferredScopes.add(scope)
+            deferred = true
+        }
+        if (deferred) updateState()
+        return deferred
+    }
+
+    internal fun removeDeferred(scope: RecomposeScope) {
+        lock.withLock { deferredScopes.remove(scope) }
+    }
+
+    /** Re-executes scopes deferred until their hosted content was refreshed. */
+    fun flushDeferred(): Boolean {
+        val pending = lock.withLock {
+            if (deferredScopes.isEmpty()) return false
+            deferredScopes.toList().also { deferredScopes.clear() }
+        }
+        val ordered = if (pending.size > 1) pending.sortedWith(ScopeOrder) else pending
+        var recomposed = false
+        try {
+            for (scope in ordered) {
+                if (!scope.disposed && scope.deferred) {
+                    scope.execute()
+                    recomposed = true
+                }
+            }
+        } finally {
+            lock.withLock {
+                for (scope in ordered) {
+                    if (!scope.disposed && scope.deferred) deferredScopes.add(scope)
+                }
+            }
+            updateState()
+        }
+        return recomposed
     }
 
     internal fun unschedule(scope: RecomposeScope) {
@@ -1067,7 +1130,10 @@ class Recomposer(
         lock.withLock {
             activeScopes.remove(scope)
             invalidScopes.remove(scope)
+            deferredScopes.remove(scope)
             scope.scheduled = false
+            scope.wavePending = false
+            scope.deferred = false
         }
         updateState()
     }
@@ -1163,7 +1229,10 @@ class Recomposer(
                     } else {
                         ArrayList(invalidScopes).also {
                             invalidScopes.clear()
-                            it.forEach { scope -> scope.scheduled = false }
+                            it.forEach { scope ->
+                                scope.scheduled = false
+                                scope.wavePending = true
+                            }
                         }
                     }
                 }
@@ -1173,7 +1242,10 @@ class Recomposer(
                 if (wave.size > 1) wave.sortWith(ScopeOrder)
                 val ranScope = wave.isNotEmpty()
                 for (scope in wave) {
-                    if (!scope.disposed) {
+                    if (scope.disposed) continue
+                    if (scope.deferred) {
+                        scope.wavePending = false
+                    } else if (scope.wavePending) {
                         scope.execute()
                         recomposed = true
                     }
@@ -1214,6 +1286,7 @@ class Recomposer(
             closed = true
             val snapshot = activeScopes.toList()
             invalidScopes.clear()
+            deferredScopes.clear()
             afterComposition.clear()
             activeScopes.clear()
             snapshot

@@ -363,6 +363,7 @@ public abstract interface annotation class cn/enaium/compencil/runtime/ReadOnlyC
 }
 
 public final class cn/enaium/compencil/runtime/RecomposeScope {
+	public final fun deferUntilContentUpdate ()Z
 	public final fun dispose ()V
 	public final fun getEmissionTracker ()Lcn/enaium/compencil/runtime/CompositionEmissionTracker;
 	public final fun getOnComposed ()Lkotlin/jvm/functions/Function0;
@@ -387,6 +388,7 @@ public final class cn/enaium/compencil/runtime/Recomposer : java/lang/AutoClosea
 	public static synthetic fun createHeadlessScope$default (Lcn/enaium/compencil/runtime/Recomposer;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/RecomposeScope;
 	public final fun createScope (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/RecomposeScope;
 	public static synthetic fun createScope$default (Lcn/enaium/compencil/runtime/Recomposer;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/RecomposeScope;
+	public final fun flushDeferred ()Z
 	public final fun getEffectCoroutineContext ()Lkotlin/coroutines/CoroutineContext;
 	public final fun getFrameClock ()Lcn/enaium/compencil/runtime/BroadcastFrameClock;
 	public final fun getHasPendingWork ()Z

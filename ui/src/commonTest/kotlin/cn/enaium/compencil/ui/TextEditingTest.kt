@@ -82,6 +82,29 @@ class TextEditingTest {
     }
 
     @Test
+    fun appendingCharactersFromEmptyStringKeepsTypedOrder() {
+        val value = mutableStateOf("")
+        UiComposition().use { ui ->
+            ui.setContent {
+                BasicTextField(value.value, { value.value = it }, Modifier.size(160.dp, 30.dp))
+            }
+            ui.render(160, 30)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.render(160, 30)
+            ui.textInput("1")
+            ui.render(160, 30)
+            assertEquals("1", value.value)
+            assertEquals(TextInputState("1", TextRange(1)), ui.textInputState)
+            ui.textInput("2")
+            ui.render(160, 30)
+            assertEquals("12", value.value)
+            ui.textInput("3")
+            ui.render(160, 30)
+            assertEquals("123", value.value)
+        }
+    }
+
+    @Test
     fun compositionReplacesSelectedTextOnlyOnCommit() {
         UiComposition().use { ui ->
             val value = mutableStateOf("x😀yz")

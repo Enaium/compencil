@@ -26,6 +26,7 @@ import cn.enaium.compencil.foundation.lazy.layout.LazyLayout
 import cn.enaium.compencil.foundation.lazy.layout.LazyLayoutItemProvider
 import cn.enaium.compencil.foundation.lazy.layout.LazyLayoutMeasurePolicy
 import cn.enaium.compencil.foundation.text.BasicText
+import cn.enaium.compencil.foundation.text.BasicTextField
 import cn.enaium.compencil.foundation.text.TextAutoSize
 import cn.enaium.compencil.foundation.text.input.TextFieldLineLimits
 import cn.enaium.compencil.foundation.text.selection.DisableSelection
@@ -44,6 +45,8 @@ import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.boundsInRoot
+import cn.enaium.compencil.ui.Key
+import cn.enaium.compencil.ui.KeyEvent
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEvent
@@ -51,6 +54,7 @@ import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PopupPositionProvider
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.TextInputState
 import cn.enaium.compencil.ui.TextRange
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.fillMaxWidth
@@ -489,6 +493,33 @@ class FoundationComponentsTest {
             val root = ui.semanticsTree()
             assertNotNull(findNode(root) { it.properties.label == "lazy0" })
             assertNotNull(findNode(root) { it.properties.label == "lazy2" })
+        }
+    }
+
+    @Test
+    fun foundationTextFieldTypingSequenceKeepsCursorAtEnd() {
+        UiComposition().use { ui ->
+            val value = mutableStateOf("")
+            ui.setContent {
+                cn.enaium.compencil.ui.Column {
+                    BasicTextField(
+                        value = value.value,
+                        onValueChange = { value.value = it },
+                        modifier = Modifier.width(120.dp).height(30.dp),
+                        singleLine = true,
+                    )
+                    Text(value.value)
+                }
+            }
+            ui.render(160, 60)
+            ui.keyEvent(KeyEvent(Key.Tab, true))
+            ui.render(160, 60)
+            for ((input, expected) in listOf("1" to "1", "2" to "12", "3" to "123")) {
+                ui.textInput(input)
+                ui.render(160, 60)
+                assertEquals(expected, value.value)
+                assertEquals(TextInputState(expected, TextRange(expected.length)), ui.textInputState)
+            }
         }
     }
 

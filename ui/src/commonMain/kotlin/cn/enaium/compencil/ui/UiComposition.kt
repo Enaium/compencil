@@ -481,11 +481,12 @@ class UiComposition(
                     placeRoot(constraints)
                     laidOutWidth = width
                     laidOutHeight = height
+                    val didFlush = recomposer.flushDeferred()
                     more = layoutDirty ||
                         (revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f)))
                     if (layoutPasses++ >= 4) break
                     val didRecompose = recomposer.performRecompose()
-                    if (didRecompose && layoutDirty) more = true
+                    if ((didRecompose || didFlush) && layoutDirty) more = true
                 }
                 inputDispatcher.finishLayout()
                 if (onPlacedNodeCount > 0) dispatchOnPlaced(rootNode)
