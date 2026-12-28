@@ -75,6 +75,7 @@ internal interface GlApi {
     fun fenceSync(condition: Int, flags: Int): Long
     fun deleteSync(sync: Long)
     fun clientWaitSync(sync: Long, flags: Int, timeout: Long): Int
+    fun waitSync(sync: Long, flags: Int, timeout: Long): Boolean
 }
 
 internal expect fun loadGl(): GlApi

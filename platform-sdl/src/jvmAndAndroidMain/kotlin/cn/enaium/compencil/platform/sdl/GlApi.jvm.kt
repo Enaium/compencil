@@ -126,4 +126,6 @@ private class JniGl : GlApi {
     override fun deleteSync(sync: Long) = SdlJni.glDeleteSync(sync)
     override fun clientWaitSync(sync: Long, flags: Int, timeout: Long): Int =
         SdlJni.glClientWaitSync(sync, flags, timeout)
+    override fun waitSync(sync: Long, flags: Int, timeout: Long): Boolean =
+        SdlJni.glWaitSync(sync, flags, timeout)
 }

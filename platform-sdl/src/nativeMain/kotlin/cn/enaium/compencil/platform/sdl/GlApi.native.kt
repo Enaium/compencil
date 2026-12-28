@@ -142,4 +142,12 @@ private class NativeGl : GlApi {
     private val clientWaitSyncFn = resolve<CFunction<(COpaquePointer?, Int, Long) -> Int>>("glClientWaitSync")
     override fun clientWaitSync(sync: Long, flags: Int, timeout: Long): Int =
         clientWaitSyncFn(sync.toCPointer(), flags, timeout)
+    private val waitSyncFn = runCatching {
+        resolve<CFunction<(COpaquePointer?, Int, Long) -> Unit>>("glWaitSync")
+    }.getOrNull()
+    override fun waitSync(sync: Long, flags: Int, timeout: Long): Boolean {
+        val function = waitSyncFn ?: return false
+        function(sync.toCPointer(), flags, timeout)
+        return true
+    }
 }

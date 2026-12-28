@@ -21,6 +21,20 @@ const identity = [1, 0, 0, 1, 0, 0];
 function color(argb) {
     return [(argb >>> 16 & 255) / 255, (argb >>> 8 & 255) / 255, (argb & 255) / 255, (argb >>> 24) / 255];
 }
+function transformGradient(matrix, kind, coords) {
+    const [a, b, c, d, tx, ty] = matrix;
+    const [x, y, value, unused] = coords;
+    const map = (px, py) => [a * px + c * py + tx, b * px + d * py + ty];
+    const center = map(x, y);
+    if (kind === 1) {
+        const end = map(x + value, y + unused);
+        return [center[0], center[1], end[0] - center[0], end[1] - center[1]];
+    }
+    if (kind === 2) {
+        return [center[0], center[1], value * Math.sqrt(Math.abs(a * d - b * c)), 0];
+    }
+    return [center[0], center[1], value + Math.atan2(b, a) * 180 / Math.PI, 0];
+}
 
 class Scene {
     constructor() {
@@ -86,10 +100,10 @@ class Scene {
         vertex(0, layer.height, 0, 1); vertex(layer.width, 0, 1, 0); vertex(layer.width, layer.height, 1, 1);
         this.batches.push({ first, count: 6, id: layer.id, linear: true, layer });
     }
-    backdrop(x, y, width, height, sigma) {
-        if (width <= 0 || height <= 0 || sigma <= 0) return;
+    backdrop(x, y, width, height, sigmaX, sigmaY, tile) {
+        if (width <= 0 || height <= 0 || (sigmaX <= 0 && sigmaY <= 0)) return;
         this.batches.push({first: 0, count: 0, id: -1, linear: false,
-            backdrop: {x, y, width, height, sigma}});
+            backdrop: {x, y, width, height, sigmaX, sigmaY, tile}});
     }
     solid(argb, alpha) {
         this.tint = color(argb); this.tint[3] *= alpha;
@@ -112,7 +126,7 @@ class Scene {
     quad(x, y, w, h, radii, border, mode, id, u, v, uEnd, vEnd, linear) {
         if (w <= 0 || h <= 0) return;
         const record = this.records.length / 4;
-        this.records.append(w, h, border, mode, ...radii, ...this.tint, ...this.brush, ...this.coords, this.clipIndex, 0, 0, 0);
+        this.records.append(w, h, border, mode, ...radii, ...this.tint, ...this.brush, ...this.coords, this.clipIndex, x, y, 0);
         const first = this.vertices.length / 9;
         const [a, b, c, d, tx, ty] = this.matrix;
         const vertex = (lx, ly, s, t) => {
@@ -152,9 +166,15 @@ class Scene {
         this.root.temporary.push(id);
         this.upload(id, w, h, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
         const matrix = this.matrix;
+        const coords = this.coords;
+        if (this.brush[0] > 0 && !(matrix[0] === 1 && matrix[1] === 0 && matrix[2] === 0 &&
+            matrix[3] === 1 && matrix[4] === 0 && matrix[5] === 0)) {
+            this.coords = transformGradient(matrix, this.brush[0], coords);
+        }
         this.matrix = identity;
         this.image(id, x, y, w, h, 0, 0, 1, 1, false, true);
         this.matrix = matrix;
+        this.coords = coords;
     }
     upload(id, width, height, rgba) {
         if (width > this.device.limit || height > this.device.limit) { this.root.valid = false; return false; }

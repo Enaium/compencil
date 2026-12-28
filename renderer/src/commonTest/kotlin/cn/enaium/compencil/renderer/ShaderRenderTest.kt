@@ -26,6 +26,9 @@ import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayListBuilder
+import cn.enaium.compencil.graphics.FilterQuality
+import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.ImageShader
 import cn.enaium.compencil.graphics.Shader
 import cn.enaium.compencil.graphics.ShaderBrush
 import cn.enaium.compencil.graphics.SolidShader
@@ -71,6 +74,23 @@ class ShaderRenderTest {
         val customFirst = rasterizeShaderShape(rect, customKey) { drawRect(rect, ShaderBrush(customShader)) }
         val customSecond = rasterizeShaderShape(rect, customKey) { drawRect(rect, ShaderBrush(customShader)) }
         assertNotSame(customFirst, customSecond)
+    }
+
+    @Test
+    fun mutableImageShaderRasterizationIsNotReusedFromStalePixels() {
+        val image = ImageBitmap.filled(1, 1, Color.Red.toArgb())
+        val shader = ImageShader(image, filterQuality = FilterQuality.Nearest)
+        val rect = Rect(2f, 2f, 10f, 10f)
+        val key = ShaderShapeCacheKey(shader, "rect")
+        val first = rasterizeShaderShape(rect, key) { drawRect(rect, ShaderBrush(shader)) }
+        val firstCenter = (first.image.height / 2) * first.image.width + first.image.width / 2
+        assertTrue(Color.fromArgb(first.image.pixels[firstCenter]).red > 200)
+        image.pixels[0] = Color.Blue.toArgb()
+        val second = rasterizeShaderShape(rect, key) { drawRect(rect, ShaderBrush(shader)) }
+        assertNotSame(first, second)
+        val secondCenter = (second.image.height / 2) * second.image.width + second.image.width / 2
+        val center = Color.fromArgb(second.image.pixels[secondCenter])
+        assertTrue(center.blue > 200 && center.red < 50, "expected refreshed blue image shader, was $center")
     }
 
     @Test

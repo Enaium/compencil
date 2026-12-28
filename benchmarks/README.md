@@ -98,8 +98,9 @@ Both runners report:
   copy fast path).
 - `opengl-zero-copy draw`: real hidden-window OpenGL 4.1/Metal test using
   `OpenGlOffscreenFramePool` and an `ExternalSurface` filling the surface. It
-  validates the readback pixel and alpha, and reports clear/publish, fence
-  acquire wait, UI display-list, GPU submission, and full-frame timings. If
+  validates the readback pixel and alpha, and reports clear/publish,
+  producer/consumer fence synchronization, UI display-list, GPU submission,
+  and full-frame timings. If
   OpenGL is unavailable the task prints why and continues; pass
   `-Pbackend=none` to skip it.
 
@@ -108,16 +109,16 @@ creates a 1280x720 pixel hidden surface. A 20-warmup, 60-sample run produced:
 
 | Workload | JVM median (p95) | Native median (p95) | Notes |
 | --- | ---: | ---: | --- |
-| Frame-pool roundtrip (640x360) | 5.2 us (8.3 us) | 0.375 us (0.416 us) | 3 buffers |
-| UI display list + publish (640x360) | 30.4 us (46.1 us) | 2.25 us (4.79 us) | 0 recompositions |
-| CPU fallback software render (320x180) | 156.2 us (201.5 us) | 109.0 us (122.1 us) | aligned 1:1 fast path |
-| OpenGL zero-copy GPU submission (1280x720) | 71.8 us (89.9 us) | 46.9 us (60.3 us) | shared texture/FBO path |
-| OpenGL zero-copy full frame with fence wait (1280x720) | 1.339 ms (1.369 ms) | 1.329 ms (1.338 ms) | producer unthrottled |
+| Frame-pool roundtrip (640x360) | 5.1 us (12.1 us) | 0.292 us (0.334 us) | 3 buffers |
+| UI display list + publish (640x360) | 28.5 us (37.1 us) | 1.50 us (3.08 us) | 0 recompositions |
+| CPU fallback software render (320x180) | 82.7 us (155.6 us) | 70.3 us (80.3 us) | aligned 1:1 fast path |
+| OpenGL zero-copy GPU submission (1280x720) | 1.321 ms (1.391 ms) | 1.331 ms (1.386 ms) | shared texture/FBO path |
+| OpenGL zero-copy full frame (1280x720) | 1.403 ms (1.474 ms) | 1.352 ms (1.404 ms) | producer/consumer fences |
 
-The benchmark runs producer and consumer back-to-back without display pacing,
-so `opengl-acquire-wait` reflects real GPU frame completion backpressure
-(1.229 ms JVM, 1.278 ms Native here); at 60 Hz display pacing it is hidden by
-the frame interval. The zero-copy path avoids the per-frame parameter texture
+The benchmark runs producer and consumer back-to-back without display pacing.
+Producer and consumer fences are handed off with `glWaitSync`, keeping the
+host-side `opengl-acquire-wait` low (3.4 us JVM, 0.4 us Native here) while the
+GPU stream performs the synchronization. The zero-copy path avoids the per-frame parameter texture
 upload (once a display list's parameter table is unchanged) and the aligned
 software fast path avoids bilinear sampling for exact 1:1 CPU frames.
 

@@ -130,6 +130,12 @@ interface ExternalTextureSync {
     /** Called on a producer context before overwriting the texture. Blocks until pending consumers finish. */
     fun awaitProducerAvailable()
 
+    /** Called on a producer context after rendering into the texture, before it is published. */
+    fun markProducerSubmitted() {}
+
+    /** Called on a consumer context before sampling a newly published texture. */
+    fun awaitProducerReady() {}
+
     /** Releases synchronization state. Called on the owning context when the pool closes. */
     fun close()
 }
@@ -150,6 +156,7 @@ sealed interface ExternalImageHandle {
         val framebufferId: Int = 0,
         val flipY: Boolean = true,
         val sync: ExternalTextureSync? = null,
+        val contextId: Long = 0L,
     ) : ExternalImageHandle {
         init {
             require(textureId > 0) { "OpenGL texture id must be positive: $textureId" }

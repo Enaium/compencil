@@ -57,11 +57,11 @@ float pathCoverage(vec2 point, int first, int count, bool evenOdd) {
     }
     return covered;
 }
-vec4 paint(vec4 brush, vec4 axes) {
+vec4 paint(vec2 local, vec4 brush, vec4 axes) {
     if (brush.x == 0.0) return vec4(1);
     int first = int(brush.y), count = int(brush.z);
     if (count == 0) return vec4(0);
-    vec2 delta = xy - axes.xy;
+    vec2 delta = local - axes.xy;
     float t = 0.0;
     if (brush.x == 1.0) {
         float len2 = dot(axes.zw, axes.zw);
@@ -115,7 +115,8 @@ void main() {
         pixel = vec4(sampleColor.rgb * layerAlpha, sampleColor.a * layerAlpha);
         return;
     }
-    vec4 color = row(index + 2) * paint(row(index + 3), row(index + 4));
+    vec2 local = p + row(index + 5).yz;
+    vec4 color = row(index + 2) * paint(local, row(index + 3), row(index + 4));
     if (shape.w != 0.0) {
         vec4 sampleColor = texture(image, st);
         if (shape.w == 1.0) color *= sampleColor; else alpha *= sampleColor.a;

@@ -128,6 +128,7 @@ internal object SdlJni {
     @JvmStatic external fun glFenceSync(condition: Int, flags: Int): Long
     @JvmStatic external fun glDeleteSync(sync: Long)
     @JvmStatic external fun glClientWaitSync(sync: Long, flags: Int, timeout: Long): Int
+    @JvmStatic external fun glWaitSync(sync: Long, flags: Int, timeout: Long): Boolean
 
     @JvmStatic external fun startTextInputWithProperties(window: Long, properties: Int): Boolean
     @JvmStatic external fun setTextInputArea(window: Long, area: IntArray?, cursor: Int): Boolean

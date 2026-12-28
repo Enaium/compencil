@@ -612,21 +612,22 @@ class SdlDisplayListRenderer(
             imageTextures.remove(key)?.close()
             imageSnapshots.remove(key)
         }
+        val source = if (image.premultiplied) image.toStraight() else image
         val texture = renderer.createTexture(
             SDLPixelFormat.ARGB8888,
             SDLTextureAccess.STATIC,
-            image.width,
-            image.height,
+            source.width,
+            source.height,
         )
-        val bytes = ByteArray(image.width * image.height * 4)
+        val bytes = ByteArray(source.width * source.height * 4)
         var index = 0
-        for (pixel in image.pixels) {
+        for (pixel in source.pixels) {
             bytes[index++] = (pixel and 0xFF).toByte()
             bytes[index++] = ((pixel ushr 8) and 0xFF).toByte()
             bytes[index++] = ((pixel ushr 16) and 0xFF).toByte()
             bytes[index++] = ((pixel ushr 24) and 0xFF).toByte()
         }
-        texture.update(null, bytes, image.width * 4)
+        texture.update(null, bytes, source.width * 4)
         texture.blendMode = SDLBlendMode.BLEND
         return texture
     }

@@ -46,11 +46,11 @@ fn pathCoverage(point: vec2f, first: u32, count: u32, evenOdd: bool) -> f32 {
     }
     return covered;
 }
-fn paint(xy: vec2f, brush: vec4f, axes: vec4f) -> vec4f {
+fn paint(local: vec2f, brush: vec4f, axes: vec4f) -> vec4f {
     if (brush.x == 0.0) { return vec4f(1); }
     let first = u32(brush.y); let count = u32(brush.z);
     if (count == 0u) { return vec4f(0); }
-    let delta = xy - axes.xy;
+    let delta = local - axes.xy;
     var t = 0.0;
     if (brush.x == 1.0) {
         let len2 = dot(axes.zw, axes.zw);
@@ -105,7 +105,8 @@ fn paint(xy: vec2f, brush: vec4f, axes: vec4f) -> vec4f {
         let layerAlpha = records[i + 2u].a * alpha;
         return vec4f(sampleColor.rgb * layerAlpha, sampleColor.a * layerAlpha);
     }
-    var color = records[i + 2u] * paint(v.device, records[i + 3u], records[i + 4u]);
+    let local = v.local + records[i + 5u].yz;
+    var color = records[i + 2u] * paint(local, records[i + 3u], records[i + 4u]);
     if (shape.w != 0.0) {
         let sampleColor = textureSampleLevel(image, imageSampler, v.uv, 0.0);
         if (shape.w == 1.0) { color *= sampleColor; } else { alpha *= sampleColor.a; }
@@ -183,7 +184,7 @@ struct FilterParams {
     if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) {
         return vec4f(0.0);
     }
-    let texel = textureSample(source, sourceSampler, sampleUv);
+    let texel = textureSampleLevel(source, sourceSampler, sampleUv, 0.0);
     if (params.kind < 0.5) { return texel; }
     let a = texel.a;
     let straight = select(vec3f(0.0), texel.rgb / max(a, 0.0001), a > 0.0001);

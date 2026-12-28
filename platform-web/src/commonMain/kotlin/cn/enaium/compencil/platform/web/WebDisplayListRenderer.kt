@@ -238,7 +238,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     if (!bounds.isEmpty) {
                         gpu.backdrop(
                             bounds.left, bounds.top, bounds.width, bounds.height,
-                            max(command.sigmaX, command.sigmaY),
+                            command.sigmaX, command.sigmaY, tileIndex(command.tileMode),
                         )
                     }
                 }
@@ -437,7 +437,8 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             // composited on the GPU so the rest of the frame stays on GPU.
             val cpuFilter = filter ?: return
             val key = FilteredLayerKey(command.content, cpuFilter, left, top, width, height, matrix)
-            val cachedFiltered = filteredLayerCache.remove(key)
+            val mutableContent = command.content.hasMutableImageContent()
+            val cachedFiltered = if (mutableContent) null else filteredLayerCache.remove(key)
             val filtered = if (cachedFiltered != null) {
                 filteredLayerCache[key] = cachedFiltered
                 cachedFiltered
@@ -445,8 +446,10 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 val raster = SoftwareRenderer(width, height)
                 raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
                 val rendered = ImageBitmap(width, height, raster.pixels).filtered(cpuFilter, 1f)
-                if (filteredLayerCache.size >= 16) filteredLayerCache.remove(filteredLayerCache.keys.first())
-                filteredLayerCache[key] = rendered
+                if (!mutableContent) {
+                    if (filteredLayerCache.size >= 16) filteredLayerCache.remove(filteredLayerCache.keys.first())
+                    filteredLayerCache[key] = rendered
+                }
                 rendered
             }
             val id = texture(filtered)
@@ -455,6 +458,27 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             gpu.image(id, left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat(), 0f, 0f, 1f, 1f, true, false)
             transform(matrix)
         }
+    }
+
+    private fun DisplayList.hasMutableImageContent(): Boolean {
+        for (command in commands) {
+            when (command) {
+                is DrawCommand.DrawImage -> if (!command.image.isSealed) return true
+                is DrawCommand.DrawExternalFrame -> {
+                    val handle = command.frame.handle
+                    if (handle is cn.enaium.compencil.graphics.ExternalImageHandle.Cpu && !handle.image.isSealed) {
+                        return true
+                    }
+                }
+                is DrawCommand.DrawLayer -> if (command.content.hasMutableImageContent()) return true
+                is DrawCommand.DrawRect -> if (command.brush !is Brush.Solid) return true
+                is DrawCommand.DrawRoundRect -> if (command.brush !is Brush.Solid) return true
+                is DrawCommand.DrawCircle -> if (command.brush !is Brush.Solid) return true
+                is DrawCommand.DrawPath -> if (command.brush !is Brush.Solid) return true
+                else -> Unit
+            }
+        }
+        return false
     }
 
     private fun flattenTolerance(matrix: Matrix): Float {

@@ -55,5 +55,5 @@ internal external interface BrowserGpu {
     fun beginPath()
     fun point(x: Float, y: Float, move: Boolean)
     fun fillPath(evenOdd: Boolean)
-    fun backdrop(x: Float, y: Float, width: Float, height: Float, sigma: Float)
+    fun backdrop(x: Float, y: Float, width: Float, height: Float, sigmaX: Float, sigmaY: Float, tile: Int)
 }

@@ -111,6 +111,7 @@ class OffscreenFramePool(
         { _, frameSize, _ -> ExternalImageHandle.Cpu(ImageBitmap(frameSize.width, frameSize.height)) },
     private val releaseHandle: (ExternalImageHandle) -> Unit = {},
     private val beforeWrite: (ExternalImageHandle) -> Unit = {},
+    private val beforePublish: (ExternalImageHandle) -> Unit = {},
 ) : ExternalFrameSource, AutoCloseable {
 
     private class Slot(
@@ -230,6 +231,12 @@ class OffscreenFramePool(
             if (closed) return
             val slot = slots.getOrNull(writer.slotIndex) ?: return
             if (!slot.writing) return
+            try {
+                beforePublish(slot.handle)
+            } catch (error: Throwable) {
+                slot.writing = false
+                throw error
+            }
             slot.writing = false
             sequence++
             published++

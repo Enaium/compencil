@@ -166,6 +166,41 @@ class SdlDisplayListRendererTest {
     }
 
     @Test
+    fun premultipliedBitmapIsNormalizedBeforeSdlTextureUpload() {
+        SDL.setHint("SDL_VIDEODRIVER", "dummy")
+        SDL.init(SDLInitFlags.VIDEO)
+        try {
+            val window = SDL.createWindow("renderer-premultiplied", 4, 4, SDLWindowFlags.HIDDEN)
+            window.use {
+                val sdlRenderer = SDL.createRenderer(window, "software", 0)
+                sdlRenderer.use {
+                    SdlDisplayListRenderer(sdlRenderer, Color(0xFFFFFFFFUL)).use { renderer ->
+                        val image = ImageBitmap.filled(1, 1, 0x80FF0000.toInt()).toPremultiplied()
+                        renderer.render(
+                            DisplayListBuilder().apply {
+                                drawImage(image, Rect(0f, 0f, 4f, 4f))
+                            }.build(),
+                        )
+                        val surface = requireNotNull(sdlRenderer.renderReadPixels(SDLRect(0, 0, 1, 1)))
+                        surface.use {
+                            assertTrue(surface.lock(), "SDL readback surface did not lock")
+                            try {
+                                val pixels = surface.pixels
+                                val red = pixels[2].toInt() and 0xFF
+                                assertTrue(red > 240, "expected straight-alpha compositing, red=$red")
+                            } finally {
+                                surface.unlock()
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            SDL.quit()
+        }
+    }
+
+    @Test
     fun defaultsToAWhiteClearColor() {
         SDL.setHint("SDL_VIDEODRIVER", "dummy")
         SDL.init(SDLInitFlags.VIDEO)

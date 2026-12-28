@@ -82,6 +82,30 @@ class OffscreenFramePoolTest {
     }
 
     @Test
+    fun publishHookFailureLeavesPoolReusableWithoutPublishing() {
+        var calls = 0
+        val pool = OffscreenFramePool(
+            size = OffscreenFrameSize(8, 8),
+            config = FramePoolConfig(initialBufferCount = 1, maxBufferCount = 1),
+            beforePublish = {
+                calls++
+                if (calls == 1) error("render fence failed")
+            },
+        )
+        try {
+            val failed = assertNotNull(pool.acquireWriteFrame())
+            assertFailsWith<IllegalStateException> { failed.publish() }
+            assertNull(pool.latestFrameInfo)
+            val next = assertNotNull(pool.acquireWriteFrame())
+            next.publish()
+            assertEquals(1L, assertNotNull(pool.acquireLatestFrame()).frame.sequence)
+            assertEquals(2, calls)
+        } finally {
+            pool.close()
+        }
+    }
+
+    @Test
     fun producerCanOutrunConsumerByDroppingReadyFrames() {
         val pool = OffscreenFramePool(
             size = OffscreenFrameSize(16, 16),

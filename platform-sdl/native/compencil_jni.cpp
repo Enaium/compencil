@@ -241,6 +241,7 @@ using Flush = void (*)();
 using FenceSync = void* (*)(GlEnum, GlUint);
 using DeleteSync = void (*)(void*);
 using ClientWaitSync = GlEnum (*)(void*, GlEnum, std::uint64_t);
+using WaitSync = void (*)(void*, GlEnum, std::uint64_t);
 
 template <typename T>
 T* intArray(JNIEnv* env, jintArray array) {
@@ -659,6 +660,17 @@ JNIEXPORT jint JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glClientWait
         reinterpret_cast<void*>(static_cast<std::uintptr_t>(sync)),
         static_cast<GlEnum>(flags),
         static_cast<std::uint64_t>(timeout)));
+}
+
+JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_glWaitSync(
+    JNIEnv*, jclass, jlong sync, jint flags, jlong timeout) {
+    auto function = glFunction<WaitSync>("glWaitSync");
+    if (function == nullptr) return JNI_FALSE;
+    function(
+        reinterpret_cast<void*>(static_cast<std::uintptr_t>(sync)),
+        static_cast<GlEnum>(flags),
+        static_cast<std::uint64_t>(timeout));
+    return JNI_TRUE;
 }
 
 JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_startTextInputWithProperties(

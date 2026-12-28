@@ -931,16 +931,18 @@ public final class cn/enaium/compencil/graphics/ExternalImageHandle$Metal : cn/e
 public final class cn/enaium/compencil/graphics/ExternalImageHandle$OpenGl : cn/enaium/compencil/graphics/ExternalImageHandle {
 	public static final field Companion Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl$Companion;
 	public static final field GlTexture2D I
-	public fun <init> (IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;)V
-	public synthetic fun <init> (IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;J)V
+	public synthetic fun <init> (IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
 	public final fun component4 ()Z
 	public final fun component5 ()Lcn/enaium/compencil/graphics/ExternalTextureSync;
-	public final fun copy (IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;)Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;
-	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;
+	public final fun component6 ()J
+	public final fun copy (IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;J)Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;IIIZLcn/enaium/compencil/graphics/ExternalTextureSync;JILjava/lang/Object;)Lcn/enaium/compencil/graphics/ExternalImageHandle$OpenGl;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContextId ()J
 	public final fun getFlipY ()Z
 	public final fun getFramebufferId ()I
 	public fun getGraphicsApi ()Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
@@ -993,8 +995,15 @@ public final class cn/enaium/compencil/graphics/ExternalTextureBackend$DefaultIm
 
 public abstract interface class cn/enaium/compencil/graphics/ExternalTextureSync {
 	public abstract fun awaitProducerAvailable ()V
+	public fun awaitProducerReady ()V
 	public abstract fun close ()V
 	public abstract fun markConsumerSubmitted ()V
+	public fun markProducerSubmitted ()V
+}
+
+public final class cn/enaium/compencil/graphics/ExternalTextureSync$DefaultImpls {
+	public static fun awaitProducerReady (Lcn/enaium/compencil/graphics/ExternalTextureSync;)V
+	public static fun markProducerSubmitted (Lcn/enaium/compencil/graphics/ExternalTextureSync;)V
 }
 
 public final class cn/enaium/compencil/graphics/Fill : cn/enaium/compencil/graphics/DrawStyle {
@@ -1416,8 +1425,8 @@ public final class cn/enaium/compencil/graphics/OffscreenFrameInfo {
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenFramePool : cn/enaium/compencil/graphics/ExternalFrameSource, java/lang/AutoCloseable {
-	public fun <init> (Lcn/enaium/compencil/graphics/OffscreenFrameSize;Lcn/enaium/compencil/graphics/OffscreenPixelFormat;Lcn/enaium/compencil/graphics/FramePoolConfig;Lcn/enaium/compencil/graphics/OffscreenColorInfo;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lcn/enaium/compencil/graphics/OffscreenFrameSize;Lcn/enaium/compencil/graphics/OffscreenPixelFormat;Lcn/enaium/compencil/graphics/FramePoolConfig;Lcn/enaium/compencil/graphics/OffscreenColorInfo;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcn/enaium/compencil/graphics/OffscreenFrameSize;Lcn/enaium/compencil/graphics/OffscreenPixelFormat;Lcn/enaium/compencil/graphics/FramePoolConfig;Lcn/enaium/compencil/graphics/OffscreenColorInfo;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/graphics/OffscreenFrameSize;Lcn/enaium/compencil/graphics/OffscreenPixelFormat;Lcn/enaium/compencil/graphics/FramePoolConfig;Lcn/enaium/compencil/graphics/OffscreenColorInfo;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun acquireLatestFrame ()Lcn/enaium/compencil/graphics/ExternalFrameLease;
 	public final fun acquireWriteFrame ()Lcn/enaium/compencil/graphics/OffscreenFrameWriter;
 	public fun addFrameAvailableListener (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/graphics/ExternalFrameListenerHandle;

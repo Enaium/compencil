@@ -48,7 +48,10 @@ import kotlinx.atomicfu.locks.withLock
  *
  * The pool must be created, acquired, cleared, and closed while its OpenGL
  * context (or a context in the same share group for consumer-side fences) is
- * current.
+ * current. Publishing records a producer fence; sampling the frame waits on
+ * that fence, and the producer waits on consumer fences before reusing a slot.
+ * Pools tied to an OpenGL context are closed when the renderer context is
+ * recovered or destroyed.
  */
 class OpenGlOffscreenFramePool(
     val size: OffscreenFrameSize,
@@ -59,6 +62,7 @@ class OpenGlOffscreenFramePool(
 ) : ExternalFrameSource, AutoCloseable {
 
     private val gl = loadGl()
+    private val contextId = OpenGlContextTracker.currentContext()
     private val pool: OffscreenFramePool
 
     init {
@@ -75,7 +79,11 @@ class OpenGlOffscreenFramePool(
             beforeWrite = { handle ->
                 (handle as? ExternalImageHandle.OpenGl)?.sync?.awaitProducerAvailable()
             },
+            beforePublish = { handle ->
+                (handle as? ExternalImageHandle.OpenGl)?.sync?.markProducerSubmitted()
+            },
         )
+        OpenGlContextTracker.register(this, contextId)
     }
 
     private fun createSlot(
@@ -121,6 +129,7 @@ class OpenGlOffscreenFramePool(
                 framebufferId = framebuffer,
                 flipY = flipY,
                 sync = GlSlotSync(gl),
+                contextId = contextId,
             )
         } catch (error: Throwable) {
             gl.bindFramebuffer(GL_FRAMEBUFFER, previous[0])
@@ -169,7 +178,10 @@ class OpenGlOffscreenFramePool(
     override fun addFrameAvailableListener(listener: () -> Unit): ExternalFrameListenerHandle =
         pool.addFrameAvailableListener(listener)
 
-    override fun close() = pool.close()
+    override fun close() {
+        pool.close()
+        OpenGlContextTracker.unregister(this)
+    }
 
     private companion object {
         const val GL_TEXTURE_2D = 0x0DE1
@@ -203,50 +215,93 @@ class OpenGlOffscreenFramePool(
 private class GlSlotSync(private val gl: GlApi) : ExternalTextureSync {
     private val lock = reentrantLock()
     private val fences = ArrayList<Long>(2)
+    private val producerFences = ArrayList<Long>(1)
 
     override fun markConsumerSubmitted() {
         val fence = gl.fenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         if (fence == 0L) return
         val stale = lock.withLock {
             val completed = ArrayList<Long>(0)
-            val iterator = fences.iterator()
-            while (iterator.hasNext()) {
-                val existing = iterator.next()
-                val status = gl.clientWaitSync(existing, 0, 0L)
-                if (status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED ||
-                    status == GL_WAIT_FAILED
-                ) {
-                    iterator.remove()
-                    completed.add(existing)
-                }
-            }
+            pruneLocked(fences, completed)
             fences.add(fence)
             completed
         }
         for (existing in stale) gl.deleteSync(existing)
     }
 
-    override fun awaitProducerAvailable() {
+    override fun markProducerSubmitted() {
+        val fence = gl.fenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+        // Fence completion is observed by a consumer context in the same
+        // share group; flush so the producer's commands are actually queued.
+        gl.flush()
+        if (fence == 0L) return
+        val stale = lock.withLock {
+            val completed = ArrayList<Long>(0)
+            pruneLocked(producerFences, completed)
+            producerFences.add(fence)
+            completed
+        }
+        for (existing in stale) gl.deleteSync(existing)
+    }
+
+    override fun awaitProducerReady() {
         val pending = lock.withLock {
-            if (fences.isEmpty()) return
-            val copy = fences.toLongArray()
-            fences.clear()
+            if (producerFences.isEmpty()) return
+            val copy = producerFences.toLongArray()
+            producerFences.clear()
             copy
         }
+        waitFor(pending)
+    }
+
+    override fun awaitProducerAvailable() {
+        val pending = lock.withLock {
+            if (fences.isEmpty() && producerFences.isEmpty()) return
+            val copy = LongArray(fences.size + producerFences.size)
+            var index = 0
+            for (fence in fences) copy[index++] = fence
+            for (fence in producerFences) copy[index++] = fence
+            fences.clear()
+            producerFences.clear()
+            copy
+        }
+        waitFor(pending)
+    }
+
+    private fun pruneLocked(list: ArrayList<Long>, completed: ArrayList<Long>) {
+        val iterator = list.iterator()
+        while (iterator.hasNext()) {
+            val existing = iterator.next()
+            val status = gl.clientWaitSync(existing, 0, 0L)
+            if (status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED ||
+                status == GL_WAIT_FAILED
+            ) {
+                iterator.remove()
+                completed.add(existing)
+            }
+        }
+    }
+
+    private fun waitFor(pending: LongArray) {
         var failure: Throwable? = null
         for (fence in pending) {
             try {
-                while (true) {
-                    when (gl.clientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 10_000_000L)) {
-                        GL_ALREADY_SIGNALED, GL_CONDITION_SATISFIED -> break
-                        GL_TIMEOUT_EXPIRED -> continue
-                        else -> error("OpenGL fence wait failed")
+                // Prefer a GPU-side wait so the host thread does not stall on
+                // producer/consumer completion; fall back to client waiting on
+                // drivers without glWaitSync.
+                if (!gl.waitSync(fence, 0, GL_TIMEOUT_IGNORED)) {
+                    while (true) {
+                        when (gl.clientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 10_000_000L)) {
+                            GL_ALREADY_SIGNALED, GL_CONDITION_SATISFIED -> break
+                            GL_TIMEOUT_EXPIRED -> continue
+                            else -> error("OpenGL fence wait failed")
+                        }
                     }
                 }
             } catch (error: Throwable) {
                 if (failure == null) failure = error
             } finally {
-                gl.deleteSync(fence)
+                runCatching { gl.deleteSync(fence) }
             }
         }
         failure?.let { throw it }
@@ -254,12 +309,16 @@ private class GlSlotSync(private val gl: GlApi) : ExternalTextureSync {
 
     override fun close() {
         val pending = lock.withLock {
-            if (fences.isEmpty()) return
-            val copy = fences.toLongArray()
+            if (fences.isEmpty() && producerFences.isEmpty()) return
+            val copy = LongArray(fences.size + producerFences.size)
+            var index = 0
+            for (fence in fences) copy[index++] = fence
+            for (fence in producerFences) copy[index++] = fence
             fences.clear()
+            producerFences.clear()
             copy
         }
-        for (fence in pending) gl.deleteSync(fence)
+        for (fence in pending) runCatching { gl.deleteSync(fence) }
     }
 
     private companion object {
@@ -269,6 +328,7 @@ private class GlSlotSync(private val gl: GlApi) : ExternalTextureSync {
         const val GL_TIMEOUT_EXPIRED = 0x9112
         const val GL_CONDITION_SATISFIED = 0x911C
         const val GL_WAIT_FAILED = 0x911B
+        const val GL_TIMEOUT_IGNORED = -1L
     }
 }
 

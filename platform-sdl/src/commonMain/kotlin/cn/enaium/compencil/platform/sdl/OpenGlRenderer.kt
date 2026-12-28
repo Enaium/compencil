@@ -70,6 +70,7 @@ internal class OpenGlRenderer private constructor(
     private val framebuffer: Int,
     private val colorBuffer: Int,
     private val windowFramebuffer: Int,
+    private val contextId: Long,
 ) : SdlDeviceRenderer {
     override var width = 0
         private set
@@ -376,6 +377,8 @@ internal class OpenGlRenderer private constructor(
         fun drawExternal(first: Int, count: Int, externalFrame: ExternalFrame, linear: Boolean) {
             val handle = externalFrame.handle as? ExternalImageHandle.OpenGl ?: return
             if (handle.target != TEXTURE_2D) return
+            if (handle.contextId != 0L && handle.contextId != contextId) return
+            handle.sync?.awaitProducerReady()
             val sampling = if (linear) LINEAR else NEAREST
             gl.useProgram(program)
             gl.activeTexture(TEXTURE0 + 1)
@@ -599,6 +602,7 @@ internal class OpenGlRenderer private constructor(
     }
 
     override fun close() {
+        OpenGlContextTracker.invalidate(contextId)
         releaseLayerTargets()
         releaseBackdropTargets()
         resources.close()
@@ -700,10 +704,11 @@ internal class OpenGlRenderer private constructor(
                 check(version.startsWith("OpenGL ES") == es) { "Unexpected GL context version $version" }
                 val driver = checkNotNull(gl.getString(0x1F01)) { "Missing GL_RENDERER" }
                 val name = if (es) "$version ($driver)" else "OpenGL $version ($driver)"
+                val contextId = OpenGlContextTracker.newContext()
                 return OpenGlRenderer(window, gl, resources, name,
                     program, instancesLocation, roundProgram, imageProgram, blurProgram, roundDataLocation,
                     imageDataLocation, imageSamplerLocation, blurDataLocation, blurSamplerLocation,
-                    framebuffer[0], colorBuffer[0], drawable[0])
+                    framebuffer[0], colorBuffer[0], drawable[0], contextId)
             } catch (error: Throwable) {
                 resources.close()
                 throw error

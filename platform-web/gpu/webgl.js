@@ -115,10 +115,11 @@ function openGl(canvas) {
         gl.viewport(0, 0, width, height);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, captureTexture);
+        textureParameters(gl.LINEAR, wrapForTile(bounds.tile));
         gl.useProgram(backdropProgram);
         gl.uniform1i(backdropProgramSource, 0);
         gl.uniform2f(backdropProgramTexel, 1 / width, 1 / height);
-        gl.uniform2f(backdropProgramRadius, Math.max(0.5, bounds.sigma), Math.max(0.5, bounds.sigma));
+        gl.uniform2f(backdropProgramRadius, Math.max(0.5, bounds.sigmaX), Math.max(0.5, bounds.sigmaY));
         drawFullscreen(backdropProgram);
         gl.bindFramebuffer(gl.FRAMEBUFFER, targetFramebuffer);
         gl.viewport(0, 0, width, height);
@@ -126,6 +127,7 @@ function openGl(canvas) {
         gl.scissor(x, height - bottom, right - x, bottom - y);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, backdropTexture);
+        textureParameters(gl.LINEAR, gl.CLAMP_TO_EDGE);
         gl.useProgram(copyProgram);
         gl.uniform1i(copyProgramSource, 0);
         drawFullscreen(copyProgram);

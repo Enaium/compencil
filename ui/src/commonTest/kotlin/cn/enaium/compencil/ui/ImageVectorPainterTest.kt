@@ -59,6 +59,24 @@ class ImageVectorPainterTest {
     }
 
     @Test
+    fun bitmapPainterRefreshesFilteredCacheWhenSourcePixelsChange() {
+        val image = ImageBitmap.filled(4, 4, Color.Red.toArgb())
+        val painter = BitmapPainter(image, ImageFilter.offset(0f, 0f))
+        val renderer = SoftwareRenderer(4, 4, Color.White)
+        UiComposition().use { ui ->
+            ui.setContent { Image(painter, null, Modifier.size(4.dp)) }
+            renderer.render(ui.render(4, 4))
+            assertTrue(Color.fromArgb(renderer.pixels[2 * 4 + 2]).red > 200)
+            image.pixels.fill(Color.Blue.toArgb())
+            ui.requestFrame()
+            renderer.render(ui.render(4, 4))
+            val refreshed = Color.fromArgb(renderer.pixels[2 * 4 + 2])
+            assertTrue(refreshed.blue > 200 && refreshed.red < 50, "expected refreshed blue cache, was $refreshed")
+        }
+        renderer.close()
+    }
+
+    @Test
     fun painterWithoutIntrinsicSizeFillsItsLayoutBounds() {
         val painter = object : Painter() {
             override fun draw(

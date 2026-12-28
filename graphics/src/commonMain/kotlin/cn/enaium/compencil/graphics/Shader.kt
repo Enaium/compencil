@@ -138,7 +138,7 @@ data class ImageShader(
     override val isOpaque: Boolean =
         tileModeX != TileMode.Decal && tileModeY != TileMode.Decal && image.pixels.all { (it ushr 24) == 0xFF }
 
-    override val isCacheable: Boolean get() = true
+    override val isCacheable: Boolean get() = image.isSealed
 
     override fun colorAt(x: Float, y: Float): Color {
         if (scale <= 0f) return Color.Transparent

@@ -513,7 +513,7 @@ internal class DeviceFrame(
         backdrop: (DrawCommand.DrawBackdropBlur) -> Unit = {},
         layer: (Int) -> Unit = {},
         external: (first: Int, count: Int, frame: ExternalFrame, linear: Boolean) -> Unit = { _, _, _, _ -> },
-        fastImageGroup: (ImageBitmap, Boolean) -> Any? = { image, _ -> image },
+        fastImageGroup: (ImageBitmap, Boolean, Boolean) -> Any? = { image, _, _ -> image },
     ) {
         var index = 0
         while (index < draws.size) {
@@ -571,14 +571,14 @@ internal class DeviceFrame(
                 index = end
             } else if (draw.imageFast != null) {
                 val first = draw.imageFast
-                val firstGroup = fastImageGroup(first.image, first.mask)
+                val firstGroup = fastImageGroup(first.image, first.mask, first.blur)
                 var end = index + 1
                 val limit = if (maxSpecialized == Int.MAX_VALUE) draws.size
                     else minOf(index + maxSpecialized, draws.size)
                 while (end < limit) {
                     val candidate = draws[end].imageFast ?: break
                     if (candidate.mask != first.mask ||
-                        fastImageGroup(candidate.image, candidate.mask) != firstGroup ||
+                        fastImageGroup(candidate.image, candidate.mask, candidate.blur) != firstGroup ||
                         candidate.linear != first.linear || candidate.blur != first.blur
                     ) break
                     end++

@@ -118,9 +118,12 @@ function gpuScene(canvas, device, context, pipeline, format) {
             sceneTexture, captureTexture, blurTextureA, blurTextureB,
             sceneView, captureView, blurViewA, blurViewB,
             sceneGroup: textureGroup(sceneView, copyPipeline.getBindGroupLayout(0)),
-            captureGroup: textureGroup(captureView, blurPipeline.getBindGroupLayout(0)),
-            blurGroupA: textureGroup(blurViewA, blurPipeline.getBindGroupLayout(0)),
-            blurGroupB: textureGroup(blurViewB, copyPipeline.getBindGroupLayout(0)),
+            captureGroups: blurSamplers.map(sampler =>
+                textureGroup(captureView, blurPipeline.getBindGroupLayout(0), sampler)),
+            blurGroupsA: blurSamplers.map(sampler =>
+                textureGroup(blurViewA, blurPipeline.getBindGroupLayout(0), sampler)),
+            blurGroupsB: blurSamplers.map(sampler =>
+                textureGroup(blurViewB, copyPipeline.getBindGroupLayout(0), sampler)),
         };
         backdropTargets.set(key, entry);
         return entry;
@@ -131,23 +134,24 @@ function gpuScene(canvas, device, context, pipeline, format) {
         const right = Math.min(width, Math.ceil(backdrop.x + backdrop.width));
         const bottom = Math.min(height, Math.ceil(backdrop.y + backdrop.height));
         if (right <= x || bottom <= y) return;
+        const samplerIndex = backdrop.tile === 1 ? 1 : backdrop.tile === 2 ? 2 : 0;
         const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
         encoder.copyTextureToTexture({texture: targets.sceneTexture}, {texture: targets.captureTexture}, [w, h]);
         let pass = encoder.beginRenderPass({colorAttachments: [{
             view: targets.blurViewA, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
         }]});
-        pass.setPipeline(blurPipeline); pass.setBindGroup(0, targets.captureGroup); pass.setBindGroup(1, paramsGroup);
+        pass.setPipeline(blurPipeline); pass.setBindGroup(0, targets.captureGroups[samplerIndex]); pass.setBindGroup(1, paramsGroup);
         pass.draw(4); pass.end();
         // A second pass improves the radius without changing the public API.
         pass = encoder.beginRenderPass({colorAttachments: [{
             view: targets.blurViewB, clearValue: {r: 0, g: 0, b: 0, a: 0}, loadOp: 'clear', storeOp: 'store',
         }]});
-        pass.setPipeline(blurPipeline); pass.setBindGroup(0, targets.blurGroupA); pass.setBindGroup(1, paramsGroup);
+        pass.setPipeline(blurPipeline); pass.setBindGroup(0, targets.blurGroupsA[samplerIndex]); pass.setBindGroup(1, paramsGroup);
         pass.draw(4); pass.end();
         pass = encoder.beginRenderPass({colorAttachments: [{
             view: targets.sceneView, loadOp: 'load', storeOp: 'store',
         }]});
-        pass.setPipeline(copyPipeline); pass.setBindGroup(0, targets.blurGroupB);
+        pass.setPipeline(copyPipeline); pass.setBindGroup(0, targets.blurGroupsB[samplerIndex]);
         pass.setScissorRect(x, y, right - x, bottom - y);
         pass.draw(4); pass.end();
     }
@@ -340,7 +344,7 @@ function gpuScene(canvas, device, context, pipeline, format) {
         for (const batch of scene.batches) {
             if (batch.backdrop) {
                 const paramsGroup = backdropParamsGroup(scene.width, scene.height,
-                    Math.max(0.5, batch.backdrop.sigma), Math.max(0.5, batch.backdrop.sigma));
+                    Math.max(0.5, batch.backdrop.sigmaX), Math.max(0.5, batch.backdrop.sigmaY));
                 pass.end();
                 applyBackdrop(encoder, scene.width, scene.height, batch.backdrop, paramsGroup, targets);
                 pass = encoder.beginRenderPass({colorAttachments: [{

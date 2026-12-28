@@ -61,7 +61,9 @@ class BrowserGpu extends Scene {
     beginPath() { this.current.beginPath(); }
     point(x, y, move) { this.current.point(x, y, move); }
     fillPath(evenOdd) { this.current.fillPath(evenOdd); }
-    backdrop(x, y, width, height, sigma) { this.current.backdrop(x, y, width, height, sigma); }
+    backdrop(x, y, width, height, sigmaX, sigmaY, tile) {
+        this.current.backdrop(x, y, width, height, sigmaX, sigmaY, tile);
+    }
     newCanvas() {
         const canvas = document.createElement('canvas');
         canvas.style.cssText = 'display:none;position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';

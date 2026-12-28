@@ -77,6 +77,7 @@ class BitmapPainter(
     private var cachedColorFilter: ColorFilter? = null
     private var cachedDensity: Float = 0f
     private var cachedImage: ImageBitmap? = null
+    private var cachedSourcePixels: IntArray? = null
     private var hasCache = false
 
     override fun intrinsicSize(density: Density): Size =
@@ -94,11 +95,15 @@ class BitmapPainter(
             image
         } else {
             val density = scope.density.density
-            if (!hasCache || cachedFilter != filter || cachedColorFilter != colorFilter || cachedDensity != density) {
+            val sourceMatches = cachedSourcePixels?.let { it.contentEquals(image.pixels) } ?: image.isSealed
+            if (!hasCache || !sourceMatches || cachedFilter != filter ||
+                cachedColorFilter != colorFilter || cachedDensity != density
+            ) {
                 cachedImage = image.filtered(filter, density).colorFiltered(colorFilter)
                 cachedFilter = filter
                 cachedColorFilter = colorFilter
                 cachedDensity = density
+                cachedSourcePixels = if (image.isSealed) null else image.pixels.copyOf()
                 hasCache = true
             }
             cachedImage ?: image

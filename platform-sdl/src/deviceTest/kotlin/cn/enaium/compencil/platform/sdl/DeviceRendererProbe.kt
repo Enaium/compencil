@@ -167,6 +167,30 @@ fun main(args: Array<String>) {
                 }
                 println("${renderer.name} ${renderer.width}x${renderer.height} frame $frame: pixel readback and presentation passed")
             }
+            val smallFrame = ImageBitmap.filled(480, 270, 0xFF00FF00.toInt())
+            val largePhoto = ImageBitmap.filled(1536, 1004, 0xFFFF0000.toInt())
+            surface.drawFrame(DisplayListBuilder().apply {
+                drawImage(smallFrame, Rect(0f, 0f, 32f, 32f))
+            }.build(), 64, 48)
+            fun probeRgb(bytes: ByteArray, width: Int, x: Int, y: Int): Int {
+                val at = (y * width + x) * 4
+                return ((bytes[at].toInt() and 255) shl 16) or
+                    ((bytes[at + 1].toInt() and 255) shl 8) or
+                    (bytes[at + 2].toInt() and 255)
+            }
+            assertEquals(0x00FF00, probeRgb(surface.renderer.readPixels().rgba, 64, 16, 16), "first atlas frame")
+            surface.drawFrame(DisplayListBuilder().apply {
+                drawImage(largePhoto, Rect(0f, 0f, 32f, 32f))
+            }.build(), 64, 48)
+            assertEquals(0xFF0000, probeRgb(surface.renderer.readPixels().rgba, 64, 16, 16), "rebuilt atlas frame")
+            val premultiplied = ImageBitmap.filled(32, 32, 0x80FF0000.toInt()).toPremultiplied()
+            surface.drawFrame(DisplayListBuilder().apply {
+                drawImage(premultiplied, Rect(0f, 0f, 32f, 32f))
+            }.build(), 64, 48)
+            val premultipliedPixel = probeRgb(surface.renderer.readPixels().rgba, 64, 16, 16)
+            check((premultipliedPixel shr 16) > 240) {
+                "premultiplied image was double-multiplied: $premultipliedPixel"
+            }
             val pathClip = DisplayListBuilder().apply {
                 drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
                 pushClipPath(Path().addRect(Rect(8f, 8f, 24f, 24f)))
