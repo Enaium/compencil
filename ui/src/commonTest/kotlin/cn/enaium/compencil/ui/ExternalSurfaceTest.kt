@@ -158,7 +158,7 @@ class ExternalSurfaceTest {
         val listeners = ArrayList<() -> Unit>()
         var current: ExternalFrame? = ExternalFrame(
             OffscreenFrameInfo(OffscreenFrameSize(4, 4)),
-            ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.Cpu, 1L),
+            ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.CPU, 1L),
         )
         val source = object : ExternalFrameSource {
             override val latestFrameInfo: OffscreenFrameInfo? get() = current?.info
@@ -173,7 +173,7 @@ class ExternalSurfaceTest {
         fun publish(width: Int, height: Int, sequence: Long) {
             current = ExternalFrame(
                 OffscreenFrameInfo(OffscreenFrameSize(width, height)),
-                ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.Cpu, sequence),
+                ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.CPU, sequence),
                 sequence,
             )
             listeners.toList().forEach { it() }
@@ -205,7 +205,7 @@ class ExternalSurfaceTest {
         val queued = ArrayDeque<() -> Unit>()
         var current: ExternalFrame? = ExternalFrame(
             OffscreenFrameInfo(OffscreenFrameSize(4, 4)),
-            ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.Cpu, 1L),
+            ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.CPU, 1L),
         )
         val listeners = ArrayList<() -> Unit>()
         val source = object : ExternalFrameSource {
@@ -232,7 +232,7 @@ class ExternalSurfaceTest {
             assertEquals(4, surface.height)
             current = ExternalFrame(
                 OffscreenFrameInfo(OffscreenFrameSize(8, 6)),
-                ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.Cpu, 2L),
+                ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.CPU, 2L),
                 1L,
             )
             listeners.toList().forEach { it() }
@@ -279,7 +279,7 @@ class ExternalSurfaceTest {
     fun failedFrameAcquisitionReleasesThePreviousLease() {
         var current: ExternalFrame? = ExternalFrame(
             OffscreenFrameInfo(OffscreenFrameSize(4, 4)),
-            ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.Cpu, 1L),
+            ExternalImageHandle.Custom(cn.enaium.compencil.graphics.OffscreenGraphicsApi.CPU, 1L),
             sequence = 1L,
         )
         val listeners = ArrayList<() -> Unit>()

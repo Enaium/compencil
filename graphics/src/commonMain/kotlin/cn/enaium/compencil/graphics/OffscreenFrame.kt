@@ -24,59 +24,59 @@ package cn.enaium.compencil.graphics
 
 /** Native graphics API that produced an offscreen frame. */
 enum class OffscreenGraphicsApi {
-    OpenGl,
-    OpenGlEs,
-    Vulkan,
-    Metal,
+    OPEN_GL,
+    OPEN_GL_ES,
+    VULKAN,
+    METAL,
     D3D11,
-    Cpu,
+    CPU,
 }
 
 /** Pixel layout of an offscreen frame. YUV formats stay planar and are converted on the GPU. */
 enum class OffscreenPixelFormat {
-    Rgba8,
-    Bgra8,
-    Rgb10A2,
-    Rgba16F,
-    Nv12,
+    RGBA8,
+    BGRA8,
+    RGB10A2,
+    RGBA16F,
+    NV12,
     P010,
     I420,
     ;
 
-    val isYuv: Boolean get() = this == Nv12 || this == P010 || this == I420
+    val isYuv: Boolean get() = this == NV12 || this == P010 || this == I420
 }
 
 /** Primaries of an offscreen color encoding. */
 enum class OffscreenColorPrimaries {
-    Bt601,
-    Bt709,
-    Bt2020,
-    DisplayP3,
+    BT601,
+    BT709,
+    BT2020,
+    DISPLAY_P3,
 }
 
 /** Transfer function of an offscreen frame. */
 enum class OffscreenTransferFunction {
-    Srgb,
-    Linear,
-    Pq,
-    Hlg,
+    SRGB,
+    LINEAR,
+    PQ,
+    HLG,
 }
 
 /** Whether luma/chroma values use studio (limited) or full range. */
 enum class OffscreenColorRange {
-    Limited,
-    Full,
+    LIMITED,
+    FULL,
 }
 
 /** Color metadata carried with every external frame. */
 data class OffscreenColorInfo(
-    val primaries: OffscreenColorPrimaries = OffscreenColorPrimaries.Bt709,
-    val transfer: OffscreenTransferFunction = OffscreenTransferFunction.Srgb,
-    val range: OffscreenColorRange = OffscreenColorRange.Full,
+    val primaries: OffscreenColorPrimaries = OffscreenColorPrimaries.BT709,
+    val transfer: OffscreenTransferFunction = OffscreenTransferFunction.SRGB,
+    val range: OffscreenColorRange = OffscreenColorRange.FULL,
     val alphaPremultiplied: Boolean = false,
 ) {
     val isHdr: Boolean
-        get() = transfer == OffscreenTransferFunction.Pq || transfer == OffscreenTransferFunction.Hlg
+        get() = transfer == OffscreenTransferFunction.PQ || transfer == OffscreenTransferFunction.HLG
 }
 
 /** Pixel dimensions of an offscreen frame. */
@@ -89,7 +89,7 @@ data class OffscreenFrameSize(val width: Int, val height: Int) {
 /** Metadata for one frame, independent of the graphics resource holding its pixels. */
 data class OffscreenFrameInfo(
     val size: OffscreenFrameSize,
-    val format: OffscreenPixelFormat = OffscreenPixelFormat.Rgba8,
+    val format: OffscreenPixelFormat = OffscreenPixelFormat.RGBA8,
     val colorInfo: OffscreenColorInfo = OffscreenColorInfo(),
     val presentationTimeNanos: Long = 0L,
     val durationNanos: Long = 0L,
@@ -155,7 +155,7 @@ sealed interface ExternalImageHandle {
             require(textureId > 0) { "OpenGL texture id must be positive: $textureId" }
         }
 
-        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.OpenGl
+        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.OPEN_GL
         override val resourceId: Long get() = textureId.toLong()
 
         companion object {
@@ -173,7 +173,7 @@ sealed interface ExternalImageHandle {
             require(image != 0L) { "Vulkan image handle must not be zero" }
         }
 
-        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.Vulkan
+        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.VULKAN
         override val resourceId: Long get() = image
     }
 
@@ -183,7 +183,7 @@ sealed interface ExternalImageHandle {
             require(texture != 0L) { "Metal texture handle must not be zero" }
         }
 
-        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.Metal
+        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.METAL
         override val resourceId: Long get() = texture
     }
 
@@ -208,7 +208,7 @@ sealed interface ExternalImageHandle {
             }
         }
 
-        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.Cpu
+        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.CPU
         override val resourceId: Long get() = image.hashCode().toLong()
     }
 

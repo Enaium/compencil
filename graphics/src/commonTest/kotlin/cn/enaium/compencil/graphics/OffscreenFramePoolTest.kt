@@ -40,7 +40,7 @@ class OffscreenFramePoolTest {
             config = FramePoolConfig(initialBufferCount = 3, maxBufferCount = 3),
             createHandle = { index, size, _ ->
                 ExternalImageHandle.Custom(
-                    OffscreenGraphicsApi.Cpu,
+                    OffscreenGraphicsApi.CPU,
                     resourceId = (index + 1).toLong(),
                     payload = size,
                 )
@@ -86,7 +86,7 @@ class OffscreenFramePoolTest {
         val pool = OffscreenFramePool(
             size = OffscreenFrameSize(16, 16),
             config = FramePoolConfig(initialBufferCount = 2, maxBufferCount = 2, dropOldFrames = true),
-            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, index.toLong() + 1) },
+            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.CPU, index.toLong() + 1) },
         )
         try {
             repeat(100) { index ->
@@ -109,7 +109,7 @@ class OffscreenFramePoolTest {
         val pool = OffscreenFramePool(
             size = OffscreenFrameSize(8, 8),
             config = FramePoolConfig(initialBufferCount = 1, maxBufferCount = 3, dropOldFrames = true),
-            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, index.toLong() + 1) },
+            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.CPU, index.toLong() + 1) },
         )
         try {
             val leases = ArrayList<ExternalFrameLease>()
@@ -134,7 +134,7 @@ class OffscreenFramePoolTest {
         val pool = OffscreenFramePool(
             size = OffscreenFrameSize(8, 8),
             config = FramePoolConfig(initialBufferCount = 1, maxBufferCount = 1),
-            createHandle = { _, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.OpenGl, 7L) },
+            createHandle = { _, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.OPEN_GL, 7L) },
             beforeWrite = { handle ->
                 before.add(handle.resourceId)
                 if (fail) {
@@ -159,7 +159,7 @@ class OffscreenFramePoolTest {
         val pool = OffscreenFramePool(
             size = OffscreenFrameSize(8, 8),
             config = FramePoolConfig(initialBufferCount = 2, maxBufferCount = 2, dropOldFrames = false),
-            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, index.toLong() + 1) },
+            createHandle = { index, _, _ -> ExternalImageHandle.Custom(OffscreenGraphicsApi.CPU, index.toLong() + 1) },
         )
         try {
             repeat(2) { index ->
@@ -189,7 +189,7 @@ class OffscreenFramePoolTest {
                     failGrowth = false
                     error("slot allocation failed")
                 }
-                ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, index.toLong() + 1)
+                ExternalImageHandle.Custom(OffscreenGraphicsApi.CPU, index.toLong() + 1)
             },
         )
         try {
@@ -211,11 +211,11 @@ class OffscreenFramePoolTest {
     fun frameInfoValidatesMetadata() {
         val info = OffscreenFrameInfo(
             size = OffscreenFrameSize(1920, 1080),
-            format = OffscreenPixelFormat.Nv12,
+            format = OffscreenPixelFormat.NV12,
             colorInfo = OffscreenColorInfo(
-                primaries = OffscreenColorPrimaries.Bt2020,
-                transfer = OffscreenTransferFunction.Pq,
-                range = OffscreenColorRange.Limited,
+                primaries = OffscreenColorPrimaries.BT2020,
+                transfer = OffscreenTransferFunction.PQ,
+                range = OffscreenColorRange.LIMITED,
             ),
             presentationTimeNanos = 42L,
             rotationDegrees = 90,

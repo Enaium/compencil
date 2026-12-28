@@ -104,7 +104,7 @@ class OffscreenFrameWriter internal constructor(
  */
 class OffscreenFramePool(
     val size: OffscreenFrameSize,
-    val format: OffscreenPixelFormat = OffscreenPixelFormat.Rgba8,
+    val format: OffscreenPixelFormat = OffscreenPixelFormat.RGBA8,
     val config: FramePoolConfig = FramePoolConfig(),
     private val colorInfo: OffscreenColorInfo = OffscreenColorInfo(),
     private val createHandle: (slotIndex: Int, size: OffscreenFrameSize, format: OffscreenPixelFormat) -> ExternalImageHandle =

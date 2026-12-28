@@ -99,7 +99,7 @@ private fun runFramePoolBenchmark(options: Options) {
         size = size,
         config = FramePoolConfig(initialBufferCount = 3, maxBufferCount = 3),
         createHandle = { index, _, _ ->
-            ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, resourceId = index.toLong() + 1)
+            ExternalImageHandle.Custom(OffscreenGraphicsApi.CPU, resourceId = index.toLong() + 1)
         },
     )
     try {
@@ -130,7 +130,7 @@ private fun runDisplayListBenchmark(options: Options) {
         size = size,
         config = FramePoolConfig(initialBufferCount = 3, maxBufferCount = 3),
         createHandle = { index, _, _ ->
-            ExternalImageHandle.Custom(OffscreenGraphicsApi.Cpu, resourceId = index.toLong() + 1)
+            ExternalImageHandle.Custom(OffscreenGraphicsApi.CPU, resourceId = index.toLong() + 1)
         },
     )
     val ui = UiComposition()

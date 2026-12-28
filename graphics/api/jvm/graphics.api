@@ -1372,18 +1372,18 @@ public final class cn/enaium/compencil/graphics/OffscreenColorInfo {
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenColorPrimaries : java/lang/Enum {
-	public static final field Bt2020 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
-	public static final field Bt601 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
-	public static final field Bt709 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
-	public static final field DisplayP3 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
+	public static final field BT2020 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
+	public static final field BT601 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
+	public static final field BT709 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
+	public static final field DISPLAY_P3 Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
 	public static fun values ()[Lcn/enaium/compencil/graphics/OffscreenColorPrimaries;
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenColorRange : java/lang/Enum {
-	public static final field Full Lcn/enaium/compencil/graphics/OffscreenColorRange;
-	public static final field Limited Lcn/enaium/compencil/graphics/OffscreenColorRange;
+	public static final field FULL Lcn/enaium/compencil/graphics/OffscreenColorRange;
+	public static final field LIMITED Lcn/enaium/compencil/graphics/OffscreenColorRange;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/graphics/OffscreenColorRange;
 	public static fun values ()[Lcn/enaium/compencil/graphics/OffscreenColorRange;
@@ -1475,25 +1475,25 @@ public final class cn/enaium/compencil/graphics/OffscreenFrameWriter : java/lang
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenGraphicsApi : java/lang/Enum {
-	public static final field Cpu Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
+	public static final field CPU Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
 	public static final field D3D11 Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
-	public static final field Metal Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
-	public static final field OpenGl Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
-	public static final field OpenGlEs Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
-	public static final field Vulkan Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
+	public static final field METAL Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
+	public static final field OPEN_GL Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
+	public static final field OPEN_GL_ES Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
+	public static final field VULKAN Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
 	public static fun values ()[Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenPixelFormat : java/lang/Enum {
-	public static final field Bgra8 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public static final field BGRA8 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
 	public static final field I420 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
-	public static final field Nv12 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public static final field NV12 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
 	public static final field P010 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
-	public static final field Rgb10A2 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
-	public static final field Rgba16F Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
-	public static final field Rgba8 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public static final field RGB10A2 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public static final field RGBA16F Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public static final field RGBA8 Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun isYuv ()Z
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
@@ -1501,10 +1501,10 @@ public final class cn/enaium/compencil/graphics/OffscreenPixelFormat : java/lang
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenTransferFunction : java/lang/Enum {
-	public static final field Hlg Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
-	public static final field Linear Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
-	public static final field Pq Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
-	public static final field Srgb Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
+	public static final field HLG Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
+	public static final field LINEAR Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
+	public static final field PQ Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
+	public static final field SRGB Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/graphics/OffscreenTransferFunction;
 	public static fun values ()[Lcn/enaium/compencil/graphics/OffscreenTransferFunction;

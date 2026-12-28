@@ -52,7 +52,7 @@ import kotlinx.atomicfu.locks.withLock
  */
 class OpenGlOffscreenFramePool(
     val size: OffscreenFrameSize,
-    val format: OffscreenPixelFormat = OffscreenPixelFormat.Rgba8,
+    val format: OffscreenPixelFormat = OffscreenPixelFormat.RGBA8,
     val config: FramePoolConfig = FramePoolConfig(),
     val colorInfo: OffscreenColorInfo = OffscreenColorInfo(),
     val flipY: Boolean = true,
@@ -62,7 +62,7 @@ class OpenGlOffscreenFramePool(
     private val pool: OffscreenFramePool
 
     init {
-        require(format == OffscreenPixelFormat.Rgba8) {
+        require(format == OffscreenPixelFormat.RGBA8) {
             "OpenGL offscreen pool currently supports RGBA8 storage only: $format"
         }
         pool = OffscreenFramePool(
