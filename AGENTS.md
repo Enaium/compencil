@@ -27,15 +27,15 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `lifecycle` | Lifecycle owners, states, events, observers, and `LocalLifecycleOwner` |
 | `lifecycle-viewmodel` | ViewModel stores/providers, factories, `CreationExtras`, `SavedStateHandle`, `viewModelScope`, `lifecycleScope`/`flowWithLifecycle`, Android `AndroidViewModelFactory`, and compose `viewModel()` |
 | `compiler` | K2 IR lowering, composable diagnostics, and the `cn.enaium.compencil.compiler` Gradle plugin |
-| `graphics` | Display list and commands, paths, brushes, images, text layout contracts |
+| `graphics` | Display list and commands, paths, brushes, images, text layout contracts, offscreen frame/lease/sync API, and latest-frame-wins frame pool |
 | `renderer` | Renderer interface and software rasterizer |
-| `ui` | Retained tree, layout policies, modifiers, drawing, input, focus, semantics, UI composition |
-| `foundation` | Flow and virtualized layouts, spans, drag and wheel scrolling, flings, and icons |
+| `ui` | Retained tree, layout policies, modifiers, drawing, input, focus, semantics, UI composition, and `ExternalSurface` |
+| `foundation` | Flow and virtualized layouts, spans, drag and wheel scrolling, flings, `BasicText`/`BasicTextField`, `Canvas`/`Image`/`AnimatedImage`, `Icon`/`Icons`, selection, tooltips, marquee, context menus, and resource helpers |
 | `animation` | Transition state, animated layout size, visibility, crossfades, easing and value animations |
 | `material3` | Material 3 tokens, themes, and components |
 | `fluent2` | Fluent 2 tokens, themes, and components |
 | `platform` | Platform contracts and window configuration |
-| `platform-sdl` | SDL3 window, input, accessibility, JNI host bridge, and Vulkan, OpenGL, GLES, Metal, and software presentation |
+| `platform-sdl` | SDL3 window, input, accessibility, JNI host bridge, Vulkan/OpenGL/GLES/Metal/software presentation, and OpenGL offscreen texture/FBO frame pool with fence synchronization |
 | `platform-web` | Browser input, accessibility, text, WebGPU, WebGL2, and software presentation for JS and Wasm |
 | `thorvg` | ThorVG bridge for SVG, Lottie, and real-font text |
 | `testing` | Shared test utilities |
@@ -166,6 +166,11 @@ npm run preview    # serve the production build
   -Pwarmup=20 -Psamples=100                         # Koin resolution and composition benchmark
 ./gradlew :benchmarks:compencil:graphicsModifiers \
   -Pwarmup=120 -Psamples=600 -Pcount=64             # Animated graphics modifiers (-Pheadless=true for offscreen)
+./gradlew :benchmarks:compencil:offscreen \
+  -Pwarmup=20 -Psamples=60 -Pwidth=640 -Pheight=360 \
+  -PcpuWidth=320 -PcpuHeight=180                    # Offscreen pool/CPU/OpenGL benchmark
+./gradlew :benchmarks:compencil:jsBrowserTest \
+  :benchmarks:compencil:wasmJsBrowserTest           # Browser bouncing-squares tests
 ./gradlew :benchmarks:mvvm:benchmark \
   -Pwarmup=20 -Psamples=100                         # ViewModel/SavedStateHandle/Lifecycle MVVM benchmark
 ./gradlew :benchmarks:compencil:linkLayoutReleaseExecutableMacosArm64 \
@@ -195,7 +200,7 @@ browser targets; the shared bouncing-squares simulation and canvas live in
 `commonMain`, SDL windowed benchmarks live in shared `sdlMain` for JVM/native,
 and the browser host lives in `browserMain` for JS/WasmJS. Desktop native
 executables cover layout, back-dispatch, performance-gate, offscreen,
-bouncing-squares, bouncing-components, graphics-modifiers, real-window, and
+bouncing-squares, bouncing-components, graphics-modifiers, window-frames, and
 scenarios; JS and WasmJS browser distributions provide the bouncing-squares
 benchmark through `platform-web`. On a non-macOS host replace
 `MacosArm64`/`macosArm64` with the host target in the link/run task names.
@@ -296,11 +301,12 @@ while debug APKs intentionally carry all four for adb testing.
 - `SdlApplication.activeRendererName` identifies the selected desktop renderer.
   The browser input canvas exposes `data-compencil-renderer`.
 - Windows, Linux, iOS-device, tvOS, and watchOS are compile-level only.
-  Android JVM and Android Native have real-window evidence. All six Android
-  Native samples launched on an API 36 arm64 device at 480 dpi; system fonts,
-  real density, live font scale, IME insets and focused-field scrolling,
-  system Back, gallery rendering, and the tiny, navigation, Koin, and Coil
-  interactions were exercised. CJK and color-emoji fallbacks are configured but
+  Android JVM and Android Native have real-window evidence. The Material,
+  Fluent, tiny, navigation, Koin, and Coil Android Native samples launched on an
+  API 36 arm64 device at 480 dpi; system fonts, real density, live font scale,
+  IME insets and focused-field scrolling, system Back, gallery rendering, and
+  sample interactions were exercised, and all eight sample builds export the
+  accessibility JNI entries. CJK and color-emoji fallbacks are configured but
   were not visually exercised. Android Native requires API 26. The exact
   SDL_GPU backend selected by Auto was not instrumented, so Android GPU claims
   remain in `PLATFORM_MATRIX.md`.
@@ -363,11 +369,16 @@ Portal details. Never print signing keys, passwords, or tokens.
 
 ## Release status and remaining gates
 
-Latest developer-preview release: **0.1.6** (not production-ready). The 0.1.6
-status addendum in `docs/RELEASE_QUALIFICATION.md` and the current release
-notes (`docs/RELEASE_NOTES_0.1.6.md`) are the evidence base; the compatibility
-matrix is [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). The 0.1.5 and 0.1.1
-qualification records remain historical evidence.
+Latest developer-preview release: **0.1.6** (not production-ready). The current
+version catalog is core/compiler `0.1.6`, Gradle plugin `0.1.1`, utilities
+`navigationUtilities = 0.1.3`, `koinUtilities = 0.1.1`,
+`coilUtilities = 0.1.2`, and `pagingUtilities = 0.1.1`. The 0.1.6 status
+addendum in `docs/RELEASE_QUALIFICATION.md` and the current release notes
+(`docs/RELEASE_NOTES_0.1.6.md`) are the evidence base; the compatibility matrix
+is [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). The 0.1.5 and 0.1.1
+qualification records remain historical evidence. The current tree additionally
+includes expanded Foundation components, offscreen external-frame rendering, and
+Kotlin Multiplatform benchmarks with JS/WasmJS browser targets.
 
 Before a stable/production release:
 
@@ -384,7 +395,13 @@ accessibility systems; hardware verification for Windows, Linux, iOS device,
 tvOS, and watchOS; long-soak/GC/GPU-memory qualification; color-font painting
 beyond color masks; release provenance. Per-draw non-source-over blend modes
 use the explicit software reference; large/anisotropic/Progressive GPU layers
-use isolated CPU layer fallbacks.
+use isolated CPU layer fallbacks. Offscreen external frames use OpenGL
+texture/FBO slots with per-slot fences on the GPU path; Vulkan/Metal/D3D11
+handles are descriptors for future backend import, YUV/HDR conversion is not
+implemented, and non-CPU handles are skipped by CPU-rasterization fallbacks.
+Browser WebGL2 benchmark paths are verified in ChromeHeadless; a WebGPU browser
+benchmark remains unavailable there because headless Chrome exposes no
+`navigator.gpu`.
 
 ## Benchmarks
 
@@ -416,14 +433,14 @@ Both workloads stayed at 60 Hz. These are callback intervals, not scanout or
 photon latency. Full JVM/Vulkan/Metal artifacts and historical runs are under
 `benchmarks/`.
 
- `./gradlew :benchmarks:compencil:performanceGate` runs the headless
- composition/render gate for 192 animated cards and fails when the median frame
- exceeds 16 ms or p95 exceeds 32 ms; `-PgateMedianMs`/`-PgateP95Ms` override the
- budgets. The gate verifies every simulated frame actually recomposes and
- produces 192 solid-card commands before timing it. The compatible native gate
- is `:benchmarks:compencil:runPerformanceGateReleaseExecutableMacosArm64` (or
- the host target equivalent). See `benchmarks/README.md`
- for the reported numbers and the measurement contract.
+`./gradlew :benchmarks:compencil:performanceGate` runs the headless
+composition/render gate for 192 animated cards and fails when the median frame
+exceeds 16 ms or p95 exceeds 32 ms; `-PgateMedianMs`/`-PgateP95Ms` override the
+budgets. The gate verifies every simulated frame actually recomposes and
+produces 192 solid-card commands before timing it. The compatible native gate
+is `:benchmarks:compencil:runPerformanceGateReleaseExecutableMacosArm64` (or
+the host target equivalent). See `benchmarks/README.md`
+for the reported numbers and the measurement contract.
 
 `python3 benchmarks/scenarios.py` runs the multi-scenario suite
 (`layout`, `effects`, `text`, `shapes`, `lazy`) against equivalent GPUI 0.3.0
@@ -435,6 +452,15 @@ front-end medians were 0.61x, 0.47x, 0.82x, 0.26x, and 0.64x of GPUI scene time
 for `layout`, `effects`, `text`, `shapes`, and `lazy` respectively. See
 `benchmarks/README.md` for the measurement contract and scenario definitions;
 the current report is `benchmarks/apple-m5-scenarios.json`.
+
+`./gradlew :benchmarks:compencil:offscreen` checks frame-pool, UI display-list,
+CPU fallback, and OpenGL zero-copy external-frame paths on JVM and desktop
+native; `jsBrowserTest`/`wasmJsBrowserTest` cover the browser bouncing-squares
+host. On Chrome 159 headless with WebGL2, 5,000 and 10,000 squares ran at
+60 Hz for both JS and WasmJS, while software fallback was substantially slower;
+the browser query parameters, output fields, and measurements are documented
+in `benchmarks/README.md`. Headless Chrome has no `navigator.gpu`, so WebGPU
+benchmark execution remains unverified there.
 
 ## Window and GPU scheduling
 

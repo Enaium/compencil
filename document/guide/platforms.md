@@ -74,6 +74,11 @@ fallback. Supported GPU blur layers use normalized filters and non-blur layer fi
 isolated to per-layer CPU fallbacks. Procedural `Brush.Shader` currently falls
 back to the CPU frame renderer on GPU backends.
 
+External video, camera, WebView, or GPU renderer output can be embedded with
+`ExternalSurface`; see [Text, images, and icons](/guide/text-graphics) for the
+frame-pool and OpenGL zero-copy path. Frame notifications redraw without
+recomposing the surface caller.
+
 ## Composition host
 
 If you are embedding Compencil in a custom host, create a `UiComposition`,

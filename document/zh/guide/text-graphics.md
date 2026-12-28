@@ -107,6 +107,7 @@ Icon(
 ```
 
 `contentDescription` 会进入语义树。有意义的控件应设置它，纯装饰图标可以省略。
+当操作图标不是 `ImageVector` 时，`Icon` 也接受 `Painter` 或 `ImageBitmap`。
 
 ## 图片
 
@@ -121,7 +122,7 @@ Image(
 )
 ```
 
-`Image` 支持 `ContentScale.Fit`、`Crop`、`FillBounds`、`Inside`、`FillWidth`、`FillHeight` 和 `None`。对齐参数控制缩放结果在边界内的位置。
+`Image` 支持 `ContentScale.Fit`、`Crop`、`FillBounds`、`Inside`、`FillWidth`、`FillHeight` 和 `None`。对齐参数控制缩放结果在边界内的位置。可使用 `filterQuality` 和 `clipToBounds` 控制采样与裁剪，并通过 `painterResource(id)` 或 `imageResource(id)` 解析 `LocalResources` 中安装的资源。
 
 位图填充完成后不会再改变时调用 `seal()`。渲染器随后可以复用已上传的图集快照，
 无需每帧比较像素内容；不支持修改已封印位图的 `pixels` 数组。
@@ -141,6 +142,22 @@ AnimatedImage(
 ```
 
 `AnimatedImage` 从 decoder 读取动画元数据，并随组合帧时钟推进帧。传入 `frame` 可固定某一帧，`iterations` 可限制循环次数。Lottie 资源依赖 SDL 宿主安装的 ThorVG decoder。
+
+## 外部帧
+
+当帧来自组合树之外（例如视频播放器、摄像头、WebView 或离屏 GPU 渲染器）时，使用 `ExternalSurface`。它绘制借用的 `ExternalFrame`，收到新帧通知时只触发重绘而不重组调用方；尺寸或旋转元数据变化会触发布局。
+
+```kotlin
+val pool = OpenGlOffscreenFramePool(OffscreenFrameSize(1280, 720))
+
+ExternalSurface(
+    frameSource = pool,
+    modifier = Modifier.fillMaxSize(),
+    contentDescription = "视频",
+)
+```
+
+在 OpenGL 上下文当前的 producer 线程中，使用 `pool.acquireWriteFrame()` 获取 writer，渲染到 `writer.openGlTarget.framebufferId`，再调用 `writer.publish()`。`OpenGlOffscreenFramePool` 创建共享的 RGBA8 texture/FBO 槽位并带每槽 GL fence 同步；OpenGL 渲染器直接采样发布的纹理，不做 CPU 拷贝。其他后端可以使用 `OffscreenFramePool` 搭配 CPU 句柄（`ExternalImageHandle.Cpu`），通过普通图片路径渲染。Vulkan、Metal 和 D3D11 句柄目前只是为未来后端导入预留的描述符。在非 UI 线程发布帧时，应安装 `UiComposition.externalFrameDispatcher` 使通知在 UI 线程执行。
 
 绘制源不是位图时使用 `Painter`：
 

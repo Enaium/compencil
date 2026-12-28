@@ -83,9 +83,12 @@ Concrete nodes:
 | `ImageNode` | Measures an image and draws it with a content scale |
 | `CanvasNode` | Runs arbitrary display-list drawing code |
 | `BasicTextFieldNode` | Editable text, caret, focus, and text input |
+| `ExternalSurfaceNode` | Displays frames from an `ExternalFrameSource`; owns leases and emits draw-only invalidations |
 
 The tree is the source of truth for layout, hit-testing, focus order, and
-semantics. Display lists are derived, never retained across frames.
+semantics. Display lists are derived from the retained tree; `UiComposition`
+caches the last immutable display list until layout, draw, or frame
+invalidation requires a rebuild.
 
 ## 3. Measure, place, draw
 
@@ -97,7 +100,8 @@ A frame runs these phases on the UI thread:
    policy. Layout modifiers can shrink constraints, apply padding, or clamp size.
 3. **Place** nodes using the resulting `Placeable` data. Absolute coordinates
    are computed during placement for hit-testing and drawing.
-4. **Draw** the tree into a fresh `DisplayListBuilder`.
+4. **Draw** the tree into a `DisplayListBuilder` when layout or draw invalidation
+   requires a new list; otherwise reuse the cached immutable display list.
 5. **Consume** the immutable display list in a renderer, then present.
 
 The SDL host schedules monotonic frame deadlines using the current display mode.
@@ -142,6 +146,8 @@ stage in future releases.
 - rectangles, rounded rectangles, circles, paths, lines, borders;
 - text runs with a pre-rasterized coverage mask;
 - images with source/destination rectangles;
+- external frames with borrowed GPU or CPU handles, orientation/color metadata,
+  and optional synchronization hooks;
 - shadows, rectangular and arbitrary-path clips, transforms, alpha groups and
   offscreen graphics layers with filters.
 
@@ -177,6 +183,25 @@ list. Geometry and glyph masks go to the active device. Canvas 2D presents the
 reference framebuffer while an adapter is unavailable. Keeping the input canvas
 separate from the GPU canvas preserves the editor and accessibility tree during
 device or context replacement.
+
+### Offscreen external frames
+
+`ExternalSurface` embeds frames produced outside the composition tree (video
+players, cameras, WebViews, or GPU renderers). A new frame publishes through an
+`ExternalFrameSource` and emits `DrawCommand.DrawExternalFrame`; the caller does
+not recompose. `OffscreenFramePool` keeps reusable slots with latest-frame-wins
+ownership, reference-counted leases, and a default three-slot minimum so a
+producer can render ahead of the consumer. Size or rotation metadata changes
+trigger layout; frame updates alone invalidate drawing.
+
+GPU handles carry a backend tag. The OpenGL renderer samples
+`ExternalImageHandle.OpenGl` texture ids directly, and
+`OpenGlOffscreenFramePool` allocates RGBA8 texture/FBO slots with per-slot GL
+fence synchronization so a producer waits for consumer submission before
+reusing a slot. CPU handles take the ordinary image path on software, SDL, and
+web renderers. Vulkan, Metal, and D3D11 handles are typed descriptors reserved
+for future backend import; unsupported backends and CPU-rasterization fallbacks
+skip non-CPU handles rather than reading them back.
 
 ## 5. Animation
 
@@ -273,6 +298,10 @@ the owning UI scopes and the next frame recomposes them. Nested snapshots are
 thread-confined and merge into their parent; applying a top-level snapshot
 returns a conflict when a state changed concurrently. Full Compose multi-version
 merge/retry semantics for multiple writers remain future work.
+External frame producers on background threads queue listener notifications
+through `UiComposition.externalFrameDispatcher`; the default queue is drained at
+the start of `UiComposition.render`, and hosts with a custom render loop can
+install a dispatcher that wakes their loop instead.
 
 ## 9. Extension points
 

@@ -112,6 +112,17 @@ provides `Dialog`, `AlertDialog`, menus, sheets, and pickers; Fluent provides
 Back buttons and Escape dismiss active modal overlays before page-level back
 handlers run. See [input and back handling](/guide/input-back).
 
+## Foundation primitives
+
+Foundation provides the shared building blocks used by both design systems:
+`BasicText`/`BasicTextField`, `Canvas`, `Image`/`AnimatedImage`, `Icon`,
+`FlowRow`/`FlowColumn`, lazy lists, grids, and pagers, scrolling containers,
+selection, tooltips, marquee, context menus, and host resource helpers.
+Foundation `Image` accepts `Painter`, `ImageBitmap`, or `ImageVector` and
+exposes `filterQuality`/`clipToBounds`; `painterResource`/`imageResource` read
+resources installed through `LocalResources`. `checkScrollableContainerConstraints`
+validates custom scroll containers that require bounded main-axis constraints.
+
 ## Custom components
 
 Compose reusable components from Foundation primitives, then theme them with

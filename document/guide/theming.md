@@ -16,6 +16,16 @@ light color scheme with a purple primary palette. Pass a scheme such as
 `lightColorScheme()` or `darkColorScheme()` to select light or dark colors.
 Calling `MaterialTheme` without arguments inherits the tokens already in scope.
 
+Use `isSystemInDarkTheme()` from `cn.enaium.compencil.foundation` to follow
+the host's appearance when the application does not choose a theme manually:
+
+```kotlin
+val dark = isSystemInDarkTheme()
+MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+    AppContent()
+}
+```
+
 ## Material 3
 
 ```kotlin

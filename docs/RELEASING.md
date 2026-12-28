@@ -15,6 +15,11 @@ Library versions and the Gradle plugin version are declared separately in
   `build-logic`. The compiler artifact embedded by the plugin follows the
   core `compencil` version.
 
+Current catalog versions are `compencil = 0.1.6` and
+`compencilGradlePlugin = 0.1.1`; utilities are `navigationUtilities = 0.1.3`,
+`koinUtilities = 0.1.1`, `coilUtilities = 0.1.2`, and
+`pagingUtilities = 0.1.1`.
+
 ## Requirements
 
 - JDK 21
@@ -31,8 +36,9 @@ Library versions and the Gradle plugin version are declared separately in
   it to `gh-pages` on `main` changes under `document/`.
 - **Test** (`.github/workflows/test.yml`) is manually dispatched with
   `gh workflow run test.yml`. It runs a Linux `verify` job (`jvmTest`,
-  `:compiler-contract:test`, `apiCheck`, Android sample debug builds, JS/Wasm
-  browser distributions, and targeted WASI checks) and a macOS `publish-local`
+  `:compiler-contract:test`, `apiCheck`, `:benchmarks:compencil:performanceGate`,
+  Android sample debug builds, sample and benchmark JS/Wasm browser
+  distributions, and targeted WASI checks) and a macOS `publish-local`
   job (native sample compile/link checks, signed Maven Local publication of the
   core libraries and `compencil-compiler`, and separate BOM consumer
   resolution). Utilities are excluded with
@@ -52,6 +58,7 @@ The equivalent local release verifier is:
 
 ```bash
 ./gradlew jvmTest :compiler-contract:test apiCheck \
+  :benchmarks:compencil:performanceGate \
   :platform-web:wasmJsBrowserTest \
   :runtime:wasmWasiNodeTest :renderer:wasmWasiNodeTest
 ```

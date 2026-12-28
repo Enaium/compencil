@@ -146,10 +146,11 @@ val pagingSourceFactory =
 ```
 
 `DataSource.map` 和 `mapByPage` 为 Java 互操作保留
-`androidx.arch.core.util.Function` 重载，同时提供 Kotlin 函数重载。Compencil
-不提供 Main dispatcher：`PagedList.Builder` 的通知调度器默认使用
+`androidx.arch.core.util.Function` 重载，同时提供 Kotlin 函数重载。核心 Paging
+构件不依赖宿主 Main dispatcher：`PagedList.Builder` 的通知调度器默认使用
 `Dispatchers.Unconfined`，因此需要回调在特定线程执行时，请显式传入宿主调度器或
-executor。
+executor。Compose 前端通过 `FrameUiDispatcher` 排空更新，SDL 宿主可安装平台
+Main dispatcher。
 
 依赖 RecyclerView 的 `paging-runtime` adapter 和 RxJava adapter 没有移植，因为
 Compencil 不包含这些生态。支持的 UI 集成是 Compose 前端；旧版 Paging 2 兼容性仅在

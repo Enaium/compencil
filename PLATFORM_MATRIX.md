@@ -21,11 +21,11 @@ other machines.
 | `jvm` (macOS arm64) | Yes | Yes | Yes | Yes | Vulkan via MoltenVK, desktop OpenGL, GLES 3 via ANGLE, and Metal passed device readback and swap after resize. |
 | `macosArm64` | Yes | Yes | Yes | Yes | Native device probes exercised the same four backends. AppKit exposed retained elements on an SDL Cocoa window. |
 | `macosX64` | Yes | Rosetta | Rosetta | Metal, OpenGL | The x86-64 executables ran on Apple silicon. Cocoa accessibility, IME placement, GPU readback, resize and device recovery passed. Intel hardware remains untested. |
-| `js` | Yes | Yes | Yes | Yes | The production gallery used WebGPU in Chromium. Pointer and text input updated the controls. |
-| `wasmJs` | Yes | Yes | Yes | Yes | The packaged Wasm gallery used WebGPU in Chromium and shared the DOM input and accessibility bridges. |
+| `js` | Yes | Yes | Yes | Yes | The production gallery used WebGPU in Chromium. Pointer and text input updated the controls. Browser bouncing-squares tests and the production benchmark distribution ran under WebGL2 in ChromeHeadless. |
+| `wasmJs` | Yes | Yes | Yes | Yes | The packaged Wasm gallery used WebGPU in Chromium and shared the DOM input and accessibility bridges. Browser bouncing-squares tests and the production benchmark distribution ran under WebGL2 in ChromeHeadless. |
 | `wasmWasi` | Yes | Yes | Headless | CPU | Node executed the state restoration and software-renderer tests. |
 | `android` | Yes | Yes | Yes | Partial | An API 36 480×900 emulator resized the SDL surface from 828 to 491 px above LatinIME; fixed and scroll-end fields stayed above the keyboard, Back and retapping the focused field reopened it, and LatinIME composition and single-line defaults matched Compose. On a physical Android device, Back closed a component detail through the window dispatcher, a second Back returned to the launcher, the accessibility virtual-node tests passed, and the GPU backdrop-blur device test passed. Repeated Material/Fluent background-foreground cycles restored the galleries with the GPU renderer retained and touch input active after surface recreation; gallery flings measured ~8.35 ms median cadence on the 120 Hz device. The full backend probe matrix has not been repeated on that device. |
-| `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Yes (arm64) | Yes (arm64) | Untested | All six samples launched on a physical API 36 arm64 device at 1220×2712 and 480 dpi. Min SDK is 26 because `libmain.so` links `libaaudio.so`. System-font rendering, live font-scale changes, IME inset delivery and focused-field scrolling, system Back, sample interactions, and process-death restoration of a `rememberSaveable` text field in the Fluent gallery were exercised. Material and Fluent Android Native gallery flings measured ~8.35 ms median cadence on the 120 Hz device, and background-foreground cycles resumed with touch input working. CJK and color-emoji fallbacks are configured but were not visually exercised. Other Android Native ABIs compile but were not run. The SDL_GPU backend selected by Auto was not instrumented. |
+| `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` | Yes | Yes (arm64) | Yes (arm64) | Untested | Material, Fluent, tiny, navigation, Koin, and Coil samples launched on a physical API 36 arm64 device at 1220×2712 and 480 dpi; all eight sample builds export the accessibility JNI entries. Min SDK is 26 because `libmain.so` links `libaaudio.so`. System-font rendering, live font-scale changes, IME inset delivery and focused-field scrolling, system Back, sample interactions, and process-death restoration of a `rememberSaveable` text field in the Fluent gallery were exercised. Material and Fluent Android Native gallery flings measured ~8.35 ms median cadence on the 120 Hz device, and background-foreground cycles resumed with touch input working. CJK and color-emoji fallbacks are configured but were not visually exercised. Other Android Native ABIs compile but were not run. The SDL_GPU backend selected by Auto was not instrumented. |
 | `linuxX64` | Yes | Untested | Untested | Untested | The SDL gallery links on the cross-compilation host. |
 | `linuxArm64` | Yes | Untested | Untested | Untested | The SDL gallery links as an AArch64 ELF executable. Runtime and presentation require a Linux host. |
 | `mingwX64` | Yes | Untested | Untested | Untested | The SDL gallery links as a Windows executable. |
@@ -42,7 +42,7 @@ other machines.
 | --- | --- | --- |
 | `SoftwareRenderer` | All core targets | JVM screenshot tests and WASI runtime tests exercise the reference pixels. |
 | `SdlDisplayListRenderer` | SDL | Existing SDL_Renderer adapter for callers supplying their own renderer. |
-| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. |
+| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. Fixed a reserved GLSL `sample` identifier and verified WebGL2 rendering in ChromeHeadless via browser tests and the bouncing-squares benchmark; headless Chrome exposes no `navigator.gpu`, so WebGPU benchmark execution is not measured there. |
 | Vulkan and Metal command buffers | SDL JVM and Native | The Apple M5 probes verified draw, RGBA8 readback, resize and presentation through SDL_GPU. macOS Vulkan requires MoltenVK. |
 | Desktop OpenGL and GLES 3 | SDL JVM and Native | The same probes ran against desktop OpenGL and ANGLE GLES on macOS. GLES requires an available implementation. |
 
@@ -52,6 +52,15 @@ probe opens an exact backend so a successful fallback cannot satisfy that test.
 The desktop probes also inject renderer loss, recreate the device on the same
 window, and verify readback again. The injected reset preserves UI focus and
 composition effects. Real hardware failure was outside this test.
+
+## Offscreen external frames
+
+| Path | Status |
+| --- | --- |
+| OpenGL shared texture/FBO (`OpenGlOffscreenFramePool`) | Verified on macOS arm64 JVM and Native through `:benchmarks:compencil:offscreen`: creates hidden-window OpenGL 4.1/Metal slots, renders into an FBO, submits `ExternalSurface` drawing, validates readback pixels/alpha, and exercises per-slot GL fence synchronization. Requires RGBA8 storage and a shared GL context/share group. |
+| CPU bitmap fallback | CPU `ExternalImageHandle` frames are covered by `OffscreenFramePoolTest`, `ExternalSurfaceTest`, `ExternalFrameDeviceTest`, and SDL software renderer refresh tests; the aligned 1:1 fast path is exercised by the CPU offscreen benchmark. |
+| Vulkan/Metal/D3D11 handles | Typed descriptors only; backend texture import/sampling and YUV/HDR conversion are future work. |
+| Browser external frames | Non-CPU handles are skipped on Web renderers; CPU handles use the normal web image path. |
 
 ## Text support
 
@@ -110,6 +119,8 @@ physical Apple mobile hardware, and Linux AT-SPI remain unverified.
 ./gradlew :platform-sdl:wasmJsBrowserTest
 ./gradlew :platform-web:wasmJsBrowserTest
 ./gradlew :benchmarks:compencil:performanceGate
+./gradlew :benchmarks:compencil:offscreen
+./gradlew :benchmarks:compencil:jsBrowserTest :benchmarks:compencil:wasmJsBrowserTest
 ./gradlew :platform-sdl:deviceRendererProbe -PcompencilGpu=Vulkan
 ./gradlew :platform-sdl:linkDeviceRendererProbeDebugExecutableMacosX64
 ./platform-sdl/build/bin/macosX64/deviceRendererProbeDebugExecutable/deviceRendererProbe.kexe Metal
@@ -149,9 +160,11 @@ physical Apple mobile hardware, and Linux AT-SPI remain unverified.
   Browser history back is handled by `WebApplicationHost`'s popstate guard;
   desktop Escape and ordinary Android back use `BackDispatcher`.
 - **Rendering fallback contract**: non-source-over blend modes use the explicit
-  software reference on all GPU backends; SDL and Web tests compare the Multiply
-  result on that path. Supported GPU layers retain GPU composition, while
-  unsupported large/anisotropic/Progressive filter trees use isolated CPU layer
-  rendering.
+   software reference on all GPU backends; SDL and Web tests compare the Multiply
+   result on that path. Supported GPU layers retain GPU composition, while
+   unsupported large/anisotropic/Progressive filter trees use isolated CPU layer
+   rendering. Browser WebGL2 tests and the bouncing-squares benchmark run in
+   ChromeHeadless; WebGPU benchmark coverage remains open because headless
+   Chrome exposes no `navigator.gpu`.
 - The desktop galleries try the same installed TrueType faces on each OS and
   fall back to the bundled bitmap engine when no face can be loaded.

@@ -37,7 +37,7 @@ must map input and present frames themselves.
 
 ## ADR-003: Display lists are the renderer boundary
 
-**Status:** accepted
+**Status:** accepted (extended by ADR-011)
 
 **Context.** Retained UI nodes cannot be shared with renderer threads or native
 backends without a deep, unstable ABI.
@@ -48,7 +48,8 @@ images as immutable pixel buffers; paths as immutable recorded geometry.
 
 **Consequences.** Renderers are replaceable and can run on another thread later.
 Display-list commands must remain renderer-expressible; no renderer-specific
-objects appear in commands.
+objects appear in commands, except for the explicit borrowed external-frame
+handles governed by ADR-011.
 
 ## ADR-004: Ship a deterministic CPU renderer as the reference
 
@@ -193,3 +194,28 @@ each platform bridge to forward start/progress/cancel/commit. Android JVM uses
 `CompencilNativeActivity` forwards the four phases. `WebApplicationHost` wires
 browser `popstate` back through the dispatcher before allowing history to exit;
 desktop Escape continues to use the same chain.
+
+## ADR-011: Pass external frames as borrowed versioned handles
+
+**Status:** accepted (2026-12)
+
+**Context.** Video, camera, WebView, and GPU offscreen producers already own
+textures or bitmaps that should reach the UI without a per-frame CPU copy or
+recomposition, while renderer APIs must stay portable across JVM, native, and
+web targets.
+
+**Decision.** `DisplayList` adds `DrawExternalFrame` carrying an `ExternalFrame`
+with `OffscreenFrameInfo` metadata and a sealed `ExternalImageHandle`. Handles
+name a backend (`OpenGl`, `Vulkan`, `Metal`, `D3D11`, `Cpu`, or `Custom`) and
+are borrowed for the frame while an `ExternalFrameLease` is held.
+`OffscreenFramePool` supplies reusable latest-frame-wins slots; OpenGL slots
+include framebuffer ids and per-slot `ExternalTextureSync` fences. Renderers
+sample supported handles directly (OpenGL renderers use zero-copy texture
+binds) and skip unsupported non-CPU handles; CPU handles use the normal image
+path.
+
+**Consequences.** Frame updates invalidate rendering without changing
+composition, and producers can publish off the UI thread through the external
+frame dispatcher. API and backend support for Vulkan, Metal, and D3D11 import,
+YUV/HDR conversion, and CPU readback is explicitly deferred; consumers must
+release leases and respect backend fence/reuse contracts.

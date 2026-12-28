@@ -123,7 +123,8 @@ Icon(
 ```
 
 `contentDescription` feeds the semantics tree. Set it for meaningful controls
-and omit it for decorative icons.
+and omit it for decorative icons. `Icon` also accepts a `Painter` or
+`ImageBitmap` when an action glyph is not an `ImageVector`.
 
 ## Images
 
@@ -140,7 +141,9 @@ Image(
 
 `Image` supports `ContentScale.Fit`, `Crop`, `FillBounds`, `Inside`,
 `FillWidth`, `FillHeight`, and `None`. Alignment controls the position of the
-scaled result inside its bounds.
+scaled result inside its bounds. Use `filterQuality` and `clipToBounds` to
+control sampling and clipping, and resolve host-installed resources with
+`painterResource(id)` or `imageResource(id)` from `LocalResources`.
 
 Call `seal()` after filling a bitmap whose pixels will never change. Renderers
 can then reuse their uploaded atlas snapshots without comparing pixel contents
@@ -165,6 +168,34 @@ AnimatedImage(
 the composition frame clock. Pass `frame` for a fixed frame or `iterations` for
 a finite loop count. Lottie sources work through the ThorVG decoder installed by
 SDL hosts.
+
+## External frames
+
+Use `ExternalSurface` for frames produced outside the composition tree such as
+video players, cameras, WebViews, or offscreen GPU renderers. It draws a
+borrowed `ExternalFrame` and updates on frame notifications without recomposing
+its caller; size or rotation metadata changes trigger layout.
+
+```kotlin
+val pool = OpenGlOffscreenFramePool(OffscreenFrameSize(1280, 720))
+
+ExternalSurface(
+    frameSource = pool,
+    modifier = Modifier.fillMaxSize(),
+    contentDescription = "Video",
+)
+```
+
+On a producer thread with the OpenGL context current, acquire a writer with
+`pool.acquireWriteFrame()`, render into `writer.openGlTarget.framebufferId`, and
+call `writer.publish()`. `OpenGlOffscreenFramePool`
+creates shared RGBA8 texture/FBO slots with per-slot GL fence synchronization;
+the OpenGL renderer samples the published texture without a CPU copy. Other
+backends can use `OffscreenFramePool` with CPU handles
+(`ExternalImageHandle.Cpu`), which render through the normal image path. Vulkan,
+Metal, and D3D11 handles are typed descriptors for future backend import.
+Producers publishing off the UI thread should install
+`UiComposition.externalFrameDispatcher` so notifications run on the UI thread.
 
 Use a `Painter` when the drawing source is not a bitmap:
 

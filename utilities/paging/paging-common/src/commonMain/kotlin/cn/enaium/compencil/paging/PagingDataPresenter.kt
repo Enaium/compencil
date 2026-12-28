@@ -50,10 +50,11 @@ import kotlinx.coroutines.yield
  *
  * For an implementation example, refer to [cn.enaium.compencil.paging.compose.LazyPagingItems].
  *
- * @param [mainContext] The coroutine context that core Paging operations will run on. Compencil
- *   does not install a platform Main dispatcher, so callers using an asynchronous source should
- *   supply a context confined to their UI thread; the Compose front end uses a frame dispatcher.
- *   Main operations executed within this context include but are not limited
+ * @param [mainContext] The coroutine context that core Paging operations will run on. Core Paging
+ *   artifacts default to [Dispatchers.Unconfined] and do not depend on a host Main dispatcher;
+ *   callers using an asynchronous source should supply a context confined to their UI thread.
+ *   The Compose front end uses a frame dispatcher, and platform-sdl hosts may install a platform
+ *   Main dispatcher. Operations executed within this context include but are not limited
  *   to:
  * 1. flow collection on a [PagingData] for Loads, LoadStateUpdate etc.
  * 2. emitting [CombinedLoadStates] to the [loadStateFlow]

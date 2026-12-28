@@ -13,6 +13,15 @@ description: 应用 Material 3 与 Fluent 2 主题，或创建自定义设计系
 `lightColorScheme()` 或 `darkColorScheme()` 可选择浅色或深色配色。不带参数调用
 `MaterialTheme` 会继承当前作用域中的 token。
 
+在应用不手动选择主题时，可以使用 `cn.enaium.compencil.foundation` 中的 `isSystemInDarkTheme()` 跟随宿主外观：
+
+```kotlin
+val dark = isSystemInDarkTheme()
+MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+    AppContent()
+}
+```
+
 ## Material 3
 
 ```kotlin

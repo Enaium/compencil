@@ -145,16 +145,16 @@ reporting a no-op optimization.
 
 ## Performance regression gate
 
- `./gradlew :benchmarks:compencil:performanceGate` runs a deterministic headless
- JVM gate for 192 animated cards in a 1280x800 surface with a fixed heap and
- Serial GC. On every measured iteration it asserts that the frame actually
- recomposes, produces a 192-card solid display list, and changes the animated
- palette while timing `sendFrame` and `render`. It fails when the median exceeds 16 ms or p95 exceeds
- 32 ms; override with `-PgateMedianMs` / `-PgateP95Ms`. The latest run (60 warmup
- / 180 samples) reports `median=0.110 ms`, `p95=0.365 ms`, `PASS`. This is a
- CPU/front-end and display-list build gate; GPU submission, presentation, and
- scanout are measured by the dedicated benchmark harnesses instead. The CI
- `verify` job runs the gate alongside `jvmTest`, compiler tests, and `apiCheck`.
+`./gradlew :benchmarks:compencil:performanceGate` runs a deterministic headless
+JVM gate for 192 animated cards in a 1280x800 surface with a fixed heap and
+Serial GC. On every measured iteration it asserts that the frame actually
+recomposes, produces a 192-card solid display list, and changes the animated
+palette while timing `sendFrame` and `render`. It fails when the median exceeds 16 ms or p95 exceeds
+32 ms; override with `-PgateMedianMs` / `-PgateP95Ms`. The latest run (60 warmup
+/ 180 samples) reports `median=0.110 ms`, `p95=0.365 ms`, `PASS`. This is a
+CPU/front-end and display-list build gate; GPU submission, presentation, and
+scanout are measured by the dedicated benchmark harnesses instead. The CI
+`verify` job runs the gate alongside `jvmTest`, compiler tests, and `apiCheck`.
 
 ## Kotlin Multiplatform, native, and browser targets
 
@@ -166,7 +166,7 @@ simulation/canvas live in `commonMain`; SDL desktop hosts live in `sdlMain`
 (JVM + native), browser hosts live in `browserMain` (JS + WasmJS), and the
 platform source sets contain thin entry points and text/file hooks. Desktop
 runtimes expose layout, back-dispatch, performance-gate, offscreen,
-bouncing-squares, bouncing-components, graphics-modifiers, real-window,
+bouncing-squares, bouncing-components, graphics-modifiers, window-frames,
 scenarios, and the MVVM module benchmarks. JS/WasmJS browser distributions
 currently expose the bouncing-squares benchmark through `platform-web`.
 The existing Python scripts and JVM Gradle task names (`installDist`,
@@ -201,6 +201,24 @@ per-sample `sample_ns`/`update_ns`/`paint_ns` lines to the console and to
 `#benchmark-output`. The browser tests verify the simulation stays in bounds
 with velocity reversal after edge collisions and that the browser host renders
 and completes the sampled frames on both JS and WasmJS.
+
+On Chrome 159 headless (Apple M5, 1280×800 viewport, production distributions)
+the WebGL2 path produced:
+
+| Platform | Count | Warmup / samples | FPS | Frame interval median / p95 / max | Paint median / p95 / max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| JS | 5,000 | 30 / 120 | 59.9 | 16.7 / 16.7 / 16.8 ms | 0.1 / 0.3 / 0.6 ms |
+| WasmJS | 5,000 | 30 / 120 | 59.9 | 16.7 / 16.7 / 16.8 ms | 0.1 / 0.1 / 0.2 ms |
+| JS | 10,000 | 20 / 60 | 59.9 | 16.7 / 16.7 / 16.8 ms | 0.3 / 0.3 / 0.5 ms |
+| WasmJS | 10,000 | 20 / 60 | 59.9 | 16.7 / 16.7 / 16.7 ms | 0.1 / 0.2 / 0.2 ms |
+
+Frame intervals are vsync-bounded at 60 Hz; `paint_ns` measures the canvas
+display-list build, while `update_ns` stays at or below 0.1 ms median. With
+`backend=software` and 5,000 squares (2 warmup / 10 samples), frame medians
+were 316.7 ms (JS) and 100.0 ms (WasmJS), so software is a fallback rather than
+the interactive path. Headless Chrome exposes no `navigator.gpu`, so WebGPU
+benchmark execution is not covered by this run; the renderer name is reported
+from the canvas `data-compencil-renderer` attribute.
 
 Link and run the Kotlin/Native release benchmarks on macOS arm64:
 

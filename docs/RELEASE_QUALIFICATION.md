@@ -4,9 +4,11 @@
 
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.6`) release.
 **Not approved:** production-ready / Compose-parity claim.
-**Date:** 2026-12-26.
+**Date:** 2026-12-26 (current tree update: 2026-12-28).
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
+Current core/compiler version: `0.1.6`; utilities: `navigationUtilities = 0.1.3`,
+`koinUtilities = 0.1.1`, `coilUtilities = 0.1.2`, `pagingUtilities = 0.1.1`.
 
 This addendum records the post-0.1.5 stabilization work. The 0.1.5 addendum and
 the 0.1.1 qualification record below are retained as historical evidence.
@@ -56,6 +58,30 @@ the 0.1.1 qualification record below are retained as historical evidence.
   `Logger`, `asPagingSourceFactory`). JVM tests cover legacy page/item/positional
   sources, mapping, `PagedList` builders, Executor transforms, and separator
   overloads; API dumps and cross-platform compilation cover the added sources.
+- Coil: `coilUtilities = 0.1.2` completes the ported Coil 3.7 API surface:
+  `Extras`, full `Uri` parsing/building, `EventListener`, `Transformation`,
+  `DecodeUtils`, `BlackholeDecoder`, request/coroutine contexts, network/core
+  and Cache-Control APIs, `SubcomposeAsyncImage`, `AsyncImagePainter` state,
+  size resolvers, and model-equality/preview handlers. Compencil keeps
+  `ByteArray` image/network bodies and `String` disk paths; API dumps, JVM
+  tests, and cross-platform compilation cover the published modules.
+- Foundation and offscreen rendering: foundation `Image` options and resource
+  helpers, `ImageBitmap`/`Painter` `Icon` overloads, `isSystemInDarkTheme`,
+  and `checkScrollableContainerConstraints` are covered by
+  `FoundationImageAndHelpersTest` and `FoundationComponentsTest`. The external
+  frame pipeline is covered by `OffscreenFramePoolTest`, `ExternalSurfaceTest`,
+  `ExternalSurfaceThreadingTest`, `ExternalFrameDeviceTest`, and
+  `:benchmarks:compencil:offscreen` (including a real OpenGL FBO/texture readback
+  and fence path); CPU fallback refresh is covered by `SdlDisplayListRendererTest`
+  and the software renderer image tests.
+- Benchmarks and browser hosts: `benchmarks:compencil` shares simulation,
+  scenarios, offscreen, and bouncing-squares code from `commonMain` across JVM,
+  desktop native, JS, and WasmJS targets. `:benchmarks:compencil:jsBrowserTest`
+  and `:benchmarks:compencil:wasmJsBrowserTest` pass, and WebGL2 browser
+  verification in ChromeHeadless passes after fixing the reserved GLSL `sample`
+  identifier. Browser bouncing-squares runs with viewport-aware sizing and
+  host cleanup; WebGPU browser benchmark coverage remains unavailable in
+  headless Chrome because `navigator.gpu` is absent.
 - Documentation: README, AGENTS, PLATFORM_MATRIX, DECISIONS, the English/Chinese
   guides, release notes, compatibility matrix and benchmark guide were updated
   for this revision.
@@ -72,7 +98,11 @@ the 0.1.1 qualification record below are retained as historical evidence.
 - Long-soak GC/GPU-memory qualification and signed Central publication from a
   separate consuming build remain production gates.
 - Exact Material 3/Fluent 2 parameter and pixel conformance is tracked in
-  `docs/COMPATIBILITY.md`; icons remain outside the core libraries.
+  `docs/COMPATIBILITY.md`; the bundled `Icons` set lives in foundation.
+- Offscreen external frames use OpenGL texture/FBO slots with per-slot fences;
+  Vulkan/Metal/D3D11 handles are descriptors for future backend import,
+  YUV/HDR shader conversion is not implemented, and non-CPU handles are skipped
+  by CPU-rasterization fallbacks.
 
 ## 0.1.5 Developer Preview Status
 

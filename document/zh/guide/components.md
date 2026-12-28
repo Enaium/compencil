@@ -96,6 +96,10 @@ OutlinedTextField(
 
 返回键和 Escape 会先关闭活动模态浮层，再交给页面级返回处理器。参见[输入与返回键](/zh/guide/input-back)。
 
+## Foundation 原语
+
+Foundation 提供两个设计系统共用的基础构件：`BasicText`/`BasicTextField`、`Canvas`、`Image`/`AnimatedImage`、`Icon`、`FlowRow`/`FlowColumn`、懒加载列表/网格/分页器、滚动容器、选择、工具提示、跑马灯、上下文菜单以及宿主资源辅助 API。Foundation 的 `Image` 接受 `Painter`、`ImageBitmap` 或 `ImageVector`，并提供 `filterQuality`/`clipToBounds`；`painterResource`/`imageResource` 读取通过 `LocalResources` 安装的资源。`checkScrollableContainerConstraints` 用于校验需要主约束有界的自定义滚动容器。
+
 ## 自定义组件
 
 使用 Foundation 原语组合可复用组件，再通过设计系统 token 设置样式。设计系统组件不应包含应用状态或业务逻辑。

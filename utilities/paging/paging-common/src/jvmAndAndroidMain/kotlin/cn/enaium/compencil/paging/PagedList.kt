@@ -233,8 +233,8 @@ internal constructor(
      * Builder class for [PagedList].
      *
      * [config] must be provided. [fetchDispatcher] defaults to [Dispatchers.IO], and
-     * [notifyDispatcher] defaults to [Dispatchers.Unconfined] because Compencil does not
-     * provide a Main dispatcher.
+     * [notifyDispatcher] defaults to [Dispatchers.Unconfined] so core Paging artifacts do
+     * not depend on a host Main dispatcher; callers can pass a dispatcher or executor.
      *
      * A [PagedList] queries initial data from its [PagingSource] during construction, to avoid
      * empty [PagedList]s being presented to the UI when possible. It's preferred to present initial

@@ -4,7 +4,8 @@ Compencil 0.1.6 follows the 0.1.5 preview and closes the stabilization work
 that remained after the 0.1.5 gallery and benchmark work: web/SDL accessibility
 and IME composition, localized resources, platform back phases, renderer
 fallback parity and performance acceptance, runtime concurrency verification,
-compiler restart coverage, component API alignment, and synchronized
+compiler restart coverage, component API alignment, expanded Foundation and
+offscreen rendering APIs, Coil 3.7 completion, and synchronized
 documentation.
 
 ## Highlights
@@ -92,17 +93,43 @@ documentation.
   `BoundaryCallback`, `Logger`, and `DataSource.Factory.asPagingSourceFactory()`).
   Common Paging 3, Compose, and testing APIs remain aligned with 3.5.3; the
   Compose front end continues to drain through `FrameUiDispatcher`.
+- **Coil 3.7**: Coil `0.1.2` completes the ported Coil 3.7 API surface.
+  `coil-core` adds `Extras`, a full `Uri` parser/builder, `EventListener`,
+  `Transformation`, `DecodeUtils`, `BlackholeDecoder`, cache builders, and
+  request factories/coroutine contexts; `coil-compose` adds
+  `SubcomposeAsyncImageScope`, `AsyncImagePainter` input/restart state,
+  `DrawScopeSizeResolver`, equality/preview delegates, and request extras.
+  Public signatures use Compencil `ImageBitmap`, `ByteArray` sources and
+  bodies, and `String` disk paths.
 - **Components and API**: `FlowRow` adds `itemVerticalAlignment`, `FlowColumn`
   adds `itemHorizontalAlignment`, and `PullToRefreshBox` accepts a remembered
   `PullToRefreshState`, content alignment, and an indicator slot with
   `PullToRefreshDefaults.Indicator` and state distance fraction. The versioned
   compatibility matrix lives in [`COMPATIBILITY.md`](COMPATIBILITY.md).
+- **Foundation and offscreen rendering**: Foundation `Image` is split into a
+  dedicated API with `filterQuality`, `clipToBounds`, `AnimatedImage`,
+  `painterResource`, and `imageResource`; `Icon` gains `Painter`/`ImageBitmap`
+  overloads; `isSystemInDarkTheme` and `checkScrollableContainerConstraints`
+  are available; `BasicTextField` forwards `placeholder`, `cursorColor`, and
+  `textColor`. `ExternalFrame`/`ExternalFrameLease`/`ExternalFrameSource` and
+  `ExternalSurface` render GPU-texture or CPU-bitmap frames without per-frame
+  composition; `OffscreenFramePool` provides triple-buffered
+  latest-frame-wins slots, and `OpenGlOffscreenFramePool` supplies shared
+  texture/FBO slots with per-slot GL fence synchronization and zero-copy
+  OpenGL renderer sampling.
+- **Benchmarks**: `benchmarks:compencil` shares its implementation in
+  `commonMain` across JVM, desktop native, and JS/WasmJS targets. The
+  bouncing-squares benchmark runs in browsers through `platform-web` with
+  WebGPU/WebGL2/software selection and viewport-aware sizing; the WebGL2 shader
+  fixes the reserved GLSL identifier found by browser verification. Native
+  executables cover layout, back dispatch, performance gate, offscreen frames,
+  bouncing squares/components, graphics modifiers, window frames, and scenarios.
 
 ## Artifacts
 
 Core libraries and `cn.enaium.compencil:compencil-compiler` use `0.1.6`.
 Utilities keep their independent versions (`navigationUtilities = 0.1.3`,
-`koinUtilities = 0.1.1`, `coilUtilities = 0.1.1`, `pagingUtilities = 0.1.1`);
+`koinUtilities = 0.1.1`, `coilUtilities = 0.1.2`, `pagingUtilities = 0.1.1`);
 the Gradle plugin remains `0.1.1`. Navigation `0.1.3` carries the full
 Navigation3 1.2.2 port (serialized back stacks, result bus, deep links, scene
 decorators, animated/shared transitions, predictive-back `NavigationEvent`
@@ -110,8 +137,10 @@ state, transition metadata, and all `NavDisplay` overloads) plus the per-entry
 lifecycle/ViewModel/SavedState integration. Koin `0.1.1` carries the completed
 Koin 4.2.2 API port across core, coroutines, annotations, Compose, ViewModel,
 Navigation3, and test modules. Paging `0.1.1` adds JVM/Android Executor
-transforms and legacy Paging 2 compatibility to its 3.5.3 port.
-Compencil-specific notes are recorded in [`COMPATIBILITY.md`](COMPATIBILITY.md).
+transforms and legacy Paging 2 compatibility to its 3.5.3 port. Coil `0.1.2`
+adds the complete Coil 3.7 pipeline, network/cache-control APIs, and Compose
+image/painter surface. Compencil-specific notes are recorded in
+[`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 ## Known limitations
 
@@ -128,6 +157,12 @@ runtime coverage for Windows, Linux, iOS devices, tvOS, and watchOS and
 long-soak/GPU-memory qualification remain open. Non-JVM no-arg ViewModel
 creation still requires an explicit factory, and JVM desktop/Linux/Windows
 hosts may supply an `SdlSavedStateStore` to `SdlApplication` or persist
-`saveSavedState()` manually. See
+`saveSavedState()` manually. Offscreen external frames use OpenGL shared
+texture/FBO slots with fences; Vulkan/Metal/D3D11 handles are descriptors for
+future backend import, and YUV/HDR shader conversion is not implemented.
+SDL_GPU and Web renderers draw CPU external handles; non-CPU handles are
+skipped by CPU-rasterization fallbacks. Browser WebGL2 benchmark paths are
+verified in ChromeHeadless, while WebGPU benchmark execution remains untested
+there because headless Chrome exposes no `navigator.gpu`. See
 [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md) and
 [`COMPATIBILITY.md`](COMPATIBILITY.md).

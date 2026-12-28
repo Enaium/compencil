@@ -155,10 +155,12 @@ val pagingSourceFactory =
 
 `DataSource.map` and `mapByPage` keep their
 `androidx.arch.core.util.Function` overloads for Java interoperability
-alongside Kotlin function overloads. Compencil does not provide a Main
-dispatcher: `PagedList.Builder` defaults its notify dispatcher to
+alongside Kotlin function overloads. Core Paging artifacts do not depend on a
+host Main dispatcher: `PagedList.Builder` defaults its notify dispatcher to
 `Dispatchers.Unconfined`, so pass a host dispatcher or executor explicitly
-when callbacks must run on a specific thread.
+when callbacks must run on a specific thread. The Compose front end drains
+through `FrameUiDispatcher`, and SDL hosts may install a platform Main
+dispatcher.
 
 The RecyclerView-backed `paging-runtime` adapter and RxJava adapters are not
 ported because Compencil does not ship those ecosystems. The Compose front end

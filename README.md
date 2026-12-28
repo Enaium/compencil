@@ -29,15 +29,20 @@ and spacing. Its layout follows the
 
 ## Status
 
-The 0.1.6 release is a **developer preview**. It delivers an end-to-end vertical
-slice: Composition runtime, retained UI tree, layout, input, text, display
-lists, GPU and software rendering, Material 3 and Fluent 2 galleries, a
-dedicated text showcase, and desktop/mobile/web hosts. This revision adds DOM
-accessibility and IME composition for SDL Wasm, locale-aware resources,
-predictive-back phase forwarding on Android hosts, live-resize and continuous
-trackpad fixes, renderer fallback conformance tests, a headless performance gate,
-and expanded Flow/PullToRefresh APIs. API and component parity with Jetpack
-Compose is not complete; see the [release notes](docs/RELEASE_NOTES_0.1.6.md),
+The latest core libraries and compiler are **0.1.6** (developer preview); the
+independent utilities are Navigation `0.1.3`, Koin `0.1.1`, Coil `0.1.2`, and
+Paging `0.1.1`. Compencil delivers an end-to-end vertical slice: Composition
+runtime, retained UI tree, layout, input, text, display lists, GPU and software
+rendering, Material 3 and Fluent 2 galleries, a dedicated text showcase, and
+desktop/mobile/web hosts. The current tree includes DOM accessibility and IME
+composition for SDL Wasm, locale-aware resources, predictive-back phase
+forwarding on Android hosts, live-resize and continuous trackpad fixes,
+expanded Foundation components (`Image`/`AnimatedImage` options, `Icon` overloads,
+selection, tooltips, marquee, context menus), offscreen external-frame rendering
+through `ExternalSurface` and `OffscreenFramePool`, and Kotlin Multiplatform benchmarks
+including desktop native and JS/Wasm browser targets. API and component parity
+with Jetpack Compose is not complete; see the
+[release notes](docs/RELEASE_NOTES_0.1.6.md),
 [compatibility matrix](docs/COMPATIBILITY.md), and
 [platform matrix](PLATFORM_MATRIX.md).
 
