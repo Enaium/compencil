@@ -4,7 +4,7 @@
 
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.6`) release.
 **Not approved:** production-ready / Compose-parity claim.
-**Date:** 2026-12-26 (current tree update: 2026-12-28).
+**Date:** 2026-12-26 (current tree update and release publication: 2026-12-29).
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
 Current core/compiler version: `0.1.6`; utilities: `navigationUtilities = 0.1.3`,
@@ -85,6 +85,17 @@ the 0.1.1 qualification record below are retained as historical evidence.
 - Documentation: README, AGENTS, PLATFORM_MATRIX, DECISIONS, the English/Chinese
   guides, release notes, compatibility matrix and benchmark guide were updated
   for this revision.
+- Release publication: local signed `publishToMavenCentral` runs on
+  `a96cadbc49` automatically released the core bundle (deployment
+  `9df78eff-b03d-4a12-b595-e30fced41318`), the standalone compiler bundle
+  (deployment `4cc94671-c113-4f12-bac5-59bac7bdd0a7`), and the combined utility
+  bundle (deployment `533d1489-36c6-45ca-b8f9-266a7e8c50d2`) through the
+  Sonatype Central Portal. All 18 core publication coordinates (including
+  `compencil-bom`), `compencil-compiler`, and all 18 utility modules at
+  Navigation `0.1.3`, Koin `0.1.1`, Coil `0.1.2`, and Paging `0.1.1` were
+  verified as HTTP 200 on `repo1.maven.org`, with sample `.pom.asc`/`.module.asc`
+  signatures; `runtime` and `compencil-compiler` metadata report
+  `<release>0.1.6</release>`.
 
 ### 0.1.6 remaining gates
 
