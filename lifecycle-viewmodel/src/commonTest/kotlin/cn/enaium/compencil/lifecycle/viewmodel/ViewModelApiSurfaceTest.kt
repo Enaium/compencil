@@ -61,9 +61,15 @@ class ViewModelApiSurfaceTest {
     }
 
     @Test
-    fun publicProviderConstructorAndNewInstanceFactoryWork() {
+    fun publicProviderConstructorUsesSuppliedFactory() {
+        val factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(
+                modelClass: KClass<T>,
+                extras: CreationExtras,
+            ): T = NoArgViewModel() as T
+        }
         val store = ViewModelStore()
-        val provider = ViewModelProvider(store, ViewModelProvider.NewInstanceFactory.instance)
+        val provider = ViewModelProvider(store, factory)
         val first = provider[NoArgViewModel::class]
         val second = provider[NoArgViewModel::class]
         assertSame(first, second)

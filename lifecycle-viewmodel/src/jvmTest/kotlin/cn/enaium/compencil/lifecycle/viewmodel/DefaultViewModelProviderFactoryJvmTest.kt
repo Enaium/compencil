@@ -24,6 +24,7 @@ package cn.enaium.compencil.lifecycle.viewmodel
 
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
 class DefaultViewModelProviderFactoryJvmTest {
 
@@ -33,6 +34,17 @@ class DefaultViewModelProviderFactoryJvmTest {
         val viewModel = ViewModelProvider.create(owner)[NoArgViewModel::class]
 
         assertNotNull(viewModel)
+    }
+
+    @Test
+    fun newInstanceFactoryCreatesAndRetainsNoArgViewModel() {
+        val store = ViewModelStore()
+        val provider = ViewModelProvider(store, ViewModelProvider.NewInstanceFactory.instance)
+        val first = provider[NoArgViewModel::class]
+        val second = provider[NoArgViewModel::class]
+
+        assertSame(first, second)
+        store.clear()
     }
 
     class NoArgViewModel : ViewModel()

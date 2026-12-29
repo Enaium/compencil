@@ -247,7 +247,10 @@ Replace `MacosArm64` and `macosArm64` with the host target (`MacosX64`,
 on other hosts. `layoutReleaseExecutable` takes six positional arguments:
 `columns rows tile_width tile_height warmup samples`. The MVVM native executable
 accepts the same optional `warmup` and `samples` positional arguments as the JVM
-task.
+task. The window-frames executable takes
+`<warmup> <samples> <captureDir> [--verify-only] [--backend=Auto|Vulkan|OpenGl|OpenGlEs|Metal|Software]`;
+`Auto` is the default and `--verify-only` writes `capture0.rgba` and
+`capture1.rgba` for pixel verification.
 
 On an Apple M5 host (`macosArm64`, Kotlin/Native 2.4.21 release binaries), the
 latest focused run reported:

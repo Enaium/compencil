@@ -1466,8 +1466,9 @@ internal class InputDispatcher(
             val entry = stale.next()
             val node = entry.key
             if (node.pointerInputElements == null || !inScope(node)) {
+                val runtimes = entry.value
                 stale.remove()
-                entry.value.forEach { it.cancel() }
+                runtimes.forEach { it.cancel() }
             }
         }
         for (node in pointerInputNodes) {

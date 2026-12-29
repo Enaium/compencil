@@ -29,7 +29,6 @@ package cn.enaium.compencil.platform.sdl
 
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.native.OsFamily
 import kotlin.native.Platform
 import kotlin.native.concurrent.ThreadLocal
@@ -133,7 +132,10 @@ private object SdlNativeMainLoop : SdlMainLoop {
         }
         if (installed) return
         installed = true
-        if (hasUsableMainDispatcher()) return
+        // kotlinx.coroutines has no main dispatcher on these native targets.
+        // Probing Dispatchers.Main.immediate constructs a MissingMainDispatcher
+        // TODO error, and stack capture during early runtime initialization on
+        // Android crashes inside the unwinder when the first call arrives from JNI.
         injectMain(dispatcher)
     }
 
@@ -152,16 +154,6 @@ private object SdlNativeMainLoop : SdlMainLoop {
         markSdlMainLoopThread(false)
     }
 }
-
-private fun hasUsableMainDispatcher(): Boolean =
-    try {
-        Dispatchers.Main.immediate.isDispatchNeeded(EmptyCoroutineContext)
-        true
-    } catch (_: NotImplementedError) {
-        false
-    } catch (_: IllegalStateException) {
-        false
-    }
 
 @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 private fun injectMain(dispatcher: MainCoroutineDispatcher) {

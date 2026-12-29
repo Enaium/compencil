@@ -31,11 +31,19 @@ fun <T : Any> NavigationBackHandler(
 ) {
     NavigationBackHandler(
         state = state,
-        isBackEnabled = sceneState.currentScene.previousEntries.isNotEmpty(),
+        isBackEnabled = sceneState.overlayScenes.isNotEmpty() ||
+            sceneState.currentScene.previousEntries.isNotEmpty(),
         onBackCancelled = onBackCancelled,
         onBackCompleted = {
-            repeat(sceneState.entries.size - sceneState.currentScene.previousEntries.size) {
-                onBackCompleted()
+            val overlay = sceneState.overlayScenes.firstOrNull()
+            if (overlay != null) {
+                repeat(overlay.entries.size.coerceAtLeast(1)) {
+                    onBackCompleted()
+                }
+            } else {
+                repeat(sceneState.entries.size - sceneState.currentScene.previousEntries.size) {
+                    onBackCompleted()
+                }
             }
         },
     )

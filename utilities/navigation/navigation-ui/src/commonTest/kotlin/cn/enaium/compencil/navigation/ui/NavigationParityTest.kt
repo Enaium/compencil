@@ -55,6 +55,7 @@ import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.UiComposition
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -179,6 +180,43 @@ class NavigationParityTest {
             ui.render(100, 100)
             assertTrue(ui.dispatchBack())
             assertEquals(2, calls)
+        }
+    }
+
+    @Test
+    fun predictiveBackDismissesDialogOverStackedEntriesOnce() {
+        val stack = NavBackStack<NavKey>(Home, Detail(42), Detail(43), DialogKey)
+        UiComposition().use { ui ->
+            ui.setContent {
+                NavDisplay(
+                    backStack = stack,
+                    onBack = { stack.removeLastOrNull() },
+                    sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
+                    entryProvider = { key ->
+                        when (key) {
+                            Home -> NavEntry(key) { Text("Home") }
+                            is Detail -> NavEntry(key) { Text("Detail ${key.id}") }
+                            DialogKey -> NavEntry(
+                                key = key,
+                                metadata = DialogSceneStrategy.dialog(),
+                            ) {
+                                Text("Dialog")
+                            }
+                            else -> NavEntry(key) { Text("Unknown") }
+                        }
+                    },
+                )
+            }
+            ui.render(320, 240)
+            assertTrue(labels(ui.semanticsTree()).contains("Dialog"))
+
+            assertTrue(ui.backDispatcher.dispatchBackStarted(BackEvent(progress = 0.25f)))
+            ui.render(320, 240)
+            ui.backDispatcher.dispatchBackCommitted()
+            ui.render(320, 240)
+            assertEquals(3, stack.size)
+            assertTrue(labels(ui.semanticsTree()).contains("Detail 43"))
+            assertFalse(labels(ui.semanticsTree()).contains("Dialog"))
         }
     }
 

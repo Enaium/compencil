@@ -36,7 +36,12 @@ private class NativeGl : GlApi {
     override fun getError(): Int = getErrorFn()
     private val getStringFn = resolve<CFunction<(Int) -> CPointer<ByteVar>?>>("glGetString")
     override fun getString(parameter: Int): String? = getStringFn(parameter)?.toKString()
-    private val createShaderFn = resolve<CFunction<(Int) -> Int>>("glCreateShader")
+    private val createShaderFn = SDL.glGetProcAddress("glCreateShader").toLong()
+        .toCPointer<CFunction<(Int) -> Int>>()
+        ?: error(
+            "OpenGL glCreateShader is unavailable (version=${getStringFn(0x1F02)?.toKString()}, " +
+                "renderer=${getStringFn(0x1F01)?.toKString()}, error=${SDL.error()})",
+        )
     override fun createShader(type: Int): Int = createShaderFn(type)
     private val shaderSourceFn = resolve<CFunction<(Int, Int, CPointer<CPointerVar<ByteVar>>?, CPointer<IntVar>?) -> Unit>>("glShaderSource")
     override fun shaderSource(shader: Int, text: String) = memScoped {

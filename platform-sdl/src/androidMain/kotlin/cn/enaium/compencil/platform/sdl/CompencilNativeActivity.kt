@@ -134,6 +134,14 @@ class CompencilNativeActivity : SDLActivity() {
         requestNativeBack { superOnBackPressed() }
     }
 
+    override fun onPause() {
+        runCatching { nativeSaveState() }
+            .onFailure { error ->
+                android.util.Log.e("CompencilNativeActivity", "nativeSaveState failed", error)
+            }
+        super.onPause()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         runCatching {

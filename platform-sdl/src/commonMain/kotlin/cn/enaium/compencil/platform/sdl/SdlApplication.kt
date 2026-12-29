@@ -187,6 +187,20 @@ class SdlApplication(
         }
     }
 
+    /**
+     * Requests a composition snapshot from the SDL thread without blocking the
+     * caller. Hosts call this on pause so the snapshot is ready before Android
+     * asks for instance state.
+     */
+    internal fun requestSaveSavedState(onSaved: ((SavedState?) -> Unit)? = null): Boolean {
+        if (!running) return false
+        val sent = saveRequests.trySend(SaveRequest(onSaved = onSaved)).isSuccess
+        if (sent) latestSavedState = null
+        return sent
+    }
+
+    internal fun latestSavedState(): SavedState? = latestSavedState
+
     /** Synchronously reads the last completed frame, or null while no frame is available. */
     fun readPixels(): SdlFramePixels? {
         if (!backgroundRender) return lastFrame?.readPixels()
@@ -205,6 +219,12 @@ class SdlApplication(
 
     @Volatile
     private var windowInsets = WindowInsets()
+
+    @Volatile
+    private var currentContentDensity: Float? = contentDensity
+
+    @Volatile
+    private var currentContentFontScale: Float = contentFontScale
 
     @Volatile
     private var activeComposition: UiComposition? = null
@@ -239,7 +259,13 @@ class SdlApplication(
         accessibilitySyncRequests.trySend(Unit)
     }
 
-    private class SaveRequest(val result: CompletableDeferred<SavedState?>)
+    private class SaveRequest(
+        val result: CompletableDeferred<SavedState?>? = null,
+        val onSaved: ((SavedState?) -> Unit)? = null,
+    )
+
+    @Volatile
+    private var latestSavedState: SavedState? = null
 
     private val saveRequests = Channel<SaveRequest>(Channel.UNLIMITED)
 
@@ -302,7 +328,10 @@ class SdlApplication(
     private fun flushSaveRequests(ui: UiComposition) {
         while (true) {
             val request = saveRequests.tryReceive().getOrNull() ?: break
-            request.result.complete(ui.saveSavedState())
+            val state = ui.saveSavedState()
+            request.onSaved?.invoke(state)
+            latestSavedState = state
+            request.result?.complete(state)
         }
     }
 
@@ -313,6 +342,8 @@ class SdlApplication(
 
     /** Updates the composition density when the host configuration changes. */
     fun updateContentDensity(density: Float, fontScale: Float) {
+        currentContentDensity = density
+        currentContentFontScale = fontScale
         activeComposition?.density = Density(density, fontScale)
     }
 
@@ -392,7 +423,7 @@ class SdlApplication(
             running = true
             resources.releaseWith(ui::close)
             ui.textEngine = resources.own(SdlLazyTextEngine(::createSdlDefaultTextEngine))
-            if (contentDensity != null) ui.density = Density(contentDensity, contentFontScale)
+            currentContentDensity?.let { ui.density = Density(it, currentContentFontScale) }
             ui.windowInsets = windowInsets
             ui.systemAppearance = systemAppearanceProvider()
             ui.setContent(content)

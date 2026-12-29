@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform.sdl
 
 import android.annotation.TargetApi
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -87,7 +88,6 @@ abstract class SdlApplicationActivity :
         get() = retainedViewModelStore
 
     private var initialSavedState: SavedState? = null
-    private var lastSavedState: SavedState? = null
 
     protected abstract val windowConfig: WindowConfig
     protected open val rendererPreference: SdlRendererPreference = SdlRendererPreference.Auto
@@ -151,14 +151,23 @@ abstract class SdlApplicationActivity :
     }
 
     override fun onPause() {
+        application?.requestSaveSavedState()
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_PAUSE)
         super.onPause()
     }
 
     override fun onStop() {
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_STOP)
-        application?.saveSavedStateBlocking()?.let { lastSavedState = it }
         super.onStop()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        runCatching {
+            application?.updateContentDensity(resources.displayMetrics.density, newConfig.fontScale)
+        }.onFailure { error ->
+            android.util.Log.e("SdlApplicationActivity", "updateContentDensity failed", error)
+        }
     }
 
     override fun onDestroy() {
@@ -174,8 +183,9 @@ abstract class SdlApplicationActivity :
         RetainedState(viewModelStore, application?.saveSavedStateBlocking())
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val state = application?.saveSavedStateBlocking()
-            ?: lastSavedState
+        val app = application
+        val state = app?.latestSavedState()
+            ?: app?.saveSavedStateBlocking()
             ?: savedStateRegistry.performSave()
         runCatching { AndroidSavedStateBundle.encode(state) }
             .getOrNull()

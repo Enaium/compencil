@@ -50,15 +50,29 @@ private const val RowHeight = 20
 private fun offset(frame: Int) = frame * 2 % (Rows * RowHeight - Height)
 
 internal fun runWindowFramesBenchmark(args: Array<String>) {
-    require(args.size == 3 || (args.size == 4 && args[3] == "--verify-only"))
-    val verifyOnly = args.size == 4
+    require(args.size >= 3) {
+        "Usage: WindowFramesBenchmarkKt <warmup> <samples> <captureDir> [--verify-only] [--backend=Auto|Vulkan|OpenGl|OpenGlEs|Metal|Software]"
+    }
     val warmup = args[0].toInt()
     val samples = args[1].toInt()
     val captureDir = args[2]
+    var verifyOnly = false
+    var backend = SdlRendererPreference.Auto
+    for (argument in args.drop(3)) {
+        when {
+            argument == "--verify-only" -> verifyOnly = true
+            argument.startsWith("--backend=") -> {
+                val value = argument.substringAfter('=')
+                backend = SdlRendererPreference.entries.firstOrNull { it.name.equals(value, true) }
+                    ?: error("Invalid backend: $value")
+            }
+            else -> error("Unknown argument: $argument")
+        }
+    }
     val end = warmup + samples
     val durations = LongArray(if (verifyOnly) 0 else samples)
     val scroll = ScrollState()
-    val host = SdlApplication(SdlRendererPreference.Metal)
+    val host = SdlApplication(backend)
     val colors = listOf(Color.fromArgb(0xFFE04030.toInt()), Color.fromArgb(0xFF2060C0.toInt()))
     var complete = false
     var failure: Throwable? = null
@@ -76,9 +90,7 @@ internal fun runWindowFramesBenchmark(args: Array<String>) {
         }
         LaunchedEffect(Unit) {
             try {
-                check(host.activeRendererName.startsWith("metal", ignoreCase = true)) {
-                    "Expected Metal, selected ${host.activeRendererName}"
-                }
+                check(host.activeRendererName.isNotBlank()) { "No renderer selected" }
                 var previous = 0L
                 if (verifyOnly) withFrameNanos { /* Let the host measure the initial content before scrolling. */ }
                 val first = if (verifyOnly) end else 0
