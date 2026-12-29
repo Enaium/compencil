@@ -98,6 +98,11 @@ class ChainModifier internal constructor(
         Modifier -> this
         else -> ChainModifier(this, other)
     }
+
+    override fun equals(other: Any?): Boolean =
+        other is ChainModifier && left == other.left && right == other.right
+
+    override fun hashCode(): Int = 31 * left.hashCode() + right.hashCode()
 }
 
 internal fun collectModifierElements(modifier: Modifier, out: MutableList<ModifierElement>) {

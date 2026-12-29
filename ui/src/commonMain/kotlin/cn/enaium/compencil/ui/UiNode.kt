@@ -288,14 +288,28 @@ open class UiNode internal constructor(
 
     /** Marks this node and its ancestors for remeasurement on the next layout pass. */
     internal fun invalidateMeasure() {
-        composition.onMeasureInvalidated()
+        val active = composition.activeMeasuringNode
+        val measuringSlot = composition.subcomposeSlotComposing > 0
         var node: UiNode? = this
+        var reachedLayoutRoot = false
         while (node != null) {
+            if (measuringSlot && node === active) {
+                // Subcompose content is composed while its host is being
+                // measured; the host's in-progress pass will measure these
+                // nodes, so it needs neither a second pass nor an ancestor
+                // remeasure.
+                return
+            }
             node.measureInvalidationSerial++
             node.measureValid = false
             node.measuredPlaceable = null
+            if (node === composition.overlayRoot || node === composition.rootNode) {
+                reachedLayoutRoot = true
+                break
+            }
             node = node.parent
         }
+        if (reachedLayoutRoot) composition.onMeasureInvalidated()
     }
 
     private fun sameLayoutModifiers(

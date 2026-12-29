@@ -127,7 +127,7 @@ enum class SdlRendererPreference {
     Software,
 }
 
-/** Hosts a display list on an SDL window. Auto prefers Vulkan, then Metal, GL, GLES and CPU. */
+/** Hosts a display list on an SDL window. Auto prefers Metal on Apple platforms and Vulkan elsewhere. */
 class SdlApplication(
     private val preference: SdlRendererPreference = SdlRendererPreference.Auto,
     /** Frame rate cap used while the window is visible but does not receive input focus. */

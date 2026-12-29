@@ -35,6 +35,55 @@ import kotlin.test.assertTrue
 class SubcomposeLookaheadTest {
 
     @Test
+    fun boxWithConstraintsSkipsContentOnUnchangedParentRecompose() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val tick = mutableStateOf(0)
+            val compositions = intArrayOf(0)
+            ui.setContent {
+                tick.value
+                BoxWithConstraints(Modifier.size(100.dp)) {
+                    compositions[0]++
+                    Box(Modifier.fillMaxSize()) {}
+                }
+            }
+            ui.render(100, 100)
+            assertEquals(1, compositions[0])
+            tick.value = 1
+            ui.render(100, 100)
+            assertEquals(1, compositions[0], "unchanged box should keep its subcompose content")
+        }
+    }
+
+    @Test
+    fun subcomposeCompositionDoesNotForceSecondLayoutPass() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            val rootMeasures = intArrayOf(0)
+            ui.setContent {
+                Layout(
+                    Modifier.fillMaxSize(),
+                    MeasurePolicy { scope, children, constraints ->
+                        rootMeasures[0]++
+                        val child = children.single().measure(
+                            Constraints(0, constraints.maxWidth, 0, constraints.maxHeight),
+                        )
+                        scope.layout(constraints.maxWidth, constraints.maxHeight) { originX, originY ->
+                            child.place(originX, originY)
+                        }
+                    },
+                ) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        repeat(30) { Box(Modifier.size(4.dp)) {} }
+                    }
+                }
+            }
+            ui.render(100, 100)
+            assertEquals(1, rootMeasures[0])
+        }
+    }
+
+    @Test
     fun boxWithConstraintsRecomputesOnConstraintChange() {
         UiComposition().use { ui ->
             ui.density = Density(1f, 1f)

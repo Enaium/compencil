@@ -313,6 +313,43 @@ class CompositionTest {
     }
 
     @Test
+    fun compositionLocalProviderReusesContextForUnchangedValues() {
+        val local = compositionLocalOf { "default" }
+        val trigger = mutableStateOf(0)
+        val value = mutableStateOf("provided")
+        val contexts = ArrayList<CompositionLocalContext>()
+        var observed = ""
+        val recomposer = Recomposer()
+        try {
+            val scope = recomposer.createScope {
+                trigger.value
+                CompositionLocalProvider(local provides value.value) {
+                    contexts.add(currentCompositionLocalContext)
+                    observed = local.current
+                }
+            }
+            scope.recomposeNow()
+            val first = contexts.last()
+            assertEquals(1, contexts.size)
+            assertEquals("provided", observed)
+
+            trigger.value = 1
+            scope.recomposeNow()
+            assertEquals(2, contexts.size)
+            assertSame(first, contexts.last())
+            assertEquals("provided", observed)
+
+            value.value = "updated"
+            scope.recomposeNow()
+            assertTrue(first !== contexts.last())
+            assertEquals("updated", observed)
+            scope.dispose()
+        } finally {
+            recomposer.close()
+        }
+    }
+
+    @Test
     fun providedNullCompositionLocalDoesNotFallBackToDefault() {
         val local = compositionLocalOf<String?> { "default" }
         val recomposer = Recomposer()

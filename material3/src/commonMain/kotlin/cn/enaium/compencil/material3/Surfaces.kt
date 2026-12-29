@@ -48,6 +48,7 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BorderStroke
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.CompositingStrategy
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Placeable
@@ -72,6 +73,7 @@ import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.semantics
@@ -506,10 +508,19 @@ private val CenteredPopupPositionProvider = PopupPositionProvider { _, window, _
 }
 
 /**
+ * Dialog enter animation layer. Modulating per-draw alpha keeps the animated
+ * dialog from requiring a full-window offscreen layer while it fades in.
+ */
+private fun Modifier.dialogEnter(progress: Float): Modifier = graphicsLayer {
+    alpha = progress
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+}
+
+/**
  * A modal Material 3 dialog.
  *
  * The dialog is a window-level modal [Popup] with a scrim, centered content and
- * a fade-and-scale enter transition. Presses outside the content invoke
+ * a fade enter transition. Presses outside the content invoke
  * [onDismissRequest].
  */
 @Composable
@@ -534,9 +545,7 @@ fun Dialog(
         ),
     ) {
         Box(
-            modifier
-                .alpha(progress)
-                .scale(0.92f + 0.08f * progress),
+            modifier.dialogEnter(progress),
         ) {
             content()
         }
@@ -675,8 +684,7 @@ fun Dialog(
     ) {
         Box(
             modifier
-                .alpha(progress)
-                .scale(0.92f + 0.08f * progress)
+                .dialogEnter(progress)
                 .clip(properties.windowShape),
         ) {
             content()

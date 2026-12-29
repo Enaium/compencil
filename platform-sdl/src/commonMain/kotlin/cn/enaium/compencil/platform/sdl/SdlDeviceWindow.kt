@@ -161,8 +161,7 @@ internal class SdlDeviceWindow private constructor(
     override fun close() = resources.close()
 
     companion object {
-        private val order = listOf(SdlRendererPreference.Vulkan, SdlRendererPreference.Metal,
-            SdlRendererPreference.OpenGl, SdlRendererPreference.OpenGlEs, SdlRendererPreference.Software)
+        private val order = autoRendererOrder(preferMetalRenderer)
 
         fun open(
             config: WindowConfig,
@@ -230,6 +229,27 @@ internal class SdlDeviceWindow private constructor(
         }
     }
 }
+
+internal fun autoRendererOrder(preferMetal: Boolean): List<SdlRendererPreference> =
+    if (preferMetal) {
+        listOf(
+            SdlRendererPreference.Metal,
+            SdlRendererPreference.Vulkan,
+            SdlRendererPreference.OpenGl,
+            SdlRendererPreference.OpenGlEs,
+            SdlRendererPreference.Software,
+        )
+    } else {
+        listOf(
+            SdlRendererPreference.Vulkan,
+            SdlRendererPreference.Metal,
+            SdlRendererPreference.OpenGl,
+            SdlRendererPreference.OpenGlEs,
+            SdlRendererPreference.Software,
+        )
+    }
+
+internal expect val preferMetalRenderer: Boolean
 
 /** Presents the CPU reference framebuffer when the software backend is selected. */
 private class CpuWindowRenderer(private val sdl: SDLRenderer) : SdlDeviceRenderer {

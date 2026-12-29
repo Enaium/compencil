@@ -130,12 +130,14 @@ interface Density {
         if (isSpecified) DpSize(width.toDp(), height.toDp()) else DpSize.Unspecified
 
     companion object {
-        val Default: Density = object : Density {
-            override val density: Float = 1f
-            override val fontScale: Float = 1f
-        }
+        val Default: Density = DensityImpl(1f, 1f)
     }
 }
+
+private data class DensityImpl(
+    override val density: Float,
+    override val fontScale: Float,
+) : Density
 
 fun Float.roundToIntCompat(): Int {
     if (isNaN()) return 0
@@ -183,10 +185,7 @@ val Double.dp: Dp get() = Dp(toFloat() + 0f)
 fun Density(density: Float, fontScale: Float = 1f): Density {
     require(density > 0f) { "density must be positive" }
     require(fontScale > 0f) { "fontScale must be positive" }
-    return object : Density {
-        override val density: Float = density
-        override val fontScale: Float = fontScale
-    }
+    return DensityImpl(density, fontScale)
 }
 
 /** A two-dimensional offset expressed in density-independent pixels. */

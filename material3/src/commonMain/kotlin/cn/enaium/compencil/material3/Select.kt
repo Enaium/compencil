@@ -22,8 +22,6 @@
 
 package cn.enaium.compencil.material3
 
-import cn.enaium.compencil.animation.animateColorAsState
-import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.rememberScrollState
@@ -31,6 +29,8 @@ import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.geometry.lerp
+import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.mutableStateOf
@@ -45,12 +45,13 @@ import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
+import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
+import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
-import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.rememberPopupPositionProvider
@@ -166,53 +167,14 @@ fun SelectField(
     val focused = source.isFocused.value
     val disabledColor = scheme.onSurface.withAlpha(0.38f)
     val floating = label != null && value.isNotEmpty()
-    val labelColor = animateColorAsState(
-        when {
-            !enabled -> disabledColor
-            focused -> scheme.primary
-            else -> scheme.onSurfaceVariant
-        },
-        ControlMotion,
-    ).value
-    val strokeColor = animateColorAsState(
-        when {
-            !enabled -> scheme.onSurface.withAlpha(0.12f)
-            focused -> scheme.primary
-            else -> scheme.outline
-        },
-        ControlMotion,
-    ).value
-    val stroke = animateDpAsState(if (focused) 2.dp else 1.dp, ControlMotion).value
+    val focusProgress = if (focused) 1f else 0f
+    val labelColor = if (!enabled) disabledColor else lerp(scheme.onSurfaceVariant, scheme.primary, focusProgress)
+    val strokeColor = if (!enabled) scheme.onSurface.withAlpha(0.12f) else lerp(scheme.outline, scheme.primary, focusProgress)
+    val stroke = lerp(1.dp, 2.dp, focusProgress)
     val valueColor = if (enabled) scheme.onSurface else disabledColor
-    val body: @Composable () -> Unit = {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .then(SelectFieldHeight)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (value.isNotEmpty()) {
-                    Text(value, style = typography.bodyLarge, color = valueColor, maxLines = 1)
-                }
-            }
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(
-                    LocalContentColor provides if (enabled) scheme.onSurfaceVariant else disabledColor,
-                ) {
-                    if (trailingIcon != null) {
-                        trailingIcon()
-                    } else {
-                        ExposedDropdownMenuDefaults.TrailingIcon()
-                    }
-                }
-            }
-        }
-    }
+    val trailingColor = if (enabled) scheme.onSurfaceVariant else disabledColor
     val interaction = modifier
         .clickable(enabled, source, onClick = onClick)
-        .hoverable(enabled, source)
         .focusable(enabled, source)
         .semantics {
             role = SemanticsRole.Button
@@ -220,16 +182,72 @@ fun SelectField(
             if (label != null) stateDescription = value
             disabled = !enabled
         }
-    OutlinedFieldFrame(
-        modifier = interaction,
-        label = label,
-        floating = floating,
-        labelColor = labelColor,
-        stroke = stroke,
-        strokeColor = strokeColor,
-        labelRestInset = 16.dp,
-        body = body,
-    )
+    if (label == null) {
+        SelectFieldRow(
+            modifier = interaction
+                .border(stroke, strokeColor, MaterialTheme.shapes.extraSmall)
+                .fillMaxWidth()
+                .then(SelectFieldHeight)
+                .padding(horizontal = 16.dp),
+            value = value,
+            valueStyle = typography.bodyLarge,
+            valueColor = valueColor,
+            trailingColor = trailingColor,
+            trailingIcon = trailingIcon,
+        )
+    } else {
+        val body: @Composable () -> Unit = {
+            SelectFieldRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(SelectFieldHeight)
+                    .padding(horizontal = 16.dp),
+                value = value,
+                valueStyle = typography.bodyLarge,
+                valueColor = valueColor,
+                trailingColor = trailingColor,
+                trailingIcon = trailingIcon,
+            )
+        }
+        OutlinedFieldFrame(
+            modifier = interaction,
+            label = label,
+            floating = floating,
+            labelColor = labelColor,
+            stroke = stroke,
+            strokeColor = strokeColor,
+            labelRestInset = 16.dp,
+            body = body,
+        )
+    }
+}
+
+@Composable
+private fun SelectFieldRow(
+    modifier: Modifier,
+    value: String,
+    valueStyle: TextStyle,
+    valueColor: cn.enaium.compencil.geometry.Color,
+    trailingColor: cn.enaium.compencil.geometry.Color,
+    trailingIcon: (@Composable () -> Unit)?,
+) {
+    Row(modifier, verticalAlignment = Alignment.Center) {
+        if (value.isNotEmpty()) {
+            Text(value, Modifier.weight(1f), style = valueStyle, color = valueColor, maxLines = 1)
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        if (trailingIcon != null) {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { trailingIcon() }
+        } else {
+            Icon(
+                image = DropdownArrowIcon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = trailingColor,
+            )
+        }
+    }
 }
 
 private val SelectFieldHeight = MaterialSizeLimits(minHeight = 56.dp)

@@ -177,6 +177,43 @@ fun <T> staticCompositionLocalOf(defaultFactory: () -> T): ProvidableComposition
 val currentCompositionLocalContext: CompositionLocalContext
     get() = ActiveComposition.locals
 
+private class CompositionLocalProviderCache {
+    private var base: CompositionLocalContext? = null
+    private var locals: Array<CompositionLocal<*>?>? = null
+    private var values: Array<Any?>? = null
+    private var context: CompositionLocalContext = CompositionLocalContext.Empty
+
+    fun resolve(base: CompositionLocalContext, provided: Array<out ProvidedValue<*>>): CompositionLocalContext {
+        val cachedLocals = locals
+        val cachedValues = values
+        var same = this.base === base && cachedLocals != null && cachedValues != null &&
+            cachedLocals.size == provided.size
+        if (same) {
+            for (index in provided.indices) {
+                val next = provided[index]
+                if (cachedLocals!![index] !== next.local || cachedValues!![index] != next.value) {
+                    same = false
+                    break
+                }
+            }
+        }
+        if (same) return context
+        val nextContext = base.withProvided(*provided)
+        this.base = base
+        val nextLocals = arrayOfNulls<CompositionLocal<*>>(provided.size)
+        val nextValues = arrayOfNulls<Any?>(provided.size)
+        for (index in provided.indices) {
+            val next = provided[index]
+            nextLocals[index] = next.local
+            nextValues[index] = next.value
+        }
+        locals = nextLocals
+        values = nextValues
+        context = nextContext
+        return nextContext
+    }
+}
+
 /**
  * Provides values to [content] and everything composed inside it.
  */
@@ -187,7 +224,8 @@ fun CompositionLocalProvider(
     content: @Composable () -> Unit,
 ) {
     val previous = ActiveComposition.locals
-    ActiveComposition.locals = previous.withProvided(*values)
+    val cache = remember { CompositionLocalProviderCache() }
+    ActiveComposition.locals = cache.resolve(previous, values)
     try {
         content()
     } finally {

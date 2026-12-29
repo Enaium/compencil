@@ -292,8 +292,8 @@ while debug APKs intentionally carry all four for adb testing.
 ## Rendering and platform status
 
 - SDL desktops submit display lists through Vulkan or Metal device command
-  buffers, desktop OpenGL, or GLES 3. Auto tries Vulkan first. The reference
-  software renderer is selectable.
+  buffers, desktop OpenGL, or GLES 3. Auto prefers Metal on Apple platforms
+  and Vulkan elsewhere. The reference software renderer is selectable.
 - JS and browser Wasm share WebGPU, WebGL2, and Canvas 2D software presentation.
   Browser controls expose DOM accessibility and IME composition; SDL Wasm
   publishes a DOM accessibility layer and captures DOM composition events over

@@ -28,6 +28,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
 
 /** Receiver available inside [BoxWithConstraints] content while measuring. */
 interface BoxWithConstraintsScope {
@@ -52,23 +53,28 @@ private class BoxWithConstraintsScopeImpl(
     override val maxHeight: Dp get() = with(density) { constraints.maxHeight.toDp() }
 }
 
-/**
- * A box that measures its content with the incoming constraints and exposes
- * those constraints to [content] through [BoxWithConstraintsScope].
- */
-@NonRestartableComposable
-@Composable
-fun BoxWithConstraints(
-    modifier: Modifier = Modifier,
-    contentAlignment: Alignment = Alignment.TopStart,
-    propagateMinConstraints: Boolean = false,
-    content: @Composable BoxWithConstraintsScope.() -> Unit,
+private class BoxWithConstraintsPolicy(
+    private val density: Density,
+    private val content: @Composable BoxWithConstraintsScope.() -> Unit,
+    private val contentAlignment: Alignment,
+    private val propagateMinConstraints: Boolean,
 ) {
-    val density = LocalDensity.current
-    SubcomposeLayout(modifier) { constraints ->
-        val measurables = subcompose("BoxWithConstraints") {
-            BoxWithConstraintsScopeImpl(constraints, density).content()
+    private var lastConstraints: Constraints? = null
+    private var slotContent: @Composable () -> Unit = {}
+
+    val measure: SubcomposeMeasureScope.(Constraints) -> MeasureResult = { constraints ->
+        val body = content
+        val composeContent = if (lastConstraints == constraints) {
+            slotContent
+        } else {
+            lastConstraints = constraints
+            val next: @Composable () -> Unit = {
+                BoxWithConstraintsScopeImpl(constraints, density).body()
+            }
+            slotContent = next
+            next
         }
+        val measurables = subcompose("BoxWithConstraints", composeContent)
         val childConstraints = if (propagateMinConstraints) {
             constraints
         } else {
@@ -97,4 +103,26 @@ fun BoxWithConstraints(
             }
         }
     }
+}
+
+/**
+ * A box that measures its content with the incoming constraints and exposes
+ * those constraints to [content] through [BoxWithConstraintsScope].
+ *
+ * The measure policy is remembered by its inputs so an unchanged box keeps the
+ * same subcompose slot content across parent recompositions.
+ */
+@NonRestartableComposable
+@Composable
+fun BoxWithConstraints(
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    propagateMinConstraints: Boolean = false,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val policy = remember(density, content, contentAlignment, propagateMinConstraints) {
+        BoxWithConstraintsPolicy(density, content, contentAlignment, propagateMinConstraints)
+    }
+    SubcomposeLayout(modifier, policy.measure)
 }

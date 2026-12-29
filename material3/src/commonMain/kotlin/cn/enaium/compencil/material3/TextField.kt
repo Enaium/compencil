@@ -901,99 +901,119 @@ internal fun OutlinedFieldFrame(
     body: @Composable () -> Unit,
     labelContent: (@Composable () -> Unit)? = null,
 ) {
+    if (label == null && labelContent == null) {
+        Box(modifier.border(stroke, strokeColor, shape)) {
+            body()
+        }
+        return
+    }
+    OutlinedFieldFrameWithLabel(
+        modifier, label, floating, labelColor, stroke, strokeColor, labelRestInset, shape, body, labelContent,
+    )
+}
+
+@Composable
+private fun OutlinedFieldFrameWithLabel(
+    modifier: Modifier, label: String?, floating: Boolean, labelColor: Color, stroke: Dp,
+    strokeColor: Color, labelRestInset: Dp, shape: Shape,
+    body: @Composable () -> Unit,
+    labelContent: (@Composable () -> Unit)?,
+) {
     val typography = MaterialTheme.typography
     val labelProgress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, labelProgress)
-    val hasLabel = label != null || labelContent != null
-    val sliceCount = if (!hasLabel) 1 else 3
-    val slices = remember { Array(3) { OutlineSlice() } }
-    Layout(modifier, MeasurePolicy { scope, slots, constraints ->
-        val limits = constraints.loosen()
-        val inset = with(scope.density) { 12.dp.roundToPx() }
-        val caption = if (!hasLabel) null else slots[1 + sliceCount].measure(limits.shrink(inset * 2, 0))
-        val targetLineHeight = with(scope.density) {
-            val fontPx = max(1, typography.bodySmall.fontSize.toPx().roundToInt())
-            if (typography.bodySmall.lineHeight.isSpecified) {
-                max(fontPx, typography.bodySmall.lineHeight.toPx().roundToInt())
-            } else {
-                max(fontPx, (fontPx * 1.3f).roundToInt())
-            }
-        }
-        // Keep the field geometry stable while the animated caption changes size.
-        val headroom = if (caption == null) 0 else targetLineHeight / 2
-        val field = slots[0].measure(constraints.shrink(0, headroom))
-        val width = field.width
-        val height = field.height
-        val captionWidth = caption?.width ?: 0
-        val gapProgress = (labelProgress * 2f).coerceAtMost(1f)
-        val gapWidth = if (caption == null) {
-            0
-        } else {
-            (captionWidth * gapProgress).roundToInt().coerceAtMost((width - inset * 2).coerceAtLeast(0))
-        }
-        val gapX = (if (scope.layoutDirection.isRtl) width - inset - gapWidth else inset)
-            .coerceIn(0, width - gapWidth)
-        val gapEnd = gapX + gapWidth
-        // Clip only the border behind the floating caption so the container stays transparent.
-        val pieces = List(sliceCount) { i ->
-            val slice = slices[i]
-            slice.x = when (i) { 1 -> gapX; 2 -> gapEnd; else -> 0 }
-            slice.y = if (i == 1) headroom.coerceAtMost(height / 2) else 0
-            slice.frame = IntSize(width, height)
-            val end = when (i) {
-                0 -> if (sliceCount > 1) gapX else width
-                1 -> gapEnd
-                else -> width
-            }
-            slots[1 + i].measure(
-                Constraints.fixed((end - slice.x).coerceAtLeast(0), (height - slice.y).coerceAtLeast(0)),
-            )
-        }
-        val labelPadding = with(scope.density) { FieldLabelHorizontalPadding.roundToPx() }
-        val restInset = with(scope.density) { labelRestInset.roundToPx() }
-        val restTop = headroom + with(scope.density) { OutlinedFieldLabelRestTop.roundToPx() }
-        val labelX = if (scope.layoutDirection.isRtl) {
-            val restRight = width - restInset + labelPadding
-            val endRight = width - inset
-            val boxRight = (restRight + (endRight - restRight) * labelProgress).roundToInt()
-            boxRight - captionWidth
-        } else {
-            val restLeft = restInset - labelPadding
-            val endLeft = inset
-            (restLeft + (endLeft - restLeft) * labelProgress).roundToInt()
-        }
-        val labelY = (restTop * (1f - labelProgress)).roundToInt()
-        scope.layout(width, constraints.constrainHeight(headroom + height)) { x, y ->
-            field.place(x, y + headroom)
-            if (caption != null) caption.place(x + labelX, y + labelY)
-            pieces.forEachIndexed { i, piece -> piece.place(x + slices[i].x, y + headroom + slices[i].y) }
-        }
-    }) {
-        body()
-        repeat(sliceCount) { i ->
-            val slice = slices[i]
-            Layout(Modifier.clipToBounds(), MeasurePolicy { scope, slots, limits ->
-                val border = slots.single().measure(Constraints.fixed(slice.frame))
-                scope.layout(limits.maxWidth, limits.maxHeight) { x, y -> border.place(x - slice.x, y - slice.y) }
-            }) { Box(Modifier.border(stroke, strokeColor, shape)) {} }
-        }
-        if (hasLabel) {
-            if (labelContent != null) {
-                Box(Modifier.padding(horizontal = FieldLabelHorizontalPadding)) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides labelColor,
-                        LocalTextStyle provides labelStyle,
-                        content = labelContent,
-                    )
+    val sliceCount = 3
+    val slices = remember { Array(sliceCount) { OutlineSlice() } }
+    val measurePolicy = remember(labelProgress, sliceCount, labelRestInset, typography, slices) {
+        MeasurePolicy { scope, slots, constraints ->
+            val limits = constraints.loosen()
+            val inset = with(scope.density) { 12.dp.roundToPx() }
+            val caption = slots[1 + sliceCount].measure(limits.shrink(inset * 2, 0))
+            val targetLineHeight = with(scope.density) {
+                val fontPx = max(1, typography.bodySmall.fontSize.toPx().roundToInt())
+                if (typography.bodySmall.lineHeight.isSpecified) {
+                    max(fontPx, typography.bodySmall.lineHeight.toPx().roundToInt())
+                } else {
+                    max(fontPx, (fontPx * 1.3f).roundToInt())
                 }
-            } else if (label != null) {
-                Text(
-                    label,
-                    Modifier.padding(horizontal = FieldLabelHorizontalPadding),
-                    color = labelColor,
-                    style = labelStyle,
+            }
+            // Keep the field geometry stable while the animated caption changes size.
+            val headroom = targetLineHeight / 2
+            val field = slots[0].measure(constraints.shrink(0, headroom))
+            val width = field.width
+            val height = field.height
+            val captionWidth = caption.width
+            val gapProgress = (labelProgress * 2f).coerceAtMost(1f)
+            val gapWidth = (captionWidth * gapProgress).roundToInt()
+                .coerceAtMost((width - inset * 2).coerceAtLeast(0))
+            val gapX = (if (scope.layoutDirection.isRtl) width - inset - gapWidth else inset)
+                .coerceIn(0, width - gapWidth)
+            val gapEnd = gapX + gapWidth
+            // Clip only the border behind the floating caption so the container stays transparent.
+            val pieces = List(sliceCount) { i ->
+                val slice = slices[i]
+                slice.x = when (i) { 1 -> gapX; 2 -> gapEnd; else -> 0 }
+                slice.y = if (i == 1) headroom.coerceAtMost(height / 2) else 0
+                slice.frame = IntSize(width, height)
+                val end = when (i) {
+                    0 -> if (sliceCount > 1) gapX else width
+                    1 -> gapEnd
+                    else -> width
+                }
+                slots[1 + i].measure(
+                    Constraints.fixed((end - slice.x).coerceAtLeast(0), (height - slice.y).coerceAtLeast(0)),
                 )
             }
+            val labelPadding = with(scope.density) { FieldLabelHorizontalPadding.roundToPx() }
+            val restInset = with(scope.density) { labelRestInset.roundToPx() }
+            val restTop = headroom + with(scope.density) { OutlinedFieldLabelRestTop.roundToPx() }
+            val labelX = if (scope.layoutDirection.isRtl) {
+                val restRight = width - restInset + labelPadding
+                val endRight = width - inset
+                val boxRight = (restRight + (endRight - restRight) * labelProgress).roundToInt()
+                boxRight - captionWidth
+            } else {
+                val restLeft = restInset - labelPadding
+                val endLeft = inset
+                (restLeft + (endLeft - restLeft) * labelProgress).roundToInt()
+            }
+            val labelY = (restTop * (1f - labelProgress)).roundToInt()
+            scope.layout(width, constraints.constrainHeight(headroom + height)) { x, y ->
+                field.place(x, y + headroom)
+                caption.place(x + labelX, y + labelY)
+                pieces.forEachIndexed { i, piece -> piece.place(x + slices[i].x, y + headroom + slices[i].y) }
+            }
+        }
+    }
+    val slicePolicies = remember(slices, sliceCount) {
+        Array(sliceCount) { index ->
+            MeasurePolicy { scope, slots, limits ->
+                val slice = slices[index]
+                val border = slots.single().measure(Constraints.fixed(slice.frame))
+                scope.layout(limits.maxWidth, limits.maxHeight) { x, y -> border.place(x - slice.x, y - slice.y) }
+            }
+        }
+    }
+    Layout(modifier, measurePolicy) {
+        body()
+        repeat(sliceCount) { i ->
+            Layout(Modifier.clipToBounds(), slicePolicies[i]) { Box(Modifier.border(stroke, strokeColor, shape)) {} }
+        }
+        if (labelContent != null) {
+            Box(Modifier.padding(horizontal = FieldLabelHorizontalPadding)) {
+                CompositionLocalProvider(
+                    LocalContentColor provides labelColor,
+                    LocalTextStyle provides labelStyle,
+                    content = labelContent,
+                )
+            }
+        } else if (label != null) {
+            Text(
+                label,
+                Modifier.padding(horizontal = FieldLabelHorizontalPadding),
+                color = labelColor,
+                style = labelStyle,
+            )
         }
     }
 }

@@ -171,8 +171,9 @@ platforms without a GPU path. Performance is secondary to determinism.
 
 ### Desktop and browser GPU devices
 
-The SDL host tries Vulkan first. The Vulkan and Metal paths use SDL_GPU command
-buffers, sampled source images, a graphics pipeline, and a color target that
+The SDL host prefers Metal on Apple platforms and Vulkan elsewhere. The Vulkan
+and Metal paths use SDL_GPU command buffers, sampled source images, a graphics
+pipeline, and a color target that
 is blitted to the swapchain. The GL paths use a desktop GL or GLES 3 context.
 The backend probe reads pixels from the actual color target, mutates an image,
 resizes the window, and checks a second frame before presentation. A software

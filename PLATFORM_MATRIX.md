@@ -46,7 +46,8 @@ other machines.
 | Vulkan and Metal command buffers | SDL JVM and Native | The Apple M5 probes verified draw, RGBA8 readback, resize and presentation through SDL_GPU. macOS Vulkan requires MoltenVK. |
 | Desktop OpenGL and GLES 3 | SDL JVM and Native | The same probes ran against desktop OpenGL and ANGLE GLES on macOS. GLES requires an available implementation. |
 
-Auto tries Vulkan, desktop OpenGL, GLES, Metal, then the CPU renderer. Set
+Auto prefers Metal on Apple platforms and Vulkan elsewhere, then tries desktop
+OpenGL, GLES, Metal, and the CPU renderer. Set
 `SdlRendererPreference.Software` to request the reference pixels. The device
 probe opens an exact backend so a successful fallback cannot satisfy that test.
 The desktop probes also inject renderer loss, recreate the device on the same

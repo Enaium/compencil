@@ -111,4 +111,12 @@ class GeometryApiParityTest {
         assertEquals(Alignment.Center, Alignment(0f, 0f))
         assertEquals(Alignment.BottomEnd, Alignment(1f, 1f))
     }
+
+    @Test
+    fun densityValueEqualityMatchesCompose() {
+        assertEquals(Density(2f, 1.5f), Density(2f, 1.5f))
+        assertEquals(Density.Default, Density(1f, 1f))
+        assertTrue(Density(2f) != Density(3f))
+        assertTrue(Density(2f, 1f) != Density(2f, 1.5f))
+    }
 }

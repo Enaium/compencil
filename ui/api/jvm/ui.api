@@ -391,7 +391,9 @@ public final class cn/enaium/compencil/ui/CapturedLayerKt {
 }
 
 public final class cn/enaium/compencil/ui/ChainModifier : cn/enaium/compencil/ui/Modifier {
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getElements ()Ljava/util/List;
+	public fun hashCode ()I
 	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 

@@ -205,16 +205,18 @@ fun Text(
     val registrar = LocalSelectionRegistrar.current
     val node = currentUiScope.obtainText()
     node.update(text, resolvedStyle, resolvedColor, engine, softWrap, minLines, onTextLayout)
-    node.selectionColor = LocalSelectionColors.current.backgroundColor
     node.updateSelectionRegistrar(registrar)
-    node.modifier = modifier
-    DisposableEffect(node, registrar) {
-        onDispose {
-            if (node.selectionRegistrar === registrar) {
-                (registrar as? SelectionRegistry)?.unregister(node)
+    if (registrar != null) {
+        node.selectionColor = LocalSelectionColors.current.backgroundColor
+        DisposableEffect(node, registrar) {
+            onDispose {
+                if (node.selectionRegistrar === registrar) {
+                    (registrar as? SelectionRegistry)?.unregister(node)
+                }
             }
         }
     }
+    node.modifier = modifier
 }
 
 @NonRestartableComposable

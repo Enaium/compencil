@@ -325,8 +325,8 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
     // here and allocate the animation engine and effect only when the target
     // actually differs from what is displayed.
     val state = remember { mutableStateOf(targetValue) }
-    val latestFinished = rememberUpdatedState(finishedListener)
     if (state.value != targetValue) {
+        val latestFinished = rememberUpdatedState(finishedListener)
         LaunchedEffect(targetValue, animationSpec, visibilityThreshold) {
             val start = state.value
             if (start != targetValue) {

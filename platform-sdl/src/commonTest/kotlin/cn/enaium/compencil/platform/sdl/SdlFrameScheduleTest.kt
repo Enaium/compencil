@@ -42,6 +42,30 @@ class SdlFrameScheduleTest {
     }
 
     @Test
+    fun automaticRendererOrderPrefersMetalOnApplePlatforms() {
+        assertEquals(
+            listOf(
+                SdlRendererPreference.Metal,
+                SdlRendererPreference.Vulkan,
+                SdlRendererPreference.OpenGl,
+                SdlRendererPreference.OpenGlEs,
+                SdlRendererPreference.Software,
+            ),
+            autoRendererOrder(preferMetal = true),
+        )
+        assertEquals(
+            listOf(
+                SdlRendererPreference.Vulkan,
+                SdlRendererPreference.Metal,
+                SdlRendererPreference.OpenGl,
+                SdlRendererPreference.OpenGlEs,
+                SdlRendererPreference.Software,
+            ),
+            autoRendererOrder(preferMetal = false),
+        )
+    }
+
+    @Test
     fun unfocusedRateIsCappedByTheDisplayRefresh() {
         assertEquals(60f, frameRateFor(true, 60f, 30f))
         assertEquals(30f, frameRateFor(false, 60f, 30f))

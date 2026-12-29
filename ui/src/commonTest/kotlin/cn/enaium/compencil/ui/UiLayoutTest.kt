@@ -137,6 +137,74 @@ class UiLayoutTest {
     }
 
     @Test
+    fun popupContentIsNotRecomposedForCallerOrPropertyUpdates() {
+        UiComposition().use { ui ->
+            val open = mutableStateOf(false)
+            val tick = mutableStateOf(0)
+            val scrim = mutableStateOf(0f)
+            val compositions = intArrayOf(0)
+            ui.setContent {
+                tick.value
+                if (open.value) {
+                    Popup(
+                        popupPositionProvider = rememberPopupPositionProvider(Rect.Empty),
+                        onDismissRequest = {},
+                        properties = PopupProperties(scrimAlpha = scrim.value),
+                    ) {
+                        compositions[0]++
+                        Box(Modifier.size(20.dp)) {}
+                    }
+                }
+            }
+            ui.render(40, 40)
+            open.value = true
+            ui.render(40, 40)
+            assertEquals(1, compositions[0])
+            tick.value = 1
+            ui.render(40, 40)
+            assertEquals(1, compositions[0], "unchanged popup arguments should not recompose content")
+            scrim.value = 0.5f
+            ui.render(40, 40)
+            assertEquals(1, compositions[0], "scrim-only updates should not recompose content")
+        }
+    }
+
+    @Test
+    fun popupOverlayLayoutDoesNotRemeasurePage() {
+        UiComposition().use { ui ->
+            val popupSize = mutableStateOf(10.dp)
+            val pageMeasures = intArrayOf(0)
+            ui.setContent {
+                Layout(
+                    Modifier.fillMaxSize(),
+                    MeasurePolicy { scope, children, constraints ->
+                        pageMeasures[0]++
+                        val child = children.first().measure(
+                            Constraints(0, constraints.maxWidth, 0, constraints.maxHeight),
+                        )
+                        scope.layout(constraints.maxWidth, constraints.maxHeight) { originX, originY ->
+                            child.place(originX, originY)
+                        }
+                    },
+                ) {
+                    Box(Modifier.size(20.dp)) {}
+                    Popup(
+                        popupPositionProvider = rememberPopupPositionProvider(Rect.Empty),
+                        onDismissRequest = {},
+                    ) {
+                        Box(Modifier.size(popupSize.value)) {}
+                    }
+                }
+            }
+            ui.render(100, 100)
+            assertEquals(1, pageMeasures[0])
+            popupSize.value = 30.dp
+            ui.render(100, 100)
+            assertEquals(1, pageMeasures[0], "overlay layout invalidation should not remeasure page content")
+        }
+    }
+
+    @Test
     fun popupRestoresCallSiteLocalsAndTreatsContentPressesAsInside() {
         UiComposition().use { ui ->
             var dismissed = 0

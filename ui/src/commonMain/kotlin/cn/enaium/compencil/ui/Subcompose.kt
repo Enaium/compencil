@@ -121,9 +121,11 @@ internal class SubcomposeNode internal constructor(
             slot.constraints = constraints
             slot.policyVersion = policyVersion
             composition.layoutReadSuppression++
+            composition.subcomposeSlotComposing++
             try {
                 slot.holder.composeChildrenWithLocals(content, locals)
             } finally {
+                composition.subcomposeSlotComposing--
                 composition.layoutReadSuppression--
             }
         }

@@ -35,6 +35,7 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalContext
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.DisposableEffect
+import cn.enaium.compencil.runtime.Stable
 import cn.enaium.compencil.runtime.currentCompositionLocalContext
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
@@ -142,14 +143,25 @@ fun Popup(
 ) {
     val composition = currentUiScope.composition
     val anchorNode = currentUiScope.node
-    val entry = remember { PopupEntry(composition, anchorNode) }
-    entry.anchorNode = anchorNode
-    entry.call = PopupCall(
+    val locals = currentCompositionLocalContext
+    val entry = remember {
+        PopupEntry(
+            composition = composition,
+            anchorNode = anchorNode,
+            initialPositionProvider = popupPositionProvider,
+            initialOnDismissRequest = onDismissRequest,
+            initialProperties = properties,
+            initialContent = content,
+            initialLocals = locals,
+        )
+    }
+    entry.update(
+        anchorNode = anchorNode,
         positionProvider = popupPositionProvider,
         onDismissRequest = onDismissRequest,
         properties = properties,
         content = content,
-        locals = currentCompositionLocalContext,
+        locals = locals,
     )
     DisposableEffect(entry) {
         composition.popupPortal.add(entry)
@@ -157,20 +169,76 @@ fun Popup(
     }
 }
 
+@Stable
 internal class PopupEntry(
     val composition: UiComposition,
     var anchorNode: UiNode,
+    initialPositionProvider: PopupPositionProvider,
+    initialOnDismissRequest: (() -> Unit)?,
+    initialProperties: PopupProperties,
+    initialContent: @Composable () -> Unit,
+    initialLocals: CompositionLocalContext,
 ) {
-    var call by mutableStateOf<PopupCall?>(null)
-}
+    private var lastPositionProvider = initialPositionProvider
+    private var lastProperties = initialProperties
+    private var lastContent = initialContent
+    private var lastLocals = initialLocals
+    private var lastModalEnabled = initialModalEnabled(initialOnDismissRequest, initialProperties)
+    private var onDismissRequest: (() -> Unit)? = initialOnDismissRequest
 
-internal class PopupCall(
-    val positionProvider: PopupPositionProvider,
-    val onDismissRequest: (() -> Unit)?,
-    val properties: PopupProperties,
-    val content: @Composable () -> Unit,
-    val locals: CompositionLocalContext,
-)
+    var positionProvider by mutableStateOf(initialPositionProvider)
+        private set
+    var properties by mutableStateOf(initialProperties)
+        private set
+    var modalEnabled by mutableStateOf(lastModalEnabled)
+        private set
+    var content by mutableStateOf(initialContent)
+        private set
+    var locals by mutableStateOf(initialLocals)
+        private set
+
+    val dismiss: () -> Unit = { onDismissRequest?.invoke() }
+    val containerPolicy: MeasurePolicy = PopupContainerPolicy(this)
+
+    fun update(
+        anchorNode: UiNode,
+        positionProvider: PopupPositionProvider,
+        onDismissRequest: (() -> Unit)?,
+        properties: PopupProperties,
+        content: @Composable () -> Unit,
+        locals: CompositionLocalContext,
+    ) {
+        this.anchorNode = anchorNode
+        this.onDismissRequest = onDismissRequest
+        if (lastPositionProvider != positionProvider) {
+            lastPositionProvider = positionProvider
+            this.positionProvider = positionProvider
+        }
+        if (lastProperties != properties) {
+            lastProperties = properties
+            this.properties = properties
+        }
+        if (lastContent !== content) {
+            lastContent = content
+            this.content = content
+        }
+        if (lastLocals !== locals) {
+            lastLocals = locals
+            this.locals = locals
+        }
+        val modalEnabled = initialModalEnabled(onDismissRequest, properties)
+        if (lastModalEnabled != modalEnabled) {
+            lastModalEnabled = modalEnabled
+            this.modalEnabled = modalEnabled
+        }
+    }
+
+    private fun initialModalEnabled(
+        onDismissRequest: (() -> Unit)?,
+        properties: PopupProperties,
+    ): Boolean = onDismissRequest != null &&
+        (properties.focusable || properties.dismissOnBackPress || properties.dismissOnClickOutside)
+}
 
 /** Retained list of popup layers owned by a [UiComposition]. */
 internal class PopupPortal {
@@ -222,9 +290,8 @@ private val PopupLayerPolicy = MeasurePolicy { scope, children, constraints ->
 
 @Composable
 private fun PopupEntryContent(entry: PopupEntry) {
-    val call = entry.call ?: return
-    CompositionLocalProvider(call.locals) {
-        val properties = call.properties
+    CompositionLocalProvider(entry.locals) {
+        val properties = entry.properties
         var modifier: Modifier = Modifier
         val scrimAlpha = properties.scrimAlpha.coerceIn(0f, 1f)
         if (scrimAlpha > 0f) {
@@ -234,27 +301,28 @@ private fun PopupEntryContent(entry: PopupEntry) {
         if (properties.blurBehindRadius.value > 0f) {
             modifier = modifier.backdropBlur(properties.blurBehindRadius)
         }
-        val onDismiss = call.onDismissRequest
-        if (onDismiss != null &&
-            (properties.focusable || properties.dismissOnBackPress || properties.dismissOnClickOutside)
-        ) {
+        if (entry.modalEnabled) {
             modifier = modifier.modal(
-                onDismissRequest = onDismiss,
+                onDismissRequest = entry.dismiss,
                 dismissOnBackPress = properties.dismissOnBackPress,
                 dismissOnClickOutside = properties.dismissOnClickOutside,
             )
         }
-        Layout(modifier, PopupContainerPolicy(entry, call)) {
+        Layout(modifier, entry.containerPolicy) {
             Box(Modifier.popupContentMarker()) {
-                call.content()
+                PopupContent(entry)
             }
         }
     }
 }
 
+@Composable
+private fun PopupContent(entry: PopupEntry) {
+    entry.content()
+}
+
 private class PopupContainerPolicy(
     private val entry: PopupEntry,
-    private val call: PopupCall,
 ) : MeasurePolicy {
 
     override fun measure(
@@ -277,7 +345,7 @@ private class PopupContainerPolicy(
         } else {
             IntRect.Zero
         }
-        val position = call.positionProvider.calculatePosition(
+        val position = entry.positionProvider.calculatePosition(
             anchorBounds = anchorBounds,
             windowSize = IntSize(width, height),
             layoutDirection = scope.layoutDirection,

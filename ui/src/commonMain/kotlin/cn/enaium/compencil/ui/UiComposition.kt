@@ -304,6 +304,7 @@ class UiComposition(
     private var layoutReadSet: HashSet<Any>? = null
     private var layoutObservedStates: Set<Any> = emptySet()
     internal var layoutReadSuppression: Int = 0
+    internal var subcomposeSlotComposing: Int = 0
     private val frameObserver = Snapshot.observe(writeObserver = { state ->
         frameInvalidated = true
         snapshotGeneration++
@@ -481,12 +482,12 @@ class UiComposition(
                     placeRoot(constraints)
                     laidOutWidth = width
                     laidOutHeight = height
-                    val didFlush = recomposer.flushDeferred()
+                    recomposer.flushDeferred()
                     more = layoutDirty ||
                         (revealEditor && inputDispatcher.revealFocusedEditor((height - imeBottom).coerceAtLeast(0f)))
                     if (layoutPasses++ >= 4) break
-                    val didRecompose = recomposer.performRecompose()
-                    if ((didRecompose || didFlush) && layoutDirty) more = true
+                    recomposer.performRecompose()
+                    if (layoutDirty) more = true
                 }
                 inputDispatcher.finishLayout()
                 if (onPlacedNodeCount > 0) dispatchOnPlaced(rootNode)
