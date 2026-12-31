@@ -31,6 +31,7 @@ import cn.enaium.compencil.renderer.ShaderShapeCacheKey
 import cn.enaium.compencil.renderer.rasterizeShaderShape
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.sqrt
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -682,7 +683,9 @@ internal class DeviceFrame(
                             // fully inside the outer rounded rect, dropping the outer clip is
                             // exact and keeps the nested content on the specialized path.
                             val outerRadii = fastClipRadii ?: CornerRadius.Zero
-                            if (roundedRectContains(existing, outerRadii, candidate)) {
+                            if (roundedRectContains(existing, outerRadii, candidate) ||
+                                roundedClipContained(existing, outerRadii, candidate, candidateRadii)
+                            ) {
                                 fastClipRect = candidate
                                 fastClipRadii = candidateRadii
                             } else {
@@ -1534,6 +1537,40 @@ private fun roundedRectContains(outer: Rect, outerRadii: CornerRadius, inner: Re
         pointInRoundedRect(outer, radii, inner.right, inner.top) &&
         pointInRoundedRect(outer, radii, inner.left, inner.bottom) &&
         pointInRoundedRect(outer, radii, inner.right, inner.bottom)
+}
+
+private fun roundedClipContained(
+    outer: Rect,
+    outerRadii: CornerRadius,
+    inner: Rect,
+    innerRadii: CornerRadius,
+): Boolean {
+    val outerMin = minOf(outer.width, outer.height)
+    if (outerMin <= 0f) return false
+    val outerRadius = outerMin * 0.5f
+    val outerFull = outerRadii.topLeft >= outerRadius && outerRadii.topRight >= outerRadius &&
+        outerRadii.bottomRight >= outerRadius && outerRadii.bottomLeft >= outerRadius
+    if (!outerFull) return false
+    val innerMin = minOf(inner.width, inner.height)
+    if (innerMin <= 0f) return false
+    val innerRadius = innerMin * 0.5f
+    val innerFull = innerRadii.topLeft >= innerRadius && innerRadii.topRight >= innerRadius &&
+        innerRadii.bottomRight >= innerRadius && innerRadii.bottomLeft >= innerRadius
+    if (!innerFull || inner.width != inner.height) return false
+    val cx = inner.left + inner.width * 0.5f
+    val cy = inner.top + inner.height * 0.5f
+    if (outer.width >= outer.height) {
+        val y = outer.top + outerRadius
+        val x = cx.coerceIn(outer.left + outerRadius, outer.right - outerRadius)
+        val dx = cx - x
+        val dy = cy - y
+        return sqrt(dx * dx + dy * dy) + innerRadius <= outerRadius + 1e-3f
+    }
+    val x = outer.left + outerRadius
+    val y = cy.coerceIn(outer.top + outerRadius, outer.bottom - outerRadius)
+    val dx = cx - x
+    val dy = cy - y
+    return sqrt(dx * dx + dy * dy) + innerRadius <= outerRadius + 1e-3f
 }
 
 private fun pointInRoundedRect(rect: Rect, radii: CornerRadius, x: Float, y: Float): Boolean {

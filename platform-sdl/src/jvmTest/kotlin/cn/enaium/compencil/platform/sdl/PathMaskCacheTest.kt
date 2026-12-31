@@ -51,6 +51,16 @@ class PathMaskCacheTest {
     }
 
     @Test
+    fun smallPathsCanRasterizeOnFirstSighting() {
+        val cache = PathMaskCache(firstSightingMaxArea = 1_000)
+        val path = Path().addRect(Rect(0f, 0f, 8f, 8f))
+
+        val mask = assertNotNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
+        assertSame(mask, cache.get(path, PathFillType.NonZero, Matrix.Identity))
+        assertEquals(Rect(-1f, -1f, 9f, 9f), mask.rect)
+    }
+
+    @Test
     fun maskGeometryCacheSeparatesTransformScales() {
         val cache = PathMaskCache()
         val path = Path().addRect(Rect(0f, 0f, 0.4f, 0.4f))

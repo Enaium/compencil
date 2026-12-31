@@ -54,6 +54,7 @@ internal class PathMask(val image: ImageBitmap, val rect: Rect)
 internal class PathMaskCache(
     private val maxEntries: Int = 96,
     private val maxDimension: Int = 256,
+    private val firstSightingMaxArea: Int = 0,
 ) {
     /**
      * Fast identity key: the same immutable path instance at the same scale
@@ -228,9 +229,10 @@ internal class PathMaskCache(
             return null
         }
 
-        // Complex paths are far more expensive in the per-pixel shader than a
+        // Complex and small first-frame paths are far more expensive in the
+        // general shader (which also has a large startup compile cost) than a
         // one-off CPU mask rasterization, so do not wait for a second sighting.
-        if (complex) {
+        if (complex || (firstSightingMaxArea > 0 && width * height <= firstSightingMaxArea)) {
             val mask = rasterize(path, fillType, rect, width, height, scale)
             if (mask != null) {
                 identityEntries[identity] = mask

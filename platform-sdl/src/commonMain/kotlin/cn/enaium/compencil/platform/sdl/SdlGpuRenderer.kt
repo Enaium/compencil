@@ -354,7 +354,6 @@ internal class SdlGpuRenderer private constructor(
     private val device: SDLGPUDevice,
     private val window: SDLWindow?,
     private val resources: DeviceResources,
-    private val pipeline: SDLGPUGraphicsPipeline,
     private val fastPipeline: SDLGPUGraphicsPipeline,
     private val fastOpaquePipeline: SDLGPUGraphicsPipeline,
     private val compactRectPipeline: SDLGPUGraphicsPipeline,
@@ -366,7 +365,6 @@ internal class SdlGpuRenderer private constructor(
     private val maskPipeline: SDLGPUGraphicsPipeline,
     private val blurPipeline: SDLGPUGraphicsPipeline,
     private val backdropCompositePipeline: SDLGPUGraphicsPipeline,
-    private val layerPipeline: SDLGPUGraphicsPipeline,
     private val layerBlurPipeline: SDLGPUGraphicsPipeline,
     private val nearest: SDLGPUSampler,
     private val linear: SDLGPUSampler,
@@ -378,6 +376,9 @@ internal class SdlGpuRenderer private constructor(
         private set
     private var target: SDLGPUTexture? = null
     private var closed = false
+    private val vulkan = driverName == SdlRendererPreference.Vulkan.name
+    private var genericPipeline: SDLGPUGraphicsPipeline? = null
+    private var layerPipeline: SDLGPUGraphicsPipeline? = null
     private val sourceTextures = resources.own(SourceTextureCache<SDLGPUTexture> { retire(it::close) })
     private val instances = ByteArray(MAX_BATCH_DRAWS * 32)
     private var fastVertices = ByteArray(0)
@@ -406,6 +407,50 @@ internal class SdlGpuRenderer private constructor(
         prepareTextMaskWarmup()
     }
 
+    private fun generalPipeline(layer: Boolean): SDLGPUGraphicsPipeline {
+        val cached = if (layer) layerPipeline else genericPipeline
+        if (cached != null) return cached
+        val format = if (vulkan) SDLGPUShaderFormat.SPIRV else SDLGPUShaderFormat.MSL
+        val vertexCode = if (vulkan) Base64.decode(DeviceShaders.vertexSpirv) else DeviceShaders.vertexMetal.encodeToByteArray()
+        val fragmentCode = if (vulkan) Base64.decode(DeviceShaders.fragmentSpirv) else DeviceShaders.fragmentMetal.encodeToByteArray()
+        val entryPoint = if (vulkan) "main" else "main0"
+        val vertexShader = device.createShader(
+            vertexCode, format, SDLGPUShaderStage.VERTEX, entryPoint, 0, 0, 0, 1,
+        ).gpu("SDL_GPU vertex shader")
+        val created = try {
+            val fragmentShader = device.createShader(
+                fragmentCode, format, SDLGPUShaderStage.FRAGMENT, entryPoint, 2, 0, 0, 0,
+            ).gpu("SDL_GPU fragment shader")
+            try {
+                val blend = if (layer) {
+                    SDLGPUBlendState(
+                        srcColorBlendFactor = SDLGPUBlendFactor.ONE,
+                        dstColorBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
+                        dstAlphaBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
+                    )
+                } else {
+                    SDLGPUBlendState(
+                        srcColorBlendFactor = SDLGPUBlendFactor.SRC_ALPHA,
+                        dstColorBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
+                        dstAlphaBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
+                    )
+                }
+                device.createGraphicsPipeline(SDLGPUGraphicsPipelineCreateInfo(
+                    vertexShader, fragmentShader, primitiveType = SDLGPUPrimitiveType.TRIANGLESTRIP,
+                    vertexInputState = SDLGPUVertexInputState(),
+                    targetDescriptions = listOf(SDLGPUColorTargetDescription(targetFormat, blend)),
+                )).gpu(if (layer) "SDL_GPU layer pipeline" else "SDL_GPU pipeline")
+            } finally {
+                fragmentShader.close()
+            }
+        } finally {
+            vertexShader.close()
+        }
+        val owned = resources.own(created)
+        if (layer) layerPipeline = owned else genericPipeline = owned
+        return owned
+    }
+
     private class SlotResources {
         val vertexBuffers = ArrayList<Array<SDLGPUBuffer?>>()
         val vertexBufferBytes = ArrayList<IntArray>()
@@ -428,7 +473,7 @@ internal class SdlGpuRenderer private constructor(
 
     private val slotResources = Array(4) { SlotResources() }
     private val layerTextureSets = ArrayList<LayerTextureSet>()
-    private val pathMasks = PathMaskCache()
+    private val pathMasks = PathMaskCache(firstSightingMaxArea = 24_000)
     private val parameterTablePool = ArrayList<ParameterTable>(4)
     private var layerQuadBuffer: SDLGPUBuffer? = null
     private var backdropA: SDLGPUTexture? = null
@@ -1367,7 +1412,7 @@ internal class SdlGpuRenderer private constructor(
                             frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
                             cmd.pushVertexUniformData(0, instances)
                             uniformKind = 2
-                            bindPipeline(open, layerPipeline)
+                            bindPipeline(open, generalPipeline(layer = true))
                             val parameterTexture = checkNotNull(parameters) { "parameter texture for a layer draw" }
                             val layerTexture = checkNotNull(batch.layerTexture) { "layer texture for a layer draw" }
                             open.bindGraphicsTextureSamplers(0, parameterTexture to nearest, layerTexture to nearest)
@@ -1377,7 +1422,7 @@ internal class SdlGpuRenderer private constructor(
                             frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
                             cmd.pushVertexUniformData(0, instances)
                             uniformKind = 2
-                            bindPipeline(open, pipeline)
+                            bindPipeline(open, generalPipeline(layer = false))
                             val parameterTexture = checkNotNull(parameters) { "parameter texture for a general draw" }
                             val image = batch.image?.let(::sourceTexture) ?: parameterTexture
                             open.bindGraphicsTextureSamplers(0, parameterTexture to nearest, image to if (batch.linear) linear else nearest)
@@ -1732,21 +1777,6 @@ internal class SdlGpuRenderer private constructor(
                         vertexInputState = vertexInput,
                         targetDescriptions=listOf(SDLGPUColorTargetDescription(targetFormat, blend)),
                     )).gpu(label))
-                val pipeline = shader(SDLGPUShaderStage.VERTEX,0,1).use { vert ->
-                    shader(SDLGPUShaderStage.FRAGMENT,2,0).use { frag ->
-                        createPipeline(vert, frag, "SDL_GPU pipeline")
-                    }
-                }
-                val premultipliedBlend = SDLGPUBlendState(
-                    srcColorBlendFactor = SDLGPUBlendFactor.ONE,
-                    dstColorBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
-                    dstAlphaBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
-                )
-                val layerPipeline = shader(SDLGPUShaderStage.VERTEX, 0, 1).use { vert ->
-                    shader(SDLGPUShaderStage.FRAGMENT, 2, 0).use { frag ->
-                        createPipeline(vert, frag, "SDL_GPU layer pipeline", blend = premultipliedBlend)
-                    }
-                }
                 val fastPipeline = shader(SDLGPUShaderStage.VERTEX, 0, 1,
                     DeviceShaders.rectVertexSpirv, DeviceShaders.rectVertexMetal).use { vert ->
                     shader(SDLGPUShaderStage.FRAGMENT, 0, 0,
@@ -1984,7 +2014,7 @@ internal class SdlGpuRenderer private constructor(
                             SDLGPUBlendState())
                     }
                 }
-                return SdlGpuRenderer(driver.name,targetFormat,device,window,resources,pipeline,fastPipeline,fastOpaquePipeline,compactRectPipeline,compactOpaqueRectPipeline,roundPipeline,gradientPipeline,borderPipeline,imagePipeline,maskPipeline,blurPipeline,backdropCompositePipeline,layerPipeline,layerBlurPipeline,nearest,linear)
+                return SdlGpuRenderer(driver.name,targetFormat,device,window,resources,fastPipeline,fastOpaquePipeline,compactRectPipeline,compactOpaqueRectPipeline,roundPipeline,gradientPipeline,borderPipeline,imagePipeline,maskPipeline,blurPipeline,backdropCompositePipeline,layerBlurPipeline,nearest,linear)
             } catch (error: Throwable) {
                 resources.close()
                 throw error
