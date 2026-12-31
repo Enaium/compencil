@@ -63,6 +63,14 @@ class SdlFrameScheduleTest {
             ),
             autoRendererOrder(preferMetal = false),
         )
+        assertEquals(
+            listOf(
+                SdlRendererPreference.Vulkan,
+                SdlRendererPreference.OpenGlEs,
+                SdlRendererPreference.Software,
+            ),
+            autoRendererOrder(preferMetal = false, android = true),
+        )
     }
 
     @Test

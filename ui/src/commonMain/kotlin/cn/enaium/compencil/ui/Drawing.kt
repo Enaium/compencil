@@ -1044,14 +1044,25 @@ internal fun drawNode(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
     drawModifiers(node, builder, 0, node.bounds, clip)
 }
 
+private fun intersectsClip(bounds: Rect, clip: Rect): Boolean =
+    bounds.right > clip.left && bounds.bottom > clip.top &&
+        bounds.left < clip.right && bounds.top < clip.bottom
+
 private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int, outer: Rect, clip: Rect) {
     var bounds = outer
     val elements = node.modifierElements
     for (index in start until elements.size) {
         when (val element = elements[index]) {
             is LayoutModifier -> bounds = node.innerBounds(index) ?: return
-            is BackgroundElement -> if (!bounds.isEmpty) drawBackground(node, builder, element, bounds, index)
-            is ShadowElement -> if (!bounds.isEmpty) drawShadow(node, builder, element, bounds, index)
+            is BackgroundElement -> if (!bounds.isEmpty && intersectsClip(bounds, clip)) {
+                drawBackground(node, builder, element, bounds, index)
+            }
+            is ShadowElement -> if (!bounds.isEmpty) {
+                val reach = with(node.density) { element.elevation.toPx() }
+                if (reach <= 0f || intersectsClip(bounds.inflate(reach, reach), clip)) {
+                    drawShadow(node, builder, element, bounds, index)
+                }
+            }
             is DrawBehindElement -> {
                 val scope = DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft)
                 element.onDraw.invoke(scope)
@@ -1328,9 +1339,12 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
             }
             is BorderElement -> {
                 drawModifiers(node, builder, index + 1, bounds, clip)
-                if (!bounds.isEmpty) {
+                val borderWidth = with(node.density) { element.width.toPx() }
+                if (!bounds.isEmpty && borderWidth > 0f &&
+                    intersectsClip(bounds.inflate(borderWidth * 0.5f, borderWidth * 0.5f), clip)
+                ) {
                     val outline = outlineOf(node, index, element.shape, bounds)
-                    val width = with(node.density) { element.width.toPx() }
+                    val width = borderWidth
                     val brush = element.brush
                     if (brush != null) {
                         val path = outlinePath(outline)
@@ -1357,6 +1371,12 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
         }
     }
     if (node !is LayoutNode && !bounds.isEmpty) {
+        if ((node is TextNode || (node is ImageNode && node.clipToBounds)) &&
+            !intersectsClip(bounds, clip)
+        ) {
+            drawChildren(node, builder, clip)
+            return
+        }
         node.drawContent(DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft))
     }
     drawChildren(node, builder, clip)

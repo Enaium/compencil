@@ -26,3 +26,11 @@ internal actual val preferMetalRenderer: Boolean by lazy {
     val os = System.getProperty("os.name").orEmpty()
     os.startsWith("Mac", ignoreCase = true) || os.startsWith("Darwin", ignoreCase = true)
 }
+
+internal actual val isAndroidHost: Boolean by lazy {
+    val vmName = System.getProperty("java.vm.name").orEmpty()
+    val vendor = System.getProperty("java.vendor").orEmpty()
+    vmName.contains("Dalvik", ignoreCase = true) ||
+        vmName.contains("ART", ignoreCase = true) ||
+        vendor.contains("Android", ignoreCase = true)
+}

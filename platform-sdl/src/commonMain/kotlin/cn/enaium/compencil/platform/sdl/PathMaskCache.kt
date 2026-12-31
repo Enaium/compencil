@@ -196,12 +196,16 @@ internal class PathMaskCache(
         val width = (right - left).coerceAtLeast(1)
         val height = (bottom - top).coerceAtLeast(1)
         // Downscaling a mask and then sampling it with bilinear filtering turns
-        // crisp strokes into wide, blurry edges. Large paths stay on the GPU
-        // vector path instead of being cached at reduced resolution.
-        if (width > maxDimension || height > maxDimension) return null
+        // crisp strokes into wide, blurry edges. Simple large paths stay on the GPU
+        // vector path; dense outlines (such as cut-corner borders) are cheaper as one
+        // cached coverage mask than as thousands of per-pixel vector edges.
+        val large = width > maxDimension || height > maxDimension
+        if (large && (width > maxDimension * 3 || height > maxDimension * 3)) return null
         val rect = Rect(left / scale, top / scale, right / scale, bottom / scale)
 
         val nodes = path.toAbsoluteNodes()
+        val complex = isComplex(nodes, width, height)
+        if (large && !complex) return null
         val geometry = GeometryKey(fillType, width, height, scale, nodes)
         if (geometryEntries.containsKey(geometry)) {
             val cached = geometryEntries.remove(geometry)
@@ -226,7 +230,7 @@ internal class PathMaskCache(
 
         // Complex paths are far more expensive in the per-pixel shader than a
         // one-off CPU mask rasterization, so do not wait for a second sighting.
-        if (isComplex(nodes, width, height)) {
+        if (complex) {
             val mask = rasterize(path, fillType, rect, width, height, scale)
             if (mask != null) {
                 identityEntries[identity] = mask

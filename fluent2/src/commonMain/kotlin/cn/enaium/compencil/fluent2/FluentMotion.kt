@@ -32,8 +32,10 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
@@ -134,8 +136,9 @@ internal fun animatedSliderFraction(
     target: Float,
     dragging: Boolean,
     spec: AnimationSpec = ControlMotion,
-): Float {
+): State<Float> {
     val animation = remember { AnimatableFloat(target) }
+    val liveTarget = rememberUpdatedState(target)
     LaunchedEffect(target, dragging) {
         if (dragging) {
             animation.snapTo(target)
@@ -143,5 +146,5 @@ internal fun animatedSliderFraction(
             animation.animateTo(target, spec)
         }
     }
-    return if (dragging) target else animation.value.value
+    return if (dragging) liveTarget else animation.value
 }

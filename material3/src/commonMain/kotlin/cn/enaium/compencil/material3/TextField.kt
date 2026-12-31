@@ -27,13 +27,21 @@ import cn.enaium.compencil.animation.animateDpAsState
 import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.IntSize
+import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.geometry.Size
 import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.CornerSize
+import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
+import cn.enaium.compencil.graphics.Stroke
+import cn.enaium.compencil.graphics.StrokeCap
+import cn.enaium.compencil.graphics.StrokeJoin
+import cn.enaium.compencil.graphics.strokeOutline
 import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
@@ -65,6 +73,7 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.clipToBounds
+import cn.enaium.compencil.ui.drawBehind
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.padding
@@ -889,6 +898,20 @@ private fun FieldIcon(icon: (@Composable () -> Unit)?, color: Color) {
 
 private class OutlineSlice(var x: Int = 0, var y: Int = 0, var frame: IntSize = IntSize.Zero)
 
+private class OutlineBorderCache {
+    var width: Int = -1
+    var height: Int = -1
+    var gapX: Int = -1
+    var gapEnd: Int = -1
+    var middleTop: Int = 0
+    var strokePx: Float = -1f
+    var topLeft: Float = 0f
+    var topRight: Float = 0f
+    var bottomRight: Float = 0f
+    var bottomLeft: Float = 0f
+    var path: Path? = null
+}
+
 private val FieldLabelHorizontalPadding = 4.dp
 private val OutlinedFieldLabelRestTop = 16.dp
 private val OutlinedFieldLabelRestInset = 16.dp
@@ -922,9 +945,11 @@ private fun OutlinedFieldFrameWithLabel(
     val typography = MaterialTheme.typography
     val labelProgress = animateFloatAsState(if (floating) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
     val labelStyle = lerpTextStyle(typography.bodyLarge, typography.bodySmall, labelProgress)
-    val sliceCount = 3
-    val slices = remember { Array(sliceCount) { OutlineSlice() } }
-    val measurePolicy = remember(labelProgress, sliceCount, labelRestInset, typography, slices) {
+    val roundedShape = shape as? RoundedCornerShape
+    val sliceCount = if (roundedShape != null) 1 else 3
+    val slices = remember { Array(3) { OutlineSlice() } }
+    val borderCache = remember { OutlineBorderCache() }
+    val measurePolicy = remember(labelProgress, sliceCount, labelRestInset, typography, slices, shape) {
         MeasurePolicy { scope, slots, constraints ->
             val limits = constraints.loosen()
             val inset = with(scope.density) { 12.dp.roundToPx() }
@@ -949,21 +974,6 @@ private fun OutlinedFieldFrameWithLabel(
             val gapX = (if (scope.layoutDirection.isRtl) width - inset - gapWidth else inset)
                 .coerceIn(0, width - gapWidth)
             val gapEnd = gapX + gapWidth
-            // Clip only the border behind the floating caption so the container stays transparent.
-            val pieces = List(sliceCount) { i ->
-                val slice = slices[i]
-                slice.x = when (i) { 1 -> gapX; 2 -> gapEnd; else -> 0 }
-                slice.y = if (i == 1) headroom.coerceAtMost(height / 2) else 0
-                slice.frame = IntSize(width, height)
-                val end = when (i) {
-                    0 -> if (sliceCount > 1) gapX else width
-                    1 -> gapEnd
-                    else -> width
-                }
-                slots[1 + i].measure(
-                    Constraints.fixed((end - slice.x).coerceAtLeast(0), (height - slice.y).coerceAtLeast(0)),
-                )
-            }
             val labelPadding = with(scope.density) { FieldLabelHorizontalPadding.roundToPx() }
             val restInset = with(scope.density) { labelRestInset.roundToPx() }
             val restTop = headroom + with(scope.density) { OutlinedFieldLabelRestTop.roundToPx() }
@@ -978,10 +988,66 @@ private fun OutlinedFieldFrameWithLabel(
                 (restLeft + (endLeft - restLeft) * labelProgress).roundToInt()
             }
             val labelY = (restTop * (1f - labelProgress)).roundToInt()
-            scope.layout(width, constraints.constrainHeight(headroom + height)) { x, y ->
-                field.place(x, y + headroom)
-                caption.place(x + labelX, y + labelY)
-                pieces.forEachIndexed { i, piece -> piece.place(x + slices[i].x, y + headroom + slices[i].y) }
+            if (roundedShape != null) {
+                val size = Size(width.toFloat(), height.toFloat())
+                val rtl = scope.layoutDirection.isRtl
+                val topLeft = (if (rtl) roundedShape.topEnd else roundedShape.topStart).toPx(size, scope.density)
+                val topRight = (if (rtl) roundedShape.topStart else roundedShape.topEnd).toPx(size, scope.density)
+                val bottomRight = (if (rtl) roundedShape.bottomStart else roundedShape.bottomEnd).toPx(size, scope.density)
+                val bottomLeft = (if (rtl) roundedShape.bottomEnd else roundedShape.bottomStart).toPx(size, scope.density)
+                val strokePx = with(scope.density) { stroke.toPx() }
+                val middleTop = headroom.coerceAtMost(height / 2)
+                if (borderCache.width != width || borderCache.height != height ||
+                    borderCache.gapX != gapX || borderCache.gapEnd != gapEnd ||
+                    borderCache.middleTop != middleTop || borderCache.strokePx != strokePx ||
+                    borderCache.topLeft != topLeft || borderCache.topRight != topRight ||
+                    borderCache.bottomRight != bottomRight || borderCache.bottomLeft != bottomLeft
+                ) {
+                    borderCache.width = width
+                    borderCache.height = height
+                    borderCache.gapX = gapX
+                    borderCache.gapEnd = gapEnd
+                    borderCache.middleTop = middleTop
+                    borderCache.strokePx = strokePx
+                    borderCache.topLeft = topLeft
+                    borderCache.topRight = topRight
+                    borderCache.bottomRight = bottomRight
+                    borderCache.bottomLeft = bottomLeft
+                    borderCache.path = if (width <= 700 && height <= 320) {
+                        buildOutlinedBorderPath(
+                            width, height, gapX, gapEnd, strokePx,
+                            topLeft, topRight, bottomRight, bottomLeft,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                val border = slots[1].measure(Constraints.fixed(width, height))
+                scope.layout(width, constraints.constrainHeight(headroom + height)) { x, y ->
+                    field.place(x, y + headroom)
+                    border.place(x, y + headroom)
+                    caption.place(x + labelX, y + labelY)
+                }
+            } else {
+                val pieces = List(sliceCount) { i ->
+                    val slice = slices[i]
+                    slice.x = when (i) { 1 -> gapX; 2 -> gapEnd; else -> 0 }
+                    slice.y = if (i == 1) headroom.coerceAtMost(height / 2) else 0
+                    slice.frame = IntSize(width, height)
+                    val end = when (i) {
+                        0 -> if (sliceCount > 1) gapX else width
+                        1 -> gapEnd
+                        else -> width
+                    }
+                    slots[1 + i].measure(
+                        Constraints.fixed((end - slice.x).coerceAtLeast(0), (height - slice.y).coerceAtLeast(0)),
+                    )
+                }
+                scope.layout(width, constraints.constrainHeight(headroom + height)) { x, y ->
+                    field.place(x, y + headroom)
+                    caption.place(x + labelX, y + labelY)
+                    pieces.forEachIndexed { i, piece -> piece.place(x + slices[i].x, y + headroom + slices[i].y) }
+                }
             }
         }
     }
@@ -996,8 +1062,38 @@ private fun OutlinedFieldFrameWithLabel(
     }
     Layout(modifier, measurePolicy) {
         body()
-        repeat(sliceCount) { i ->
-            Layout(Modifier.clipToBounds(), slicePolicies[i]) { Box(Modifier.border(stroke, strokeColor, shape)) {} }
+        if (roundedShape != null) {
+            Box(Modifier.drawBehind {
+                val path = borderCache.path
+                if (path != null) {
+                    drawPath(path, strokeColor)
+                } else {
+                    val full = Rect(0f, 0f, borderCache.width.toFloat(), borderCache.height.toFloat())
+                    val radii = CornerRadius(
+                        borderCache.topLeft,
+                        borderCache.topRight,
+                        borderCache.bottomRight,
+                        borderCache.bottomLeft,
+                    ).clampedTo(full)
+                    val gapX = borderCache.gapX.toFloat()
+                    val gapEnd = borderCache.gapEnd.toFloat()
+                    val strokePx = borderCache.strokePx
+                    val height = borderCache.height.toFloat()
+                    clipRect(Rect(0f, 0f, gapX, height)) { drawBorder(full, radii, strokeColor, strokePx) }
+                    clipRect(Rect(gapEnd, 0f, borderCache.width.toFloat(), height)) {
+                        drawBorder(full, radii, strokeColor, strokePx)
+                    }
+                    if (gapEnd > gapX) {
+                        clipRect(Rect(gapX, borderCache.middleTop.toFloat(), gapEnd, height)) {
+                            drawBorder(full, radii, strokeColor, strokePx)
+                        }
+                    }
+                }
+            }) {}
+        } else {
+            repeat(sliceCount) { i ->
+                Layout(Modifier.clipToBounds(), slicePolicies[i]) { Box(Modifier.border(stroke, strokeColor, shape)) {} }
+            }
         }
         if (labelContent != null) {
             Box(Modifier.padding(horizontal = FieldLabelHorizontalPadding)) {
@@ -1016,6 +1112,72 @@ private fun OutlinedFieldFrameWithLabel(
             )
         }
     }
+}
+
+private fun buildOutlinedBorderPath(
+    width: Int,
+    height: Int,
+    gapX: Int,
+    gapEnd: Int,
+    strokePx: Float,
+    topLeft: Float,
+    topRight: Float,
+    bottomRight: Float,
+    bottomLeft: Float,
+): Path? {
+    if (width <= 0 || height <= 0 || strokePx <= 0f) return null
+    val half = strokePx * 0.5f
+    val left = half
+    val top = half
+    val right = width - half
+    val bottom = height - half
+    if (right <= left || bottom <= top) return null
+    val rect = Rect(left, top, right, bottom)
+    val radii = CornerRadius(
+        (topLeft - half).coerceAtLeast(0f),
+        (topRight - half).coerceAtLeast(0f),
+        (bottomRight - half).coerceAtLeast(0f),
+        (bottomLeft - half).coerceAtLeast(0f),
+    ).clampedTo(rect)
+    val hasGap = gapEnd > gapX
+    if (hasGap && (gapX < left + radii.topLeft || gapEnd > right - radii.topRight)) return null
+    val path = Path()
+    if (hasGap) path.moveTo(gapEnd.toFloat(), top) else path.moveTo(left + radii.topLeft, top)
+    val k = 0.5522848f
+    path.lineTo(right - radii.topRight, top)
+    if (radii.topRight > 0f) {
+        path.cubicTo(
+            right - radii.topRight * (1f - k), top,
+            right, top + radii.topRight * (1f - k),
+            right, top + radii.topRight,
+        )
+    }
+    path.lineTo(right, bottom - radii.bottomRight)
+    if (radii.bottomRight > 0f) {
+        path.cubicTo(
+            right, bottom - radii.bottomRight * (1f - k),
+            right - radii.bottomRight * (1f - k), bottom,
+            right - radii.bottomRight, bottom,
+        )
+    }
+    path.lineTo(left + radii.bottomLeft, bottom)
+    if (radii.bottomLeft > 0f) {
+        path.cubicTo(
+            left + radii.bottomLeft * (1f - k), bottom,
+            left, bottom - radii.bottomLeft * (1f - k),
+            left, bottom - radii.bottomLeft,
+        )
+    }
+    path.lineTo(left, top + radii.topLeft)
+    if (radii.topLeft > 0f) {
+        path.cubicTo(
+            left, top + radii.topLeft * (1f - k),
+            left + radii.topLeft * (1f - k), top,
+            left + radii.topLeft, top,
+        )
+    }
+    if (hasGap) path.lineTo(gapX.toFloat(), top) else path.close()
+    return path.strokeOutline(Stroke(width = strokePx, cap = StrokeCap.Butt, join = StrokeJoin.Miter))
 }
 
 private fun lerpSp(start: Sp, stop: Sp, fraction: Float): Sp =

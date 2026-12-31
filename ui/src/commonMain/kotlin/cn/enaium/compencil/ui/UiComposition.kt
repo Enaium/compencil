@@ -533,7 +533,7 @@ class UiComposition(
     }
 
     private fun dispatchOnPlaced(node: UiNode) {
-        if (node.placedFrame != layoutFrame) return
+        if (node.onPlacedSubtreeCount == 0 || node.placedFrame != layoutFrame) return
         if (node.hasOnSizeChanged) {
             val size = node.size
             if (node.reportedSize != size) {
@@ -545,11 +545,13 @@ class UiComposition(
         }
         if (node.hasOnPlaced) {
             for (element in node.modifierElements) {
-                if (element is OnPlacedElement) element.callback(NodeLayoutCoordinates(node))
+                if (element is OnPlacedElement) element.callback(node.layoutCoordinates())
             }
         }
-        for (child in node.children) dispatchOnPlaced(child)
-        if (node === rootNode && overlayRoot.children.isNotEmpty()) dispatchOnPlaced(overlayRoot)
+        for (child in node.children) {
+            if (child.onPlacedSubtreeCount > 0) dispatchOnPlaced(child)
+        }
+        if (node === rootNode && overlayRoot.onPlacedSubtreeCount > 0) dispatchOnPlaced(overlayRoot)
     }
 
     /** Returns the root node's semantics tree. */

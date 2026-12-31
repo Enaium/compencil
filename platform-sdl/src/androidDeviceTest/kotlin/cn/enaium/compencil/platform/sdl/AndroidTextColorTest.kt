@@ -38,6 +38,7 @@ import cn.enaium.compencil.ui.size
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class AndroidTextColorTest {
     @Test
@@ -62,6 +63,38 @@ class AndroidTextColorTest {
             alpha != 0 && (red != green || green != blue)
         }
         assertTrue("emoji color mask has no chromatic pixels", colored > 20)
+    }
+
+    @Test
+    fun explicitLineHeightCentersGlyphsVertically() {
+        val layout = AndroidTextEngine().layout(
+            TextMeasureRequest(
+                text = "M",
+                style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp),
+                maxWidth = 200,
+                maxHeight = 200,
+                density = Density(3f, 1f),
+                layoutDirection = LayoutDirection.Ltr,
+            ),
+        )
+        val mask = layout.mask
+        var minY = Int.MAX_VALUE
+        var maxY = -1
+        for (y in 0 until mask.height) {
+            for (x in 0 until mask.width) {
+                if ((mask.pixels[y * mask.width + x] ushr 24) != 0) {
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        assertTrue("expected glyph ink in the text mask", maxY >= minY)
+        val inkCenter = (minY + maxY) * 0.5f
+        val boxCenter = (layout.lineHeight - 1) * 0.5f
+        assertTrue(
+            "glyph line-height centering drifted: inkCenter=$inkCenter boxCenter=$boxCenter",
+            abs(inkCenter - boxCenter) <= 1.5f,
+        )
     }
 
     @Test

@@ -161,7 +161,7 @@ internal class SdlDeviceWindow private constructor(
     override fun close() = resources.close()
 
     companion object {
-        private val order = autoRendererOrder(preferMetalRenderer)
+        private val order = autoRendererOrder(preferMetalRenderer, isAndroidHost)
 
         fun open(
             config: WindowConfig,
@@ -230,8 +230,14 @@ internal class SdlDeviceWindow private constructor(
     }
 }
 
-internal fun autoRendererOrder(preferMetal: Boolean): List<SdlRendererPreference> =
-    if (preferMetal) {
+internal fun autoRendererOrder(preferMetal: Boolean, android: Boolean = false): List<SdlRendererPreference> =
+    if (android) {
+        listOf(
+            SdlRendererPreference.Vulkan,
+            SdlRendererPreference.OpenGlEs,
+            SdlRendererPreference.Software,
+        )
+    } else if (preferMetal) {
         listOf(
             SdlRendererPreference.Metal,
             SdlRendererPreference.Vulkan,
@@ -250,6 +256,9 @@ internal fun autoRendererOrder(preferMetal: Boolean): List<SdlRendererPreference
     }
 
 internal expect val preferMetalRenderer: Boolean
+
+/** Android prefers SDL_GPU Vulkan and falls back to OpenGL ES when Vulkan is unavailable. */
+internal expect val isAndroidHost: Boolean
 
 /** Presents the CPU reference framebuffer when the software backend is selected. */
 private class CpuWindowRenderer(private val sdl: SDLRenderer) : SdlDeviceRenderer {

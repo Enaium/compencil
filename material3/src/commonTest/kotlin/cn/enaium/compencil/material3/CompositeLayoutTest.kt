@@ -179,10 +179,28 @@ class CompositeLayoutTest {
             val focused = ui.render(240, 100)
             val caption = focused.text("Name")
             val hint = focused.text("Enter name")
-            val outline = focused.commands.filterIsInstance<DrawCommand.DrawBorder>().first()
+            val outline = focused.commands.filterIsInstance<DrawCommand.DrawPath>()
+                .maxBy { it.path.bounds().width * it.path.bounds().height }
+            var outlineOffsetY = 0f
+            var currentOffsetY = 0f
+            val transforms = ArrayList<Float>()
+            for (command in focused.commands) {
+                when (command) {
+                    is DrawCommand.PushTransform -> {
+                        transforms.add(currentOffsetY)
+                        currentOffsetY += command.matrix.ty
+                    }
+                    DrawCommand.PopTransform -> {
+                        if (transforms.isNotEmpty()) currentOffsetY = transforms.removeAt(transforms.lastIndex)
+                    }
+                    is DrawCommand.DrawPath -> if (command === outline) outlineOffsetY = currentOffsetY
+                    else -> Unit
+                }
+            }
+            val outlineTop = outline.path.bounds().top + outlineOffsetY
             assertEquals(16f, caption.origin.x)
-            assertTrue(caption.origin.y < outline.rect.top && caption.origin.y + caption.layout.height > outline.rect.top)
-            assertEquals(2f, outline.width)
+            assertTrue(caption.origin.y < outlineTop && caption.origin.y + caption.layout.height > outlineTop)
+            assertEquals(colors.error, (outline.brush as Brush.Solid).color)
             assertEquals(initialLabel.origin.x, hint.origin.x)
             assertTrue(ui.textInput("Ada"))
             val entered = ui.render(240, 100)

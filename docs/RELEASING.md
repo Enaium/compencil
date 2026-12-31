@@ -15,7 +15,7 @@ Library versions and the Gradle plugin version are declared separately in
   `build-logic`. The compiler artifact embedded by the plugin follows the
   core `compencil` version.
 
-Current catalog versions are `compencil = 0.1.6` and
+Current catalog versions are `compencil = 0.1.7` and
 `compencilGradlePlugin = 0.1.1`; utilities are `navigationUtilities = 0.1.3`,
 `koinUtilities = 0.1.1`, `coilUtilities = 0.1.2`, and
 `pagingUtilities = 0.1.1`.

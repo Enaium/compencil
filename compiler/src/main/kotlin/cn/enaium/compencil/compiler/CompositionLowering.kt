@@ -79,6 +79,8 @@ private val stableFrameworkTypes = setOf(
     FqName("cn.enaium.compencil.geometry.Size"),
     FqName("cn.enaium.compencil.geometry.DpSize"),
     FqName("cn.enaium.compencil.geometry.IntSize"),
+    FqName("cn.enaium.compencil.geometry.Insets"),
+    FqName("cn.enaium.compencil.geometry.InsetsPx"),
     FqName("cn.enaium.compencil.graphics.Shape"),
     FqName("cn.enaium.compencil.graphics.Brush"),
     FqName("cn.enaium.compencil.graphics.text.TextStyle"),
@@ -88,6 +90,16 @@ private val stableFrameworkTypes = setOf(
     FqName("cn.enaium.compencil.graphics.ImageVector"),
     FqName("cn.enaium.compencil.graphics.ImageBitmap"),
     FqName("cn.enaium.compencil.ui.Painter"),
+    FqName("cn.enaium.compencil.foundation.LazyListState"),
+    FqName("cn.enaium.compencil.foundation.LazyGridState"),
+    FqName("cn.enaium.compencil.foundation.ScrollState"),
+    FqName("cn.enaium.compencil.foundation.LazyLayoutCacheWindow"),
+    FqName("cn.enaium.compencil.foundation.GridCells"),
+    FqName("cn.enaium.compencil.foundation.StaggeredGridCells"),
+    FqName("cn.enaium.compencil.foundation.FlowRowOverflow"),
+    FqName("cn.enaium.compencil.foundation.FlowColumnOverflow"),
+    FqName("cn.enaium.compencil.ui.Alignment"),
+    FqName("cn.enaium.compencil.ui.ContentScale"),
     FqName("cn.enaium.compencil.runtime.State"),
     FqName("cn.enaium.compencil.runtime.MutableState"),
 )
@@ -239,7 +251,10 @@ private class GroupCalls(
         val fqName = classSymbol.owner.fqNameWhenAvailable
         if (fqName == FqName("kotlin.Any")) return false
         if (fqName in stableBuiltins || fqName in stableFrameworkTypes) return true
-        if (type.isFunctionOrKFunction()) {
+        val fqString = fqName?.asString()
+        if (type.isFunctionOrKFunction() || fqString?.startsWith("kotlin.Function") == true ||
+            fqString?.startsWith("kotlin.coroutines.SuspendFunction") == true
+        ) {
             // Callback lambdas are compared by reference in restart inputs and are
             // memoized by capture keys at composable call sites, so they are safe
             // skip inputs just like composable lambdas.

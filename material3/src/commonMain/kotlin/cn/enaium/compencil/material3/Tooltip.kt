@@ -45,15 +45,18 @@ import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
+import cn.enaium.compencil.ui.LayoutCoordinates
 import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.clip
-import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.detectTapGestures
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.pointerInput
 import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.scale
+import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.widthIn
 import kotlinx.coroutines.delay
@@ -61,19 +64,28 @@ import kotlinx.coroutines.delay
 /** How long the pointer or focus must rest on a trigger before its tooltip opens. */
 private val TooltipDelayMillis = 500L
 
+private val TooltipTouchDurationMillis = 1500L
+
 private val TooltipGap = 4.dp
+
+private class TooltipAnchor {
+    var coordinates: LayoutCoordinates? = null
+    var bounds: Rect = Rect.Empty
+    var visible: Boolean = false
+}
 
 /**
  * Shows [text] in a tooltip above or below [content].
  *
- * Hovering or focusing the wrapped content starts a 500ms timer; moving the
- * pointer or focus away removes the tooltip immediately. The tooltip is a
- * window-level non-modal [Popup], so it is not clipped by the trigger's parent
- * layout and does not intercept page input.
+ * Hovering starts a 500ms timer, while long-pressing the content shows the
+ * tooltip on touch devices for 1.5 seconds. Moving the pointer away removes a
+ * hovered tooltip immediately. The tooltip is a window-level non-modal
+ * [Popup], so it is not clipped by the trigger's parent layout and does not
+ * intercept page input.
  *
- * The trigger owns the interaction source, so the wrapper itself becomes a
- * focus stop. Applications that need a single focus stop should compose the
- * interactive control inside [content] and rely on hover for the tooltip.
+ * The trigger only tracks hover; it is not a focus stop, so touch taps do not
+ * open the tooltip through focus. Interactive controls inside [content] keep
+ * their own focus behavior.
  */
 @Composable
 fun TooltipBox(
@@ -83,23 +95,66 @@ fun TooltipBox(
 ) {
     val source = remember { MutableInteractionSource() }
     val anchor = remember { mutableStateOf(Rect.Empty) }
+    val latestAnchor = remember { TooltipAnchor() }
     val visible = remember { mutableStateOf(false) }
+    val touchVisible = remember { mutableStateOf(false) }
     val hovered = source.isHovered.value
-    val focused = source.isFocused.value
 
-    LaunchedEffect(hovered, focused) {
-        if (hovered || focused) {
+    LaunchedEffect(hovered) {
+        if (hovered) {
             delay(TooltipDelayMillis)
-            visible.value = true
-        } else {
+            if (source.isHovered.value) {
+                val bounds = latestAnchor.coordinates?.boundsInRoot() ?: latestAnchor.bounds
+                latestAnchor.bounds = bounds
+                anchor.value = bounds
+                latestAnchor.visible = true
+                visible.value = true
+            }
+        } else if (!touchVisible.value) {
+            latestAnchor.visible = false
             visible.value = false
+        }
+    }
+    LaunchedEffect(touchVisible.value) {
+        if (touchVisible.value) {
+            val bounds = latestAnchor.coordinates?.boundsInRoot() ?: latestAnchor.bounds
+            latestAnchor.bounds = bounds
+            anchor.value = bounds
+            latestAnchor.visible = true
+            visible.value = true
+            delay(TooltipTouchDurationMillis)
+            touchVisible.value = false
+            if (!source.isHovered.value) {
+                latestAnchor.visible = false
+                visible.value = false
+            }
         }
     }
 
     val trigger = modifier
-        .onPlaced { anchor.value = it.boundsInRoot() }
+        .onPlaced { coordinates ->
+            latestAnchor.coordinates = coordinates
+            if (latestAnchor.visible) {
+                val bounds = coordinates.boundsInRoot()
+                if (bounds != latestAnchor.bounds) {
+                    latestAnchor.bounds = bounds
+                    anchor.value = bounds
+                }
+            }
+        }
         .hoverable(interactionSource = source)
-        .focusable(interactionSource = source)
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onLongPress = {
+                    touchVisible.value = true
+                },
+            )
+        }
+        .semantics {
+            onLongClick {
+                touchVisible.value = true
+            }
+        }
 
     Box(trigger) { content() }
     if (visible.value) {

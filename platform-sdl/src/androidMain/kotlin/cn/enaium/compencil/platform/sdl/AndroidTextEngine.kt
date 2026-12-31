@@ -171,6 +171,12 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
             naturalLineHeight
         }
         val lineHeight = max(1, requestedLineHeight.roundToInt())
+        val lineSpacingExtra = requestedLineHeight - naturalLineHeight
+        val lineVerticalOffset = if (lineSpacingExtra > 0f) {
+            (lineSpacingExtra * 0.5f).roundToInt()
+        } else {
+            0
+        }
 
         val constrainedWidth = request.maxWidth in 1 until 1_000_000
         val measuredWidth = if (constrainedWidth) {
@@ -196,7 +202,6 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
             TextAlign.Center -> Layout.Alignment.ALIGN_CENTER
             TextAlign.Justify -> Layout.Alignment.ALIGN_NORMAL
         }
-        val lineSpacingExtra = requestedLineHeight - naturalLineHeight
         val drawPaint = TextPaint(paint).apply { color = android.graphics.Color.WHITE }
         val builder = StaticLayout.Builder.obtain(text, 0, text.length, drawPaint, width)
             .setAlignment(alignment)
@@ -239,7 +244,7 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
                 text.substring(lineStart, displayEnd)
             }
             val top = layout.getLineTop(i)
-            val baseline = layout.getLineBaseline(i)
+            val baseline = layout.getLineBaseline(i) + lineVerticalOffset
             val left = layout.getLineLeft(i).roundToInt()
             val lineWidth = max(0, ceil(layout.getLineWidth(i).toDouble()).toInt())
             measuredMaxLine = max(measuredMaxLine, lineWidth)
@@ -280,7 +285,7 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
             scratch.ensure(layoutWidth, layoutHeight)
             scratch.clear(layoutWidth, layoutHeight)
             drawPaint.color = android.graphics.Color.WHITE
-            layout.draw(scratch.canvas)
+            drawCenteredLayout(layout, scratch.canvas, lineVerticalOffset)
             scratch.bitmap.getPixels(textPixels, 0, layoutWidth, 0, 0, layoutWidth, layoutHeight)
             // A second pass with a sentinel fill separates regular glyphs
             // (which change color) from color emoji (which keep their own).
@@ -288,7 +293,7 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
             emojiScratch.ensure(layoutWidth, layoutHeight)
             emojiScratch.clear(layoutWidth, layoutHeight)
             drawPaint.color = SENTINEL_COLOR
-            layout.draw(emojiScratch.canvas)
+            drawCenteredLayout(layout, emojiScratch.canvas, lineVerticalOffset)
             emojiScratch.bitmap.getPixels(sentinelPixels, 0, layoutWidth, 0, 0, layoutWidth, layoutHeight)
             var colorPixels: IntArray? = null
             for (index in textPixels.indices) {
@@ -348,7 +353,7 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
                         val scratchBitmap = rasterScratch.get()
                         scratchBitmap.ensure(layoutWidth, layoutHeight)
                         scratchBitmap.clear(layoutWidth, layoutHeight)
-                        layout.draw(scratchBitmap.canvas)
+                        drawCenteredLayout(layout, scratchBitmap.canvas, lineVerticalOffset)
                         scratchBitmap.readAlpha(pixels, layoutWidth, layoutHeight)
                         ImageBitmap(layoutWidth, layoutHeight, pixels).also(rasterState::set)
                     }
@@ -369,6 +374,21 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
         )
         enqueueTextMaskWarmup(result)
         return result
+    }
+
+    private fun drawCenteredLayout(
+        layout: StaticLayout,
+        canvas: android.graphics.Canvas,
+        verticalOffset: Int,
+    ) {
+        if (verticalOffset == 0) {
+            layout.draw(canvas)
+            return
+        }
+        canvas.save()
+        canvas.translate(0f, verticalOffset.toFloat())
+        layout.draw(canvas)
+        canvas.restore()
     }
 
     private fun buildClusters(

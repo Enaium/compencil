@@ -28,13 +28,18 @@ import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.lerp
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
@@ -48,8 +53,10 @@ import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
+import cn.enaium.compencil.ui.DrawScope
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.drawWithContent
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
@@ -73,7 +80,7 @@ fun Checkbox(
     val source = remember { MutableInteractionSource() }
     val hovered = source.isHovered.value
     val focus = animatedFocus(source, enabled)
-    val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
+    val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion)
     val background = when {
         !enabled -> Color.Transparent
         checked && source.isPressed.value -> colors.compoundBrandPressed
@@ -88,16 +95,16 @@ fun Checkbox(
         hovered -> colors.neutralForeground2
         else -> colors.neutralStrokeAccessible
     }
-    val fill = animateColorAsState(background, ControlMotion).value
-    val stroke = animateColorAsState(borderColor, ControlMotion).value
+    val fill = animateColorAsState(background, ControlMotion)
+    val stroke = animateColorAsState(borderColor, ControlMotion)
     val labelColor = animateColorAsState(
         colors.selectionLabelColor(enabled, checked, source),
         ControlMotion,
-    ).value
+    )
     val markTint = animateColorAsState(
         if (enabled) colors.neutralForegroundInverted else colors.neutralForegroundDisabled,
         ControlMotion,
-    ).value
+    )
     val toggle = onCheckedChange
     SelectionLayout(
         modifier
@@ -121,9 +128,40 @@ fun Checkbox(
             },
         label, labelColor, 16.dp,
     ) {
-        Box(Modifier.size(16.dp).clip(shape).background(fill, shape).border(1.dp, stroke, shape), Alignment.Center) {
-            if (position > 0f) Icon(Icons.Check, null, Modifier.size(12.dp * position), tint = markTint)
+        Box(
+            Modifier.size(16.dp).clip(shape).drawWithContent {
+                drawShapeFill(shape, fill.value)
+                drawContent()
+                drawShapeBorder(shape, stroke.value, with(density) { 1.dp.toPx() })
+            },
+            Alignment.Center,
+        ) {
+            CheckboxMark(position, markTint)
         }
+    }
+}
+
+@Composable
+private fun CheckboxMark(position: State<Float>, tint: State<Color>) {
+    val fraction = position.value.coerceIn(0f, 1f)
+    if (fraction > 0f) {
+        Icon(Icons.Check, null, Modifier.size((12f * fraction).dp), tint = tint.value)
+    }
+}
+
+private fun DrawScope.drawShapeFill(shape: Shape, color: Color) {
+    when (val outline = shape.createOutline(size, layoutDirection, density)) {
+        is Outline.RoundedRectangle -> drawRoundRect(outline.rect, outline.cornerRadius, color)
+        is Outline.Rectangle -> drawRect(outline.rect, color)
+        is Outline.Arbitrary -> drawPath(outline.path, color)
+    }
+}
+
+private fun DrawScope.drawShapeBorder(shape: Shape, color: Color, width: Float) {
+    when (val outline = shape.createOutline(size, layoutDirection, density)) {
+        is Outline.RoundedRectangle -> drawBorder(outline.rect, outline.cornerRadius, color, width)
+        is Outline.Rectangle -> drawBorder(outline.rect, CornerRadius.Zero, color, width)
+        is Outline.Arbitrary -> drawPath(outline.path, color, stroke = cn.enaium.compencil.graphics.Stroke(width = width))
     }
 }
 
@@ -131,7 +169,7 @@ fun Checkbox(
 private fun SelectionLayout(
     modifier: Modifier,
     label: String?,
-    labelColor: Color,
+    labelColor: State<Color>,
     indicatorHeight: Dp,
     indicator: @Composable () -> Unit,
 ) {
@@ -139,10 +177,18 @@ private fun SelectionLayout(
         Box(Modifier.padding(8.dp), Alignment.Center) { indicator() }
         if (label != null) {
             val vertical = (indicatorHeight - 4.dp) / 2f
-            Text(label, Modifier.padding(start = 4.dp, end = 8.dp, top = vertical, bottom = vertical),
-                style = FluentTheme.typography.body1, color = labelColor)
+            SelectionLabel(
+                label,
+                labelColor,
+                Modifier.padding(start = 4.dp, end = 8.dp, top = vertical, bottom = vertical),
+            )
         }
     }
+}
+
+@Composable
+private fun SelectionLabel(label: String, color: State<Color>, modifier: Modifier) {
+    Text(label, modifier, style = FluentTheme.typography.body1, color = color.value)
 }
 
 private fun FluentColorScheme.selectionLabelColor(enabled: Boolean, selected: Boolean, source: MutableInteractionSource): Color = when {
@@ -163,7 +209,7 @@ fun RadioButton(
     val colors = FluentTheme.colors
     val source = remember { MutableInteractionSource() }
     val focus = animatedFocus(source, enabled)
-    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion)
     val borderColor = when {
         !enabled -> colors.neutralStrokeDisabled
         selected && source.isPressed.value -> colors.compoundBrandPressed
@@ -173,12 +219,11 @@ fun RadioButton(
         source.isHovered.value -> colors.neutralForeground2
         else -> colors.neutralStrokeAccessible
     }
-    val stroke = animateColorAsState(borderColor, ControlMotion).value
+    val stroke = animateColorAsState(borderColor, ControlMotion)
     val labelColor = animateColorAsState(
         colors.selectionLabelColor(enabled, selected, source),
         ControlMotion,
-    ).value
-    val dotColor = if (enabled) stroke else colors.neutralForegroundDisabled
+    )
     val action = onClick
     SelectionLayout(
         modifier
@@ -204,9 +249,24 @@ fun RadioButton(
             },
         label, labelColor, 16.dp,
     ) {
-        Box(Modifier.size(16.dp).border(1.dp, stroke, CircleShape), Alignment.Center) {
-            if (position > 0f) Box(Modifier.size(10.dp * position).clip(CircleShape).background(dotColor)) {}
+        Box(
+            Modifier.size(16.dp).drawWithContent {
+                drawContent()
+                drawShapeBorder(CircleShape, stroke.value, with(density) { 1.dp.toPx() })
+            },
+            Alignment.Center,
+        ) {
+            RadioDot(position, stroke, enabled)
         }
+    }
+}
+
+@Composable
+private fun RadioDot(position: State<Float>, stroke: State<Color>, enabled: Boolean) {
+    val fraction = position.value.coerceIn(0f, 1f)
+    if (fraction > 0f) {
+        val color = if (enabled) stroke.value else FluentTheme.colors.neutralForegroundDisabled
+        Box(Modifier.size((10f * fraction).dp).clip(CircleShape).background(color)) {}
     }
 }
 
@@ -221,8 +281,7 @@ fun Switch(
     val colors = FluentTheme.colors
     val source = remember { MutableInteractionSource() }
     val focus = animatedFocus(source, enabled)
-    val trackShape = RoundedCornerShape(50)
-    val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion).value
+    val position = animateFloatAsState(if (checked) 1f else 0f, ControlMotion)
     val track = when {
         !enabled && checked -> colors.neutralBackgroundDisabled
         checked && source.isPressed.value -> colors.compoundBrandPressed
@@ -237,14 +296,12 @@ fun Switch(
         source.isHovered.value -> colors.neutralForeground2
         else -> colors.neutralStrokeAccessible
     }
-    val fill = animateColorAsState(track, ControlMotion).value
-    val stroke = animateColorAsState(outline, ControlMotion).value
+    val fill = animateColorAsState(track, ControlMotion)
+    val stroke = animateColorAsState(outline, ControlMotion)
     val labelColor = animateColorAsState(
         if (enabled) colors.neutralForeground1 else colors.neutralForegroundDisabled,
         ControlMotion,
-    ).value
-    val thumb = if (enabled) lerp(colors.neutralStrokeAccessible, colors.neutralForegroundInverted, position)
-    else colors.neutralForegroundDisabled
+    )
     val toggle = onCheckedChange
     SelectionLayout(
         modifier
@@ -270,9 +327,28 @@ fun Switch(
             },
         label, labelColor, 20.dp,
     ) {
-        Box(Modifier.size(40.dp, 20.dp).clip(trackShape).background(fill, trackShape).border(1.dp, stroke, trackShape)
-            .padding(horizontal = 3.dp), contentAlignment = Alignment.horizontal(2f * position - 1f)) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(thumb)) {}
+        Canvas(Modifier.size(40.dp, 20.dp)) {
+            val fraction = position.value.coerceIn(0f, 1f)
+            val trackColor = fill.value
+            val borderColor = stroke.value
+            val radius = minOf(size.width, size.height) * 0.5f
+            drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, trackColor)
+            val thumbRadius = with(density) { 7.dp.toPx() }
+            val inset = with(density) { 3.dp.toPx() }
+            val directedFraction = if (layoutDirection.isRtl) 1f - fraction else fraction
+            val thumbX = inset + thumbRadius + (size.width - inset * 2f - thumbRadius * 2f) * directedFraction
+            val thumbColor = if (enabled) {
+                lerp(colors.neutralStrokeAccessible, colors.neutralForegroundInverted, fraction)
+            } else {
+                colors.neutralForegroundDisabled
+            }
+            drawCircle(Offset(thumbX, size.height * 0.5f), thumbRadius, thumbColor)
+            drawBorder(
+                Rect(0f, 0f, size.width, size.height),
+                CornerRadius.all(radius),
+                borderColor,
+                with(density) { 1.dp.toPx() },
+            )
         }
     }
 }
@@ -301,7 +377,7 @@ fun Slider(
     val active = animateFloatAsState(
         if (enabled && (source.isPressed.value || source.isHovered.value || source.isFocused.value)) 1f else 0f,
         ControlMotion,
-    ).value.coerceIn(0f, 1f)
+    )
     val interaction = if (enabled) {
         Modifier.pointerInput { change ->
             when (change.type) {
@@ -338,7 +414,7 @@ fun Slider(
         val trackColor = animateColorAsState(
             if (enabled) colors.neutralStroke1 else colors.neutralBackgroundDisabled,
             ControlMotion,
-        ).value
+        )
         val activeColor = animateColorAsState(
             when {
                 !enabled -> colors.neutralForegroundDisabled
@@ -347,33 +423,34 @@ fun Slider(
                 else -> colors.brandBackground
             },
             ControlMotion,
-        ).value
+        )
         Canvas(Modifier.fillMaxSize()) {
+            val fractionValue = displayFraction.value
+            val activeValue = active.value.coerceIn(0f, 1f)
+            val track = trackColor.value
+            val activeColorValue = activeColor.value
             val centerY = size.height / 2f
-            val thumbX = inset + (size.width - inset * 2) * displayFraction
-            drawRoundRect(Rect(0f, centerY - railHeight / 2f, size.width, centerY + railHeight / 2f),
-                CornerRadius.all(railHeight / 2f), cn.enaium.compencil.graphics.Brush.Solid(trackColor))
+            val thumbX = inset + (size.width - inset * 2) * fractionValue
+            drawRoundRect(
+                Rect(0f, centerY - railHeight / 2f, size.width, centerY + railHeight / 2f),
+                CornerRadius.all(railHeight / 2f),
+                Brush.Solid(track),
+            )
             drawRoundRect(
                 Rect(0f, centerY - railHeight / 2f, thumbX, centerY + railHeight / 2f),
                 CornerRadius.all(railHeight / 2f),
-                cn.enaium.compencil.graphics.Brush.Solid(activeColor),
+                Brush.Solid(activeColorValue),
             )
-        }
-        // A separate overlay node keeps the thumb above the rail. Fluent's thumb has
-        // a 4px inset neutral ring and a brand-colored center.
-        Canvas(Modifier.fillMaxSize()) {
-            val centerY = size.height / 2f
-            val thumbX = inset + (size.width - inset * 2) * displayFraction
-            val thumbScale = 1f + 0.1f * active
+            val thumbScale = 1f + 0.1f * activeValue
             if (focus > 0f) {
                 drawCircle(
-                    cn.enaium.compencil.geometry.Offset(thumbX, centerY),
+                    Offset(thumbX, centerY),
                     thumbRadius * thumbScale + 2f,
                     colors.strokeFocus.withAlpha(focus),
                 )
             }
-            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), thumbRadius * thumbScale, colors.neutralBackground1)
-            drawCircle(cn.enaium.compencil.geometry.Offset(thumbX, centerY), innerRadius * thumbScale, activeColor)
+            drawCircle(Offset(thumbX, centerY), thumbRadius * thumbScale, colors.neutralBackground1)
+            drawCircle(Offset(thumbX, centerY), innerRadius * thumbScale, activeColorValue)
         }
     }
 }

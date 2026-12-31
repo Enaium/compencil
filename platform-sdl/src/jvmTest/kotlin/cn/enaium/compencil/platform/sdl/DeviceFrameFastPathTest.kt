@@ -187,10 +187,39 @@ class DeviceFrameFastPathTest {
     }
 
     @Test
-    fun nestedRoundedClipsFallBackToGenericDraws() {
+    fun nestedRoundedClipsWithContainedInnerUseInnerClip() {
+        val inner = Rect(20f, 20f, 120f, 120f)
+        val innerRadii = CornerRadius(12f)
         val frame = frame {
             pushClip(Rect(0f, 0f, 180f, 180f), CornerRadius(16f))
-            pushClip(Rect(20f, 20f, 120f, 120f), CornerRadius(12f))
+            pushClip(inner, innerRadii)
+            drawRoundRect(
+                Rect(30f, 30f, 80f, 80f),
+                CornerRadius(8f),
+                Brush.Solid(Color(0xFF336699UL)),
+            )
+            drawImage(
+                ImageBitmap.filled(4, 4, 0xFF00FF00.toInt()),
+                Rect(40f, 40f, 60f, 60f),
+            )
+            popClip()
+            popClip()
+        }
+
+        assertEquals(2, frame.draws.size)
+        val rounded = assertNotNull(frame.draws[0].rounded)
+        assertEquals(inner, rounded.clip)
+        assertEquals(innerRadii, rounded.clipRadii)
+        val image = assertNotNull(frame.draws[1].imageFast)
+        assertEquals(inner, image.clip)
+        assertEquals(innerRadii, image.clipRadii)
+    }
+
+    @Test
+    fun overlappingNestedRoundedClipsFallBackToGenericDraws() {
+        val frame = frame {
+            pushClip(Rect(0f, 0f, 180f, 180f), CornerRadius(16f))
+            pushClip(Rect(2f, 2f, 120f, 120f), CornerRadius(12f))
             drawRoundRect(
                 Rect(30f, 30f, 80f, 80f),
                 CornerRadius(8f),

@@ -22,6 +22,7 @@
 
 package cn.enaium.compencil.ui
 
+import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.runtime.MutableIntState
 import cn.enaium.compencil.runtime.SaveableStateRegistry
 import cn.enaium.compencil.runtime.mutableIntStateOf
@@ -51,6 +52,32 @@ class UiSaveableStateTest {
             show(ui, listOf(2, 1))
             assertEquals(123, fields.getValue(1).intValue)
             assertEquals(456, fields.getValue(2).intValue)
+        }
+    }
+
+    @Test
+    fun popupContentSaveableStateUsesPortableKey() {
+        var field: MutableIntState? = null
+        fun show(ui: UiComposition) = ui.setContent {
+            Popup(
+                popupPositionProvider = PopupPositionProvider { _, _, _, _ -> IntOffset.Zero },
+                properties = PopupProperties(focusable = false),
+            ) {
+                Box {
+                    field = rememberSaveable { mutableIntStateOf(0) }
+                }
+            }
+        }
+        val snapshot = UiComposition().use { ui ->
+            show(ui)
+            ui.render(100, 100)
+            field!!.intValue = 73
+            ui.saveableStateRegistry.performSave()
+        }
+        UiComposition(saveableStateRegistry = SaveableStateRegistry(snapshot)).use { ui ->
+            show(ui)
+            ui.render(100, 100)
+            assertEquals(73, field!!.intValue)
         }
     }
 

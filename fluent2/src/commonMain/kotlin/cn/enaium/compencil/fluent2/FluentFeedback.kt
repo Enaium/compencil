@@ -50,27 +50,29 @@ fun ProgressBar(
     color: Color = FluentTheme.colors.brandBackground,
 ) {
     val colors = FluentTheme.colors
-    val phase = if (value == null) rememberRepeatingPhase(1400).value else 0f
-    val animatedValue = animateFloatAsState(value?.coerceIn(0f, 1f) ?: 0f, ControlMotion).value
-    val trackColor = animateColorAsState(colors.neutralStroke2, ControlMotion).value
-    val barColor = animateColorAsState(color, ControlMotion).value
+    val phase = if (value == null) rememberRepeatingPhase(1400) else null
+    val animatedValue = animateFloatAsState(value?.coerceIn(0f, 1f) ?: 0f, ControlMotion)
+    val trackColor = animateColorAsState(colors.neutralStroke2, ControlMotion)
+    val barColor = animateColorAsState(color, ControlMotion)
     Canvas(modifier.fillMaxWidth().height(4.dp)) {
         val radius = size.height * 0.5f
-        drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, trackColor)
+        val track = trackColor.value
+        val bar = barColor.value
+        drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, track)
         val start: Float
         val end: Float
         if (value == null) {
-            val t = (phase + 0.25f) % 1f
+            val t = ((phase?.value ?: 0f) + 0.25f) % 1f
             start = (1.35f * t - 0.35f).coerceAtLeast(0f)
             end = (1.35f * t).coerceAtMost(1f)
         } else {
             start = 0f
-            end = animatedValue.coerceIn(0f, 1f)
+            end = animatedValue.value.coerceIn(0f, 1f)
         }
         if (end > start) {
             val left = size.width * (if (layoutDirection.isRtl) 1f - end else start)
             val right = size.width * (if (layoutDirection.isRtl) 1f - start else end)
-            drawRoundRect(Rect(left, 0f, right, size.height), minOf(radius, (right - left) / 2f), barColor)
+            drawRoundRect(Rect(left, 0f, right, size.height), minOf(radius, (right - left) / 2f), bar)
         }
     }
 }
@@ -81,14 +83,14 @@ fun Spinner(
     color: Color = FluentTheme.colors.brandBackground,
 ) {
     val colors = FluentTheme.colors
-    val phase = rememberRepeatingPhase(1100).value
-    val trackColor = animateColorAsState(colors.neutralStroke2, ControlMotion).value
-    val arcColor = animateColorAsState(color, ControlMotion).value
+    val phase = rememberRepeatingPhase(1100)
+    val trackColor = animateColorAsState(colors.neutralStroke2, ControlMotion)
+    val arcColor = animateColorAsState(color, ControlMotion)
     Canvas(modifier) {
         val width = with(density) { 2.5f.dp.toPx() }
-        val start = phase * 360f - 90f
-        drawArc(start + 240f, 120f, trackColor, width)
-        drawArc(start, 240f, arcColor, width)
+        val start = phase.value * 360f - 90f
+        drawArc(start + 240f, 120f, trackColor.value, width)
+        drawArc(start, 240f, arcColor.value, width)
     }
 }
 

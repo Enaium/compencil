@@ -50,6 +50,8 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
 | `benchmarks:compencil` | KMP (JVM + desktop Native + JS/Wasm browser) layout, back-dispatch, performance-gate, offscreen external-frame, bouncing-square/component, graphics-modifier, real-window, and scenario benchmarks; browser runs bouncing-squares through `platform-web` |
 | `benchmarks:mvvm` | KMP (JVM + Native) ViewModel, SavedStateHandle, Lifecycle, and ViewModel-backed composition benchmarks |
+|`benchmarks:material3-benchmark`|Kotlin Multiplatform (JVM, Native desktop, Android) Material 3 scrolling stress suite: eight benchmark pages, deterministic auto-scroll engine, L0-L4 dynamic workload, `SC-001`-`SC-012` scenarios, frame-time/memory metrics, JSON reports, JVM/Native tests, and a real Android SDL device test |
+|`benchmarks:fluent-benchmark`|Kotlin Multiplatform (JVM, Native desktop, Android) Fluent 2 scrolling stress suite: eight Fluent 2 benchmark pages, deterministic auto-scroll engine, L0-L4 dynamic workload, `SC-001`-`SC-012` scenarios, frame-time/memory metrics, JSON reports, JVM/Native tests, and a real Android SDL device test |
 | `document` | VitePress 2 bilingual user guide (English default, Chinese at `/zh/`) |
 
 The Navigation utility (`navigationUtilities = 0.1.3`) publishes
@@ -173,6 +175,18 @@ npm run preview    # serve the production build
   :benchmarks:compencil:wasmJsBrowserTest           # Browser bouncing-squares tests
 ./gradlew :benchmarks:mvvm:benchmark \
   -Pwarmup=20 -Psamples=100                         # ViewModel/SavedStateHandle/Lifecycle MVVM benchmark
+./gradlew :benchmarks:material3-benchmark:benchmark \
+  -Pscenario=SC-001 -Pframes=300 -Pgate=true        # Material 3 scrolling stress benchmark (JVM CLI)
+./gradlew :benchmarks:material3-benchmark:jvmTest \
+  :benchmarks:material3-benchmark:macosArm64Test     # Material 3 benchmark engine/page/CLI tests
+ANDROID_SERIAL=<device-serial> ./gradlew :benchmarks:material3-benchmark:connectedAndroidDeviceTest \
+                                                     # Material 3 real Android SDL device benchmark
+./gradlew :benchmarks:fluent-benchmark:benchmark \
+  -Pscenario=SC-001 -Pframes=300 -Pgate=true        # Fluent 2 scrolling stress benchmark (JVM CLI)
+./gradlew :benchmarks:fluent-benchmark:jvmTest \
+  :benchmarks:fluent-benchmark:macosArm64Test       # Fluent 2 benchmark engine/page/CLI tests
+ANDROID_SERIAL=<device-serial> ./gradlew :benchmarks:fluent-benchmark:connectedAndroidDeviceTest \
+                                                     # Fluent 2 real Android SDL device benchmark
 ./gradlew :benchmarks:compencil:linkLayoutReleaseExecutableMacosArm64 \
   :benchmarks:compencil:linkBackDispatchReleaseExecutableMacosArm64 \
   :benchmarks:compencil:linkPerformanceGateReleaseExecutableMacosArm64 \
@@ -195,7 +209,12 @@ The JVM gallery and tests package the host `compencil_jni` library from
 targets use Kotlin/Native cinterop and do not depend on JNI or JNA.
 `benchmarks:compencil` and `benchmarks:mvvm` are Kotlin Multiplatform modules
 with a JVM target and `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`, and
-`mingwX64` native targets. `benchmarks:compencil` also has JS and WasmJS
+`mingwX64` native targets. `benchmarks:material3-benchmark` and `benchmarks:fluent-benchmark` target the
+JVM, desktop Native, and Android: their shared headless runners are available
+as JVM and Native CLI executables, and `AndroidMaterialBenchmarkActivity` and
+`AndroidFluentBenchmarkActivity` run the same page set on a real Android SDL
+window under `connectedAndroidDeviceTest`. See `benchmarks/README.md` for
+commands and the measurement contract. `benchmarks:compencil` also has JS and WasmJS
 browser targets; the shared bouncing-squares simulation and canvas live in
 `commonMain`, SDL windowed benchmarks live in shared `sdlMain` for JVM/native,
 and the browser host lives in `browserMain` for JS/WasmJS. Desktop native
@@ -370,7 +389,7 @@ Portal details. Never print signing keys, passwords, or tokens.
 ## Release status and remaining gates
 
 Latest developer-preview release: **0.1.6** (not production-ready). The current
-version catalog is core/compiler `0.1.6`, Gradle plugin `0.1.1`, utilities
+version catalog is core/compiler `0.1.7`, Gradle plugin `0.1.1`, utilities
 `navigationUtilities = 0.1.3`, `koinUtilities = 0.1.1`,
 `coilUtilities = 0.1.2`, and `pagingUtilities = 0.1.1`. The 0.1.6 status
 addendum in `docs/RELEASE_QUALIFICATION.md` and the current release notes

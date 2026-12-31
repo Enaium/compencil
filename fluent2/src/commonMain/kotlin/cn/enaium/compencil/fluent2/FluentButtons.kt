@@ -27,9 +27,12 @@ import cn.enaium.compencil.foundation.ImageVector
 import cn.enaium.compencil.animation.animateColorAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Stroke
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.remember
@@ -49,6 +52,8 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.defaultMinSize
+import cn.enaium.compencil.ui.drawWithContent
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
@@ -164,23 +169,41 @@ private fun ActionButton(
             borderColor = null
         }
     }
-    val containerColor = animateColorAsState(background, ControlMotion).value
+    val containerColor = animateColorAsState(background, ControlMotion)
     val contentColor = animateColorAsState(foreground, ControlMotion).value
-    val stroke = animateColorAsState(borderColor ?: Color.Transparent, ControlMotion).value
+    val stroke = animateColorAsState(borderColor ?: Color.Transparent, ControlMotion)
+    val side = if (compact) 24.dp else 32.dp
+    val minWidth = if (iconOnly) side else if (compact) 64.dp else 96.dp
 
     val interaction = modifier
         .clip(shape)
-        .background(containerColor, shape)
-        .let { base -> if (segment || stroke.isTransparent) base else base.border(1.dp, stroke, shape) }
+        .drawWithContent {
+            val outline = shape.createOutline(size, layoutDirection, density)
+            val container = containerColor.value
+            when (outline) {
+                is Outline.RoundedRectangle -> drawRoundRect(outline.rect, outline.cornerRadius, container)
+                is Outline.Rectangle -> drawRect(outline.rect, container)
+                is Outline.Arbitrary -> drawPath(outline.path, container)
+            }
+            drawContent()
+            val strokeColor = stroke.value
+            if (!segment && !strokeColor.isTransparent) {
+                val borderWidth = with(density) { 1.dp.toPx() }
+                when (outline) {
+                    is Outline.RoundedRectangle -> drawBorder(outline.rect, outline.cornerRadius, strokeColor, borderWidth)
+                    is Outline.Rectangle -> drawBorder(outline.rect, CornerRadius.Zero, strokeColor, borderWidth)
+                    is Outline.Arbitrary -> drawPath(outline.path, strokeColor, Stroke(width = borderWidth))
+                }
+            }
+        }
         .let { base ->
             if (enabled && focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
         }
         .clickable(enabled, source, onClick = onClick)
         .hoverable(enabled, source)
         .focusable(enabled, source)
+        .defaultMinSize(minWidth = minWidth, minHeight = side)
     Box(interaction, contentAlignment = Alignment.Center) {
-        val side = if (compact) 24.dp else 32.dp
-        Spacer(Modifier.size(if (iconOnly) side else if (compact) 64.dp else 96.dp, side))
         val horizontal = if (compact) 9.dp else 13.dp
         val padding = when {
             iconOnly -> Modifier

@@ -321,14 +321,15 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
     label: String = "ValueAnimation",
     finishedListener: ((T) -> Unit)? = null,
 ): State<T> {
-    // Static targets are the common case. Keep only the displayed value state
-    // here and allocate the animation engine and effect only when the target
-    // actually differs from what is displayed.
+    // Keep the displayed value in a plain holder read by composition only to
+    // skip static targets. Animation frames update the snapshot state without
+    // reading it here, so layout and draw consumers redraw without recomposing.
     val state = remember { mutableStateOf(targetValue) }
-    if (state.value != targetValue) {
+    val displayed = remember { DisplayedValue(targetValue) }
+    if (displayed.value != targetValue) {
         val latestFinished = rememberUpdatedState(finishedListener)
         LaunchedEffect(targetValue, animationSpec, visibilityThreshold) {
-            val start = state.value
+            val start = displayed.value
             if (start != targetValue) {
                 val threshold = visibilityThreshold
                     ?.let { converter.convertToVector(it).maxAbs() }
@@ -350,7 +351,9 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
                         val elapsed = (withFrameNanos { it } - startTime).coerceAtLeast(0L)
                         if (animation.isFinished(elapsed)) break
                         animation.valueAt(elapsed, output)
-                        state.value = converter.convertFromVector(typedOutput)
+                        val next = converter.convertFromVector(typedOutput)
+                        displayed.value = next
+                        state.value = next
                     }
                 }
                 val finalValue = if (animation.finalValueIsEnd) {
@@ -359,6 +362,7 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
                     animation.finalValue(output)
                     converter.convertFromVector(typedOutput)
                 }
+                displayed.value = finalValue
                 state.value = finalValue
                 latestFinished.value?.invoke(finalValue)
             }
@@ -366,6 +370,8 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
     }
     return state
 }
+
+private class DisplayedValue<T>(var value: T)
 
 @Composable
 fun animateFloatAsState(

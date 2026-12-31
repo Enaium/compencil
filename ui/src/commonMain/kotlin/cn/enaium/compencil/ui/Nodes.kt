@@ -307,8 +307,15 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         )
         if (destination.width <= 0f || destination.height <= 0f) return
         if (clipToBounds) {
-            scope.clipRect(Rect(0f, 0f, scope.size.width, scope.size.height)) {
-                current.draw(this, destination, alpha, colorFilter, filterQuality)
+            val boundedPainter = current is BitmapPainter || current is ColorPainter || current is BrushPainter
+            val needsClip = !boundedPainter || destination.left < 0f || destination.top < 0f ||
+                destination.right > scope.size.width || destination.bottom > scope.size.height
+            if (needsClip) {
+                scope.clipRect(Rect(0f, 0f, scope.size.width, scope.size.height)) {
+                    current.draw(this, destination, alpha, colorFilter, filterQuality)
+                }
+            } else {
+                current.draw(scope, destination, alpha, colorFilter, filterQuality)
             }
         } else {
             current.draw(scope, destination, alpha, colorFilter, filterQuality)

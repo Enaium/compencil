@@ -45,9 +45,10 @@ import kotlin.math.roundToInt
 
 /**
  * Whether [Box], [Row] and [Column] execute their content inline in the
- * enclosing recomposition scope, matching Compose's inline layout primitives.
+ * enclosing recomposition scope. Scoped content is the default so unchanged
+ * layout subtrees can skip recomposition; hosts can opt into inline traversal.
  */
-val LocalInlineLayoutContent = staticCompositionLocalOf { true }
+val LocalInlineLayoutContent = staticCompositionLocalOf { false }
 
 private fun matchModifierElements(
     modifier: Modifier,
@@ -102,6 +103,9 @@ open class UiNode internal constructor(
         private set
     internal var hasOnSizeChanged = false
         private set
+    internal var onPlacedSubtreeCount = 0
+        private set
+    private var cachedLayoutCoordinates: NodeLayoutCoordinates? = null
     internal var pendingBringIntoView = false
     internal var reportedSize: IntSize? = null
     internal var pointerInputElements: List<SuspendPointerInputElement>? = null
@@ -228,6 +232,7 @@ open class UiNode internal constructor(
             if (nextOnPlaced != hasOnPlaced) {
                 hasOnPlaced = nextOnPlaced
                 composition.onPlacedPresenceChanged(nextOnPlaced)
+                updateOnPlacedSubtreeCount(if (nextOnPlaced) 1 else -1)
                 layoutChanged = true
             }
             if (nextOnSizeChanged != hasOnSizeChanged) {
@@ -930,6 +935,7 @@ open class UiNode internal constructor(
         if (hasOnPlaced) {
             hasOnPlaced = false
             composition.onPlacedPresenceChanged(false)
+            updateOnPlacedSubtreeCount(-1)
         }
         hasOnSizeChanged = false
         reportedSize = null
@@ -947,6 +953,18 @@ open class UiNode internal constructor(
         }
         parent = null
     }
+
+    private fun updateOnPlacedSubtreeCount(delta: Int) {
+        var current: UiNode? = this
+        while (current != null) {
+            current.onPlacedSubtreeCount += delta
+            if (current.isRoot) break
+            current = current.parent
+        }
+    }
+
+    internal fun layoutCoordinates(): LayoutCoordinates =
+        cachedLayoutCoordinates ?: NodeLayoutCoordinates(this).also { cachedLayoutCoordinates = it }
 
     override fun toString(): String = "$tag#${absoluteX},${absoluteY} ${width}x${height}"
 }

@@ -147,6 +147,7 @@ fun Popup(
     val entry = remember {
         PopupEntry(
             composition = composition,
+            saveableKey = composition.popupPortal.allocateEntryKey(),
             anchorNode = anchorNode,
             initialPositionProvider = popupPositionProvider,
             initialOnDismissRequest = onDismissRequest,
@@ -172,6 +173,7 @@ fun Popup(
 @Stable
 internal class PopupEntry(
     val composition: UiComposition,
+    val saveableKey: Int,
     var anchorNode: UiNode,
     initialPositionProvider: PopupPositionProvider,
     initialOnDismissRequest: (() -> Unit)?,
@@ -243,8 +245,11 @@ internal class PopupEntry(
 /** Retained list of popup layers owned by a [UiComposition]. */
 internal class PopupPortal {
     private val state = mutableStateOf<List<PopupEntry>>(emptyList())
+    private var nextEntryKey = 1
 
     val entries: List<PopupEntry> get() = state.value
+
+    internal fun allocateEntryKey(): Int = nextEntryKey++
 
     fun add(entry: PopupEntry) {
         val current = state.value
@@ -271,7 +276,7 @@ internal fun Modifier.popupContentMarker(): Modifier = then(PopupContentElement)
 @Composable
 internal fun PopupOverlayHost(portal: PopupPortal) {
     for (entry in portal.entries) {
-        key(entry) {
+        key(entry.saveableKey) {
             Layout(Modifier, PopupLayerPolicy) {
                 PopupEntryContent(entry)
             }

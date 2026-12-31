@@ -148,8 +148,8 @@ class FluentMotionTest {
                 }
             }
             fun shapes(): List<DrawCommand> = ui.render(80, 120).commands
-            fun thumbX(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawRect>()
-                .single { it.rect.width == 14f }.rect.left
+            fun thumbX(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawCircle>()
+                .single { it.radius == 7f }.let { it.center.x - it.radius }
             fun dotWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawRect>()
                 .singleOrNull { it.rect.top >= 36f }?.rect?.width ?: 0f
             fun markWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawPath>()

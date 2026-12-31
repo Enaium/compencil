@@ -32,3 +32,6 @@ internal actual val preferMetalRenderer: Boolean
         OsFamily.MACOSX, OsFamily.IOS, OsFamily.TVOS, OsFamily.WATCHOS -> true
         else -> false
     }
+
+internal actual val isAndroidHost: Boolean
+    get() = Platform.osFamily == OsFamily.ANDROID

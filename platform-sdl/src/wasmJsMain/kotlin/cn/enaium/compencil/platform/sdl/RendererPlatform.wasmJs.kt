@@ -23,3 +23,5 @@
 package cn.enaium.compencil.platform.sdl
 
 internal actual val preferMetalRenderer: Boolean = false
+
+internal actual val isAndroidHost: Boolean = false

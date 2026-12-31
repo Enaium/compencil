@@ -1,5 +1,145 @@
 # Benchmarks
 
+## Material 3 scrolling stress benchmark
+
+`benchmarks/material3-benchmark` is a Kotlin Multiplatform regression suite for
+the Material 3 surface. It compiles for JVM, Kotlin/Native desktop
+(`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`, `mingwX64`), and Android.
+It composes real Material 3 pages inside `UiComposition`, drives a deterministic
+auto-scroll session and dynamic workload, measures frame timing, and writes a
+JSON report per scenario.
+
+```bash
+# JVM: short run of one scenario or every page
+./gradlew :benchmarks:material3-benchmark:benchmark \
+  -Pscenario=SC-001 -Pframes=300 -Pgate=true
+./gradlew :benchmarks:material3-benchmark:benchmark \
+  -Ppage=all -Pframes=60 -Pworkload=L1
+
+# JVM: reference scenario duration (SC-011 is 60 minutes, SC-012 is 24 hours)
+./gradlew :benchmarks:material3-benchmark:benchmark \
+  -Pscenario=SC-001 -Pduration=300 -Poutput=build/benchmarks/material3
+
+# JVM + Native shared engine/data/metrics/page tests
+./gradlew :benchmarks:material3-benchmark:jvmTest \
+  :benchmarks:material3-benchmark:macosArm64Test
+
+# Link the host Native executable and run it with the same CLI
+./gradlew :benchmarks:material3-benchmark:linkMaterialBenchmarkReleaseExecutableMacosArm64
+./benchmarks/material3-benchmark/build/bin/macosArm64/materialBenchmarkReleaseExecutable/compencil-material3-benchmark-native.kexe \
+  --page=SOCIAL_FEED --frames=300 --gate
+
+# Android real-device instrumentation test (SC-001, 5s minimum warmup + 300 measured frames)
+ANDROID_SERIAL=<device-serial> ./gradlew :benchmarks:material3-benchmark:connectedAndroidDeviceTest
+```
+
+For multiple real-device scenarios, install the built device-test APK and pass
+instrumentation arguments:
+
+```bash
+./gradlew :benchmarks:material3-benchmark:assembleAndroidDeviceTest
+adb -s <device-serial> install -r \
+  benchmarks/material3-benchmark/build/outputs/apk/androidTest/material3-benchmark-androidTest.apk
+adb -s <device-serial> shell am instrument -w \
+  -e scenarios SC-001,SC-009,SC-010 -e warmup 30 -e frames 300 \
+  cn.enaium.compencil.benchmarks.material3.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The device test runs `AndroidMaterialBenchmarkActivity` in a real SDL window on
+the device, asserts renderer/surface/frame/composition/memory fields, logs
+`CompencilBench` results, and writes reports under the app's internal
+`files/material3-benchmark/` directory (readable with `adb exec-out run-as
+cn.enaium.compencil.benchmarks.material3.test cat files/material3-benchmark/SC-001.json`).
+Android requests Vulkan first and falls back to OpenGL ES and then software when
+Vulkan is unavailable. `DisplayList` command counts are not exposed by the SDL
+host, so real-device reports set `displayList.measured=false`; `cpuFrameTimeMs`
+and `gpuFrameTimeMs` are `null` because the host callback exposes the frame
+interval, not internal GPU/CPU work.
+
+The suite implements the eight pages (`DASHBOARD`, `SOCIAL_FEED`,
+`PRODUCT_CATALOG`, `MESSAGES`, `SETTINGS`, `COMPONENTS`, `NESTED_SCROLL`,
+`EXTREME_STRESS`), scenarios `SC-001` through `SC-012`, and workload levels
+`L0` through `L4` with `0/50/200/500/1000` animated components. Data is
+generated once per run from a fixed seed, with stable keys, varied content
+types, and a shared cached image set. `SC-011` and `SC-012` cycle through all
+pages; `--rotation-seconds` controls the interval.
+
+The shared CLI runner is headless (`renderer: "JVM_HEADLESS"` or
+`"NATIVE_HEADLESS"`): it measures state updates, recomposition, measure/layout,
+and display-list generation. GPU submission and rasterization are not included,
+so `gpuFrameTimeMs`, `nativePeakMb` (JVM/Native), and `gpuPeakMb` are `null`.
+Per-frame samples feed average FPS, median/P90/P95/P99/P99.9/max frame time,
+jank frames, dropped frames, deadline misses, composition counts, display-list
+command counts, heap usage, and scroll activity. Android device runs additionally
+sample native heap via `Debug.getNativeHeapAllocatedSize`. The P95 budget targets
+follow the reference table: frame budget for L0/L1, `1.25x` for L2, `1.5x` for
+L3, and completion-only for L4. Real-window runs add `min(12% of the P95 budget,
+1ms)` timer-wake tolerance (reported as `toleranceMs`) because host frame
+callbacks include scheduler wake jitter; headless deterministic budgets use
+zero tolerance. The Android test warms up until both the warmup frame count and
+a 5-second minimum duration are reached, and measures 300 frames by default.
+
+The benchmark task accepts `-Pscenario=SC-001,SC-002`, `-Ppage=SOCIAL_FEED`,
+`-Pframes=N`, `-Pduration=SECONDS`, `-Pwarmup=N`,
+`-PrefreshRate=60|90|120|144|165|240`, `-Pworkload=L0..L4`,
+`-Poutput=PATH`, `-Pgate=true`, and `-Ptrace=true`. The JVM entry point also
+supports `--scroll-mode`, `--seed`, `--speed`, `--dark`, `--json`, `--list`, and
+`--help`. Built-in scenarios keep the reference durations; the Gradle task
+defaults to a short run unless `-Pframes`, `-Pduration`, or the CLI `--full`
+flag is passed.
+
+## Fluent 2 scrolling stress benchmark
+
+`benchmarks/fluent-benchmark` mirrors the Material 3 suite for the Fluent 2
+surface. It compiles for JVM, Kotlin/Native desktop (`macosArm64`, `macosX64`,
+`linuxX64`, `linuxArm64`, `mingwX64`), and Android, and implements the same
+eight pages, scenarios `SC-001` through `SC-012`, workload levels `L0` through
+`L4`, deterministic auto-scroll engine, metrics, and JSON report contract with
+Fluent 2 components (`Card`, `Button`, `TabList`, selection controls, fields,
+progress, and so on).
+
+```bash
+# JVM: short run of one scenario or every page
+./gradlew :benchmarks:fluent-benchmark:benchmark \
+  -Pscenario=SC-001 -Pframes=300 -Pgate=true
+./gradlew :benchmarks:fluent-benchmark:benchmark \
+  -Ppage=all -Pframes=60 -Pworkload=L1
+
+# JVM + Native shared engine/data/metrics/page tests
+./gradlew :benchmarks:fluent-benchmark:jvmTest \
+  :benchmarks:fluent-benchmark:macosArm64Test
+
+# Link the host Native executable and run it with the same CLI
+./gradlew :benchmarks:fluent-benchmark:linkFluentBenchmarkReleaseExecutableMacosArm64
+./benchmarks/fluent-benchmark/build/bin/macosArm64/fluentBenchmarkReleaseExecutable/compencil-fluent-benchmark-native.kexe \
+  --page=SOCIAL_FEED --frames=300 --gate
+
+# Android real-device instrumentation test (SC-001, 5s minimum warmup + 300 measured frames)
+ANDROID_SERIAL=<device-serial> ./gradlew :benchmarks:fluent-benchmark:connectedAndroidDeviceTest
+```
+
+For multiple real-device scenarios, install the built device-test APK and pass
+instrumentation arguments:
+
+```bash
+./gradlew :benchmarks:fluent-benchmark:assembleAndroidDeviceTest
+adb -s <device-serial> install -r \
+  benchmarks/fluent-benchmark/build/outputs/apk/androidTest/fluent-benchmark-androidTest.apk
+adb -s <device-serial> shell am instrument -w \
+  -e scenarios SC-001,SC-006,SC-009 -e warmup 30 -e frames 300 \
+  cn.enaium.compencil.benchmarks.fluent.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The device test runs `AndroidFluentBenchmarkActivity` in a real SDL window,
+asserts renderer/surface/frame/composition/memory fields, logs `CompencilBench`
+results, and writes reports under the app's internal `files/fluent-benchmark/`
+directory (readable with `adb exec-out run-as
+cn.enaium.compencil.benchmarks.fluent.test cat files/fluent-benchmark/SC-001.json`).
+Renderer selection, warmup defaults, real-window timing tolerance, and the
+display-list/GPU measurement limits match the Material 3 suite. On the
+reference Android device, the default `SC-001` run passes 300 frames at
+118.52 fps (p95 8.89 ms, 0 jank, 0 dropped frames) on Vulkan.
+
 ## Multi-scenario Compencil vs GPUI suite
 
 `python3 benchmarks/scenarios.py` builds the Kotlin/Native (default) or JVM

@@ -31,11 +31,15 @@ import cn.enaium.compencil.foundation.rememberScrollState
 import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.IntOffset
 import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.Outline
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.Stroke
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
@@ -54,6 +58,7 @@ import cn.enaium.compencil.ui.LocalDensity
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
+import cn.enaium.compencil.ui.drawWithContent
 import cn.enaium.compencil.ui.Popup
 import cn.enaium.compencil.ui.PopupPositionProvider
 import cn.enaium.compencil.ui.PopupProperties
@@ -497,7 +502,7 @@ fun Tab(
     val shape = RoundedCornerShape(FluentTheme.radii.small)
     val isSelected = selected
     val focus = animatedFocus(source, enabled)
-    val indicator = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value.coerceIn(0f, 1f)
+    val indicator = animateFloatAsState(if (selected) 1f else 0f, ControlMotion)
     val hovered = enabled && source.isHovered.value
     val background = animateColorAsState(
         when {
@@ -507,7 +512,7 @@ fun Tab(
             else -> Color.Transparent
         },
         ControlMotion,
-    ).value
+    )
     val foreground = animateColorAsState(
         when {
             !enabled -> colors.neutralForegroundDisabled
@@ -516,14 +521,45 @@ fun Tab(
             else -> colors.neutralForeground2
         },
         ControlMotion,
-    ).value
+    )
     Box(
         modifier
             .height(32.dp)
             .clip(shape)
-            .background(background, shape)
-            .let { base ->
-                if (focus > 0f) base.border(2.dp, colors.strokeFocus.withAlpha(focus), shape) else base
+            .drawWithContent {
+                val outline = shape.createOutline(size, layoutDirection, density)
+                val fill = background.value
+                when (outline) {
+                    is Outline.RoundedRectangle -> drawRoundRect(outline.rect, outline.cornerRadius, fill)
+                    is Outline.Rectangle -> drawRect(outline.rect, fill)
+                    is Outline.Arbitrary -> drawPath(outline.path, fill)
+                }
+                drawContent()
+                val progress = indicator.value.coerceIn(0f, 1f)
+                if (selected || progress > 0f) {
+                    val horizontalPadding = with(density) { 8.dp.toPx() }
+                    val indicatorWidth = with(density) { 32.dp.toPx() }
+                        .coerceAtMost((size.width - horizontalPadding * 2f).coerceAtLeast(0f))
+                    if (indicatorWidth > 0f) {
+                        val indicatorHeight = with(density) { 2.dp.toPx() }
+                        val left = (size.width - indicatorWidth) * 0.5f
+                        val top = size.height - indicatorHeight
+                        drawRoundRect(
+                            Rect(left, top, left + indicatorWidth, size.height),
+                            with(density) { 1.dp.toPx() },
+                            colors.brandBackground.withAlpha(progress),
+                        )
+                    }
+                }
+                if (focus > 0f) {
+                    val width = with(density) { 2.dp.toPx() }
+                    val color = colors.strokeFocus.withAlpha(focus)
+                    when (outline) {
+                        is Outline.RoundedRectangle -> drawBorder(outline.rect, outline.cornerRadius, color, width)
+                        is Outline.Rectangle -> drawBorder(outline.rect, CornerRadius.Zero, color, width)
+                        is Outline.Arbitrary -> drawPath(outline.path, color, Stroke(width = width))
+                    }
+                }
             }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
@@ -540,25 +576,22 @@ fun Tab(
             verticalAlignment = Alignment.Center,
         ) {
             if (icon != null) {
-                Icon(icon, null, Modifier.size(20.dp), foreground)
+                AnimatedContentColor(foreground) {
+                    Icon(icon, null, Modifier.size(20.dp))
+                }
             }
             CompositionLocalProvider(
-                LocalContentColor provides foreground,
                 LocalTextStyle provides if (selected) typography.body1Strong else typography.body1,
-                content = content,
-            )
-        }
-        if (selected || indicator > 0f) {
-            Box(
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(horizontal = 8.dp)
-                    .width(32.dp)
-                    .height(2.dp)
-                    .alpha(indicator)
-                    .background(colors.brandBackground, RoundedCornerShape(1.dp)),
-            ) {}
+            ) {
+                AnimatedContentColor(foreground, content)
+            }
         }
     }
+}
+
+@Composable
+private fun AnimatedContentColor(color: State<Color>, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides color.value, content = content)
 }
 
 // ---------------------------------------------------------------------------

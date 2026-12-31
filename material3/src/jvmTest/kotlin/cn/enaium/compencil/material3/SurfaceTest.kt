@@ -60,7 +60,25 @@ class SurfaceTest {
             val height = 100
             val frame = ui.render(width, height)
             val caption = frame.commands.filterIsInstance<DrawCommand.DrawText>().single { it.layout.lines.first().text == "Stop" }
-            val top = frame.commands.filterIsInstance<DrawCommand.DrawBorder>().first().rect.top.toInt()
+            val border = frame.commands.filterIsInstance<DrawCommand.DrawPath>()
+                .maxBy { it.path.bounds().width * it.path.bounds().height }
+            var borderOffsetY = 0f
+            var currentOffsetY = 0f
+            val transforms = ArrayList<Float>()
+            for (command in frame.commands) {
+                when (command) {
+                    is DrawCommand.PushTransform -> {
+                        transforms.add(currentOffsetY)
+                        currentOffsetY += command.matrix.ty
+                    }
+                    DrawCommand.PopTransform -> {
+                        if (transforms.isNotEmpty()) currentOffsetY = transforms.removeAt(transforms.lastIndex)
+                    }
+                    is DrawCommand.DrawPath -> if (command === border) borderOffsetY = currentOffsetY
+                    else -> Unit
+                }
+            }
+            val top = (border.path.bounds().top + borderOffsetY).toInt()
             SoftwareRenderer(width, height, backdrop).use { renderer ->
                 renderer.render(frame)
                 fun pixel(x: Int, y: Int) = renderer.pixels[y * width + x]
