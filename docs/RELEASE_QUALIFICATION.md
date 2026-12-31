@@ -64,11 +64,22 @@ and 0.1.1 addenda remain historical evidence.
 - Release verification: `./gradlew jvmTest :compiler-contract:test apiCheck`
   passed for the 0.1.7 tree; non-published benchmark modules are excluded from
   API validation through the root `apiValidation` ignore list.
+- Release automation: GitHub Actions `Test` run
+  [52966314399](https://github.com/Enaium/compencil/actions/runs/52966314399)
+  passed both `Verify JVM, compiler, Android, and browser` and
+  `Sign and publish to Maven Local` on `3524804a00`. Manual `Publish` run
+  [52973734405](https://github.com/Enaium/compencil/actions/runs/52973734405)
+  uploaded and automatically released the core bundle (deployment
+  `036572a8-f002-4c64-8d8e-b4b80418ef19`) and `compencil-compiler` bundle
+  (deployment `a3e2e7cf-24d2-4bfa-8664-dc8cb29e7396`) through the Sonatype
+  Central Portal. Core and compiler artifacts are `0.1.7`; utility versions remain
+  unchanged from 0.1.6.
 
 ### 0.1.7 remaining gates
 
-- Complete signed Maven Central publication for `0.1.7` and verify all core,
-  compiler, and utility coordinates from a separate consuming build.
+- Verify Maven Central synchronization of all 18 core coordinates,
+  `compencil-compiler`, signatures, and separate consumer resolution after
+  Central Portal propagation.
 - Complete hardware input-interaction validation on Windows and Linux; exercise
   iOS-device, tvOS, and watchOS hardware runtime paths. Linux x64 and Windows x64
   now have native window/GPU benchmark evidence in `PLATFORM_MATRIX.md`.
