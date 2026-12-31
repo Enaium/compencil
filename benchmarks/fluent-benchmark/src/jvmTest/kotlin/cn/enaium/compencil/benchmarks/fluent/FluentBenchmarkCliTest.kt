@@ -60,10 +60,11 @@ class FluentBenchmarkCliTest {
     }
 
     @Test
-    fun scenarioListContainsTwelveScenarios() {
+    fun scenarioListContainsThirteenScenarios() {
         val scenarios = BenchmarkScenarios.all
-        assertTrue(scenarios.size == 12)
+        assertTrue(scenarios.size == 13)
         assertTrue(scenarios.any { it.id == "SC-010" && it.workloadLevel == WorkloadLevel.L4 })
         assertTrue(scenarios.any { it.id == "SC-012" && it.pages.size == BenchmarkPage.entries.size })
+        assertTrue(scenarios.any { it.id == "SC-013" && it.pages == listOf(BenchmarkPage.OVERLAYS) })
     }
 }

@@ -289,6 +289,67 @@ class UiLayoutTest {
     }
 
     @Test
+    fun stateBackedPopupAnchorMovesOnMeasureWithoutRecomposingContent() {
+        UiComposition().use { ui ->
+            val anchor = mutableStateOf(Rect(10f, 10f, 20f, 20f))
+            var contentCompositions = 0
+            var placed = Rect.Empty
+            ui.setContent {
+                Popup(
+                    popupPositionProvider = rememberPopupPositionProvider(anchor, gap = 0.dp, margin = 0.dp),
+                    onDismissRequest = {},
+                ) {
+                    contentCompositions++
+                    Box(Modifier.size(10.dp).onPlaced { placed = it.boundsInRoot() }) {}
+                }
+            }
+            ui.render(100, 100)
+            assertEquals(Rect(10f, 20f, 20f, 30f), placed)
+            val initialCompositions = contentCompositions
+            anchor.value = Rect(40f, 50f, 50f, 60f)
+            ui.render(100, 100)
+            assertEquals(Rect(40f, 60f, 50f, 70f), placed)
+            assertEquals(initialCompositions, contentCompositions, "moving the anchor should not recompose popup content")
+        }
+    }
+
+    @Test
+    fun popupScrimProgressDrawsWithoutRecomposingContent() {
+        UiComposition().use { ui ->
+            val progress = mutableStateOf(0f)
+            var contentCompositions = 0
+            ui.setContent {
+                Popup(
+                    popupPositionProvider = rememberPopupPositionProvider(Rect.Empty, margin = 0.dp),
+                    properties = PopupProperties(
+                        scrimAlpha = 1f,
+                        scrimColor = Color.Black,
+                        scrimAlphaState = progress,
+                    ),
+                ) {
+                    contentCompositions++
+                    Box(Modifier.size(5.dp).background(Color.Red)) {}
+                }
+            }
+            val renderer = SoftwareRenderer(20, 20, Color.White)
+            try {
+                fun draw() = renderer.render(ui.render(20, 20))
+                fun pixel(x: Int, y: Int): Color = colorAt(renderer, x, y)
+                draw()
+                assertEquals(Color.White, pixel(15, 15))
+                val initialCompositions = contentCompositions
+                progress.value = 0.5f
+                ui.render(20, 20)
+                draw()
+                val shaded = pixel(15, 15)
+                assertTrue(shaded.red in 100..160 && shaded.red == shaded.green && shaded.green == shaded.blue,
+                    "scrim progress did not shade the background: $shaded")
+                assertEquals(initialCompositions, contentCompositions, "scrim progress should not recompose popup content")
+            } finally { renderer.close() }
+        }
+    }
+
+    @Test
     fun popupRendersInWindowOverlayAndDismissesOutside() {
         UiComposition().use { ui ->
             val open = mutableStateOf(true)

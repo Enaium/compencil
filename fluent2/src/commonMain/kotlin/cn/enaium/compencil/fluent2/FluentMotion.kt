@@ -37,14 +37,13 @@ import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.CompositingStrategy
 import cn.enaium.compencil.ui.Layout
 import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
-import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.clipToBounds
-import cn.enaium.compencil.ui.offset
-import cn.enaium.compencil.ui.scale
+import cn.enaium.compencil.ui.graphicsLayer
 
 /** Standard Fluent 2 control transition (150ms). */
 internal val ControlMotion = tween(150)
@@ -78,12 +77,17 @@ internal fun FluentAppear(
     LaunchedEffect(Unit) {
         progress.animateTo(1f, FluentEnterMotion)
     }
-    val value = progress.value.value.coerceIn(0f, 1f)
+    val progressState = progress.value
     Box(
-        modifier
-            .alpha(value)
-            .scale(scaleFrom + (1f - scaleFrom) * value)
-            .offset(y = offsetFromY * (1f - value)),
+        modifier.graphicsLayer {
+            val value = progressState.value.coerceIn(0f, 1f)
+            alpha = value
+            val appearScale = scaleFrom + (1f - scaleFrom) * value
+            scaleX = appearScale
+            scaleY = appearScale
+            translationY = offsetFromY.toPx() * (1f - value)
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
     ) {
         content()
     }

@@ -37,6 +37,7 @@ import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.CompositingStrategy
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
@@ -47,12 +48,11 @@ import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
-import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clip
 import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.padding
-import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.widthIn
 
@@ -80,20 +80,26 @@ fun Dialog(
     LaunchedEffect(Unit) {
         appear.animateTo(1f, FluentEnterMotion)
     }
-    val progress = appear.value.value.coerceIn(0f, 1f)
+    val progress = appear.value
     Popup(
         popupPositionProvider = CenteredPopupPositionProvider,
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(
             focusable = true,
-            scrimAlpha = 0.4f * progress,
+            scrimAlpha = 0.4f,
+            scrimAlphaState = progress,
             scrimColor = Color.Black,
         ),
     ) {
         Box(
-            modifier
-                .alpha(progress)
-                .scale(0.92f + 0.08f * progress),
+            modifier.graphicsLayer {
+                val value = progress.value.coerceIn(0f, 1f)
+                alpha = value
+                val dialogScale = 0.92f + 0.08f * value
+                scaleX = dialogScale
+                scaleY = dialogScale
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
         ) {
             content()
         }

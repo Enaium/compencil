@@ -28,13 +28,17 @@ import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.Offset
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BorderStroke
 import cn.enaium.compencil.ui.Box
@@ -47,6 +51,7 @@ import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
 import cn.enaium.compencil.ui.clip
+import cn.enaium.compencil.ui.drawBehind
 import cn.enaium.compencil.ui.focusable
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.hoverable
@@ -57,15 +62,19 @@ import cn.enaium.compencil.ui.size
 internal val ControlMotion = tween(150)
 
 @Composable
-internal fun stateLayerAlpha(source: MutableInteractionSource, enabled: Boolean): Float {
+internal fun animatedStateLayerAlpha(source: MutableInteractionSource, enabled: Boolean): State<Float> {
     val target = when {
         !enabled -> 0f
         source.isPressed.value -> 0.12f
         source.isHovered.value -> 0.08f
         else -> 0f
     }
-    return animateFloatAsState(target, ControlMotion).value
+    return animateFloatAsState(target, ControlMotion)
 }
+
+@Composable
+internal fun stateLayerAlpha(source: MutableInteractionSource, enabled: Boolean): Float =
+    animatedStateLayerAlpha(source, enabled).value
 
 data class ButtonColors(
     val containerColor: Color,
@@ -302,8 +311,8 @@ fun IconButton(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused = source.isFocused.value
-    val focusWidth = animateDpAsState(if (focused && enabled) 2.dp else 0.dp, ControlMotion).value
-    val overlay = scheme.onSurface.withAlpha(stateLayerAlpha(source, enabled))
+    val focusWidth = animateDpAsState(if (focused && enabled) 2.dp else 0.dp, ControlMotion)
+    val layer = animatedStateLayerAlpha(source, enabled)
     val contentColor = animateColorAsState(
         if (enabled) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f),
         ControlMotion,
@@ -312,8 +321,23 @@ fun IconButton(
         modifier
             .size(40.dp)
             .clip(CircleShape)
-            .let { base -> if (!overlay.isTransparent) base.background(overlay, CircleShape) else base }
-            .let { base -> if (focusWidth > 0.dp) base.border(focusWidth, scheme.primary, CircleShape) else base }
+            .drawBehind {
+                val radius = minOf(size.width, size.height) * 0.5f
+                val center = Offset(size.width * 0.5f, size.height * 0.5f)
+                val layerValue = layer.value.coerceIn(0f, 1f)
+                if (layerValue > 0f) {
+                    drawCircle(center, radius, scheme.onSurface.withAlpha(layerValue))
+                }
+                val focusPx = with(density) { focusWidth.value.toPx() }
+                if (focusPx > 0f) {
+                    drawBorder(
+                        Rect(0f, 0f, size.width, size.height),
+                        CornerRadius.all(radius),
+                        scheme.primary,
+                        focusPx,
+                    )
+                }
+            }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
             .focusable(enabled, source),

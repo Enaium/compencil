@@ -43,6 +43,7 @@ import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.LaunchedEffect
 import cn.enaium.compencil.runtime.SideEffect
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BorderStroke
@@ -65,7 +66,6 @@ import cn.enaium.compencil.ui.Spacer
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.align
-import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
@@ -77,7 +77,6 @@ import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.semantics
-import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.weight
 import cn.enaium.compencil.ui.width
@@ -94,8 +93,17 @@ internal fun PopupAppear(content: @Composable () -> Unit) {
     LaunchedEffect(Unit) {
         progress.animateTo(1f, tween(160, FastOutSlowInEasing))
     }
-    val value = progress.value.value
-    Box(Modifier.alpha(value).scale(0.94f + 0.06f * value)) {
+    val progressState = progress.value
+    Box(
+        Modifier.graphicsLayer {
+            val value = progressState.value.coerceIn(0f, 1f)
+            alpha = value
+            val appearScale = 0.94f + 0.06f * value
+            scaleX = appearScale
+            scaleY = appearScale
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
+    ) {
         content()
     }
 }
@@ -511,8 +519,8 @@ private val CenteredPopupPositionProvider = PopupPositionProvider { _, window, _
  * Dialog enter animation layer. Modulating per-draw alpha keeps the animated
  * dialog from requiring a full-window offscreen layer while it fades in.
  */
-private fun Modifier.dialogEnter(progress: Float): Modifier = graphicsLayer {
-    alpha = progress
+private fun Modifier.dialogEnter(progress: State<Float>): Modifier = graphicsLayer {
+    alpha = progress.value.coerceIn(0f, 1f)
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
@@ -534,13 +542,14 @@ fun Dialog(
     LaunchedEffect(Unit) {
         appear.animateTo(1f, tween(160, FastOutSlowInEasing))
     }
-    val progress = appear.value.value.coerceIn(0f, 1f)
+    val progress = appear.value
     Popup(
         popupPositionProvider = CenteredPopupPositionProvider,
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(
             focusable = true,
-            scrimAlpha = 0.32f * progress,
+            scrimAlpha = 0.32f,
+            scrimAlphaState = progress,
             scrimColor = scheme.scrim,
         ),
     ) {
@@ -669,7 +678,7 @@ fun Dialog(
     LaunchedEffect(Unit) {
         appear.animateTo(1f, tween(160, FastOutSlowInEasing))
     }
-    val progress = appear.value.value.coerceIn(0f, 1f)
+    val progress = appear.value
     Popup(
         popupPositionProvider = CenteredPopupPositionProvider,
         onDismissRequest = onDismissRequest,
@@ -677,7 +686,8 @@ fun Dialog(
             focusable = true,
             dismissOnBackPress = properties.dismissOnBackPress,
             dismissOnClickOutside = properties.dismissOnClickOutside,
-            scrimAlpha = properties.scrimAlpha * progress,
+            scrimAlpha = properties.scrimAlpha,
+            scrimAlphaState = progress,
             blurBehindRadius = properties.backgroundBlurRadius,
             scrimColor = scheme.scrim,
         ),

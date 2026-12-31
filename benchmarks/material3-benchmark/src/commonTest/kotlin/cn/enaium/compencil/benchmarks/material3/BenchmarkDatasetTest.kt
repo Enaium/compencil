@@ -94,8 +94,8 @@ class BenchmarkDatasetTest {
 
     @Test
     fun builtInScenariosCoverTheDocumentedTable() {
-        assertEquals(12, BenchmarkScenarios.all.size)
-        assertEquals((1..12).map { "SC-" + it.toString().padStart(3, '0') }, BenchmarkScenarios.all.map { it.id })
+        assertEquals(13, BenchmarkScenarios.all.size)
+        assertEquals((1..13).map { "SC-" + it.toString().padStart(3, '0') }, BenchmarkScenarios.all.map { it.id })
         val ids = BenchmarkScenarios.all.map { it.id }
         assertEquals(ids.size, ids.distinct().size)
         assertEquals(300, BenchmarkScenarios.require("SC-001").durationSeconds)
@@ -104,6 +104,7 @@ class BenchmarkDatasetTest {
         assertEquals(86_400, BenchmarkScenarios.require("SC-012").durationSeconds)
         assertEquals(WorkloadLevel.L4, BenchmarkScenarios.require("SC-010").workloadLevel)
         assertEquals(BenchmarkPage.entries.toList(), BenchmarkScenarios.require("SC-012").pages)
+        assertEquals(listOf(BenchmarkPage.OVERLAYS), BenchmarkScenarios.require("SC-013").pages)
         assertTrue(BenchmarkScenarios.all.all { it.seed > 0L })
     }
 }

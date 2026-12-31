@@ -60,6 +60,7 @@ class BenchmarkPageState(
     val nestedGridState = LazyGridState()
     val nestedVerticalInnerScroll = ScrollState()
     val extremeState = LazyListState()
+    val overlaysGridState = LazyGridState()
 
     val scrollTarget: BenchmarkScrollTarget by lazy {
         when (page) {
@@ -84,6 +85,7 @@ class BenchmarkPageState(
             )
 
             BenchmarkPage.EXTREME_STRESS -> LazyListScrollTarget(extremeState)
+            BenchmarkPage.OVERLAYS -> LazyGridScrollTarget(overlaysGridState)
         }
     }
 }

@@ -36,6 +36,7 @@ import cn.enaium.compencil.runtime.CompositionLocalContext
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.Stable
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.currentCompositionLocalContext
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
@@ -49,6 +50,13 @@ data class PopupProperties(
     val scrimAlpha: Float = 0f,
     val blurBehindRadius: Dp = 0.dp,
     val scrimColor: Color = Color.Black,
+    /**
+     * Optional draw-phase alpha progress in `0..1`, multiplied by [scrimAlpha].
+     *
+     * Reading the progress in the draw pass lets animated scrims update without
+     * recomposing the popup entry or its content on every animation frame.
+     */
+    val scrimAlphaState: State<Float>? = null,
 )
 
 /**
@@ -86,6 +94,37 @@ fun rememberPopupPositionProvider(
     return remember(anchor, gapPx, marginPx) {
         PopupPositionProvider { _, window, _, popup ->
             anchoredPopupPosition(anchor, window.width, window.height, popup.width, popup.height, gapPx, marginPx)
+        }
+    }
+}
+
+/**
+ * State-backed variant of [rememberPopupPositionProvider].
+ *
+ * The returned provider reads [anchor] during popup measurement instead of
+ * composition, so a scrolling anchor can reposition an open popup without
+ * recomposing the popup content.
+ */
+@Composable
+fun rememberPopupPositionProvider(
+    anchor: State<Rect>,
+    gap: Dp = 0.dp,
+    margin: Dp = 8.dp,
+): PopupPositionProvider {
+    val density = LocalDensity.current
+    val gapPx = with(density) { gap.roundToPx() }
+    val marginPx = with(density) { margin.roundToPx() }
+    return remember(gapPx, marginPx) {
+        PopupPositionProvider { _, window, _, popup ->
+            anchoredPopupPosition(
+                anchor.value,
+                window.width,
+                window.height,
+                popup.width,
+                popup.height,
+                gapPx,
+                marginPx,
+            )
         }
     }
 }
@@ -300,8 +339,21 @@ private fun PopupEntryContent(entry: PopupEntry) {
         var modifier: Modifier = Modifier
         val scrimAlpha = properties.scrimAlpha.coerceIn(0f, 1f)
         if (scrimAlpha > 0f) {
-            val scrim = properties.scrimColor.withAlpha(properties.scrimColor.alphaFloat * scrimAlpha)
-            modifier = modifier.background(scrim)
+            val scrimState = properties.scrimAlphaState
+            if (scrimState != null) {
+                val scrimColor = properties.scrimColor
+                val colorAlpha = scrimColor.alphaFloat
+                modifier = modifier.drawBehind {
+                    val progress = scrimState.value.coerceIn(0f, 1f)
+                    val alpha = scrimAlpha * progress
+                    if (alpha > 0f) {
+                        drawRect(scrimColor.withAlpha(colorAlpha * alpha))
+                    }
+                }
+            } else {
+                val scrim = properties.scrimColor.withAlpha(properties.scrimColor.alphaFloat * scrimAlpha)
+                modifier = modifier.background(scrim)
+            }
         }
         if (properties.blurBehindRadius.value > 0f) {
             modifier = modifier.backdropBlur(properties.blurBehindRadius)

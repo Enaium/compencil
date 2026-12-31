@@ -56,13 +56,19 @@ host, so real-device reports set `displayList.measured=false`; `cpuFrameTimeMs`
 and `gpuFrameTimeMs` are `null` because the host callback exposes the frame
 interval, not internal GPU/CPU work.
 
-The suite implements the eight pages (`DASHBOARD`, `SOCIAL_FEED`,
+The suite implements the nine pages (`DASHBOARD`, `SOCIAL_FEED`,
 `PRODUCT_CATALOG`, `MESSAGES`, `SETTINGS`, `COMPONENTS`, `NESTED_SCROLL`,
-`EXTREME_STRESS`), scenarios `SC-001` through `SC-012`, and workload levels
-`L0` through `L4` with `0/50/200/500/1000` animated components. Data is
-generated once per run from a fixed seed, with stable keys, varied content
-types, and a shared cached image set. `SC-011` and `SC-012` cycle through all
-pages; `--rotation-seconds` controls the interval.
+`EXTREME_STRESS`, `OVERLAYS`), scenarios `SC-001` through `SC-013`, and
+workload levels `L0` through `L4` with `0/50/200/500/1000` animated components.
+Data is generated once per run from a fixed seed, with stable keys, varied
+content types, and a shared cached image set. `SC-011` and `SC-012` cycle
+through all pages; `--rotation-seconds` controls the interval.
+
+`SC-013` is the overlay stress scenario. `OVERLAYS` renders a 1,000-cell
+scrolling trigger grid with four-action dropdown menus open on alternating
+visible cells and three modal dialogs that rotate two open at a time on each
+text-phase update. It exercises menu and dialog enter/exit animations together
+with scrolling and dynamic workload.
 
 The shared CLI runner is headless (`renderer: "JVM_HEADLESS"` or
 `"NATIVE_HEADLESS"`): it measures state updates, recomposition, measure/layout,
@@ -93,7 +99,7 @@ flag is passed.
 `benchmarks/fluent-benchmark` mirrors the Material 3 suite for the Fluent 2
 surface. It compiles for JVM, Kotlin/Native desktop (`macosArm64`, `macosX64`,
 `linuxX64`, `linuxArm64`, `mingwX64`), and Android, and implements the same
-eight pages, scenarios `SC-001` through `SC-012`, workload levels `L0` through
+nine pages, scenarios `SC-001` through `SC-013`, workload levels `L0` through
 `L4`, deterministic auto-scroll engine, metrics, and JSON report contract with
 Fluent 2 components (`Card`, `Button`, `TabList`, selection controls, fields,
 progress, and so on).
@@ -138,7 +144,12 @@ cn.enaium.compencil.benchmarks.fluent.test cat files/fluent-benchmark/SC-001.jso
 Renderer selection, warmup defaults, real-window timing tolerance, and the
 display-list/GPU measurement limits match the Material 3 suite. On the
 reference Android device, the default `SC-001` run passes 300 frames at
-118.52 fps (p95 8.89 ms, 0 jank, 0 dropped frames) on Vulkan.
+119.02 fps (p95 8.76 ms, 0 jank, 1 dropped frame) on Vulkan, and `SC-013`
+(L1, 5-second warmup + 300 frames) passes at 119.27 fps (p95 8.67 ms,
+1 jank, 4 dropped frames). Material 3 `SC-001` passes at 120.02 fps
+(p95 8.50 ms, 0 jank, 1 dropped frame) and `SC-013` at 118.43 fps
+(p95 8.59 ms, 2 jank, 7 dropped frames). Real-window tests use the
+`min(12%, 1 ms)` P95 tolerance.
 
 ## Multi-scenario Compencil vs GPUI suite
 

@@ -112,6 +112,7 @@ fun FluentBenchmarkPage(state: BenchmarkPageState) {
                 BenchmarkPage.COMPONENTS -> ComponentsBenchmark(state)
                 BenchmarkPage.NESTED_SCROLL -> NestedScrollBenchmark(state)
                 BenchmarkPage.EXTREME_STRESS -> ExtremeStressBenchmark(state)
+                BenchmarkPage.OVERLAYS -> OverlaysBenchmark(state)
             }
         }
     }

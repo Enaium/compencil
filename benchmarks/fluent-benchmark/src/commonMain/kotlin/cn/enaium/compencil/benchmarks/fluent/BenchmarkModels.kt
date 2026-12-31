@@ -22,7 +22,7 @@
 
 package cn.enaium.compencil.benchmarks.fluent
 
-/** The eight Fluent 2 stress pages described by the benchmark reference. */
+/** The Fluent 2 stress pages described by the benchmark reference. */
 enum class BenchmarkPage(val title: String) {
     DASHBOARD("Dashboard"),
     SOCIAL_FEED("Social Feed"),
@@ -32,6 +32,7 @@ enum class BenchmarkPage(val title: String) {
     COMPONENTS("Components"),
     NESTED_SCROLL("Nested Scroll"),
     EXTREME_STRESS("Extreme Stress"),
+    OVERLAYS("Overlays"),
 }
 
 /** Dynamic workload levels L0 through L4. */
@@ -98,7 +99,7 @@ data class BenchmarkScenario(
     }
 }
 
-/** Built-in scenarios SC-001 through SC-012. */
+/** Built-in scenarios SC-001 through SC-013. */
 object BenchmarkScenarios {
     val all: List<BenchmarkScenario> = listOf(
         BenchmarkScenario(
@@ -238,6 +239,17 @@ object BenchmarkScenarios {
             maxSpeedPxPerSecond = 2000f,
             workloadLevel = WorkloadLevel.L2,
             seed = 1012L,
+        ),
+        BenchmarkScenario(
+            id = "SC-013",
+            name = "Overlays",
+            pages = listOf(BenchmarkPage.OVERLAYS),
+            durationSeconds = 300,
+            scrollMode = AutoScrollMode.PING_PONG,
+            minSpeedPxPerSecond = 300f,
+            maxSpeedPxPerSecond = 300f,
+            workloadLevel = WorkloadLevel.L1,
+            seed = 1013L,
         ),
     )
 

@@ -34,8 +34,10 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.CompositingStrategy
 import cn.enaium.compencil.ui.Constraints
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.Layout
@@ -45,21 +47,22 @@ import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.align
-import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
+import cn.enaium.compencil.ui.drawBehind
 import cn.enaium.compencil.ui.focusable
+import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.rememberPopupPositionProvider
-import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.semantics
 import cn.enaium.compencil.ui.size
 
@@ -79,50 +82,92 @@ fun DropdownMenu(
     offset: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        positionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/**
+ * State-backed variant of [DropdownMenu] for menus anchored to moving content.
+ *
+ * The anchor is read during popup measurement instead of composition, so
+ * scrolling the trigger does not recompose the menu's items.
+ */
+@Composable
+fun DropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    anchor: State<Rect>,
+    modifier: Modifier = Modifier,
+    offset: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        positionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+        modifier = modifier,
+        content = content,
+    )
+}
+
+@Composable
+private fun DropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    positionProvider: PopupPositionProvider,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    val alpha = remember { AnimatableFloat(if (expanded) 1f else 0f) }
+    val alphaAnimation = remember { AnimatableFloat(if (expanded) 1f else 0f) }
+    val scaleAnimation = remember { AnimatableFloat(0.86f) }
     val present = remember { mutableStateOf(expanded) }
     LaunchedEffect(expanded) {
         if (expanded) {
             present.value = true
-            alpha.animateTo(1f, tween(120))
+            alphaAnimation.animateTo(1f, tween(120))
         } else if (present.value) {
-            alpha.animateTo(0f, tween(90))
+            alphaAnimation.animateTo(0f, tween(90))
             present.value = false
         }
     }
+    LaunchedEffect(expanded) {
+        scaleAnimation.animateTo(if (expanded) 1f else 0.86f, tween(if (expanded) 140 else 90))
+    }
     if (present.value) {
+        val alphaState = alphaAnimation.value
+        val scaleState = scaleAnimation.value
         Popup(
-            popupPositionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+            popupPositionProvider = positionProvider,
             onDismissRequest = onDismissRequest,
         ) {
-            Box(Modifier.alpha(alpha.value.value)) {
-                MenuSurfaceScale(expanded) {
-                    Surface(
-                        modifier = modifier.semantics { role = SemanticsRole.Menu },
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = scheme.surfaceContainer,
-                        contentColor = scheme.onSurface,
-                        shadowElevation = 3.dp,
-                    ) {
-                        Layout(Modifier.padding(vertical = 8.dp).verticalScroll(rememberScrollState()), MenuColumnPolicy) {
-                            content()
-                        }
+            Box(
+                Modifier.graphicsLayer {
+                    alpha = alphaState.value.coerceIn(0f, 1f)
+                    val currentScale = scaleState.value.coerceIn(0f, 1f)
+                    scaleX = currentScale
+                    scaleY = currentScale
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+            ) {
+                Surface(
+                    modifier = modifier.semantics { role = SemanticsRole.Menu },
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = scheme.surfaceContainer,
+                    contentColor = scheme.onSurface,
+                    shadowElevation = 3.dp,
+                ) {
+                    Layout(Modifier.padding(vertical = 8.dp).verticalScroll(rememberScrollState()), MenuColumnPolicy) {
+                        content()
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MenuSurfaceScale(expanded: Boolean, content: @Composable () -> Unit) {
-    val scale = remember { AnimatableFloat(0.86f) }
-    LaunchedEffect(expanded) {
-        scale.animateTo(if (expanded) 1f else 0.86f, tween(if (expanded) 140 else 90))
-    }
-    Box(Modifier.scale(scale.value.value)) {
-        content()
     }
 }
 
@@ -144,15 +189,16 @@ fun DropdownMenuItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val stateAlpha = maxOf(
-        stateLayerAlpha(source, enabled),
-        animateFloatAsState(if (enabled && source.isFocused.value) 0.08f else 0f, ControlMotion).value,
-    )
+    val layer = animatedStateLayerAlpha(source, enabled)
+    val focusLayer = animateFloatAsState(if (enabled && source.isFocused.value) 0.08f else 0f, ControlMotion)
     val contentColor = if (enabled) scheme.onSurface else scheme.onSurface.withAlpha(0.38f)
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .background(scheme.onSurface.withAlpha(stateAlpha))
+            .drawBehind {
+                val stateAlpha = maxOf(layer.value, focusLayer.value).coerceIn(0f, 1f)
+                if (stateAlpha > 0f) drawRect(scheme.onSurface.withAlpha(stateAlpha))
+            }
             .clickable(enabled, source, onClick = onClick)
             .hoverable(enabled, source)
             .focusable(enabled, source)

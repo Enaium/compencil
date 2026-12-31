@@ -619,7 +619,9 @@ public final class cn/enaium/compencil/material3/MaterialThemeKt {
 
 public final class cn/enaium/compencil/material3/MenuKt {
 	public static final fun DropdownMenu-GQ43Cnc (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/Modifier;FLkotlin/jvm/functions/Function0;)V
+	public static final fun DropdownMenu-GQ43Cnc (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/runtime/State;Lcn/enaium/compencil/ui/Modifier;FLkotlin/jvm/functions/Function0;)V
 	public static synthetic fun DropdownMenu-GQ43Cnc$default (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/geometry/Rect;Lcn/enaium/compencil/ui/Modifier;FLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun DropdownMenu-GQ43Cnc$default (ZLkotlin/jvm/functions/Function0;Lcn/enaium/compencil/runtime/State;Lcn/enaium/compencil/ui/Modifier;FLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun DropdownMenuDivider (Lcn/enaium/compencil/ui/Modifier;)V
 	public static synthetic fun DropdownMenuDivider$default (Lcn/enaium/compencil/ui/Modifier;ILjava/lang/Object;)V
 	public static final fun DropdownMenuItem (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Z)V

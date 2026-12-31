@@ -235,7 +235,19 @@ internal class DeviceFrame(
     val draws = ArrayList<DeviceDraw>(list.commands.size.coerceAtLeast(8))
     private var transform = Matrix.Identity
     private var transformTranslationOnly = true
+    private var transformFastScale = 1f
     private var transforms: ArrayList<Matrix>? = null
+    private fun updateTransformFlags() {
+        transformTranslationOnly = transform.isTranslationOnly
+        transformFastScale = if (
+            transform.b == 0f && transform.c == 0f &&
+            transform.a > 0f && transform.a == transform.d
+        ) {
+            transform.a
+        } else {
+            0f
+        }
+    }
     private var alpha = 1f
     private var alphas: ArrayList<Float>? = null
     private var visible = Rect(0f, 0f, width.toFloat(), height.toFloat())
@@ -622,13 +634,13 @@ internal class DeviceFrame(
             is DrawCommand.PushTransform -> {
                 (transforms ?: ArrayList<Matrix>(4).also { transforms = it }).add(transform)
                 transform *= c.matrix
-                transformTranslationOnly = transform.isTranslationOnly
+                updateTransformFlags()
             }
             DrawCommand.PopTransform -> {
                 val stack = transforms
                 if (stack != null && stack.isNotEmpty()) {
                     transform = stack.removeAt(stack.lastIndex)
-                    transformTranslationOnly = transform.isTranslationOnly
+                    updateTransformFlags()
                 }
             }
             is DrawCommand.PushAlpha -> {
@@ -650,18 +662,29 @@ internal class DeviceFrame(
                 } else {
                     clipRecord = ClipRecord(clipRecord, c.rect, radii, null, PathFillType.NonZero, transform)
                 }
-                if (!pathClipActive && fastClipOk && transformTranslationOnly) {
+                if (!pathClipActive && fastClipOk && transformFastScale > 0f) {
                     if (radii != CornerRadius.Zero) {
-                        val candidate = c.rect.translate(transform.tx, transform.ty)
+                        val scale = transformFastScale
+                        val candidate = if (scale == 1f) {
+                            c.rect.translate(transform.tx, transform.ty)
+                        } else {
+                            Rect(
+                                c.rect.left * scale + transform.tx,
+                                c.rect.top * scale + transform.ty,
+                                c.rect.right * scale + transform.tx,
+                                c.rect.bottom * scale + transform.ty,
+                            )
+                        }
+                        val candidateRadii = if (scale == 1f) radii else radii.scaled(scale)
                         val existing = fastClipRect
-                        if (existing != null && (existing != candidate || fastClipRadii != radii)) {
+                        if (existing != null && (existing != candidate || fastClipRadii != candidateRadii)) {
                             // Fast shaders evaluate one rounded clip. When the inner clip is
                             // fully inside the outer rounded rect, dropping the outer clip is
                             // exact and keeps the nested content on the specialized path.
                             val outerRadii = fastClipRadii ?: CornerRadius.Zero
                             if (roundedRectContains(existing, outerRadii, candidate)) {
                                 fastClipRect = candidate
-                                fastClipRadii = radii
+                                fastClipRadii = candidateRadii
                             } else {
                                 fastClipOk = false
                                 fastClipRect = null
@@ -669,7 +692,7 @@ internal class DeviceFrame(
                             }
                         } else if (existing == null) {
                             fastClipRect = candidate
-                            fastClipRadii = radii
+                            fastClipRadii = candidateRadii
                         }
                     }
                 } else {
@@ -818,23 +841,26 @@ internal class DeviceFrame(
                 if (glyphs != null && c.layout.colorMask == null) {
                     val factor = c.alpha * alpha
                     val packedAlpha = (c.color.alpha * factor).roundToInt().coerceIn(0, 255)
-                    val fast = packedAlpha > 0 && !visible.isEmpty && transformTranslationOnly &&
+                    val fast = packedAlpha > 0 && !visible.isEmpty && transformFastScale > 0f &&
                         !pathClipActive && (clipRecord == null || fastClipOk)
                     if (fast) {
                         val packed = (packedAlpha shl 24) or (c.color.red shl 16) or
                             (c.color.green shl 8) or c.color.blue
                         val roundedClip = if (fastClipOk) fastClipRect else null
                         val clipRadii = if (roundedClip != null) fastClipRadii ?: CornerRadius.Zero else CornerRadius.Zero
+                        val scale = transformFastScale
                         val tx = transform.tx
                         val ty = transform.ty
                         val unit = Rect(0f, 0f, 1f, 1f)
                         for (index in 0 until glyphs.size) {
                             val image = glyphs.imageAt(index)
+                            val left = c.origin.x + glyphs.leftAt(index)
+                            val top = c.origin.y + glyphs.topAt(index)
                             val destination = Rect(
-                                c.origin.x + glyphs.leftAt(index) + tx,
-                                c.origin.y + glyphs.topAt(index) + ty,
-                                c.origin.x + glyphs.leftAt(index) + tx + image.width,
-                                c.origin.y + glyphs.topAt(index) + ty + image.height,
+                                left * scale + tx,
+                                top * scale + ty,
+                                (left + image.width) * scale + tx,
+                                (top + image.height) * scale + ty,
                             )
                             val clipped = destination.intersect(visible)
                             if (!clipped.isEmpty) {
@@ -1138,10 +1164,37 @@ internal class DeviceFrame(
         if (transformTranslationOnly) {
             return Rect(r.left + transform.tx, r.top + transform.ty, r.right + transform.tx, r.bottom + transform.ty)
         }
+        if (transformFastScale > 0f) {
+            val scale = transformFastScale
+            return Rect(
+                r.left * scale + transform.tx,
+                r.top * scale + transform.ty,
+                r.right * scale + transform.tx,
+                r.bottom * scale + transform.ty,
+            )
+        }
         val c = transform.map(r.center)
         val w = (abs(transform.a)*r.width + abs(transform.c)*r.height)/2
         val h = (abs(transform.b)*r.width + abs(transform.d)*r.height)/2
         return Rect(c.x-w,c.y-h,c.x+w,c.y+h)
+    }
+
+    private fun mapFastRect(r: Rect): Rect {
+        val scale = transformFastScale
+        if (scale == 1f) {
+            return Rect(
+                r.left + transform.tx,
+                r.top + transform.ty,
+                r.right + transform.tx,
+                r.bottom + transform.ty,
+            )
+        }
+        return Rect(
+            r.left * scale + transform.tx,
+            r.top * scale + transform.ty,
+            r.right * scale + transform.tx,
+            r.bottom * scale + transform.ty,
+        )
     }
 
     private fun deviceBounds(rect: Rect): Rect =
@@ -1166,6 +1219,7 @@ internal class DeviceFrame(
         val factor = opacity * alpha
         val solid = resolved as? Brush.Solid
         val translationOnly = transformTranslationOnly
+        val fastScale = transformFastScale
         val fastClipAllowed = clipRecord == null || fastClipOk
         val roundedClip = if (fastClipOk) fastClipRect else null
         val roundedClipRadii = fastClipRadii ?: CornerRadius.Zero
@@ -1184,11 +1238,11 @@ internal class DeviceFrame(
                 draws.add(DeviceDraw(0, bounds, null, false, fast = FastRect(bounds, packed, a == 255 && aligned)))
                 return
             }
-            if (fastClipAllowed && !pathClipActive && (kind == ROUNDED_RECT || (kind == RECT && clipRecord != null)) && translationOnly) {
+            if (fastClipAllowed && !pathClipActive && (kind == ROUNDED_RECT || (kind == RECT && clipRecord != null)) && fastScale > 0f) {
                 val device = deviceBounds(rect)
                 if (device.isEmpty) return
-                val shapeRect = rect.translate(transform.tx, transform.ty)
-                val shapeRadii = corners.clampedTo(rect)
+                val shapeRect = mapFastRect(rect)
+                val shapeRadii = corners.scaled(fastScale).clampedTo(shapeRect)
                 val needsClip = roundedClip != null &&
                     !(roundedClip == shapeRect && roundedClipRadii == shapeRadii)
                 draws.add(DeviceDraw(0, device, null, false, rounded = FastRoundRect(
@@ -1201,8 +1255,8 @@ internal class DeviceFrame(
                 )))
                 return
             }
-            if (fastClipAllowed && !pathClipActive && (kind == IMAGE || kind == TEXT_MASK) && image != null && translationOnly) {
-                val destination = rect.translate(transform.tx, transform.ty)
+            if (fastClipAllowed && !pathClipActive && (kind == IMAGE || kind == TEXT_MASK) && image != null && fastScale > 0f) {
+                val destination = mapFastRect(rect)
                 val clipped = destination.intersect(visible)
                 if (clipped.isEmpty) return
                 val needsClip = roundedClip != null
@@ -1220,20 +1274,21 @@ internal class DeviceFrame(
                 )))
                 return
             }
-            if (fastClipAllowed && !pathClipActive && enableFastBorders && kind == BORDER && borderWidth > 0f && translationOnly) {
-                val out = rect.translate(transform.tx, transform.ty)
-                val radius = maxOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
+            if (fastClipAllowed && !pathClipActive && enableFastBorders && kind == BORDER && borderWidth > 0f && fastScale > 0f) {
+                val out = mapFastRect(rect)
+                val scaledCorners = corners.scaled(fastScale).clampedTo(out)
+                val radius = maxOf(scaledCorners.topLeft, scaledCorners.topRight, scaledCorners.bottomRight, scaledCorners.bottomLeft)
                     .coerceIn(0f, minOf(out.width, out.height) * 0.5f)
                 val clipRect = roundedClip ?: visible
                 val clipRadii = if (roundedClip != null) roundedClipRadii else CornerRadius.Zero
-                val edge = borderWidth
+                val edge = borderWidth * fastScale
                 // The border shader evaluates the analytic ring; one quad avoids
                 // splitting small controls into four or eight separate GPU draws.
                 if (out.width * out.height <= 262144f) {
                     val clipped = out.intersect(visible)
                     if (!clipped.isEmpty) {
                         draws.add(DeviceDraw(0, clipped, null, false, border = FastBorder(
-                            bounds = clipped, rect = out, radii = corners, color = packed,
+                            bounds = clipped, rect = out, radii = scaledCorners, color = packed,
                             clip = clipRect, clipRadii = clipRadii, width = edge,
                         )))
                     }
@@ -1257,7 +1312,7 @@ internal class DeviceFrame(
                         val clipped = part.intersect(visible)
                         if (!clipped.isEmpty) {
                             draws.add(DeviceDraw(0, clipped, null, false, border = FastBorder(
-                                bounds = clipped, rect = out, radii = corners, color = packed,
+                                bounds = clipped, rect = out, radii = scaledCorners, color = packed,
                                 clip = clipRect, clipRadii = clipRadii, width = edge,
                             )))
                         }

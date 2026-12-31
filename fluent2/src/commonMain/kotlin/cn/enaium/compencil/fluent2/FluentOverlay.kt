@@ -39,6 +39,7 @@ import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.CompositingStrategy
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalDensity
@@ -51,7 +52,6 @@ import cn.enaium.compencil.ui.PopupProperties
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
-import cn.enaium.compencil.ui.alpha
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.border
 import cn.enaium.compencil.ui.clickable
@@ -62,11 +62,9 @@ import cn.enaium.compencil.ui.graphicsLayer
 import cn.enaium.compencil.ui.boundsInRoot
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
-import cn.enaium.compencil.ui.offset
 import cn.enaium.compencil.ui.onPlaced
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.rememberPopupPositionProvider
-import cn.enaium.compencil.ui.scale
 import cn.enaium.compencil.ui.shadow
 import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.ui.widthIn
@@ -403,12 +401,17 @@ private fun AnimatedToast(
             onHidden()
         }
     }
-    val value = progress.value.value.coerceIn(0f, 1f)
+    val progressState = progress.value
     Box(
-        Modifier
-            .graphicsLayer { alpha = value }
-            .offset(y = 8.dp * (1f - value))
-            .scale(0.96f + 0.04f * value),
+        Modifier.graphicsLayer {
+            val value = progressState.value.coerceIn(0f, 1f)
+            alpha = value
+            translationY = 8.dp.toPx() * (1f - value)
+            val toastScale = 0.96f + 0.04f * value
+            scaleX = toastScale
+            scaleY = toastScale
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
     ) {
         Toast(
             title = toast.title,

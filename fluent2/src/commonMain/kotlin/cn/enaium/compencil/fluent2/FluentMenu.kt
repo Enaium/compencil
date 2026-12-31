@@ -35,6 +35,7 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Constraints
@@ -46,6 +47,7 @@ import cn.enaium.compencil.ui.MeasurePolicy
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.MutableInteractionSource
 import cn.enaium.compencil.ui.Popup
+import cn.enaium.compencil.ui.PopupPositionProvider
 import cn.enaium.compencil.ui.Row
 import cn.enaium.compencil.ui.SemanticsRole
 import cn.enaium.compencil.ui.Text
@@ -77,8 +79,39 @@ fun Menu(
     offset: Dp = 4.dp,
     content: @Composable () -> Unit,
 ) {
+    Menu(
+        onDismissRequest = onDismissRequest,
+        positionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+        modifier = modifier,
+        content = content,
+    )
+}
+
+@Composable
+internal fun Menu(
+    onDismissRequest: () -> Unit,
+    anchor: State<Rect>,
+    modifier: Modifier = Modifier,
+    offset: Dp = 4.dp,
+    content: @Composable () -> Unit,
+) {
+    Menu(
+        onDismissRequest = onDismissRequest,
+        positionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+        modifier = modifier,
+        content = content,
+    )
+}
+
+@Composable
+private fun Menu(
+    onDismissRequest: () -> Unit,
+    positionProvider: PopupPositionProvider,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     Popup(
-        popupPositionProvider = rememberPopupPositionProvider(anchor, gap = offset),
+        popupPositionProvider = positionProvider,
         onDismissRequest = onDismissRequest,
     ) {
         FluentAppear(offsetFromY = 4.dp) {

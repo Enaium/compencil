@@ -126,7 +126,7 @@ fun MenuButton(
         content()
     }
     if (open) {
-        Menu(onDismissRequest = { onOpenChange(false) }, anchor = anchor.value) {
+        Menu(onDismissRequest = { onOpenChange(false) }, anchor = anchor) {
             MenuPopover {
                 MenuList {
                     menuContent()

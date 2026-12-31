@@ -47,6 +47,9 @@ object BenchmarkCounts {
     const val NESTED_INNER_COLUMN_ITEMS = 60
     const val NESTED_LAZY_ITEMS = 120
     const val NESTED_GRID_ITEMS = 80
+    const val OVERLAY_ITEMS = 1_000
+    const val OVERLAY_MENU_ITEMS = 4
+    const val OVERLAY_DIALOGS = 3
 }
 
 enum class FeedKind { TEXT, IMAGE, GALLERY, POLL }
@@ -401,6 +404,7 @@ class BenchmarkDataset(val seed: Long) {
             BenchmarkCounts.NESTED_GRID_ITEMS
 
         BenchmarkPage.EXTREME_STRESS -> BenchmarkCounts.FEED_ITEMS
+        BenchmarkPage.OVERLAYS -> BenchmarkCounts.OVERLAY_ITEMS + BenchmarkCounts.OVERLAY_DIALOGS
     }
 }
 
