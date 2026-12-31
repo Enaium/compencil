@@ -151,6 +151,15 @@ reference Android device, the default `SC-001` run passes 300 frames at
 (p95 8.59 ms, 2 jank, 7 dropped frames). Real-window tests use the
 `min(12%, 1 ms)` P95 tolerance.
 
+Cross-compiled `mingwX64` and native `linuxX64` release executables also passed
+all 13 scenarios for both suites (300 measured frames, 30 warmup). On native
+Arch Linux x64, `SC-013` measured 9133.2/9211.1 fps with p95 0.25/0.22 ms
+(Material/Fluent); on Windows x64 it measured 5985.5/6435.2 fps with p95
+0.27/0.24 ms. Native Linux also ran `benchmarks:compencil:windowFrames` with
+checkerboard readback on Vulkan, OpenGL 4.6, and Software; see
+[`PLATFORM_MATRIX.md`](../PLATFORM_MATRIX.md) for host, renderer, and native
+test details.
+
 ## Multi-scenario Compencil vs GPUI suite
 
 `python3 benchmarks/scenarios.py` builds the Kotlin/Native (default) or JVM

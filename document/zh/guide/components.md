@@ -94,6 +94,8 @@ OutlinedTextField(
 
 对话框 API 属于各自的设计系统。浮层会连同调用处的组合局部值、模态状态、遮罩和本地清理逻辑一起组合到窗口级浮层中，不需要单独安装 `PopupHost`。Material 提供 `Dialog`、`AlertDialog`、菜单、面板和拾取器；Fluent 提供 `Dialog`、菜单、浮出控件和拾取器。
 
+需要跟随移动锚点或动画遮罩时，使用状态重载：`rememberPopupPositionProvider(anchor: State<Rect>)`、`PopupProperties(scrimAlphaState = ...)` 和 Material 的 `DropdownMenu(anchor: State<Rect>)`。它们在浮层测量或绘制阶段读取状态，因此滚动触发器和淡入动画不会重组浮层内容。Material `TooltipBox` 在悬停 500ms 后显示，触摸长按显示 1.5 秒；其触发器不是焦点停靠点。
+
 返回键和 Escape 会先关闭活动模态浮层，再交给页面级返回处理器。参见[输入与返回键](/zh/guide/input-back)。
 
 ## Foundation 原语

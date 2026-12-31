@@ -319,8 +319,9 @@ while debug APKs intentionally carry all four for adb testing.
   its canvas. Native Apple SDL windows expose AppKit or UIKit elements.
 - `SdlApplication.activeRendererName` identifies the selected desktop renderer.
   The browser input canvas exposes `data-compencil-renderer`.
-- Windows, Linux, iOS-device, tvOS, and watchOS are compile-level only.
-  Android JVM and Android Native have real-window evidence. The Material,
+- Windows x64 and Linux x64 now have native runtime, window, and GPU evidence
+  (see `PLATFORM_MATRIX.md`); iOS-device, tvOS, and watchOS are compile-level
+  only. Android JVM and Android Native have real-window evidence. The Material,
   Fluent, tiny, navigation, Koin, and Coil Android Native samples launched on an
   API 36 arm64 device at 480 dpi; system fonts, real density, live font scale,
   IME insets and focused-field scrolling, system Back, gallery rendering, and
@@ -388,16 +389,18 @@ Portal details. Never print signing keys, passwords, or tokens.
 
 ## Release status and remaining gates
 
-Latest developer-preview release: **0.1.6** (not production-ready). The current
+Latest developer-preview release: **0.1.7** (not production-ready). The current
 version catalog is core/compiler `0.1.7`, Gradle plugin `0.1.1`, utilities
 `navigationUtilities = 0.1.3`, `koinUtilities = 0.1.1`,
-`coilUtilities = 0.1.2`, and `pagingUtilities = 0.1.1`. The 0.1.6 status
+`coilUtilities = 0.1.2`, and `pagingUtilities = 0.1.1`. The 0.1.7 status
 addendum in `docs/RELEASE_QUALIFICATION.md` and the current release notes
-(`docs/RELEASE_NOTES_0.1.6.md`) are the evidence base; the compatibility matrix
-is [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). The 0.1.5 and 0.1.1
-qualification records remain historical evidence. The current tree additionally
-includes expanded Foundation components, offscreen external-frame rendering, and
-Kotlin Multiplatform benchmarks with JS/WasmJS browser targets.
+(`docs/RELEASE_NOTES_0.1.7.md`) are the evidence base; the compatibility matrix
+is [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). The 0.1.6 and earlier
+qualification records and release notes remain historical evidence. The current
+tree adds Material 3 and Fluent 2 scrolling stress benchmark suites, draw-phase
+overlay and control animations with state-backed popup anchoring, SDL_GPU
+uniform-scale fast paths and lazy pipeline startup, and native Linux x64 and
+Windows x64 benchmark evidence.
 
 Before a stable/production release:
 
@@ -405,22 +408,23 @@ Before a stable/production release:
 2. Qualify cross-thread snapshot mutation and long-running stress behavior.
 3. Measure the 5k offscreen render gap, long-running allocation, GC, and
    GPU-resource behavior against the release gate.
-4. Exercise Windows/Linux/iOS-device window and input paths on hardware.
+4. Complete Windows/Linux input-interaction validation and iOS-device/tvOS/watchOS hardware verification.
 5. Keep the versioned Compose API/component compatibility matrix current.
 
 Known gaps: complete Material/Fluent conformance and exhaustive parameter
 parity; nested-scroll prefetch policy; JVM desktop/Linux/Windows native
-accessibility systems; hardware verification for Windows, Linux, iOS device,
-tvOS, and watchOS; long-soak/GC/GPU-memory qualification; color-font painting
-beyond color masks; release provenance. Per-draw non-source-over blend modes
-use the explicit software reference; large/anisotropic/Progressive GPU layers
-use isolated CPU layer fallbacks. Offscreen external frames use OpenGL
+accessibility systems; Windows/Linux input injection and iOS-device/tvOS/watchOS
+hardware verification; long-soak/GC/GPU-memory qualification; color-font
+painting beyond color masks; release provenance. Per-draw non-source-over blend
+modes use the explicit software reference; large/anisotropic/Progressive GPU
+layers use isolated CPU layer fallbacks. Offscreen external frames use OpenGL
 texture/FBO slots with per-slot fences on the GPU path; Vulkan/Metal/D3D11
 handles are descriptors for future backend import, YUV/HDR conversion is not
 implemented, and non-CPU handles are skipped by CPU-rasterization fallbacks.
 Browser WebGL2 benchmark paths are verified in ChromeHeadless; a WebGPU browser
 benchmark remains unavailable there because headless Chrome exposes no
-`navigator.gpu`.
+`navigator.gpu`. Software/OpenGL fallback paths remain slower than SDL_GPU
+Vulkan on high-overdraw workloads such as the 5,000-square windowed benchmark.
 
 ## Benchmarks
 

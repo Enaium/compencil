@@ -109,6 +109,14 @@ scrim, and local cleanup; there is no separate `PopupHost` to install. Material
 provides `Dialog`, `AlertDialog`, menus, sheets, and pickers; Fluent provides
 `Dialog`, menus, flyouts, and pickers.
 
+For moving anchors or animated scrims, use the state-backed overloads:
+`rememberPopupPositionProvider(anchor: State<Rect>)`,
+`PopupProperties(scrimAlphaState = ...)`, and Material
+`DropdownMenu(anchor: State<Rect>)`. They read state during popup measurement
+or draw, so scrolling triggers and fade animations do not recompose popup
+content. Material `TooltipBox` opens on hover after 500 ms and on touch
+long-press for 1.5 s; its trigger is not a focus stop.
+
 Back buttons and Escape dismiss active modal overlays before page-level back
 handlers run. See [input and back handling](/guide/input-back).
 

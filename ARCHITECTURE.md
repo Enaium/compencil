@@ -177,7 +177,12 @@ pipeline, and a color target that
 is blitted to the swapchain. The GL paths use a desktop GL or GLES 3 context.
 The backend probe reads pixels from the actual color target, mutates an image,
 resizes the window, and checks a second frame before presentation. A software
-backend presents the reference renderer's pixels when selected.
+backend presents the reference renderer's pixels when selected. Solid
+rectangles use instanced batches; rounded shapes, borders, images, text masks
+and uniform-scale transformed primitives have specialized SDL_GPU pipelines.
+The large generic and layer shaders compile lazily on first use, and small icon
+paths rasterize to cached coverage masks on first sighting instead of forcing
+the general shader during startup.
 
 The browser host tries WebGPU and then WebGL2. Both consume the same display
 list. Geometry and glyph masks go to the active device. Canvas 2D presents the
@@ -215,7 +220,10 @@ state and retains their current opacity and paint order when interrupted.
 `updateTransition` coordinates properties with separate durations on the same
 clock. A retarget starts at the displayed values. `animateContentSize` measures
 the target child and reports the interpolated size to its parent so siblings
-move on intermediate frames.
+move on intermediate frames. Overlay and control components may keep an
+animation `State` and read it inside `graphicsLayer` or `drawBehind` so fades,
+scales, scrims and state layers update without recomposing their content;
+state-backed popup anchors are read during popup measurement in the same way.
 
 ## 6. Input, focus, and semantics
 

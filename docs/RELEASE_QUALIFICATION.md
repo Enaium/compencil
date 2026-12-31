@@ -1,5 +1,84 @@
 # Compencil Release Qualification
 
+## 0.1.7 Developer Preview Status
+
+**Status:** CONDITIONAL PASS for a developer-preview (`0.1.7`) release.
+**Not approved:** production-ready / Compose-parity claim.
+**Date:** 2026-12-31.
+**Reference target:** Jetpack Compose public behavior where the API exists;
+Compose is a behavioral reference, not an ABI source.
+Current core/compiler version: `0.1.7`; utilities remain at
+`navigationUtilities = 0.1.3`, `koinUtilities = 0.1.1`,
+`coilUtilities = 0.1.2`, and `pagingUtilities = 0.1.1`.
+
+This addendum records the benchmark, overlay animation, SDL GPU startup and
+rendering, and cross-platform verification work since 0.1.6. The 0.1.6, 0.1.5,
+and 0.1.1 addenda remain historical evidence.
+
+### 0.1.7 verification evidence
+
+- Material 3 and Fluent 2 benchmark suites: `benchmarks:material3-benchmark` and
+  `benchmarks:fluent-benchmark` compile for JVM, macOS/Linux/Windows desktop
+  native, and Android. Both cover nine pages, `SC-001`–`SC-013`, `L0`–`L4`
+  workloads, deterministic auto-scroll, JSON reports, CLI gates, JVM/native
+  tests, and real Android SDL device instrumentation. JVM and native benchmark
+  tests and Android device-test compilation passed. On a physical 120 Hz
+  Android 16 device, both suites passed with `SC-001` near 119–120 fps and
+  `SC-013` near 118–119 fps on Vulkan. Cross-compiled release executables
+  passed all 13 scenarios on Windows x64 (native) and native Arch Linux x64;
+  native Linux `SC-013` measured 9133.2/9211.1 fps (Material/Fluent) with p95
+  0.25/0.22 ms, and Windows x64 measured 5985.5/6435.2 fps with p95
+  0.27/0.24 ms. See `benchmarks/README.md` and `PLATFORM_MATRIX.md`.
+- Overlay animation and APIs: popup scrims accept
+  `PopupProperties.scrimAlphaState`; state-backed anchors are available through
+  `rememberPopupPositionProvider(State<Rect>)` and Material
+  `DropdownMenu(anchor: State<Rect>)`; popup portal entries use stable saveable
+  keys. Material popup/dialog/menu/button state layers and Fluent 2 overlay and
+  control animations read `State` in the draw phase. API dumps
+  `ui/api/jvm/ui.api` and `material3/api/jvm/material3.api` were updated;
+  `UiLayoutTest`, `TooltipTest`, Material/Fluent JVM tests, and the benchmark
+  overlay stress scenario cover the changes.
+- SDL GPU startup and rendering: the generic and layer SDL_GPU pipelines are
+  compiled lazily on first use, small icon paths rasterize on first sighting,
+  nested capsule clips containing circular clips stay on the fast path, and
+  uniform-scale transforms use specialized rounded-clip, rounded-rect,
+  text/image-mask, border, and glyph paths. Debug sample startup to first SDL
+  frame on the Android 16 test device improved from roughly 3.0–3.4 s to
+  1.7–2.2 s. `:platform-sdl:jvmTest`, Android compile checks, and native
+  `_release` benchmark runs passed; native Linux window-frames readback matched
+  the checkerboard on Vulkan, OpenGL 4.6, and Software, including both NVIDIA
+  RTX 4060 and Mesa radeon Vulkan ICDs.
+- Components, runtime, and compiler: Material `FilterChip`, outlined text field
+  border path, progress indicators, and `TooltipBox` hover/long-press behavior
+  were updated; Fluent 2 draw-phase animation reads reduce recomposition;
+  Android text line-height centering and Android Auto renderer ordering
+  (`Vulkan`, `OpenGL ES`, `Software`) were updated. `LocalInlineLayoutContent`
+  defaults to scoped content, `onPlaced` dispatch skips callback-free subtrees
+  and caches coordinates, and draw culling avoids clipped backgrounds, shadows,
+  borders, text, and bounded images. Compiler stability inference adds
+  `Insets`/`InsetsPx`, lazy/scroll states, grid/flow placement types, and
+  alignment/content-scale types. The corresponding `ui`, `foundation`,
+  `material3`, `fluent2`, `animation`, `runtime`, and benchmark tests passed;
+  `PLATFORM_MATRIX.md` records 785 passing checks across 16 native test modules
+  on native Linux x64.
+- Release verification: `./gradlew jvmTest :compiler-contract:test apiCheck`
+  passed for the 0.1.7 tree; non-published benchmark modules are excluded from
+  API validation through the root `apiValidation` ignore list.
+
+### 0.1.7 remaining gates
+
+- Complete signed Maven Central publication for `0.1.7` and verify all core,
+  compiler, and utility coordinates from a separate consuming build.
+- Complete hardware input-interaction validation on Windows and Linux; exercise
+  iOS-device, tvOS, and watchOS hardware runtime paths. Linux x64 and Windows x64
+  now have native window/GPU benchmark evidence in `PLATFORM_MATRIX.md`.
+- Complete native accessibility bridges for JVM desktop, Linux, and Windows and
+  verify Android Native TalkBack interaction on a device.
+- Qualify long-soak GC/GPU-memory behavior, including the 5,000-square
+  windowed stress path; keep the Software/OpenGL fallback caveats current.
+- Continue Material 3/Fluent 2 parameter and pixel conformance work, including
+  fractional-scale Wayland OpenGL performance.
+
 ## 0.1.6 Developer Preview Status
 
 **Status:** CONDITIONAL PASS for a developer-preview (`0.1.6`) release.
@@ -7,7 +86,7 @@
 **Date:** 2026-12-26 (current tree update and release publication: 2026-12-29).
 **Reference target:** Jetpack Compose public behavior where the API exists;
 Compose is a behavioral reference, not an ABI source.
-Current core/compiler version: `0.1.6`; utilities: `navigationUtilities = 0.1.3`,
+Historical core/compiler version: `0.1.6`; utilities: `navigationUtilities = 0.1.3`,
 `koinUtilities = 0.1.1`, `coilUtilities = 0.1.2`, `pagingUtilities = 0.1.1`.
 
 This addendum records the post-0.1.5 stabilization work. The 0.1.5 addendum and

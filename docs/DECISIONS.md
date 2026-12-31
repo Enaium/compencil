@@ -219,3 +219,26 @@ composition, and producers can publish off the UI thread through the external
 frame dispatcher. API and backend support for Vulkan, Metal, and D3D11 import,
 YUV/HDR conversion, and CPU readback is explicitly deferred; consumers must
 release leases and respect backend fence/reuse contracts.
+
+## ADR-012: Read overlay and control animation state in the draw phase
+
+**Status:** accepted (2026-12)
+
+**Context.** Popup, menu, dialog, toast, focus/state-layer, and selection
+control transitions can animate for 90–180 ms. Reading their animation
+`State.value` during composition recomposes the component and its children on
+every frame, which adds send/recomposition overhead when Android overlays open
+and under the `SC-013` overlay stress scenario.
+
+**Decision.** Components keep only discrete state (`expanded`, `focused`,
+`checked`, `selected`) in composition and pass animation `State<Float>` or
+`State<Color>` into `graphicsLayer` or `drawBehind` modifiers, using
+`CompositingStrategy.ModulateAlpha` for fades. `PopupProperties` accepts
+`scrimAlphaState`; state-backed anchors
+(`rememberPopupPositionProvider(State<Rect>)`, Material
+`DropdownMenu(anchor: State<Rect>)`) are read during popup measurement.
+
+**Consequences.** Fades, scale, scrim progress, focus rings and state layers
+invalidate draw without recomposing content. Modifier order and clip semantics
+must match the previous composition-driven versions, and animations that
+affect layout or semantics remain composition-driven.

@@ -62,6 +62,8 @@ apiValidation {
         "text",
         "compencil",
         "mvvm",
+        "material3-benchmark",
+        "fluent-benchmark",
         "compencil-bom",
         "compiler-contract",
     )
