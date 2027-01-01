@@ -125,14 +125,32 @@ internal class CompositionLowering : IrGenerationExtension {
         val rememberLambda = pluginContext.referenceFunctions(
             CallableId(runtime, Name.identifier("rememberComposableLambda")),
         ).firstOrNull { it.owner.typeParameters.size == 1 }
+        val sealedSubclasses = collectSealedSubclasses(moduleFragment.files)
         for (file in moduleFragment.files) {
             val finder = pluginContext.finderForSource(file)
             val composer = finder.findClass(ClassId(runtime, Name.identifier("Composer"))) ?: continue
             val current = finder.findProperties(CallableId(runtime, Name.identifier("currentComposer")))
                 .single().owner.getter!!.symbol
-            file.transform(GroupCalls(pluginContext, composer.owner, current, rememberLambda), null)
+            file.transform(
+                GroupCalls(pluginContext, composer.owner, current, rememberLambda, sealedSubclasses),
+                null,
+            )
         }
     }
+}
+
+private fun collectSealedSubclasses(files: List<IrFile>): Map<IrClassSymbol, List<IrClass>> {
+    val result = HashMap<IrClassSymbol, MutableList<IrClass>>()
+    fun visit(declaration: IrDeclaration) {
+        if (declaration !is IrClass) return
+        for (superType in declaration.superTypes) {
+            val symbol = superType.classOrNull ?: continue
+            result.getOrPut(symbol) { ArrayList() }.add(declaration)
+        }
+        declaration.declarations.forEach(::visit)
+    }
+    for (file in files) file.declarations.forEach(::visit)
+    return result
 }
 
 private class GroupCalls(
@@ -140,6 +158,7 @@ private class GroupCalls(
     composer: IrClass,
     private val current: IrSimpleFunctionSymbol,
     private val rememberLambda: IrSimpleFunctionSymbol?,
+    private val sealedSubclasses: Map<IrClassSymbol, List<IrClass>>,
 ) : IrElementTransformerVoidWithContext() {
     private val composerType = composer.defaultType
     private val canRestart = composer.properties.single { it.name.asString() == "canRestartCalls" }.getter!!.symbol
@@ -269,6 +288,23 @@ private class GroupCalls(
         if (simple.arguments.any { it is IrStarProjection }) return false
         val declaration = classSymbol.owner
         if (declaration.hasStabilityAnnotation()) return true
+        if (declaration.modality == Modality.SEALED) {
+            if (simple.arguments.isNotEmpty()) return false
+            val subclasses = sealedSubclasses[classSymbol].orEmpty()
+            if (subclasses.isEmpty()) return false
+            if (!visiting.add(classSymbol)) return false
+            try {
+                for (subclass in subclasses) {
+                    if (subclass.kind != ClassKind.CLASS && subclass.kind != ClassKind.OBJECT) return false
+                    if (!subclass.isObject && subclass.modality != Modality.FINAL) return false
+                    if (subclass.typeParameters.isNotEmpty()) return false
+                    if (!isStableType(subclass.defaultType, substitutions, visiting, depth + 1)) return false
+                }
+                return true
+            } finally {
+                visiting.remove(classSymbol)
+            }
+        }
         if (declaration.kind == ClassKind.INTERFACE || declaration.kind == ClassKind.ANNOTATION_CLASS) return false
         val isEnum = declaration.isEnumClass
         if (declaration.kind != ClassKind.CLASS && declaration.kind != ClassKind.OBJECT && !isEnum) return false

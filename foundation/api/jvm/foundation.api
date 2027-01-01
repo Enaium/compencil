@@ -334,18 +334,68 @@ public final class cn/enaium/compencil/foundation/IconKt {
 
 public final class cn/enaium/compencil/foundation/Icons {
 	public static final field INSTANCE Lcn/enaium/compencil/foundation/Icons;
+	public final fun getAccountCircle ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getAdd ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getAddCircle ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getArrowBack ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowDownward ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowDropDown ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowForward ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowUpward ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getBookmark ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getBookmarkBorder ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCalendarToday ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getCheck ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getChevronLeft ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getChevronRight ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getClear ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getClose ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCopy ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDelete ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDone ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDownload ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getEdit ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getEmail ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getError ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getExpandLess ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getExpandMore ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getFavorite ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFile ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFilterList ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFolder ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFullscreen ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getGridView ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getHelp ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getHome ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getInfo ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getList ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getLocationOn ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getLock ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getLockOpen ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getMenu ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getMoreHoriz ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getMoreVert ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getNotifications ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPause ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getPerson ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPhone ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPlayArrow ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getRefresh ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getRemove ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSave ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getSearch ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSend ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getSettings ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getShare ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getShoppingCart ()Lcn/enaium/compencil/graphics/ImageVector;
 	public final fun getStar ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getThumbUp ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getUpload ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getVisibility ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getVisibilityOff ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getVolumeOff ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getVolumeUp ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getWarning ()Lcn/enaium/compencil/graphics/ImageVector;
 }
 
 public final class cn/enaium/compencil/foundation/ImageKt {
@@ -666,6 +716,23 @@ public final class cn/enaium/compencil/foundation/LazyListState : cn/enaium/comp
 	public final fun stopFling ()V
 }
 
+public final class cn/enaium/compencil/foundation/LazyPrefetchViewport {
+	public fun <init> (IIIZ)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Z
+	public final fun copy (IIIZ)Lcn/enaium/compencil/foundation/LazyPrefetchViewport;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/foundation/LazyPrefetchViewport;IIIZILjava/lang/Object;)Lcn/enaium/compencil/foundation/LazyPrefetchViewport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirstVisibleIndex ()I
+	public final fun getHorizontal ()Z
+	public final fun getLastVisibleIndex ()I
+	public final fun getTotalItems ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class cn/enaium/compencil/foundation/LazyScopeExtensionsKt {
 	public static final fun LazyHorizontalStaggeredGrid-UMpSUUA (Lcn/enaium/compencil/foundation/StaggeredGridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/VerticalArrangement;ZLcn/enaium/compencil/foundation/LazyLayoutCacheWindow;ZLkotlin/jvm/functions/Function1;)V
 	public static synthetic fun LazyHorizontalStaggeredGrid-UMpSUUA$default (Lcn/enaium/compencil/foundation/StaggeredGridCells;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/foundation/LazyStaggeredGridState;Lcn/enaium/compencil/geometry/Insets;FLcn/enaium/compencil/ui/VerticalArrangement;ZLcn/enaium/compencil/foundation/LazyLayoutCacheWindow;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
@@ -849,6 +916,14 @@ public final class cn/enaium/compencil/foundation/MutatorMutex {
 	public final fun mutateWith (Ljava/lang/Object;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun mutateWith$default (Lcn/enaium/compencil/foundation/MutatorMutex;Ljava/lang/Object;Lcn/enaium/compencil/foundation/MutatePriority;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun tryMutate (Lkotlin/jvm/functions/Function0;)Z
+}
+
+public final class cn/enaium/compencil/foundation/NestedScrollPrefetchScheduler : cn/enaium/compencil/ui/NestedScrollConnection {
+	public fun <init> (Lcn/enaium/compencil/foundation/LazyLayoutPrefetchState;Lkotlin/jvm/functions/Function0;)V
+	public fun onPostFling (Lcn/enaium/compencil/ui/Velocity;Lcn/enaium/compencil/ui/Velocity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun onPostScroll (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/NestedScrollSource;)Lcn/enaium/compencil/geometry/Offset;
+	public fun onPreFling (Lcn/enaium/compencil/ui/Velocity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun onPreScroll (Lcn/enaium/compencil/geometry/Offset;Lcn/enaium/compencil/ui/NestedScrollSource;)Lcn/enaium/compencil/geometry/Offset;
 }
 
 public abstract interface class cn/enaium/compencil/foundation/PageInfo {

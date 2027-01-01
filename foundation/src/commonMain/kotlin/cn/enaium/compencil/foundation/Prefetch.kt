@@ -86,6 +86,59 @@ class LazyLayoutPrefetchState(val maxPrefetchCount: Int = 2) {
     }
 }
 
+/** Snapshot of the visible lazy-item range used by [NestedScrollPrefetchScheduler]. */
+data class LazyPrefetchViewport(
+    val firstVisibleIndex: Int,
+    val lastVisibleIndex: Int,
+    val totalItems: Int,
+    val horizontal: Boolean,
+)
+
+/**
+ * Standalone nested-scroll prefetch scheduler for lazy layouts.
+ *
+ * It converts pre- and post-scroll deltas into bounded, deduplicated
+ * lookahead requests on [prefetchState]. Forward scrolls schedule indices
+ * after the last visible item; backward scrolls schedule indices before the
+ * first visible item. Requests outside [LazyPrefetchViewport] or beyond the
+ * state's bounded queue are ignored or evicted in FIFO order.
+ */
+class NestedScrollPrefetchScheduler(
+    private val prefetchState: LazyLayoutPrefetchState,
+    private val viewportProvider: () -> LazyPrefetchViewport?,
+) : NestedScrollConnection {
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        schedule(available)
+        return Offset.Zero
+    }
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        schedule(Offset(consumed.x + available.x, consumed.y + available.y))
+        return Offset.Zero
+    }
+
+    private fun schedule(delta: Offset) {
+        val viewport = viewportProvider() ?: return
+        if (viewport.totalItems <= 0) return
+        val axisDelta = if (viewport.horizontal) delta.x else delta.y
+        if (axisDelta == 0f) return
+        val forward = axisDelta > 0f
+        val first = viewport.firstVisibleIndex.coerceIn(0, viewport.totalItems - 1)
+        val last = viewport.lastVisibleIndex.coerceIn(first, viewport.totalItems - 1)
+        val anchor = if (forward) last else first
+        val steps = prefetchState.maxPrefetchCount
+        repeat(steps) { stepIndex ->
+            val index = if (forward) anchor + stepIndex + 1 else anchor - stepIndex - 1
+            if (index in 0 until viewport.totalItems) prefetchState.schedulePrefetch(index)
+        }
+    }
+}
+
 /** Remembers a bounded [LazyLayoutPrefetchState]. */
 @Composable
 fun rememberLazyLayoutPrefetchState(maxPrefetchCount: Int = 2): LazyLayoutPrefetchState =

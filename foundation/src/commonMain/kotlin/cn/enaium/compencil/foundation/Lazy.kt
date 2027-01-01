@@ -906,27 +906,28 @@ private fun LazySubcomposeList(
     val itemScope = remember { LazyItemScope(animationScope) }
     val anchorHolder = remember { LazyAnchorHolder() }
     val prefetchState = remember { LazyLayoutPrefetchState() }
+    val prefetchScheduler = remember(prefetchState, state, horizontal) {
+        NestedScrollPrefetchScheduler(prefetchState) {
+            val count = state.count
+            if (count <= 0) return@NestedScrollPrefetchScheduler null
+            val visible = state.layoutInfo.visibleItems
+            val first = visible.firstOrNull()?.index ?: state.firstVisibleItemIndex
+            val last = visible.lastOrNull()?.index ?: first
+            LazyPrefetchViewport(
+                firstVisibleIndex = first,
+                lastVisibleIndex = last,
+                totalItems = count,
+                horizontal = horizontal,
+            )
+        }
+    }
     val input = if (enabled) modifier.then(object : ScrollElement {
         override val isHorizontal = horizontal
         override val horizontalReverse = horizontal && mirror
         override fun scrollBy(delta: Float) = state.scrollBy(delta)
         override fun scrollByConsuming(delta: Float) = state.scrollByConsuming(delta)
-    }).scrollDrag(state.drag, horizontal).nestedScroll(prefetchState.nestedScrollConnection) else modifier
+    }).scrollDrag(state.drag, horizontal).nestedScroll(prefetchScheduler) else modifier
     DisposableEffect(state, enabled) { onDispose { state.stopFling() } }
-    DisposableEffect(prefetchState, state) {
-        prefetchState.setScrollPrefetch { _, available ->
-            val delta = if (horizontal) available.x else available.y
-            if (delta != 0f && state.count > 0) {
-                val anchor = state.firstVisibleItemIndex
-                val forward = delta > 0f
-                for (step in 1..prefetchState.maxPrefetchCount) {
-                    val index = anchor + if (forward) step else -step
-                    if (index in 0 until state.count) prefetchState.schedulePrefetch(index)
-                }
-            }
-        }
-        onDispose { prefetchState.setScrollPrefetch { _, _ -> } }
-    }
     SubcomposeLayout(input.clipToBounds()) listMeasure@{ constraints ->
         val insets = padding.toPx(density)
         val left = insets.left.roundToIntCompat()

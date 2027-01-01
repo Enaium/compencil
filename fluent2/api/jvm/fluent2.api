@@ -276,6 +276,69 @@ public final class cn/enaium/compencil/fluent2/FluentFeedbackKt {
 	public static synthetic fun Spinner-sMNuMZM$default (Lcn/enaium/compencil/ui/Modifier;JILjava/lang/Object;)V
 }
 
+public final class cn/enaium/compencil/fluent2/FluentIcons {
+	public static final field INSTANCE Lcn/enaium/compencil/fluent2/FluentIcons;
+	public final fun getAdd ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getAlert ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowDownload ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowSync ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getArrowUpload ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getBack ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getBookmark ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCalendar ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCancel ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCart ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCheckmark ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCheckmarkCircle ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getChevronDown ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getChevronLeft ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getChevronRight ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getChevronUp ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getClear ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getCopy ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDelete ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDismiss ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDocument ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getDown ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getEdit ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getErrorCircle ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getEye ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getEyeOff ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFilter ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFolder ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getFullScreenMaximize ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getGrid ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getHeart ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getHome ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getInfo ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getList ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getLocation ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getLockClosed ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getLockOpen ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getMail ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getMoreHorizontal ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getMoreVertical ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getNavigation ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getNext ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPause ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPerson ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPersonCircle ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPhone ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getPlay ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getQuestionCircle ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSave ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSearch ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSend ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSettings ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getShare ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSpeaker2 ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getSpeakerMute ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getStar ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getThumbLike ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getUp ()Lcn/enaium/compencil/graphics/ImageVector;
+	public final fun getWarning ()Lcn/enaium/compencil/graphics/ImageVector;
+}
+
 public final class cn/enaium/compencil/fluent2/FluentImageFit : java/lang/Enum {
 	public static final field Contain Lcn/enaium/compencil/fluent2/FluentImageFit;
 	public static final field Cover Lcn/enaium/compencil/fluent2/FluentImageFit;
@@ -644,6 +707,13 @@ public final class cn/enaium/compencil/fluent2/SkeletonShape : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/fluent2/SkeletonShape;
 	public static fun values ()[Lcn/enaium/compencil/fluent2/SkeletonShape;
+}
+
+public final class cn/enaium/compencil/fluent2/TextKt {
+	public static final fun Text-7WIsYzA (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Color;FLcn/enaium/compencil/graphics/text/FontStyle;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontFamily;FLcn/enaium/compencil/graphics/text/TextDecoration;Lcn/enaium/compencil/graphics/text/TextAlign;FLcn/enaium/compencil/graphics/text/TextOverflow;ZIILkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextStyle;)V
+	public static final fun Text-7WIsYzA (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Color;FLcn/enaium/compencil/graphics/text/FontStyle;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontFamily;FLcn/enaium/compencil/graphics/text/TextDecoration;Lcn/enaium/compencil/graphics/text/TextAlign;FLcn/enaium/compencil/graphics/text/TextOverflow;ZIILkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextStyle;)V
+	public static synthetic fun Text-7WIsYzA$default (Lcn/enaium/compencil/graphics/text/AnnotatedString;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Color;FLcn/enaium/compencil/graphics/text/FontStyle;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontFamily;FLcn/enaium/compencil/graphics/text/TextDecoration;Lcn/enaium/compencil/graphics/text/TextAlign;FLcn/enaium/compencil/graphics/text/TextOverflow;ZIILkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextStyle;ILjava/lang/Object;)V
+	public static synthetic fun Text-7WIsYzA$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Color;FLcn/enaium/compencil/graphics/text/FontStyle;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontFamily;FLcn/enaium/compencil/graphics/text/TextDecoration;Lcn/enaium/compencil/graphics/text/TextAlign;FLcn/enaium/compencil/graphics/text/TextOverflow;ZIILkotlin/jvm/functions/Function1;Lcn/enaium/compencil/graphics/text/TextStyle;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/fluent2/ToastData {

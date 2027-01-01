@@ -87,18 +87,35 @@ core library and compiler coordinates.
 
 ## Known limitations
 
-This is still a developer preview. Native accessibility bridges for JVM
-desktop, Linux, and Windows remain in-process only, Android Native TalkBack
-interaction has not been verified on a device, and Linux/Windows AT-SPI or UIA
-bridges are still required. Hardware runtime coverage for iOS devices, tvOS,
-and watchOS remains open, and Windows input injection was limited by a locked
-test session. `SoftwareRenderer` is a deterministic CPU reference and fallback;
-high-overdraw windowed workloads such as the 5,000-square benchmark are slow
-there by design, and OpenGL on fractional-scale Wayland is slower than SDL_GPU
-Vulkan. Per-draw non-source-over blend modes use the software reference; large,
-anisotropic, or Progressive GPU layers use isolated CPU layer fallbacks.
-Offscreen external frames use OpenGL texture/FBO slots with per-slot fences;
-Vulkan/Metal/D3D11 handles are descriptors for future backend import, YUV/HDR
-conversion is not implemented, and non-CPU handles are skipped by
-CPU-rasterization fallbacks. Long-soak GC/GPU-memory qualification and signed
-Maven Central publication from a separate consuming build remain release gates.
+This is still a developer preview. JVM desktop now projects the semantics tree
+through the JDK Java Accessibility API, and native Linux/Windows publish the
+snapshot/action file protocol through `NativeDesktopAccessibilityBridge`, but
+the repository does not yet bundle complete AT-SPI/UIA adapters and hardware
+screen-reader interaction has not been verified; Android Native TalkBack
+interaction also remains unverified on a device. Hardware runtime coverage for
+iOS devices, tvOS, and watchOS remains open, and Windows/Linux input injection
+was limited by a locked test session. `SoftwareRenderer` is a deterministic CPU
+reference and fallback; high-overdraw windowed workloads such as the
+5,000-square benchmark are slow there by design, and OpenGL on fractional-scale
+Wayland is slower than SDL_GPU Vulkan. Fixed-function per-draw blend modes now
+run on SDL GPU, OpenGL, WebGL2, and WebGPU, while non-separable modes still use
+the software reference; SDL/OpenGL GPU blur uses step-scaled passes and covers
+anisotropic sigmas up to 8px on each axis with Repeat/Mirror wrapping, and
+two-stop ProgressiveBlur gradients (linear/vertical/horizontal/radial) run as
+separable GPU passes; multi-stop/grain Progressive, >8px sigma, and Web gradient
+Progressive layers use isolated CPU layer fallbacks. OpenGL and SDL_GPU (Vulkan/Metal) convert YUV/HDR
+external frames in-shader (parity-checked against CPU in `deviceRendererProbe`),
+while Web uses the CPU conversion path. Vulkan/D3D11 external handles remain descriptors pending backend import;
+macOS Native reads Metal textures through a blit command buffer into the
+portable bitmap path (`MetalExternalFrameTest`). Browser DOM media payloads are
+uploaded directly to WebGL2/WebGPU textures when available, with CPU conversion
+fallback; WebGPU texture handles without a DOM source still require an
+application provider.
+The bounded headless 5,000-square soak covers software heap/frame stability;
+GPU-memory/VRAM qualification and signed Maven Central publication from a
+separate consuming build remain release gates. Native Linux/Windows dynamic
+feature support is a portable resolver rather than Play Feature Delivery, and
+Koin/resource code generation are explicit tools rather than automatic Gradle
+plugins. OpenGL now batches generic instance draws up to 96 instances per call
+using a 192-entry uniform table, reducing draw-call overhead on high-overdraw
+paths including fractional-scale Wayland.

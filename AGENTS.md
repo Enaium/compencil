@@ -301,11 +301,27 @@ while debug APKs intentionally carry all four for adb testing.
   bridge publish it to Web DOM (JS/Wasm), SDL Wasm DOM, Android JVM virtual
   nodes, macOS AppKit, and iOS/tvOS UIKit. Android Native serializes its tree to
   a snapshot file consumed by `CompencilNativeActivity`'s virtual node overlay
-  and routes actions back by node id. JVM desktop, Linux, and Windows native
-  accessibility systems remain in-process only.
+  and routes actions back by node id. JVM desktop projects the tree through the
+  JDK `javax.accessibility` API (`JvmAccessibilityBridge`); native Linux/Windows
+  use `NativeDesktopAccessibilityBridge` to publish the same snapshot and poll
+  action files (`COMPENCIL_ACCESSIBILITY_PATH`,
+  `COMPENCIL_ACCESSIBILITY_ACTION_PATH`), leaving only the host AT-SPI/UIA
+  adapter and hardware validation external.
+- Mutable snapshots accept an optional `SnapshotConflictResolver`;
+  `SnapshotConflictResolvers` provides strict, keep-current, accept-proposed,
+  and collection-merging policies. Reads capture their base version under the
+  snapshot write lock so concurrent writers cannot lose a committed update.
+- Navigation includes portable dynamic-feature resolvers, `removeAllResults`,
+  `SceneInfo.title`/`url`, `predictivePopTransformSpec`, and SDL/Web edge-swipe
+  predictive back gestures. Resource codegen (`ResourceCodegen`) and Koin
+  definition codegen (`KoinCodegen`) are explicit portable tools; Coil's browser
+  and WASM `DiskCache` uses `KeyValueDiskCache` backed by `localStorage` or
+  memory.
 - The compiler instruments top-level `Unit` composables with immutable scalar
   inputs using restart scopes and input matching, so unchanged scalar inputs can
-  skip recomposition. Richer inputs run on their owning scope's recomposition.
+  skip recomposition. Sealed types whose subclasses are final/object and expose
+  stable properties are inferred stable; richer inputs run on their owning
+  scope's recomposition.
 - Platform and native driver tests vary by host; `PLATFORM_MATRIX.md` is the
   source of truth for runtime, window, GPU, text, and accessibility evidence.
 
@@ -313,7 +329,9 @@ while debug APKs intentionally carry all four for adb testing.
 
 - SDL desktops submit display lists through Vulkan or Metal device command
   buffers, desktop OpenGL, or GLES 3. Auto prefers Metal on Apple platforms
-  and Vulkan elsewhere. The reference software renderer is selectable.
+  and Vulkan elsewhere. OpenGL batches generic instance draws up to 96 per
+  call with a 192-vec4 uniform table. The reference software renderer is
+  selectable.
 - JS and browser Wasm share WebGPU, WebGL2, and Canvas 2D software presentation.
   Browser controls expose DOM accessibility and IME composition; SDL Wasm
   publishes a DOM accessibility layer and captures DOM composition events over
@@ -413,19 +431,26 @@ Before a stable/production release:
 5. Keep the versioned Compose API/component compatibility matrix current.
 
 Known gaps: complete Material/Fluent conformance and exhaustive parameter
-parity; nested-scroll prefetch policy; JVM desktop/Linux/Windows native
-accessibility systems; Windows/Linux input injection and iOS-device/tvOS/watchOS
-hardware verification; long-soak/GC/GPU-memory qualification; color-font
-painting beyond color masks; release provenance. Per-draw non-source-over blend
-modes use the explicit software reference; large/anisotropic/Progressive GPU
-layers use isolated CPU layer fallbacks. Offscreen external frames use OpenGL
-texture/FBO slots with per-slot fences on the GPU path; Vulkan/Metal/D3D11
-handles are descriptors for future backend import, YUV/HDR conversion is not
-implemented, and non-CPU handles are skipped by CPU-rasterization fallbacks.
-Browser WebGL2 benchmark paths are verified in ChromeHeadless; a WebGPU browser
-benchmark remains unavailable there because headless Chrome exposes no
-`navigator.gpu`. Software/OpenGL fallback paths remain slower than SDL_GPU
-Vulkan on high-overdraw workloads such as the 5,000-square windowed benchmark.
+parity; grid/staggered nested-scroll prefetch scheduling; bundled Linux AT-SPI
+and Windows UIA adapters and hardware screen-reader validation; Windows/Linux
+input injection and iOS-device/tvOS/watchOS hardware verification; full GPU
+memory/VRAM soaks and fractional-scale Wayland OpenGL performance; release
+provenance. Fixed-function per-draw blend modes run on SDL GPU, OpenGL, WebGL2,
+and WebGPU; non-separable blend modes and multi-stop/grain Progressive,
+>8px-sigma, or Web gradient Progressive layers use software/CPU fallbacks,
+while SDL/OpenGL run anisotropic blur up to 8px per axis with Repeat/Mirror
+wrapping and two-stop separable Progressive blur. COLR paint groups render as isolated layers
+in the color-glyph rasterizer. Offscreen external frames use OpenGL
+texture/FBO slots with per-slot fences on the GPU path; macOS Native decodes
+Metal textures through a blit readback (`MetalExternalFrameTest`), while
+Vulkan/D3D11 handles remain descriptors because SDL_GPU has no public
+external-texture import. OpenGL and SDL_GPU (Vulkan/Metal) convert YUV/HDR external frames in-shader;
+Web uses the CPU conversion path and `ExternalImageProvider`. Browser
+DOM media uploads directly to WebGL2/WebGPU textures when a GPU backend is active. The bounded 5,000-square software soak reports
+heap/frame stability (`:benchmarks:compencil:soak`); browser WebGPU benchmark
+execution depends on the headless host's adapter availability and otherwise
+falls back to WebGL2/software. Software/OpenGL fallback paths remain slower than
+SDL_GPU Vulkan on high-overdraw workloads.
 
 ## Benchmarks
 

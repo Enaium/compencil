@@ -35,6 +35,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+private fun browserHasWebGpu(): Boolean = js("typeof navigator !== 'undefined' && !!navigator.gpu")
+
 class BouncingSquaresBrowserTest {
 
     @Test
@@ -185,6 +187,39 @@ class BouncingSquaresBrowserTest {
             )
             val result = completion.await()
             assertEquals("webgl2", result.renderer)
+            assertEquals(1, result.paintedSamples)
+        } finally {
+            host.closeAll()
+        }
+    }
+
+    @Test
+    fun webgpuBenchmarkRunsWhenAvailableOrFallsBackToWebgl2() = runTest {
+        val webglProbe = (document.createElement("canvas") as HTMLCanvasElement).getContext("webgl2")
+        if (webglProbe == null && !browserHasWebGpu()) return@runTest
+        val host = WebApplicationHost(WebRenderBackend.WebGPU)
+        try {
+            val completion = CompletableDeferred<BouncingSquaresBrowserResult>()
+            startBouncingSquaresBrowser(
+                options = BouncingSquaresBrowserOptions(
+                    warmup = 1,
+                    samples = 1,
+                    count = 64,
+                    backend = WebRenderBackend.WebGPU,
+                    width = 320,
+                    height = 200,
+                ),
+                host = host,
+                onComplete = { completion.complete(it) },
+                onError = { completion.completeExceptionally(it) },
+            )
+            val result = completion.await()
+            val expected = when {
+                browserHasWebGpu() && webglProbe != null -> setOf("webgpu", "webgl2")
+                webglProbe != null -> setOf("webgl2")
+                else -> setOf("software")
+            }
+            assertTrue(result.renderer in expected, "expected $expected, got ${result.renderer}")
             assertEquals(1, result.paintedSamples)
         } finally {
             host.closeAll()

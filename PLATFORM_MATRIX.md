@@ -42,7 +42,7 @@ other machines.
 | --- | --- | --- |
 | `SoftwareRenderer` | All core targets | JVM screenshot tests and WASI runtime tests exercise the reference pixels. |
 | `SdlDisplayListRenderer` | SDL | Existing SDL_Renderer adapter for callers supplying their own renderer. |
-| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. Fixed a reserved GLSL `sample` identifier and verified WebGL2 rendering in ChromeHeadless via browser tests and the bouncing-squares benchmark; headless Chrome exposes no `navigator.gpu`, so WebGPU benchmark execution is not measured there. |
+| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. Verified WebGL2 and fixed-function blend rendering in ChromeHeadless via `WebBlendBrowserTest` and `WebRendererBrowserTest`; the bouncing-squares benchmark test requests WebGPU and asserts the WebGL2/software fallback when the headless host has no working adapter, while real WebGPU timing remains host-dependent. |
 | Vulkan and Metal command buffers | SDL JVM and Native | The Apple M5 probes verified draw, RGBA8 readback, resize and presentation through SDL_GPU. macOS Vulkan requires MoltenVK. On native Linux x64 (GNOME Wayland/Xwayland), SDL_GPU Vulkan created 384×240 X11 and 640×400 fractional-scale Wayland windows and produced matching window-frames readback on both the NVIDIA RTX 4060 and Mesa radeon ICDs. |
 | Desktop OpenGL and GLES 3 | SDL JVM and Native | The same probes ran against desktop OpenGL and ANGLE GLES on macOS; on native Linux x64 under X11, window-frames and bouncing-squares ran on OpenGL 4.6 (Mesa radeonsi on Radeon 780M) with matching readback. GLES requires an available implementation. |
 
@@ -60,8 +60,9 @@ composition effects. Real hardware failure was outside this test.
 | --- | --- |
 | OpenGL shared texture/FBO (`OpenGlOffscreenFramePool`) | Verified on macOS arm64 JVM and Native and on native Linux x64 through `:benchmarks:compencil:offscreen`: creates hidden-window OpenGL slots (4.1/Metal on macOS, 4.6 Mesa radeonsi on Linux), renders into an FBO, submits `ExternalSurface` drawing, validates readback pixels/alpha, and exercises per-slot GL fence synchronization. Requires RGBA8 storage and a shared GL context/share group. |
 | CPU bitmap fallback | CPU `ExternalImageHandle` frames are covered by `OffscreenFramePoolTest`, `ExternalSurfaceTest`, `ExternalFrameDeviceTest`, and SDL software renderer refresh tests; the aligned 1:1 fast path is exercised by the CPU offscreen benchmark. |
-| Vulkan/Metal/D3D11 handles | Typed descriptors only; backend texture import/sampling and YUV/HDR conversion are future work. |
-| Browser external frames | Non-CPU handles are skipped on Web renderers; CPU handles use the normal web image path. |
+| Vulkan/Metal/D3D11 handles | Typed descriptors; Metal textures are blitted to a shared buffer and decoded into an `ImageBitmap` on macOS Native (`MetalExternalFrameTest`); Vulkan/D3D11 still rely on a caller-provided `ExternalImageProvider` or `Custom` payload because SDL_GPU exposes no public external-texture import. |
+| YUV/HDR conversion | `ExternalImageHandle.Yuv` (NV12, P010, I420), limited/full range, BT.601/709/2020/P3 primaries, PQ/HLG/linear transfers, and rotation are decoded by `ExternalFrame.toImageBitmap()`. OpenGL and SDL_GPU (Vulkan/Metal) use in-shader YUV/HDR conversion with Y + packed UV textures and parity-checked against CPU in `deviceRendererProbe` (NV12/I420/P010, PQ/HLG/sRGB, limited/full, rotated fallback); Web retains the CPU conversion path. Verified by `OffscreenFrameConversionTest`, `DeviceFrameFastPathTest`, and `deviceRendererProbe` on OpenGL/Metal/Vulkan. |
+| Browser external frames | DOM canvas/image/video `Custom` payloads are uploaded directly through WebGL2 `texImage2D`/WebGPU `copyExternalImageToTexture` when a GPU backend is active, with the portable CPU conversion path as fallback; CPU, YUV/HDR, and `ExternalImageProvider` frames use the portable conversion path. Verified by JS/Wasm `WebExternalFrameBrowserTest` (headless Karma runs fall back to software when WebGL2 is unavailable); WebGL/WebGPU texture handles still require an application-provided provider or bitmap. |
 
 ## Text support
 
@@ -90,10 +91,17 @@ actions back through `nativeAccessibilityAction` onto the SDL composition thread
 The snapshot codec has a JVM round-trip test and all eight samples export the JNI
 entries, but TalkBack interaction on an Android Native device is not yet verified.
 Native macOS uses AppKit and native iOS/tvOS use UIKit. AppKit automation and an
-iOS simulator exercised actual native elements. JVM desktop, Linux, and Windows
-(UI Automation) still use the in-process semantics tree; those hosts need native
-UIA/AT-SPI bridges and hardware validation. VoiceOver/TalkBack interaction,
-physical Apple mobile hardware, and Linux AT-SPI remain unverified.
+iOS simulator exercised actual native elements. JVM desktop projects the live
+semantics tree into `javax.accessibility.Accessible` nodes with roles, states,
+bounds, text, and actions (`JvmAccessibilityBridgeTest`). Native Linux and
+Windows now use `NativeDesktopAccessibilityBridge`, which publishes the compact
+semantics snapshot to `COMPENCIL_ACCESSIBILITY_PATH`, polls
+`COMPENCIL_ACCESSIBILITY_ACTION_PATH` on the SDL frame loop, and accepts actions
+written by a host-side AT-SPI or UIA adapter; the snapshot/action codec compiles
+for Linux x64/arm64, Windows x64, macOS, Android Native, and iOS/tvOS/watchOS.
+The repository does not yet bundle a complete AT-SPI or UIA adapter, so
+hardware screen-reader validation and Android Native TalkBack interaction
+remain unverified.
 
 ## Verification commands
 
@@ -164,10 +172,13 @@ physical Apple mobile hardware, and Linux AT-SPI remain unverified.
   desktop Escape and ordinary Android back use `BackDispatcher`.
 - **Rendering fallback contract**: non-source-over blend modes use the explicit
    software reference on all GPU backends; SDL and Web tests compare the Multiply
-   result on that path. Supported GPU layers retain GPU composition, while
-   unsupported large/anisotropic/Progressive filter trees use isolated CPU layer
-   rendering. Browser WebGL2 tests and the bouncing-squares benchmark run in
-   ChromeHeadless; WebGPU benchmark coverage remains open because headless
-   Chrome exposes no `navigator.gpu`.
+   result on that path. Supported GPU layers retain GPU composition and cover
+   ColorMatrix/Offset/Chain, anisotropic blur up to an
+   8px sigma including Repeat/Mirror wrapping, and two-stop Progressive blur on
+   SDL/OpenGL; larger, multi-stop/grain, and Web gradient Progressive trees use
+   isolated CPU layer rendering. Browser WebGL2 tests and the bouncing-squares
+   benchmark run in ChromeHeadless; WebGPU benchmark coverage exercises renderer
+   selection and fallback because headless Chrome exposes no `navigator.gpu`, so
+   real WebGPU timing remains open.
 - The desktop galleries try the same installed TrueType faces on each OS and
   fall back to the bundled bitmap engine when no face can be loaded.

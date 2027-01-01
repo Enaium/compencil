@@ -34,6 +34,7 @@ import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.sampleBrush
+import cn.enaium.compencil.graphics.toImageBitmap
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.renderer.Renderer
@@ -134,9 +135,9 @@ class SdlDisplayListRenderer(
                     command.image, command.source, command.destination, command.alpha,
                 )
                 is DrawCommand.DrawExternalFrame -> {
-                    val handle = command.frame.handle
-                    if (handle is ExternalImageHandle.Cpu) {
-                        drawImage(handle.image, command.source, command.destination, command.alpha)
+                    val image = decodePlatformExternalFrame(command.frame) ?: command.frame.toImageBitmap()
+                    if (image != null) {
+                        drawImage(image, command.source, command.destination, command.alpha)
                     }
                 }
                 is DrawCommand.DrawShadow -> drawShadow(

@@ -24,10 +24,14 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DrawCommand
+import cn.enaium.compencil.graphics.ExternalFrame
+import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.OffscreenPixelFormat
 import cn.enaium.compencil.graphics.SolidRectData
 import cn.enaium.sdl.*
 import kotlin.io.encoding.Base64
@@ -35,6 +39,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 internal class SdlDeviceLost(message: String) : IllegalStateException(message)
 
@@ -90,6 +95,7 @@ private const val GENERIC = 4
 private const val BACKDROP = 5
 private const val LAYER = 6
 private const val GRADIENT = 7
+private const val YUV = 8
 
 private class GpuBatch(
     val kind: Int,
@@ -103,6 +109,8 @@ private class GpuBatch(
     val backdrop: DrawCommand.DrawBackdropBlur? = null,
     val layerTexture: SDLGPUTexture? = null,
     val atlas: ImageAtlas? = null,
+    val blendMode: BlendMode = BlendMode.SrcOver,
+    val externalFrame: ExternalFrame? = null,
 )
 
 internal class AtlasRegion(
@@ -377,8 +385,9 @@ internal class SdlGpuRenderer private constructor(
     private var target: SDLGPUTexture? = null
     private var closed = false
     private val vulkan = driverName == SdlRendererPreference.Vulkan.name
-    private var genericPipeline: SDLGPUGraphicsPipeline? = null
-    private var layerPipeline: SDLGPUGraphicsPipeline? = null
+    private val genericPipelines = HashMap<BlendMode, SDLGPUGraphicsPipeline>()
+    private val layerPipelines = HashMap<BlendMode, SDLGPUGraphicsPipeline>()
+    private val yuvPipelines = HashMap<BlendMode, SDLGPUGraphicsPipeline>()
     private val sourceTextures = resources.own(SourceTextureCache<SDLGPUTexture> { retire(it::close) })
     private val instances = ByteArray(MAX_BATCH_DRAWS * 32)
     private var fastVertices = ByteArray(0)
@@ -407,9 +416,12 @@ internal class SdlGpuRenderer private constructor(
         prepareTextMaskWarmup()
     }
 
-    private fun generalPipeline(layer: Boolean): SDLGPUGraphicsPipeline {
-        val cached = if (layer) layerPipeline else genericPipeline
-        if (cached != null) return cached
+    private fun generalPipeline(
+        layer: Boolean,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ): SDLGPUGraphicsPipeline {
+        val cache = if (layer) layerPipelines else genericPipelines
+        cache[blendMode]?.let { return it }
         val format = if (vulkan) SDLGPUShaderFormat.SPIRV else SDLGPUShaderFormat.MSL
         val vertexCode = if (vulkan) Base64.decode(DeviceShaders.vertexSpirv) else DeviceShaders.vertexMetal.encodeToByteArray()
         val fragmentCode = if (vulkan) Base64.decode(DeviceShaders.fragmentSpirv) else DeviceShaders.fragmentMetal.encodeToByteArray()
@@ -422,19 +434,7 @@ internal class SdlGpuRenderer private constructor(
                 fragmentCode, format, SDLGPUShaderStage.FRAGMENT, entryPoint, 2, 0, 0, 0,
             ).gpu("SDL_GPU fragment shader")
             try {
-                val blend = if (layer) {
-                    SDLGPUBlendState(
-                        srcColorBlendFactor = SDLGPUBlendFactor.ONE,
-                        dstColorBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
-                        dstAlphaBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
-                    )
-                } else {
-                    SDLGPUBlendState(
-                        srcColorBlendFactor = SDLGPUBlendFactor.SRC_ALPHA,
-                        dstColorBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
-                        dstAlphaBlendFactor = SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
-                    )
-                }
+                val blend = sdlGpuBlendState(blendMode, layer)
                 device.createGraphicsPipeline(SDLGPUGraphicsPipelineCreateInfo(
                     vertexShader, fragmentShader, primitiveType = SDLGPUPrimitiveType.TRIANGLESTRIP,
                     vertexInputState = SDLGPUVertexInputState(),
@@ -447,7 +447,38 @@ internal class SdlGpuRenderer private constructor(
             vertexShader.close()
         }
         val owned = resources.own(created)
-        if (layer) layerPipeline = owned else genericPipeline = owned
+        cache[blendMode] = owned
+        return owned
+    }
+
+    private fun yuvPipeline(blendMode: BlendMode): SDLGPUGraphicsPipeline {
+        yuvPipelines[blendMode]?.let { return it }
+        val format = if (vulkan) SDLGPUShaderFormat.SPIRV else SDLGPUShaderFormat.MSL
+        val vertexCode = if (vulkan) Base64.decode(DeviceShaders.vertexSpirv) else DeviceShaders.vertexMetal.encodeToByteArray()
+        val fragmentCode = if (vulkan) Base64.decode(DeviceShaders.yuvFragmentSpirv) else DeviceShaders.yuvFragmentMetal.encodeToByteArray()
+        val entryPoint = if (vulkan) "main" else "main0"
+        val vertexShader = device.createShader(
+            vertexCode, format, SDLGPUShaderStage.VERTEX, entryPoint, 0, 0, 0, 1,
+        ).gpu("SDL_GPU YUV vertex shader")
+        val created = try {
+            val fragmentShader = device.createShader(
+                fragmentCode, format, SDLGPUShaderStage.FRAGMENT, entryPoint, 3, 0, 0, 0,
+            ).gpu("SDL_GPU YUV fragment shader")
+            try {
+                val blend = sdlGpuBlendState(blendMode, false)
+                device.createGraphicsPipeline(SDLGPUGraphicsPipelineCreateInfo(
+                    vertexShader, fragmentShader, primitiveType = SDLGPUPrimitiveType.TRIANGLESTRIP,
+                    vertexInputState = SDLGPUVertexInputState(),
+                    targetDescriptions = listOf(SDLGPUColorTargetDescription(targetFormat, blend)),
+                )).gpu("SDL_GPU YUV pipeline")
+            } finally {
+                fragmentShader.close()
+            }
+        } finally {
+            vertexShader.close()
+        }
+        val owned = resources.own(created)
+        yuvPipelines[blendMode] = owned
         return owned
     }
 
@@ -678,19 +709,25 @@ internal class SdlGpuRenderer private constructor(
         passes: Int,
         width: Int,
         height: Int,
+        params: FloatArray,
+        separable: Boolean,
         cmd: SDLGPUCommandBuffer,
     ): SDLGPUTexture {
         val a = checkNotNull(set.a) { "Missing layer texture" }
         if (passes <= 0) return a
         val b = checkNotNull(set.b) { "Missing layer blur texture" }
         val quad = ByteArray(96)
-        writeBackdropQuad(quad, 0, Rect(0f, 0f, width.toFloat(), height.toFloat()),
-            Rect(0f, 0f, 1f, 1f))
         val buffer = ensureLayerQuadBuffer()
-        gpuCheck(cmd.uploadToBuffer(buffer, quad), "SDL_GPU layer blur vertex upload")
         var source = a
         var destination = b
-        repeat(passes) {
+        repeat(passes) { passIndex ->
+            if (passIndex == 0 || separable) {
+                writeBackdropQuad(
+                    quad, 0, Rect(0f, 0f, width.toFloat(), height.toFloat()),
+                    Rect(0f, 0f, 1f, 1f), params, vertical = separable && passIndex % 2 == 1,
+                )
+                gpuCheck(cmd.uploadToBuffer(buffer, quad), "SDL_GPU layer blur vertex upload")
+            }
             val pass = cmd.beginRenderPass(listOf(SDLGPUColorTargetInfo(
                 destination, SDLColor(0, 0, 0, 0),
             ))).gpu("SDL_GPU layer blur pass")
@@ -718,6 +755,77 @@ internal class SdlGpuRenderer private constructor(
         )).gpu("SDL_GPU sampled texture"))
         gpuCheck(texture.upload(bytes,width*4,0,0,width,height),"SDL_GPU texture upload")
         return texture
+    }
+
+    private class YuvPlaneData(
+        val luma: ByteArray,
+        val chroma: ByteArray,
+        val lumaWidth: Int,
+        val lumaHeight: Int,
+        val chromaWidth: Int,
+        val chromaHeight: Int,
+    )
+
+    private fun packYuv(frame: ExternalFrame, handle: ExternalImageHandle.Yuv): YuvPlaneData? {
+        val format = frame.format
+        if (!format.isYuv || handle.format != format) return null
+        val width = handle.width
+        val height = handle.height
+        val chromaWidth = (width + 1) / 2
+        val chromaHeight = (height + 1) / 2
+        val p010 = format == OffscreenPixelFormat.P010
+        val sampleBytes = if (p010) 2 else 1
+        val lumaRow = width * sampleBytes
+        val lumaStride = handle.strides.getOrNull(0) ?: lumaRow
+        if (lumaStride < lumaRow || handle.planes.isEmpty() || handle.planes[0].size < lumaStride * height) return null
+        fun tenBit(sample: ByteArray, offset: Int): Int {
+            val low = sample[offset].toInt() and 0xFF
+            val high = if (offset + 1 < sample.size) sample[offset + 1].toInt() and 0x03 else 0
+            return ((high shl 8) or low) * 255 / 1023
+        }
+        val luma = ByteArray(width * height)
+        if (p010) {
+            for (y in 0 until height) for (x in 0 until width) {
+                luma[y * width + x] = tenBit(handle.planes[0], y * lumaStride + x * 2).toByte()
+            }
+        } else {
+            for (y in 0 until height) {
+                handle.planes[0].copyInto(luma, y * width, y * lumaStride, y * lumaStride + width)
+            }
+        }
+        val chroma = ByteArray(chromaWidth * chromaHeight * 2)
+        when (format) {
+            OffscreenPixelFormat.NV12, OffscreenPixelFormat.P010 -> {
+                if (handle.planes.size < 2) return null
+                val rowBytes = width * sampleBytes
+                val stride = handle.strides.getOrNull(1) ?: rowBytes
+                if (stride < rowBytes || handle.planes[1].size < stride * chromaHeight) return null
+                for (y in 0 until chromaHeight) for (x in 0 until chromaWidth) {
+                    val src = y * stride + x * sampleBytes * 2
+                    val u = if (p010) tenBit(handle.planes[1], src) else handle.planes[1][src].toInt() and 0xFF
+                    val v = if (p010) tenBit(handle.planes[1], src + sampleBytes) else handle.planes[1][src + 1].toInt() and 0xFF
+                    val dst = (y * chromaWidth + x) * 2
+                    chroma[dst] = u.toByte()
+                    chroma[dst + 1] = v.toByte()
+                }
+            }
+            OffscreenPixelFormat.I420 -> {
+                if (handle.planes.size < 3) return null
+                val uStride = handle.strides.getOrNull(1) ?: chromaWidth
+                val vStride = handle.strides.getOrNull(2) ?: chromaWidth
+                if (uStride < chromaWidth || vStride < chromaWidth ||
+                    handle.planes[1].size < uStride * chromaHeight ||
+                    handle.planes[2].size < vStride * chromaHeight
+                ) return null
+                for (y in 0 until chromaHeight) for (x in 0 until chromaWidth) {
+                    val dst = (y * chromaWidth + x) * 2
+                    chroma[dst] = handle.planes[1][y * uStride + x]
+                    chroma[dst + 1] = handle.planes[2][y * vStride + x]
+                }
+            }
+            else -> return null
+        }
+        return YuvPlaneData(luma, chroma, width, height, chromaWidth, chromaHeight)
     }
 
     /**
@@ -1163,18 +1271,20 @@ internal class SdlGpuRenderer private constructor(
         try {
         val frame = DeviceFrame(displayList, frameWidth, frameHeight, table,
             enableFastBorders = true, enableGpuBlur = true, enableGpuLayers = true,
-            pathMasks = pathMasks, enableFastGradients = true)
+            enableGpuYuv = true, pathMasks = pathMasks, enableFastGradients = true)
         var renderedLayers: HashMap<DeviceLayer, SDLGPUTexture>? = null
         for (draw in frame.draws) {
             val layer = draw.layer ?: continue
             val set = layerTextures(context.nextLayer++, layer.textureWidth, layer.textureHeight,
-                layer.filter != null)
+                layer.blurPasses > 0)
             val source = checkNotNull(set.a) { "Missing SDL_GPU layer texture" }
             renderFrame(layer.content, source, layer.textureWidth, layer.textureHeight,
                 SDLColor(0, 0, 0, 0), context, context.nextInvocation++)
-            val result = if (layer.filter != null && layer.blurPasses > 0) {
+            val result = if (layer.blurPasses > 0) {
                 blurLayerTextures(
                     set, layer.blurPasses, layer.textureWidth, layer.textureHeight,
+                    checkNotNull(layer.blurParams) { "Missing SDL_GPU layer blur encoding" },
+                    layer.blurSeparable,
                     checkNotNull(context.commandBuffer) { "Missing frame command buffer" },
                 )
             } else source
@@ -1268,7 +1378,8 @@ internal class SdlGpuRenderer private constructor(
                 }
             },
             generic = { first, count, bitmap, useLinear ->
-                batches.add(GpuBatch(GENERIC, 0, count, image = bitmap, linear = useLinear, first = first))
+                batches.add(GpuBatch(GENERIC, 0, count, image = bitmap, linear = useLinear, first = first,
+                    blendMode = frame.draws[first].blendMode))
             },
             backdrop = { command ->
                 batches.add(GpuBatch(BACKDROP, 0, 0, first = backdropUsed, backdrop = command))
@@ -1277,7 +1388,16 @@ internal class SdlGpuRenderer private constructor(
             layer = { index ->
                 val deviceLayer = checkNotNull(frame.draws[index].layer) { "Missing GPU layer" }
                 val texture = checkNotNull(renderedLayers?.get(deviceLayer)) { "Missing rendered GPU layer" }
-                batches.add(GpuBatch(LAYER, 0, 1, first = index, layerTexture = texture))
+                batches.add(GpuBatch(LAYER, 0, 1, first = index, layerTexture = texture,
+                    blendMode = deviceLayer.blendMode))
+            },
+            external = { first, count, externalFrame, linear ->
+                if (externalFrame.handle is ExternalImageHandle.Yuv) {
+                    batches.add(GpuBatch(
+                        YUV, 0, count, linear = linear, first = first,
+                        blendMode = frame.draws[first].blendMode, externalFrame = externalFrame,
+                    ))
+                }
             },
             fastImageGroup = { image, isMask, blur ->
                 val atlas = if (isMask) maskAtlas else colorAtlas
@@ -1299,12 +1419,34 @@ internal class SdlGpuRenderer private constructor(
         val backdropTextures = if (backdropUsed == 0) null else ensureBackdropTextures()
 
         // Frames made only of the specialized pipelines do not sample the parameter table.
-        val parameters = if (batches.any { it.kind == GENERIC || it.kind == LAYER }) {
+        val parameters = if (batches.any { it.kind == GENERIC || it.kind == LAYER || it.kind == YUV }) {
             val texture = parameterTexture(slot, invocation, table.width, table.height)
             gpuCheck(texture.upload(table.pixels(), table.width * 4, 0, 0, table.width, table.height),
                 "SDL_GPU parameter upload")
             texture
         } else null
+        val yuvTextures = HashMap<GpuBatch, Pair<SDLGPUTexture, SDLGPUTexture>>()
+        for (batch in batches) {
+            if (batch.kind != YUV) continue
+            val externalFrame = batch.externalFrame ?: continue
+            val handle = externalFrame.handle as? ExternalImageHandle.Yuv ?: continue
+            val data = packYuv(externalFrame, handle) ?: continue
+            val luma = device.createTexture(SDLGPUTextureCreateInfo(
+                format = SDLGPUTextureFormat.R8_UNORM, usage = SDLGPUTextureUsage.SAMPLE,
+                width = data.lumaWidth, height = data.lumaHeight,
+            )).gpu("SDL_GPU YUV luma texture")
+            retire(luma::close)
+            val chroma = device.createTexture(SDLGPUTextureCreateInfo(
+                format = SDLGPUTextureFormat.R8G8_UNORM, usage = SDLGPUTextureUsage.SAMPLE,
+                width = data.chromaWidth, height = data.chromaHeight,
+            )).gpu("SDL_GPU YUV chroma texture")
+            retire(chroma::close)
+            gpuCheck(luma.upload(data.luma, data.lumaWidth, 0, 0, data.lumaWidth, data.lumaHeight),
+                "SDL_GPU YUV luma upload")
+            gpuCheck(chroma.upload(data.chroma, data.chromaWidth * 2, 0, 0, data.chromaWidth, data.chromaHeight),
+                "SDL_GPU YUV chroma upload")
+            yuvTextures[batch] = luma to chroma
+        }
         for (draw in frame.draws) {
             val fast = draw.imageFast
             val image = draw.image ?: fast?.image ?: continue
@@ -1412,17 +1554,32 @@ internal class SdlGpuRenderer private constructor(
                             frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
                             cmd.pushVertexUniformData(0, instances)
                             uniformKind = 2
-                            bindPipeline(open, generalPipeline(layer = true))
+                            bindPipeline(open, generalPipeline(layer = true, blendMode = batch.blendMode))
                             val parameterTexture = checkNotNull(parameters) { "parameter texture for a layer draw" }
                             val layerTexture = checkNotNull(batch.layerTexture) { "layer texture for a layer draw" }
                             open.bindGraphicsTextureSamplers(0, parameterTexture to nearest, layerTexture to nearest)
+                            open.drawPrimitives(4, batch.count)
+                        }
+                        YUV -> {
+                            val textures = yuvTextures[batch] ?: continue
+                            frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
+                            cmd.pushVertexUniformData(0, instances)
+                            uniformKind = 2
+                            bindPipeline(open, yuvPipeline(batch.blendMode))
+                            val parameterTexture = checkNotNull(parameters) { "parameter texture for a YUV draw" }
+                            open.bindGraphicsTextureSamplers(
+                                0,
+                                parameterTexture to nearest,
+                                textures.first to if (batch.linear) linear else nearest,
+                                textures.second to nearest,
+                            )
                             open.drawPrimitives(4, batch.count)
                         }
                         else -> {
                             frame.writeInstances(batch.first, batch.count) { offset, value -> writeFloat(instances, offset, value) }
                             cmd.pushVertexUniformData(0, instances)
                             uniformKind = 2
-                            bindPipeline(open, generalPipeline(layer = false))
+                            bindPipeline(open, generalPipeline(layer = false, blendMode = batch.blendMode))
                             val parameterTexture = checkNotNull(parameters) { "parameter texture for a general draw" }
                             val image = batch.image?.let(::sourceTexture) ?: parameterTexture
                             open.bindGraphicsTextureSamplers(0, parameterTexture to nearest, image to if (batch.linear) linear else nearest)
@@ -1442,6 +1599,39 @@ internal class SdlGpuRenderer private constructor(
             }
         } finally {
             if (parameterTablePool.size < 8) parameterTablePool.add(table)
+        }
+    }
+
+    private fun sdlGpuBlendState(mode: BlendMode, layer: Boolean): SDLGPUBlendState {
+        fun state(src: Int, dst: Int, alphaSrc: Int = src, alphaDst: Int = dst) =
+            SDLGPUBlendState(
+                srcColorBlendFactor = src,
+                dstColorBlendFactor = dst,
+                srcAlphaBlendFactor = alphaSrc,
+                dstAlphaBlendFactor = alphaDst,
+            )
+        if (layer && mode == BlendMode.SrcOver) {
+            return state(SDLGPUBlendFactor.ONE, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
+        }
+        return when (mode) {
+            BlendMode.SrcOver -> state(SDLGPUBlendFactor.SRC_ALPHA, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA,
+                SDLGPUBlendFactor.ONE, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
+            BlendMode.Clear -> state(SDLGPUBlendFactor.ZERO, SDLGPUBlendFactor.ZERO)
+            BlendMode.Src -> state(SDLGPUBlendFactor.ONE, SDLGPUBlendFactor.ZERO)
+            BlendMode.Dst -> state(SDLGPUBlendFactor.ZERO, SDLGPUBlendFactor.ONE)
+            BlendMode.DstOver -> state(SDLGPUBlendFactor.ONE_MINUS_DST_ALPHA, SDLGPUBlendFactor.ONE)
+            BlendMode.SrcIn -> state(SDLGPUBlendFactor.DST_ALPHA, SDLGPUBlendFactor.ZERO)
+            BlendMode.DstIn -> state(SDLGPUBlendFactor.ZERO, SDLGPUBlendFactor.SRC_ALPHA)
+            BlendMode.SrcOut -> state(SDLGPUBlendFactor.ONE_MINUS_DST_ALPHA, SDLGPUBlendFactor.ZERO)
+            BlendMode.DstOut -> state(SDLGPUBlendFactor.ZERO, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
+            BlendMode.SrcAtop -> state(SDLGPUBlendFactor.DST_ALPHA, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
+            BlendMode.DstAtop -> state(SDLGPUBlendFactor.ONE_MINUS_DST_ALPHA, SDLGPUBlendFactor.SRC_ALPHA)
+            BlendMode.Xor -> state(SDLGPUBlendFactor.ONE_MINUS_DST_ALPHA, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
+            BlendMode.Plus -> state(SDLGPUBlendFactor.ONE, SDLGPUBlendFactor.ONE)
+            BlendMode.Modulate -> state(SDLGPUBlendFactor.DST_COLOR, SDLGPUBlendFactor.ZERO)
+            BlendMode.Multiply -> state(SDLGPUBlendFactor.DST_COLOR, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
+            BlendMode.Screen -> state(SDLGPUBlendFactor.ONE, SDLGPUBlendFactor.ONE_MINUS_SRC_COLOR)
+            else -> state(SDLGPUBlendFactor.SRC_ALPHA, SDLGPUBlendFactor.ONE_MINUS_SRC_ALPHA)
         }
     }
 
@@ -1467,12 +1657,17 @@ internal class SdlGpuRenderer private constructor(
         val top: Int,
         val right: Int,
         val bottom: Int,
+        val blurParams: FloatArray,
     )
 
     private fun backdropRegion(command: DrawCommand.DrawBackdropBlur): BackdropRegion? {
         val bounds = command.bounds.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
         if (bounds.isEmpty) return null
-        val passes = ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceIn(1, 6)
+        val maxSigma = maxOf(command.sigmaX, command.sigmaY)
+        val passes = ceil(2f * maxSigma * maxSigma).toInt().coerceIn(1, 32)
+        val blurParams = encodeBackdropBlurParams(
+            command.sigmaX, command.sigmaY, passes, command.tileMode,
+        )
         // Only copy and blur the destination plus the kernel support instead
         // of the whole target. A 3x3 separable pass expands support by one
         // screen pixel, so two extra pixels keep bilinear sampling exact.
@@ -1482,7 +1677,9 @@ internal class SdlGpuRenderer private constructor(
         val right = min(width, ceil(bounds.right).toInt() + padding)
         val bottom = min(height, ceil(bounds.bottom).toInt() + padding)
         if (right <= left || bottom <= top) return null
-        return BackdropRegion(passes, left, top, right, bottom)
+        return BackdropRegion(
+            passes, left, top, right, bottom, blurParams,
+        )
     }
 
     private fun buildBackdropRegions(batches: List<GpuBatch>, count: Int): ByteArray {
@@ -1502,6 +1699,7 @@ internal class SdlGpuRenderer private constructor(
                         region.right.toFloat() / width,
                         region.bottom.toFloat() / height,
                     ),
+                    region.blurParams,
                 )
             }
             index++
@@ -1509,14 +1707,24 @@ internal class SdlGpuRenderer private constructor(
         return bytes
     }
 
-    private fun writeBackdropQuad(bytes: ByteArray, offset: Int, bounds: Rect, uv: Rect) {
+    private fun writeBackdropQuad(
+        bytes: ByteArray,
+        offset: Int,
+        bounds: Rect,
+        uv: Rect,
+        blurParams: FloatArray? = null,
+        vertical: Boolean = false,
+    ) {
         val values = floatArrayOf(
             bounds.left, bounds.top, bounds.right, bounds.bottom,
             bounds.left, bounds.top, bounds.right, bounds.bottom,
             uv.left, uv.top, uv.right, uv.bottom,
             1f, 1f, 1f, 1f,
-            1f, 1f, 0f, 0f,
-            0f, 0f, 0f, 0f,
+            if (blurParams == null) 1f else if (vertical) blurParams[0] + BLUR_AXIS_VERTICAL else blurParams[0],
+            blurParams?.get(1) ?: 1f,
+            blurParams?.get(2) ?: 0f, blurParams?.get(3) ?: 0f,
+            blurParams?.get(4) ?: 0f, blurParams?.get(5) ?: 0f,
+            blurParams?.get(6) ?: 0f, blurParams?.get(7) ?: 0f,
         )
         for (index in values.indices) writeFloat(bytes, offset + index, values[index])
     }

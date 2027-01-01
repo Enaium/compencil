@@ -204,6 +204,29 @@ sealed interface ExternalImageHandle {
         override val resourceId: Long get() = textureHandle
     }
 
+    /**
+     * Planar YUV pixels carried in CPU memory. Rendering converts them through
+     * the frame's color info and range, matching the GPU YUV path.
+     */
+    data class Yuv(
+        val width: Int,
+        val height: Int,
+        val format: OffscreenPixelFormat,
+        val planes: List<ByteArray>,
+        val strides: List<Int> = emptyList(),
+    ) : ExternalImageHandle {
+        init {
+            require(format.isYuv) { "Yuv handle requires a YUV OffscreenPixelFormat: $format" }
+            require(width > 0 && height > 0) { "YUV dimensions must be positive: ${width}x$height" }
+            require(planes.size == if (format == OffscreenPixelFormat.I420) 3 else 2) {
+                "Unexpected plane count for $format: ${planes.size}"
+            }
+        }
+
+        override val graphicsApi: OffscreenGraphicsApi get() = OffscreenGraphicsApi.CPU
+        override val resourceId: Long get() = planes.sumOf { it.size.toLong() }
+    }
+
     /** CPU fallback backed directly by an [ImageBitmap]; no conversion occurs in the surface component. */
     data class Cpu(
         val image: ImageBitmap,

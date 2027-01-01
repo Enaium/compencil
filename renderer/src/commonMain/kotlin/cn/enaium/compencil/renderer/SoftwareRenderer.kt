@@ -44,6 +44,7 @@ import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.compositeBlend
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.sampleBrush
+import cn.enaium.compencil.graphics.toImageBitmap
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextLayout
 import kotlin.math.abs
@@ -185,12 +186,14 @@ private class Rasterizer(
                     command.image, command.source, command.destination, command.alpha, command.filterQuality,
                     command.blendMode,
                 )
-                is DrawCommand.DrawExternalFrame -> when (val handle = command.frame.handle) {
-                    is ExternalImageHandle.Cpu -> drawImage(
-                        handle.image, command.source, command.destination, command.alpha,
-                        command.filterQuality, command.blendMode,
-                    )
-                    else -> Unit
+                is DrawCommand.DrawExternalFrame -> {
+                    val bitmap = command.frame.toImageBitmap()
+                    if (bitmap != null) {
+                        drawImage(
+                            bitmap, command.source, command.destination, command.alpha,
+                            command.filterQuality, command.blendMode,
+                        )
+                    }
                 }
                 is DrawCommand.DrawShadow -> drawShadow(
                     command.rect,

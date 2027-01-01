@@ -83,12 +83,19 @@ and 0.1.1 addenda remain historical evidence.
 - Complete hardware input-interaction validation on Windows and Linux; exercise
   iOS-device, tvOS, and watchOS hardware runtime paths. Linux x64 and Windows x64
   now have native window/GPU benchmark evidence in `PLATFORM_MATRIX.md`.
-- Complete native accessibility bridges for JVM desktop, Linux, and Windows and
-  verify Android Native TalkBack interaction on a device.
-- Qualify long-soak GC/GPU-memory behavior, including the 5,000-square
-  windowed stress path; keep the Software/OpenGL fallback caveats current.
+- Bundle and hardware-validate complete Linux AT-SPI and Windows UIA adapters
+  over the new native desktop snapshot/action bridge, and verify Android Native
+  TalkBack interaction on a device (JVM desktop now exposes the JDK Java
+  Accessibility tree with tests).
+- Extend the bounded headless 5,000-square heap/frame soak with GPU memory/VRAM
+  measurement and full windowed hardware qualification; keep the
+  Software/OpenGL fractional-scale fallback caveats current.
 - Continue Material 3/Fluent 2 parameter and pixel conformance work, including
-  fractional-scale Wayland OpenGL performance.
+  hardware fractional-scale Wayland OpenGL measurements, non-separable blend
+  GPU paths, multi-stop/grain and Web gradient ProgressiveBlur layers, >8px
+  sigma GPU layers, and Vulkan/D3D11 external-texture import (Metal native
+  readback, Web DOM media upload, OpenGL/SDL_GPU YUV/HDR shader conversion,
+  and native/OpenGL Progressive blur are implemented).
 
 ## 0.1.6 Developer Preview Status
 

@@ -35,6 +35,7 @@ import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.DrawCommand
+import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageFilter
@@ -43,6 +44,7 @@ import cn.enaium.compencil.graphics.PathFillType
 import cn.enaium.compencil.graphics.TileMode
 import cn.enaium.compencil.graphics.filtered
 import cn.enaium.compencil.graphics.toGradientBrush
+import cn.enaium.compencil.graphics.toImageBitmap
 import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.renderer.ShaderShapeCacheKey
@@ -52,6 +54,8 @@ import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.set
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.HTMLImageElement
+import org.w3c.dom.HTMLVideoElement
 import org.w3c.dom.ImageData
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -70,6 +74,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
     private var nextId = 1
     private class Texture(val id: Int, val snapshot: IntArray, var frame: Long)
     private val textures = mutableMapOf<ImageBitmap, Texture>()
+    private val temporaryMediaIds = ArrayList<Int>()
     private data class PathFlattenKey(val path: Path, val tolerance: Float)
     private data class FilteredLayerKey(
         val content: DisplayList,
@@ -122,12 +127,20 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     iterator.remove()
                 }
             }
-            gpu.finish()
+            val finished = gpu.finish()
+            releaseTemporaryMedia()
+            finished
         } catch (error: Throwable) {
+            releaseTemporaryMedia()
             println("Compencil web GPU presentation failed: ${error.message}")
             gpu.abandon()
             false
         }
+    }
+
+    private fun releaseTemporaryMedia() {
+        for (id in temporaryMediaIds) gpu.release(id)
+        temporaryMediaIds.clear()
     }
 
     private fun renderSoftware(list: DisplayList) {
@@ -143,7 +156,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 imageData = it
                 bytes = Uint8Array(it.data.buffer)
             }
-        raster.render(list)
+        raster.render(list.prepareWebExternalFrames())
         writeRgba(raster.pixels, bytes!!)
         ctx.putImageData(data, 0.0, 0.0)
         gpu.fallback("software")
@@ -247,6 +260,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     gpu.popClip()
                 }
                 is DrawCommand.DrawRect -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         shaderShape(
@@ -260,6 +274,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawRoundRect -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         shaderShape(
@@ -275,6 +290,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawCircle -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         val r = command.radius
@@ -290,10 +306,12 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawBorder -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     gpu.solid(command.color.toArgb(), command.alpha * opacity)
                     rect(command.rect, command.cornerRadius, command.width)
                 }
                 is DrawCommand.DrawLine -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     val dx = command.to.x - command.from.x
                     val dy = command.to.y - command.from.y
                     val length = hypot(dx, dy)
@@ -308,6 +326,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawShadow -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     for (layer in 5 downTo 1) {
                         val f = layer / 6f
                         val inflate = command.spread + command.blurRadius * f
@@ -318,6 +337,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawPath -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     val brush = command.brush.resolveShaderBrush()
                     if (brush is Brush.Shader) {
                         shaderShape(
@@ -344,6 +364,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawText -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     gpu.solid(command.color.toArgb(), command.alpha * opacity)
                     val layout = command.layout
                     val mask = layout.mask
@@ -356,6 +377,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     }
                 }
                 is DrawCommand.DrawImage -> {
+                    gpu.blend(command.blendMode.webBlendCode())
                     val bitmap = command.image
                     val w = bitmap.width.toFloat()
                     val h = bitmap.height.toFloat()
@@ -368,17 +390,54 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                         source.right / w, source.bottom / h, command.filterQuality.isLinear, false)
                 }
                 is DrawCommand.DrawExternalFrame -> {
-                    val handle = command.frame.handle
-                    if (handle !is cn.enaium.compencil.graphics.ExternalImageHandle.Cpu) continue
-                    val bitmap = handle.image
-                    val w = bitmap.width.toFloat()
-                    val h = bitmap.height.toFloat()
+                    var mediaId: Int? = null
+                    var mediaWidth = 0f
+                    var mediaHeight = 0f
+                    when (val payload = (command.frame.handle as? ExternalImageHandle.Custom)?.payload) {
+                        is HTMLCanvasElement -> if (payload.width > 0 && payload.height > 0) {
+                            val candidate = nextId++
+                            if (gpu.uploadCanvas(candidate, payload.width, payload.height, payload)) {
+                                temporaryMediaIds.add(candidate)
+                                mediaId = candidate
+                                mediaWidth = payload.width.toFloat()
+                                mediaHeight = payload.height.toFloat()
+                            } else gpu.release(candidate)
+                        }
+                        is HTMLImageElement -> if (payload.naturalWidth > 0 && payload.naturalHeight > 0) {
+                            val candidate = nextId++
+                            if (gpu.uploadImage(candidate, payload.naturalWidth, payload.naturalHeight, payload)) {
+                                temporaryMediaIds.add(candidate)
+                                mediaId = candidate
+                                mediaWidth = payload.naturalWidth.toFloat()
+                                mediaHeight = payload.naturalHeight.toFloat()
+                            } else gpu.release(candidate)
+                        }
+                        is HTMLVideoElement -> if (payload.videoWidth > 0 && payload.videoHeight > 0) {
+                            val candidate = nextId++
+                            if (gpu.uploadVideo(candidate, payload.videoWidth, payload.videoHeight, payload)) {
+                                temporaryMediaIds.add(candidate)
+                                mediaId = candidate
+                                mediaWidth = payload.videoWidth.toFloat()
+                                mediaHeight = payload.videoHeight.toFloat()
+                            } else gpu.release(candidate)
+                        }
+                        else -> Unit
+                    }
+                    val id = mediaId ?: run {
+                        val bitmap = command.frame.toWebImageBitmap() ?: continue
+                        mediaWidth = bitmap.width.toFloat()
+                        mediaHeight = bitmap.height.toFloat()
+                        texture(bitmap)
+                    }
+                    gpu.blend(command.blendMode.webBlendCode())
+                    val w = mediaWidth
+                    val h = mediaHeight
                     val bounds = Rect(0f, 0f, w, h)
                     val source = command.source?.intersect(bounds) ?: bounds
                     if (source.isEmpty) continue
                     val dst = command.destination
                     gpu.solid(Color.White.toArgb(), command.alpha * opacity)
-                    gpu.image(texture(bitmap), dst.left, dst.top, dst.width, dst.height, source.left / w, source.top / h,
+                    gpu.image(id, dst.left, dst.top, dst.width, dst.height, source.left / w, source.top / h,
                         source.right / w, source.bottom / h, command.filterQuality.isLinear, false)
                 }
             }
@@ -429,6 +488,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix,
                 Rect(0f, 0f, width.toFloat(), height.toFloat()),
             )
+            gpu.layerBlend(command.blendMode.webBlendCode())
             gpu.layerEnd()
         } else {
             // Filters without a GPU pass (for example ProgressiveBlur or a
@@ -444,7 +504,10 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 cachedFiltered
             } else {
                 val raster = SoftwareRenderer(width, height)
-                raster.render(command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix))
+                raster.render(
+                    command.content.transformed(Matrix.translation(-left.toFloat(), -top.toFloat()) * matrix)
+                        .prepareWebExternalFrames(),
+                )
                 val rendered = ImageBitmap(width, height, raster.pixels).filtered(cpuFilter, 1f)
                 if (!mutableContent) {
                     if (filteredLayerCache.size >= 16) filteredLayerCache.remove(filteredLayerCache.keys.first())
@@ -454,6 +517,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             }
             val id = texture(filtered)
             transform(Matrix.Identity)
+            gpu.blend(command.blendMode.webBlendCode())
             gpu.solid(Color.White.toArgb(), alpha)
             gpu.image(id, left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat(), 0f, 0f, 1f, 1f, true, false)
             transform(matrix)
@@ -466,7 +530,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                 is DrawCommand.DrawImage -> if (!command.image.isSealed) return true
                 is DrawCommand.DrawExternalFrame -> {
                     val handle = command.frame.handle
-                    if (handle is cn.enaium.compencil.graphics.ExternalImageHandle.Cpu && !handle.image.isSealed) {
+                    if (handle !is cn.enaium.compencil.graphics.ExternalImageHandle.Cpu || !handle.image.isSealed) {
                         return true
                     }
                 }
@@ -567,6 +631,16 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         if (filter == null) return WebLayerPlan(null, null, 0f, 0f)
         return when (filter) {
             is ImageFilter.Blur -> WebLayerPlan(filter, null, 0f, 0f)
+            is ImageFilter.ProgressiveBlur -> {
+                val spec = filter.radiusSpec
+                if (spec !is BlurRadiusSpec.Uniform || filter.grainIntensity > 0f ||
+                    !filter.density.isFinite() || filter.density <= 0f
+                ) {
+                    return null
+                }
+                val sigma = spec.radius.value * filter.density
+                WebLayerPlan(ImageFilter.Blur(sigma, sigma, filter.tileMode), null, 0f, 0f)
+            }
             is ImageFilter.Color -> {
                 val matrix = colorMatrixOf(filter.colorFilter) ?: return null
                 WebLayerPlan(null, matrix, 0f, 0f)
@@ -710,27 +784,49 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
 }
 
 /**
- * Non-default blend modes and layer blend modes are composited by the CPU
- * reference renderer. The GPU pipelines currently composite every draw with
- * source-over and cannot express Porter-Duff/separable modes per draw.
+ * Blend modes that fixed-function WebGL2/WebGPU blend state cannot express
+ * are composited by the CPU reference renderer.
  */
 private fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { command ->
     when (command) {
-        is DrawCommand.DrawRect -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawRoundRect -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawCircle -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawPath -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawLine -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawBorder -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawText -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawImage -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawExternalFrame -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawShadow -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawLayer -> command.blendMode != BlendMode.SrcOver ||
+        is DrawCommand.DrawRect -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawRoundRect -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawCircle -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawPath -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawLine -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawBorder -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawText -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawImage -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawExternalFrame -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawShadow -> command.blendMode.webBlendCodeOrNull() == null
+        is DrawCommand.DrawLayer -> command.blendMode.webBlendCodeOrNull() == null ||
             command.content.requiresSoftwareBlend()
         else -> false
     }
 }
+
+/** Numeric blend codes shared with `platform-web/gpu/{scene,webgl,webgpu}.js`. */
+private fun BlendMode.webBlendCodeOrNull(): Int? = when (this) {
+    BlendMode.SrcOver -> 0
+    BlendMode.Clear -> 1
+    BlendMode.Src -> 2
+    BlendMode.Dst -> 3
+    BlendMode.DstOver -> 4
+    BlendMode.SrcIn -> 5
+    BlendMode.DstIn -> 6
+    BlendMode.SrcOut -> 7
+    BlendMode.DstOut -> 8
+    BlendMode.SrcAtop -> 9
+    BlendMode.DstAtop -> 10
+    BlendMode.Xor -> 11
+    BlendMode.Plus -> 12
+    BlendMode.Modulate -> 13
+    BlendMode.Multiply -> 14
+    BlendMode.Screen -> 15
+    else -> null
+}
+
+private fun BlendMode.webBlendCode(): Int = webBlendCodeOrNull() ?: 0
 
 private fun writeRgba(pixels: IntArray, bytes: Uint8Array) {
     // A Uint8Array preserves channel values above 127 from signed Kotlin bytes.

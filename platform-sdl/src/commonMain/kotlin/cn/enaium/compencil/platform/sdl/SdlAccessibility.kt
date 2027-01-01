@@ -40,6 +40,9 @@ internal interface SdlAccessibilityBridge : AutoCloseable {
 
     /** Routes accessibility actions onto the composition's UI thread. */
     fun setActionDispatcher(dispatcher: (() -> Unit) -> Unit) {}
+
+    /** Polls platform action requests from the host frame loop when needed. */
+    fun poll() {}
 }
 
 /**

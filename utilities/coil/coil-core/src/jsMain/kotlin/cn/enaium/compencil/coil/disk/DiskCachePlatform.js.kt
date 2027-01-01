@@ -17,7 +17,34 @@
 
 package cn.enaium.compencil.coil.disk
 
-internal actual fun diskCachePlatformSupported(): Boolean = isNodeRuntime()
+internal actual fun diskCachePlatformSupported(): Boolean = true
+
+internal actual fun createDiskCache(directory: String, maxSize: Long): DiskCache =
+    if (isNodeRuntime()) {
+        DirectoryDiskCache(directory, maxSize)
+    } else {
+        KeyValueDiskCache(
+            directory = directory,
+            maxSize = maxSize,
+            storage = if (hasLocalStorage()) LocalStorageDiskCacheStorage() else InMemoryDiskCacheStorage(),
+        )
+    }
 
 private fun isNodeRuntime(): Boolean =
     js("typeof process !== 'undefined' && process.versions != null && process.versions.node != null") as Boolean
+
+private fun hasLocalStorage(): Boolean =
+    js("typeof localStorage !== 'undefined'") as Boolean
+
+private class LocalStorageDiskCacheStorage : DiskCacheKeyValueStorage {
+    override fun get(key: String): String? =
+        runCatching { js("localStorage.getItem(key)") as String? }.getOrNull()
+
+    override fun put(key: String, value: String) {
+        runCatching { js("localStorage.setItem(key, value)") }
+    }
+
+    override fun remove(key: String) {
+        runCatching { js("localStorage.removeItem(key)") }
+    }
+}

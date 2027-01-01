@@ -1,15 +1,63 @@
 #ifdef VULKAN
 layout(set=2, binding=0) uniform sampler2D parameters;
 layout(set=2, binding=1) uniform sampler2D image;
+#ifdef COMPENCIL_YUV
+layout(set=2, binding=2) uniform sampler2D yuvChroma;
+#endif
 layout(location=0) in vec2 pixel;
 layout(location=1) flat in int record;
 layout(location=0) out vec4 result;
 #else
 uniform sampler2D parameters;
 uniform sampler2D image;
+#ifdef COMPENCIL_YUV
+uniform sampler2D yuvChroma;
+#endif
 in vec2 pixel;
 flat in int record;
 out vec4 result;
+#endif
+
+#ifdef COMPENCIL_YUV
+
+float yuvLinearToSrgb(float value) {
+    float v = clamp(value, 0.0, 1.0);
+    return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+}
+
+float yuvTonemap(float value) {
+    return value / (1.0 + value);
+}
+
+float yuvPqToSdr(float value) {
+    float clamped = clamp(value, 0.0, 1.0);
+    float m1 = 0.1593017578125;
+    float m2 = 78.84375;
+    float c1 = 0.8359375;
+    float c2 = 18.8515625;
+    float c3 = 18.6875;
+    float p = pow(clamped, 1.0 / m2);
+    float luminance = pow(max(p - c1, 0.0) / max(c2 - c3 * p, 1e-6), 1.0 / m1);
+    return yuvLinearToSrgb(yuvTonemap(luminance / 10.0));
+}
+
+float yuvHlgToSdr(float value) {
+    float clamped = clamp(value, 0.0, 1.0);
+    float a = 0.17883277;
+    float b = 0.28466892;
+    float c = 0.55991073;
+    float linear = clamped <= 0.5 ? clamped * clamped / 3.0 : (exp((clamped - c) / a) + b) / 12.0;
+    return yuvLinearToSrgb(yuvTonemap(linear * 2.0));
+}
+
+vec3 yuvBt2020To709(vec3 color) {
+    vec3 c = clamp(color, 0.0, 1.0);
+    return vec3(
+        1.6605 * c.r - 0.5876 * c.g - 0.0728 * c.b,
+        -0.1246 * c.r + 1.1329 * c.g - 0.0083 * c.b,
+        -0.0182 * c.r - 0.1006 * c.g + 1.1187 * c.b
+    );
+}
 #endif
 
 // Each RGBA8 texel holds one little-endian word. The command, clip and brush
@@ -139,6 +187,42 @@ vec4 layerTexel(int record, vec4 rect, vec4 uv, vec2 p) {
     return vec4(filtered.rgb * filtered.a, filtered.a);
 }
 
+#ifdef COMPENCIL_YUV
+vec4 sampleImage(vec2 uv, int record) {
+    float luma = texture(image, uv).r;
+    vec2 chroma = texture(yuvChroma, uv).rg;
+    float cb = chroma.x - 0.5;
+    float cr = chroma.y - 0.5;
+    if (scalar(record + 18) > 0.5) {
+        luma = (luma - 16.0 / 255.0) * (255.0 / 219.0);
+        cb *= 255.0 / 224.0;
+        cr *= 255.0 / 224.0;
+    }
+    float kr = scalar(record + 19);
+    float kb = scalar(record + 20);
+    float kg = 1.0 - kr - kb;
+    float r = luma + 2.0 * (1.0 - kr) * cr;
+    float g = luma - (2.0 * kb * (1.0 - kb) / kg) * cb - (2.0 * kr * (1.0 - kr) / kg) * cr;
+    float b = luma + 2.0 * (1.0 - kb) * cb;
+    float transfer = scalar(record + 21);
+    if (transfer > 1.5 && transfer < 2.5) {
+        r = yuvPqToSdr(r); g = yuvPqToSdr(g); b = yuvPqToSdr(b);
+    } else if (transfer > 2.5) {
+        r = yuvHlgToSdr(r); g = yuvHlgToSdr(g); b = yuvHlgToSdr(b);
+    } else if (transfer > 0.5) {
+        r = yuvLinearToSrgb(r); g = yuvLinearToSrgb(g); b = yuvLinearToSrgb(b);
+    } else if (abs(kr - 0.2627) < 0.001 && abs(kb - 0.0593) < 0.001) {
+        vec3 mapped = yuvBt2020To709(vec3(r, g, b));
+        r = yuvLinearToSrgb(mapped.r); g = yuvLinearToSrgb(mapped.g); b = yuvLinearToSrgb(mapped.b);
+    }
+    return vec4(clamp(vec3(r, g, b), 0.0, 1.0), 1.0);
+}
+#else
+vec4 sampleImage(vec2 uv, int record) {
+    return texture(image, uv);
+}
+#endif
+
 void main() {
     int kind = int(word(record));
     // Axis-aligned or transformed solid rectangles are the dominant UI primitive.
@@ -216,7 +300,7 @@ void main() {
         vec4 color = brushAt(int(word(record+2)));
         vec4 uv = rectAt(shape + 4);
         vec2 t = (p - rect.xy) / (rect.zw - rect.xy);
-        vec4 texel = kind == 6 ? layerTexel(record, rect, uv, p) : texture(image, mix(uv.xy, uv.zw, t));
+        vec4 texel = kind == 6 ? layerTexel(record, rect, uv, p) : sampleImage(mix(uv.xy, uv.zw, t), record);
         if (kind == 4) color *= texel;
         else if (kind == 5) color.a *= texel.a;
         else {
@@ -239,7 +323,7 @@ void main() {
         vec4 rect = rectAt(shape), uv = rectAt(shape+4);
         vec2 p = localPoint(record+4,pixel);
         vec2 t = (p-rect.xy)/(rect.zw-rect.xy);
-        vec4 texel = kind==6 ? layerTexel(record,rect,uv,p) : texture(image,mix(uv.xy,uv.zw,t));
+        vec4 texel = kind==6 ? layerTexel(record,rect,uv,p) : sampleImage(mix(uv.xy,uv.zw,t),record);
         if (kind==4) color *= texel;
         else if (kind==5) color.a *= texel.a;
         else {

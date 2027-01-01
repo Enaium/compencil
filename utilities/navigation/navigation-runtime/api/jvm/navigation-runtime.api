@@ -308,6 +308,7 @@ public final class cn/enaium/compencil/navigation/runtime/result/ResultEffectKt 
 public final class cn/enaium/compencil/navigation/runtime/result/ResultEventBus {
 	public fun <init> ()V
 	public final fun conflateAsState (Ljava/lang/String;Ljava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public final fun removeAllResults ()V
 	public final fun removeResult (Ljava/lang/String;)V
 	public final fun sendResult (Ljava/lang/String;Ljava/lang/Object;)V
 }

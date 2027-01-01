@@ -24,9 +24,12 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.BlendMode
+import cn.enaium.compencil.graphics.BlurRadiusSpec
+import cn.enaium.compencil.graphics.BlurStop
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.ColorMatrix
@@ -36,8 +39,10 @@ import cn.enaium.compencil.graphics.ImageFilter
 import cn.enaium.compencil.graphics.LinearGradientShader
 import cn.enaium.compencil.graphics.Shader
 import cn.enaium.compencil.graphics.ShaderBrush
+import cn.enaium.compencil.graphics.TileMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -159,6 +164,107 @@ class DeviceFrameFastPathTest {
     }
 
     @Test
+    fun largeAndAnisotropicBlurUseTheGpuLayerPathWhileOutOfRangeBlurFallsBack() {
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
+        }.build()
+        val large = frame {
+            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(4f, 4f))
+        }
+        val largeLayer = assertNotNull(large.draws.single().layer)
+        assertNotNull(largeLayer.filter)
+        assertTrue(largeLayer.blurPasses > 6)
+        val anisotropic = frame {
+            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(4f, 1f))
+        }
+        val anisotropicLayer = assertNotNull(anisotropic.draws.single().layer)
+        assertNotNull(anisotropicLayer.filter)
+        val tooLarge = frame {
+            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(8.5f, 1f))
+        }
+        assertNull(tooLarge.draws.single().layer)
+        val repeating = frame {
+            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(1f, 1f, TileMode.Repeat))
+        }
+        val repeatingLayer = assertNotNull(repeating.draws.single().layer)
+        assertNotNull(repeatingLayer.blurParams)
+        assertEquals(16f, repeatingLayer.blurParams!![0])
+    }
+
+    @Test
+    fun progressiveBlurUsesGpuStepEncodingWithCpuFallbacksForUnsupportedSpecs() {
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
+        }.build()
+        val vertical = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(BlurRadiusSpec.verticalGradient(Dp(0f), Dp(4f))),
+            )
+        }
+        val verticalLayer = assertNotNull(vertical.draws.single().layer)
+        assertNull(verticalLayer.filter)
+        assertNotNull(verticalLayer.progressive)
+        assertEquals(2, verticalLayer.blurPasses)
+        assertTrue(verticalLayer.blurSeparable)
+        val verticalParams = assertNotNull(verticalLayer.blurParams)
+        assertEquals(2f, verticalParams[0])
+        assertEquals(1f, verticalParams[3])
+        val uniform = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(BlurRadiusSpec.uniform(Dp(2f))),
+            )
+        }
+        val uniformLayer = assertNotNull(uniform.draws.single().layer)
+        assertNotNull(uniformLayer.blurParams)
+        assertEquals(0f, uniformLayer.blurParams!![0])
+        assertFalse(uniformLayer.blurSeparable)
+        val radial = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(
+                    BlurRadiusSpec.radialGradient(
+                        listOf(BlurStop(0f, Dp(0f)), BlurStop(1f, Dp(3f))),
+                        center = cn.enaium.compencil.geometry.DpOffset(Dp(16f), Dp(16f)),
+                        fallOffRadius = Dp(16f),
+                    ),
+                ),
+            )
+        }
+        val radialLayer = assertNotNull(radial.draws.single().layer)
+        assertEquals(4f, radialLayer.blurParams!![0])
+        val multiStop = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(
+                    BlurRadiusSpec.verticalGradient(
+                        listOf(BlurStop(0f, Dp(0f)), BlurStop(0.5f, Dp(1f)), BlurStop(1f, Dp(2f))),
+                    ),
+                ),
+            )
+        }
+        assertNull(multiStop.draws.single().layer)
+        val grain = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(
+                    BlurRadiusSpec.verticalGradient(Dp(0f), Dp(2f)),
+                    grainIntensity = 0.25f,
+                ),
+            )
+        }
+        assertNull(grain.draws.single().layer)
+        val tooLarge = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(BlurRadiusSpec.uniform(Dp(9f))),
+            )
+        }
+        assertNull(tooLarge.draws.single().layer)
+    }
+
+    @Test
     fun builtInGradientShaderUsesTheNativeGradientPipeline() {
         val frame = frame {
             drawRect(
@@ -172,18 +278,24 @@ class DeviceFrameFastPathTest {
     }
 
     @Test
-    fun unsupportedBlendModesUseTheExplicitSoftwareReference() {
-        val list = DisplayListBuilder().apply {
+    fun supportedBlendModesUseGpuPipelinesAndOthersUseTheExplicitSoftwareReference() {
+        val supported = DisplayListBuilder().apply {
             drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Red))
             drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Blue), blendMode = BlendMode.Multiply)
+        }.build()
+        assertFalse(supported.requiresSoftwareBlend())
+        val list = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Red))
+            drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Blue), blendMode = BlendMode.Overlay)
         }.build()
         assertTrue(list.requiresSoftwareBlend())
         val fallback = list.rasterizedFallback(32, 32, Color.Transparent)
         val image = assertNotNull(fallback.commands.filterIsInstance<cn.enaium.compencil.graphics.DrawCommand.DrawImage>().singleOrNull())
         assertEquals(32, image.image.width)
         assertEquals(32, image.image.height)
-        // The reference compositor must apply Multiply, not silently draw source-over.
-        assertEquals(0xFF000000.toInt(), image.image.pixel(16, 16))
+        // The reference compositor must apply Overlay (red remains red over blue),
+        // not silently draw source-over.
+        assertEquals(0xFFFF0000.toInt(), image.image.pixel(16, 16))
     }
 
     @Test
@@ -232,5 +344,28 @@ class DeviceFrameFastPathTest {
         assertEquals(1, frame.draws.size)
         assertNull(frame.draws[0].rounded)
         assertNull(frame.draws[0].imageFast)
+    }
+
+    @Test
+    fun gpuYuvExternalFrameUsesExternalDrawOnlyWhenBackendOptsIn() {
+        val handle = cn.enaium.compencil.graphics.ExternalImageHandle.Yuv(
+            8, 8, cn.enaium.compencil.graphics.OffscreenPixelFormat.NV12,
+            listOf(ByteArray(64), ByteArray(32)),
+        )
+        val external = cn.enaium.compencil.graphics.ExternalFrame(
+            cn.enaium.compencil.graphics.OffscreenFrameInfo(
+                cn.enaium.compencil.graphics.OffscreenFrameSize(8, 8),
+                format = cn.enaium.compencil.graphics.OffscreenPixelFormat.NV12,
+            ),
+            handle,
+        )
+        val list = DisplayListBuilder().apply {
+            drawExternalFrame(external, Rect(0f, 0f, 8f, 8f))
+        }.build()
+        val gpu = DeviceFrame(list, 8, 8, ParameterTable(), enableGpuYuv = true).draws.single()
+        assertEquals(external, gpu.external)
+        val cpu = DeviceFrame(list, 8, 8, ParameterTable()).draws.single()
+        assertNull(cpu.external)
+        assertTrue(cpu.imageFast != null || cpu.image != null)
     }
 }

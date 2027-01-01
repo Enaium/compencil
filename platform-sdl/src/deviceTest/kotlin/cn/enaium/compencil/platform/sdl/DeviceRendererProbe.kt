@@ -24,7 +24,10 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.DpOffset
 import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.*
@@ -239,6 +242,244 @@ fun main(args: Array<String>) {
             }
             check((blurRgb(16, 16) shr 16) > 200) { "blurred layer center: ${blurRgb(16, 16)}" }
             check((blurRgb(11, 16) shr 16) > 0) { "GPU blur did not spread outside the source rect" }
+            val splitContent = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 16f, 32f), Brush.Solid(Color(0xFFFF0000UL)))
+                drawRect(Rect(16f, 0f, 32f, 32f), Brush.Solid(Color(0xFF0000FFUL)))
+            }.build()
+            val progressiveList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(
+                    Rect(0f, 0f, 32f, 32f), splitContent,
+                    ImageFilter.ProgressiveBlur(BlurRadiusSpec.verticalGradient(Dp(0f), Dp(6f))),
+                )
+            }.build()
+            surface.drawFrame(progressiveList, 32, 32)
+            val progressiveRgba = surface.renderer.readPixels().rgba
+            fun progressiveRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((progressiveRgba[at].toInt() and 255) shl 16) or
+                    ((progressiveRgba[at + 1].toInt() and 255) shl 8) or
+                    (progressiveRgba[at + 2].toInt() and 255)
+            }
+            val topSharpLeft = progressiveRgb(15, 1)
+            val topSharpRight = progressiveRgb(16, 1)
+            val bottomBlurredLeft = progressiveRgb(15, 30)
+            val bottomBlurredRight = progressiveRgb(16, 30)
+            val softwareReference = cn.enaium.compencil.renderer.SoftwareRenderer(32, 32, Color.Black)
+            softwareReference.render(progressiveList)
+            fun referenceRgb(x: Int, y: Int): Int {
+                val pixel = softwareReference.pixels[y * 32 + x]
+                return ((pixel ushr 16) and 255) shl 16 or (((pixel ushr 8) and 255) shl 8) or (pixel and 255)
+            }
+            fun channelTolerance(actual: Int, expected: Int, label: String, tolerance: Int = 32) {
+                val differences = listOf(
+                    ((actual shr 16) and 255) - ((expected shr 16) and 255),
+                    ((actual shr 8) and 255) - ((expected shr 8) and 255),
+                    (actual and 255) - (expected and 255),
+                )
+                check(differences.all { kotlin.math.abs(it) <= tolerance }) {
+                    "$label GPU=${actual.toString(16)} CPU ref=${expected.toString(16)}"
+                }
+            }
+            check((topSharpLeft shr 16) > 200 && (topSharpLeft and 255) < 60) {
+                "progressive blur top should stay sharp red: ${topSharpLeft.toString(16)}"
+            }
+            check((topSharpRight and 255) > 200 && (topSharpRight shr 16) < 60) {
+                "progressive blur top should stay sharp blue: ${topSharpRight.toString(16)}"
+            }
+            check((bottomBlurredLeft shr 16) in 40..220 && (bottomBlurredLeft and 255) in 40..220) {
+                "progressive blur bottom left should mix: ${bottomBlurredLeft.toString(16)}"
+            }
+            check((bottomBlurredRight shr 16) in 40..220 && (bottomBlurredRight and 255) in 40..220) {
+                "progressive blur bottom right should mix: ${bottomBlurredRight.toString(16)}"
+            }
+            for (y in listOf(1, 8, 16, 30)) {
+                channelTolerance(progressiveRgb(15, y), referenceRgb(15, y), "progressive left y=$y")
+                channelTolerance(progressiveRgb(16, y), referenceRgb(16, y), "progressive right y=$y")
+            }
+            val radialContent = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 16f, 32f, 32f), Brush.Solid(Color(0xFFFF0000UL)))
+            }.build()
+            val radialList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(
+                    Rect(0f, 0f, 32f, 32f), radialContent,
+                    ImageFilter.ProgressiveBlur(
+                        BlurRadiusSpec.radialGradient(
+                            0f.dp, 6f.dp, DpOffset(Dp(16f), Dp(16f)), 12f.dp,
+                        ),
+                    ),
+                )
+            }.build()
+            surface.drawFrame(radialList, 32, 32)
+            val radialRgba = surface.renderer.readPixels().rgba
+            fun radialRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((radialRgba[at].toInt() and 255) shl 16) or
+                    ((radialRgba[at + 1].toInt() and 255) shl 8) or
+                    (radialRgba[at + 2].toInt() and 255)
+            }
+            val radialReachable = radialRgb(16, 20)
+            check((radialReachable shr 16) in 1..254 && (radialReachable and 255) < 200) {
+                "radial progressive blur should mix around the center: ${radialReachable.toString(16)}"
+            }
+            val largeBlurList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 64f, 64f), Brush.Solid(Color.Black))
+                drawLayer(Rect(0f, 0f, 64f, 64f), DisplayListBuilder().apply {
+                    drawRect(Rect(26f, 26f, 38f, 38f), Brush.Solid(Color.Red))
+                }.build(), ImageFilter.blur(6f, 6f))
+            }.build()
+            surface.drawFrame(largeBlurList, 64, 64)
+            val largeRgba = surface.renderer.readPixels().rgba
+            fun largeRgb(x: Int, y: Int): Int {
+                val at = (y * 64 + x) * 4
+                return ((largeRgba[at].toInt() and 255) shl 16) or
+                    ((largeRgba[at + 1].toInt() and 255) shl 8) or
+                    (largeRgba[at + 2].toInt() and 255)
+            }
+            check((largeRgb(32, 32) shr 16) in 50..254) { "large blur center: ${largeRgb(32, 32).toString(16)}" }
+            check(largeRgb(16, 32) shr 16 in 1..150) {
+                "large blur did not spread to a 6px sigma tail: ${largeRgb(16, 32).toString(16)}"
+            }
+            val wrapContent = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 8f, 4f, 24f), Brush.Solid(Color.Red))
+            }.build()
+            val wrapList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(
+                    Rect(0f, 0f, 32f, 32f), wrapContent,
+                    ImageFilter.blur(2f, 2f, TileMode.Repeat),
+                )
+            }.build()
+            surface.drawFrame(wrapList, 32, 32)
+            val wrapRgba = surface.renderer.readPixels().rgba
+            val wrapAt = ((16 * 32 + 30) * 4)
+            val wrapRed = wrapRgba[wrapAt].toInt() and 255
+            check(wrapRed > 4) { "repeat tile blur did not wrap across the texture edge: $wrapRed" }
+            fun checkYuvFrame(
+                label: String,
+                format: OffscreenPixelFormat,
+                colorInfo: OffscreenColorInfo,
+                rotation: Int = 0,
+                tolerance: Int = 8,
+            ) {
+                val width = 32
+                val height = 32
+                val y8 = ByteArray(width * height) { i ->
+                    val x = i % width
+                    val y = i / width
+                    ((x * 6 + y * 3) % 220 + (if (colorInfo.range == OffscreenColorRange.FULL) 0 else 16)).toByte()
+                }
+                val uvWidth = width
+                val uvHeight = (height + 1) / 2
+                val uv8 = ByteArray(uvWidth * uvHeight) { i ->
+                    val x = i % uvWidth
+                    val y = i / uvWidth
+                    val u = (90 + (x * 7 + y * 11) % 70)
+                    val v = (150 + (y * 5 + x * 3) % 80)
+                    if (x % 2 == 0) u.toByte() else v.toByte()
+                }
+                val handle = when (format) {
+                    OffscreenPixelFormat.NV12 -> ExternalImageHandle.Yuv(width, height, format, listOf(y8, uv8))
+                    OffscreenPixelFormat.I420 -> {
+                        val cw = (width + 1) / 2
+                        val ch = (height + 1) / 2
+                        val u = ByteArray(cw * ch) { i -> (90 + (i * 5) % 70).toByte() }
+                        val v = ByteArray(cw * ch) { i -> (160 + (i * 7) % 70).toByte() }
+                        ExternalImageHandle.Yuv(width, height, format, listOf(y8, u, v))
+                    }
+                    OffscreenPixelFormat.P010 -> {
+                        val p010Y = ByteArray(width * height * 2)
+                        for (i in 0 until width * height) {
+                            val value = (i % width * 28 + i / width * 12 + 64) % 940 + 64
+                            p010Y[i * 2] = (value and 0xFF).toByte()
+                            p010Y[i * 2 + 1] = ((value shr 8) and 0x03).toByte()
+                        }
+                        val p010Uv = ByteArray(width * uvHeight * 2)
+                        for (y in 0 until uvHeight) for (x in 0 until width / 2) {
+                            val u = 400 + (x * 13 + y * 9) % 200
+                            val v = 500 + (y * 11 + x * 7) % 200
+                            val at = (y * width + x * 2) * 2
+                            p010Uv[at] = (u and 0xFF).toByte()
+                            p010Uv[at + 1] = ((u shr 8) and 0x03).toByte()
+                            p010Uv[at + 2] = (v and 0xFF).toByte()
+                            p010Uv[at + 3] = ((v shr 8) and 0x03).toByte()
+                        }
+                        ExternalImageHandle.Yuv(width, height, format, listOf(p010Y, p010Uv))
+                    }
+                    else -> error("Unsupported probe YUV format $format")
+                }
+                val frame = ExternalFrame(
+                    OffscreenFrameInfo(
+                        OffscreenFrameSize(width, height),
+                        format = format,
+                        colorInfo = colorInfo,
+                        rotationDegrees = rotation,
+                    ),
+                    handle,
+                )
+                val expected = checkNotNull(frame.toImageBitmap()) { "$label CPU reference decode failed" }
+                val list = DisplayListBuilder().apply {
+                    drawRect(Rect(0f, 0f, width.toFloat(), height.toFloat()), Brush.Solid(Color.Black))
+                    drawExternalFrame(frame, Rect(0f, 0f, width.toFloat(), height.toFloat()))
+                }.build()
+                surface.drawFrame(list, width, height)
+                val actual = surface.renderer.readPixels().rgba
+                var maxDiff = 0
+                for (index in expected.pixels.indices) {
+                    val argb = expected.pixels[index]
+                    val at = index * 4
+                    val diffs = listOf(
+                        (actual[at].toInt() and 255) - ((argb ushr 16) and 255),
+                        (actual[at + 1].toInt() and 255) - ((argb ushr 8) and 255),
+                        (actual[at + 2].toInt() and 255) - (argb and 255),
+                    ).map { kotlin.math.abs(it) }
+                    val diff = diffs.maxOrNull() ?: 0
+                    if (diff > maxDiff) maxDiff = diff
+                }
+                check(maxDiff <= tolerance) { "$label GPU YUV differs from CPU reference: max=$maxDiff" }
+            }
+            checkYuvFrame(
+                "NV12 BT709 full sRGB",
+                OffscreenPixelFormat.NV12,
+                OffscreenColorInfo(
+                    primaries = OffscreenColorPrimaries.BT709,
+                    transfer = OffscreenTransferFunction.SRGB,
+                    range = OffscreenColorRange.FULL,
+                ),
+                tolerance = 6,
+            )
+            checkYuvFrame(
+                "I420 limited BT601 sRGB",
+                OffscreenPixelFormat.I420,
+                OffscreenColorInfo(
+                    primaries = OffscreenColorPrimaries.BT601,
+                    transfer = OffscreenTransferFunction.SRGB,
+                    range = OffscreenColorRange.LIMITED,
+                ),
+                tolerance = 6,
+            )
+            checkYuvFrame(
+                "P010 BT2020 PQ",
+                OffscreenPixelFormat.P010,
+                OffscreenColorInfo(
+                    primaries = OffscreenColorPrimaries.BT2020,
+                    transfer = OffscreenTransferFunction.PQ,
+                    range = OffscreenColorRange.FULL,
+                ),
+                tolerance = 16,
+            )
+            checkYuvFrame(
+                "NV12 BT2020 HLG limited rotated",
+                OffscreenPixelFormat.NV12,
+                OffscreenColorInfo(
+                    primaries = OffscreenColorPrimaries.BT2020,
+                    transfer = OffscreenTransferFunction.HLG,
+                    range = OffscreenColorRange.LIMITED,
+                ),
+                rotation = 90,
+                tolerance = 16,
+            )
             val alphaLayerContent = DisplayListBuilder().apply {
                 drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
             }.build()

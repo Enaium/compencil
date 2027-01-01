@@ -18,6 +18,7 @@ class BrowserGpu extends Scene {
     }
     get limit() { return this.device ? this.device.limit : 4096; }
     transform(a, b, c, d, tx, ty) { this.current.transform(a, b, c, d, tx, ty); }
+    blend(mode) { this.current.blend(mode); }
     clip(x, y, w, h, tl, tr, br, bl) { this.current.clip(x, y, w, h, tl, tr, br, bl); }
     clipPath(x, y, w, h, evenOdd) { this.current.clipPath(x, y, w, h, evenOdd); }
     clipPathEdge(x1, y1, x2, y2) { this.current.clipPathEdge(x1, y1, x2, y2); }
@@ -26,7 +27,7 @@ class BrowserGpu extends Scene {
         const parent = this.current;
         const layer = {
             id: this.nextLayerId++, x, y, width, height, filter, sigmaX, sigmaY, tile, alpha,
-            matrix: null, offsetX: 0, offsetY: 0, child: null,
+            matrix: null, offsetX: 0, offsetY: 0, blendMode: 0, child: null,
         };
         const child = new Scene();
         layer.child = child;
@@ -43,6 +44,10 @@ class BrowserGpu extends Scene {
         const entry = this.layerStack[this.layerStack.length - 1];
         if (entry) { entry.layer.offsetX = x; entry.layer.offsetY = y; }
     }
+    layerBlend(mode) {
+        const entry = this.layerStack[this.layerStack.length - 1];
+        if (entry) entry.layer.blendMode = mode;
+    }
     layerEnd() {
         const entry = this.layerStack.pop();
         if (!entry) return;
@@ -54,6 +59,9 @@ class BrowserGpu extends Scene {
     stop(position, argb) { this.current.stop(position, argb); }
     rect(x, y, w, h, tl, tr, br, bl, border) { this.current.rect(x, y, w, h, tl, tr, br, bl, border); }
     upload(id, width, height, rgba) { return this.current.upload(id, width, height, rgba); }
+    uploadCanvas(id, width, height, source) { return this.current.uploadCanvas(id, width, height, source); }
+    uploadImage(id, width, height, source) { return this.current.uploadImage(id, width, height, source); }
+    uploadVideo(id, width, height, source) { return this.current.uploadVideo(id, width, height, source); }
     release(id) { this.current.release(id); }
     image(id, x, y, w, h, u, v, uEnd, vEnd, linear, mask) {
         this.current.image(id, x, y, w, h, u, v, uEnd, vEnd, linear, mask);

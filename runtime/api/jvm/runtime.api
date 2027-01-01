@@ -479,10 +479,10 @@ public final class cn/enaium/compencil/runtime/Snapshot$Companion {
 	public final fun registerApplyObserver (Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/runtime/ObserverHandle;
 	public final fun registerGlobalWriteObserver (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/ObserverHandle;
 	public final fun sendApplyNotifications ()V
-	public final fun takeMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/MutableSnapshot;
-	public static synthetic fun takeMutableSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
-	public final fun takeNestedMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/MutableSnapshot;
-	public static synthetic fun takeNestedMutableSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public final fun takeMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/runtime/SnapshotConflictResolver;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static synthetic fun takeMutableSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/runtime/SnapshotConflictResolver;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public final fun takeNestedMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/runtime/SnapshotConflictResolver;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static synthetic fun takeNestedMutableSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/runtime/SnapshotConflictResolver;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
 	public final fun takeSnapshot (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Snapshot;
 	public static synthetic fun takeSnapshot$default (Lcn/enaium/compencil/runtime/Snapshot$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/Snapshot;
 }
@@ -508,6 +508,53 @@ public final class cn/enaium/compencil/runtime/SnapshotApplyResult$Success : cn/
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class cn/enaium/compencil/runtime/SnapshotConflictResolution {
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotConflictResolution$AcceptProposed : cn/enaium/compencil/runtime/SnapshotConflictResolution {
+	public static final field INSTANCE Lcn/enaium/compencil/runtime/SnapshotConflictResolution$AcceptProposed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotConflictResolution$KeepCurrent : cn/enaium/compencil/runtime/SnapshotConflictResolution {
+	public static final field INSTANCE Lcn/enaium/compencil/runtime/SnapshotConflictResolution$KeepCurrent;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotConflictResolution$Reject : cn/enaium/compencil/runtime/SnapshotConflictResolution {
+	public static final field INSTANCE Lcn/enaium/compencil/runtime/SnapshotConflictResolution$Reject;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotConflictResolution$Replace : cn/enaium/compencil/runtime/SnapshotConflictResolution {
+	public fun <init> (Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/Object;)Lcn/enaium/compencil/runtime/SnapshotConflictResolution$Replace;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/runtime/SnapshotConflictResolution$Replace;Ljava/lang/Object;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/SnapshotConflictResolution$Replace;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/runtime/SnapshotConflictResolver {
+	public abstract fun resolve (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Lcn/enaium/compencil/runtime/SnapshotConflictResolution;
+}
+
+public final class cn/enaium/compencil/runtime/SnapshotConflictResolvers {
+	public static final field INSTANCE Lcn/enaium/compencil/runtime/SnapshotConflictResolvers;
+	public final fun acceptProposed ()Lcn/enaium/compencil/runtime/SnapshotConflictResolver;
+	public final fun keepCurrent ()Lcn/enaium/compencil/runtime/SnapshotConflictResolver;
+	public final fun mergeCollections ()Lcn/enaium/compencil/runtime/SnapshotConflictResolver;
+	public final fun strict ()Lcn/enaium/compencil/runtime/SnapshotConflictResolver;
+}
+
 public final class cn/enaium/compencil/runtime/SnapshotKt {
 	public static final fun mutableDoubleStateOf (D)Lcn/enaium/compencil/runtime/MutableDoubleState;
 	public static final fun mutableFloatStateOf (F)Lcn/enaium/compencil/runtime/MutableFloatState;
@@ -518,10 +565,11 @@ public final class cn/enaium/compencil/runtime/SnapshotKt {
 	public static final fun neverEqualPolicy ()Lcn/enaium/compencil/runtime/SnapshotMutationPolicy;
 	public static final fun referentialEqualityPolicy ()Lcn/enaium/compencil/runtime/SnapshotMutationPolicy;
 	public static final fun structuralEqualityPolicy ()Lcn/enaium/compencil/runtime/SnapshotMutationPolicy;
-	public static final fun takeMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/MutableSnapshot;
-	public static synthetic fun takeMutableSnapshot$default (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static final fun takeMutableSnapshot (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/runtime/SnapshotConflictResolver;)Lcn/enaium/compencil/runtime/MutableSnapshot;
+	public static synthetic fun takeMutableSnapshot$default (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcn/enaium/compencil/runtime/SnapshotConflictResolver;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/MutableSnapshot;
 	public static final fun takeSnapshot (Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/Snapshot;
 	public static synthetic fun takeSnapshot$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/Snapshot;
+	public static final fun withMutableSnapshot (Lcn/enaium/compencil/runtime/SnapshotConflictResolver;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public static final fun withMutableSnapshot (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 

@@ -17,6 +17,7 @@
 
 package cn.enaium.compencil.paging.compose
 
+import cn.enaium.compencil.paging.ItemSnapshotList
 import cn.enaium.compencil.paging.PagingConfig
 import kotlin.jvm.JvmSuppressWildcards
 
@@ -72,6 +73,42 @@ public fun <T : Any> LazyPagingItems<T>.itemContentType(
             null
         } else {
             val item = peek(index)
+            if (item == null) PagingPlaceholderContentType else contentType(item)
+        }
+    }
+}
+
+/**
+ * Returns a factory of stable keys for an immutable [ItemSnapshotList] snapshot.
+ *
+ * This mirrors [LazyPagingItems.itemKey] for snapshot flows and does not trigger
+ * page loads; placeholders receive deterministic index-based keys.
+ */
+public fun <T : Any> ItemSnapshotList<T>.itemKey(
+    key: ((item: @JvmSuppressWildcards T) -> Any)? = null,
+): (index: Int) -> Any {
+    return { index ->
+        if (key == null) {
+            getPagingPlaceholderKey(index)
+        } else {
+            val item = get(index)
+            if (item == null) getPagingPlaceholderKey(index) else key(item)
+        }
+    }
+}
+
+/**
+ * Returns a factory of content types for an immutable [ItemSnapshotList]
+ * snapshot. Placeholders receive [PagingPlaceholderContentType].
+ */
+public fun <T : Any> ItemSnapshotList<T>.itemContentType(
+    contentType: ((item: @JvmSuppressWildcards T) -> Any?)? = null,
+): (index: Int) -> Any? {
+    return { index ->
+        if (contentType == null) {
+            null
+        } else {
+            val item = get(index)
             if (item == null) PagingPlaceholderContentType else contentType(item)
         }
     }

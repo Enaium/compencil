@@ -795,6 +795,7 @@ class SdlApplication(
                 updateDensity(ui, window, output.x)
                 ui.windowInsets = windowInsets
                 inputBridge.sync()
+                accessibility?.poll()
                 val accessibilityEnabled = accessibilitySyncRequests.tryReceive().isSuccess
                 if (accessibilityEnabled || accessibility?.consumeSyncRequest() == true) ui.requestFrame()
                 renderError?.let { throw it }

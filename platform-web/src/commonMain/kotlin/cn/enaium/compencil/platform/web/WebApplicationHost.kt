@@ -29,7 +29,10 @@ import cn.enaium.compencil.platform.WindowConfig
 import cn.enaium.compencil.platform.WindowHost
 import cn.enaium.compencil.platform.WindowSession
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.BackEvent
+import cn.enaium.compencil.ui.BackResult
 import cn.enaium.compencil.ui.PointerButton
+import cn.enaium.compencil.ui.PredictiveBackGestureDetector
 import cn.enaium.compencil.ui.PointerEvent
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PointerIcon
@@ -195,6 +198,16 @@ class WebApplicationHost(
             uriHandler = BrowserUriHandler(),
         )
         private val inputBridge = WebInputBridge(canvas, ui)
+        private val predictiveBack = PredictiveBackGestureDetector(
+            onStart = { event -> ui.backDispatcher.dispatchBackStarted(event) },
+            onProgress = { event -> ui.backDispatcher.dispatchBackProgressed(event) },
+            onCancel = { ui.backDispatcher.dispatchBackCancelled() },
+            onCommit = {
+                if (ui.backDispatcher.dispatchBackCommitted() != BackResult.Consumed) {
+                    ui.backDispatcher.dispatchBack(BackEvent())
+                }
+            },
+        )
 
         override val config: WindowConfig get() = currentConfig
 
@@ -311,7 +324,15 @@ class WebApplicationHost(
                 }
             }
 
+            fun predictiveWidth(): Float = ui.root.width.toFloat().takeIf { it > 0f } ?: pixelWidth.toFloat()
+
             fun releasePointer(event: DomPointerEvent) {
+                val id = event.pointerId()
+                val point = localPoint(event)
+                if (predictiveBack.pointerUp(id, point.x, point.y)) {
+                    inputBridge.sync()
+                    return
+                }
                 ui.pointerEvent(pointerEvent(PointerEventType.Release, event))
                 inputBridge.sync()
             }
@@ -322,12 +343,21 @@ class WebApplicationHost(
             }
 
             canvas.onpointerdown = { event: DomPointerEvent ->
+                val point = localPoint(event)
+                if (event.button.toInt() == 0) {
+                    predictiveBack.pointerDown(event.pointerId(), point.x, point.y, predictiveWidth())
+                }
                 ui.pointerEvent(pointerEvent(PointerEventType.Press, event, pressed = true))
                 inputBridge.sync()
                 event.preventDefault()
             }
             canvas.onpointermove = { event: DomPointerEvent ->
-                ui.pointerEvent(pointerEvent(PointerEventType.Move, event, pressed = event.buttons.toInt() != 0))
+                val point = localPoint(event)
+                if (predictiveBack.pointerMove(event.pointerId(), point.x, point.y)) {
+                    event.preventDefault()
+                } else {
+                    ui.pointerEvent(pointerEvent(PointerEventType.Move, event, pressed = event.buttons.toInt() != 0))
+                }
                 syncCursor()
             }
             canvas.onpointerup = { event: DomPointerEvent ->
@@ -335,12 +365,19 @@ class WebApplicationHost(
                 event.preventDefault()
             }
             canvas.onpointercancel = { event: DomPointerEvent ->
-                releasePointer(event)
+                val active = predictiveBack.isActive
+                predictiveBack.pointerCancel(event.pointerId())
+                if (active) {
+                    inputBridge.sync()
+                } else {
+                    releasePointer(event)
+                }
                 event.preventDefault()
             }
             val outside = { raw: org.w3c.dom.events.Event ->
                 val event = raw as? DomPointerEvent
                 if (event != null && event.target !== canvas) {
+                    predictiveBack.pointerCancel(event.pointerId())
                     releasePointer(event)
                     event.preventDefault()
                 }
@@ -421,6 +458,7 @@ class WebApplicationHost(
         override fun close() {
             if (!isOpen) return
             isOpen = false
+            predictiveBack.pointerCancel()
             canvas.onpointerdown = null
             canvas.onpointermove = null
             canvas.onpointerup = null

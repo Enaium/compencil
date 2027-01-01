@@ -11,23 +11,62 @@ function createGpuRenderer(canvas, device) {
     const format = navigator.gpu.getPreferredCanvasFormat();
     try {
         const module = device.createShaderModule({code: shader});
-        const blend = {srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add'};
         function attribute(i) {
             return {shaderLocation: i, offset: i * 8, format: i === 4 ? 'float32' : 'float32x2'};
         }
-        const ready = device.createRenderPipelineAsync({
-            layout: 'auto', primitive: {topology: 'triangle-list'},
-            vertex: {module, entryPoint: 'vs', buffers: [{arrayStride: 36, attributes: [0, 1, 2, 3, 4].map(attribute)}]},
-            fragment: {module, entryPoint: 'fs', targets: [{format, blend: {color: blend, alpha: blend}}]},
-        });
-        return ready.then(pipeline => {
-            context.configure({device, format, alphaMode: 'premultiplied'});
-            return gpuScene(canvas, device, context, pipeline, format);
-        }).catch(error => { context.unconfigure(); device.destroy(); throw error; });
+        const recordLayout = device.createBindGroupLayout({entries: [{
+            binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {type: 'read-only-storage'},
+        }]});
+        const textureLayout = device.createBindGroupLayout({entries: [
+            {binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: {sampleType: 'float'}},
+            {binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {type: 'filtering'}},
+        ]});
+        const sceneLayout = device.createPipelineLayout({bindGroupLayouts: [recordLayout, textureLayout]});
+        function blendFactors(mode) {
+            const swaps = {
+                0: ['one', 'one-minus-src-alpha', 'one', 'one-minus-src-alpha'],
+                1: ['zero', 'zero', 'zero', 'zero'],
+                2: ['one', 'zero', 'one', 'zero'],
+                3: ['zero', 'one', 'zero', 'one'],
+                4: ['one-minus-dst-alpha', 'one', 'one-minus-dst-alpha', 'one'],
+                5: ['dst-alpha', 'zero', 'dst-alpha', 'zero'],
+                6: ['zero', 'src-alpha', 'zero', 'src-alpha'],
+                7: ['one-minus-dst-alpha', 'zero', 'one-minus-dst-alpha', 'zero'],
+                8: ['zero', 'one-minus-src-alpha', 'zero', 'one-minus-src-alpha'],
+                9: ['dst-alpha', 'one-minus-src-alpha', 'dst-alpha', 'one-minus-src-alpha'],
+                10: ['one-minus-dst-alpha', 'src-alpha', 'one-minus-dst-alpha', 'src-alpha'],
+                11: ['one-minus-dst-alpha', 'one-minus-src-alpha', 'one-minus-dst-alpha', 'one-minus-src-alpha'],
+                12: ['one', 'one', 'one', 'one'],
+                13: ['dst', 'zero', 'dst-alpha', 'zero'],
+                14: ['dst', 'one-minus-src-alpha', 'dst-alpha', 'one-minus-src-alpha'],
+                15: ['one', 'one-minus-src', 'one', 'one-minus-src-alpha'],
+            };
+            return swaps[mode] || swaps[0];
+        }
+        const pipelines = new Map();
+        function scenePipeline(mode) {
+            let pipeline = pipelines.get(mode);
+            if (pipeline) return pipeline;
+            const factors = blendFactors(mode);
+            const blend = {
+                color: {srcFactor: factors[0], dstFactor: factors[1], operation: 'add'},
+                alpha: {srcFactor: factors[2], dstFactor: factors[3], operation: 'add'},
+            };
+            pipeline = device.createRenderPipeline({
+                layout: sceneLayout, primitive: {topology: 'triangle-list'},
+                vertex: {module, entryPoint: 'vs', buffers: [{arrayStride: 36, attributes: [0, 1, 2, 3, 4].map(attribute)}]},
+                fragment: {module, entryPoint: 'fs', targets: [{format, blend}]},
+            });
+            pipelines.set(mode, pipeline);
+            return pipeline;
+        }
+        context.configure({device, format, alphaMode: 'premultiplied'});
+        return gpuScene(canvas, device, context,
+            {format, pipeline: scenePipeline, recordLayout, textureLayout}, format);
     } catch (error) { device.destroy(); throw error; }
 }
 
-function gpuScene(canvas, device, context, pipeline, format) {
+function gpuScene(canvas, device, context, sceneApi, format) {
     const images = new Map();
     const layerTargets = new Map();
     const bufferPool = [];
@@ -164,7 +203,7 @@ function gpuScene(canvas, device, context, pipeline, format) {
         const texture = device.createTexture({size: [width, height], format,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC});
         const view = texture.createView();
-        const mainGroups = samplers.map(sampler => device.createBindGroup({layout: pipeline.getBindGroupLayout(1), entries: [
+        const mainGroups = samplers.map(sampler => device.createBindGroup({layout: sceneApi.textureLayout, entries: [
             {binding: 0, resource: view}, {binding: 1, resource: sampler},
         ]}));
         const blurGroups = blurSamplers.map(sampler => device.createBindGroup({layout: blurPipeline.getBindGroupLayout(0), entries: [
@@ -195,7 +234,7 @@ function gpuScene(canvas, device, context, pipeline, format) {
         if (!buffers.records || buffers.records.size < r.byteLength) {
             if (buffers.records) buffers.records.destroy();
             buffers.records = device.createBuffer({size: r.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST});
-            buffers.recordGroup = device.createBindGroup({layout: pipeline.getBindGroupLayout(0), entries: [{binding: 0, resource: {buffer: buffers.records}}]});
+            buffers.recordGroup = device.createBindGroup({layout: sceneApi.recordLayout, entries: [{binding: 0, resource: {buffer: buffers.records}}]});
         }
         device.queue.writeBuffer(buffers.vertices, 0, v);
         device.queue.writeBuffer(buffers.records, 0, r);
@@ -230,12 +269,33 @@ function gpuScene(canvas, device, context, pipeline, format) {
             release(id);
             const texture = device.createTexture({size: [width, height], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST});
             const view = texture.createView();
-            const groups = samplers.map(sampler => device.createBindGroup({layout: pipeline.getBindGroupLayout(1), entries: [
+            const groups = samplers.map(sampler => device.createBindGroup({layout: sceneApi.textureLayout, entries: [
                 {binding: 0, resource: view}, {binding: 1, resource: sampler},
             ]}));
             image = {texture, groups}; images.set(id, image);
         }
         device.queue.writeTexture({texture: image.texture}, rgba, {bytesPerRow: width * 4}, [width, height]);
+    }
+    function uploadExternal(id, width, height, source) {
+        try {
+            let image = images.get(id);
+            if (!image || image.texture.width !== width || image.texture.height !== height) {
+                release(id);
+                const texture = device.createTexture({
+                    size: [width, height], format: 'rgba8unorm',
+                    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+                });
+                const view = texture.createView();
+                const groups = samplers.map(sampler => device.createBindGroup({layout: sceneApi.textureLayout, entries: [
+                    {binding: 0, resource: view}, {binding: 1, resource: sampler},
+                ]}));
+                image = {texture, groups}; images.set(id, image);
+            }
+            device.queue.copyExternalImageToTexture({source}, {texture: image.texture}, [width, height]);
+            return true;
+        } catch (error) {
+            return false;
+        }
     }
     function blurPass(encoder, source, destination, width, height, radiusX, radiusY, tile) {
         const samplerIndex = tile === 1 ? 1 : tile === 2 ? 2 : 0;
@@ -315,7 +375,7 @@ function gpuScene(canvas, device, context, pipeline, format) {
             frameBuffers.push(buffers);
         }
         const drawBatch = (pass, batch) => {
-            pass.setPipeline(pipeline);
+            pass.setPipeline(sceneApi.pipeline(batch.blend || 0));
             pass.setVertexBuffer(0, buffers.vertices);
             pass.setBindGroup(0, buffers.recordGroup);
             if (batch.layer) {
@@ -366,7 +426,7 @@ function gpuScene(canvas, device, context, pipeline, format) {
     }
     upload(0, 1, 1, new Uint8Array([255, 255, 255, 255]));
     return {
-        canvas, device, limit: device.limits.maxTextureDimension2D, name: 'webgpu', close, upload, release,
+        canvas, device, limit: device.limits.maxTextureDimension2D, name: 'webgpu', close, upload, uploadExternal, release,
         render(scene) {
             const v = scene.vertices.view, r = scene.records.view;
             if (v.byteLength > device.limits.maxBufferSize || r.byteLength > device.limits.maxStorageBufferBindingSize) return false;

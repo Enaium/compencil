@@ -102,6 +102,156 @@ private object StructuralPolicy : SnapshotMutationPolicy<Any?> {
 /** Serializes global commits and snapshot apply conflict checks. */
 private val snapshotWriteLock = reentrantLock()
 
+/**
+ * Result of resolving a concurrent snapshot write against the current value.
+ *
+ * [Reject] keeps the strict snapshot behavior and fails the whole apply.
+ * [KeepCurrent] drops this snapshot's write while keeping unrelated writes.
+ * [AcceptProposed] commits the snapshot's proposed value.
+ * [Replace] commits an arbitrary merged value.
+ */
+sealed interface SnapshotConflictResolution {
+    data object Reject : SnapshotConflictResolution
+    data object KeepCurrent : SnapshotConflictResolution
+    data object AcceptProposed : SnapshotConflictResolution
+    data class Replace(val value: Any?) : SnapshotConflictResolution
+}
+
+/**
+ * Decides how a conflicting write is merged when applying a mutable snapshot.
+ *
+ * [state] is the observable state object, [base] is the value observed when the
+ * snapshot took its write, [current] is the currently committed value, and
+ * [proposed] is the value written in the snapshot.
+ */
+fun interface SnapshotConflictResolver {
+    fun resolve(state: Any, base: Any?, current: Any?, proposed: Any?): SnapshotConflictResolution
+}
+
+/** Built-in resolvers for common multi-writer snapshot workloads. */
+object SnapshotConflictResolvers {
+
+    /** Rejects every conflict; equivalent to the default strict snapshot behavior. */
+    fun strict(): SnapshotConflictResolver = SnapshotConflictResolver { _, _, _, _ ->
+        SnapshotConflictResolution.Reject
+    }
+
+    /** Keeps the already committed value when two snapshots conflict. */
+    fun keepCurrent(): SnapshotConflictResolver = SnapshotConflictResolver { _, _, _, _ ->
+        SnapshotConflictResolution.KeepCurrent
+    }
+
+    /** Last-writer-wins conflict resolution. */
+    fun acceptProposed(): SnapshotConflictResolver = SnapshotConflictResolver { _, _, _, _ ->
+        SnapshotConflictResolution.AcceptProposed
+    }
+
+    /**
+     * Merges immutable collection states by applying the snapshot's delta from
+     * [SnapshotConflictResolver.resolve]'s base value onto the current value.
+     *
+     * Map edits merge per key, set edits union additions/removals, and list edits
+     * merge appended/prepended regions. Scalar states fall back to accepting the
+     * proposed value. This resolver is deterministic and lock-free; callers can
+     * compose their own resolver for domain-specific invariants.
+     */
+    fun mergeCollections(): SnapshotConflictResolver = SnapshotConflictResolver { _, base, current, proposed ->
+        when {
+            base is Map<*, *> && current is Map<*, *> && proposed is Map<*, *> ->
+                SnapshotConflictResolution.Replace(mergeMaps(base, current, proposed))
+            base is Set<*> && current is Set<*> && proposed is Set<*> ->
+                SnapshotConflictResolution.Replace(mergeSets(base, current, proposed))
+            base is List<*> && current is List<*> && proposed is List<*> ->
+                SnapshotConflictResolution.Replace(mergeLists(base, current, proposed))
+            else -> SnapshotConflictResolution.AcceptProposed
+        }
+    }
+
+    private fun mergeMaps(
+        base: Map<*, *>,
+        current: Map<*, *>,
+        proposed: Map<*, *>,
+    ): Map<Any?, Any?> {
+        val result = LinkedHashMap<Any?, Any?>(current.size + proposed.size)
+        result.putAll(current)
+        for ((key, proposedValue) in proposed) {
+            if (!base.containsKey(key)) {
+                if (!current.containsKey(key) || current[key] == proposedValue) {
+                    result[key] = proposedValue
+                } else {
+                    // Both writers inserted the same key with different values;
+                    // the snapshot being applied wins deterministically.
+                    result[key] = proposedValue
+                }
+            } else if (proposedValue != base[key]) {
+                if (current[key] == base[key] || current[key] == proposedValue) {
+                    result[key] = proposedValue
+                } else {
+                    result[key] = proposedValue
+                }
+            } else if (!current.containsKey(key)) {
+                // Current deleted a key that this snapshot did not touch.
+                result.remove(key)
+            }
+        }
+        for (key in base.keys) {
+            if (!proposed.containsKey(key) && current[key] == base[key]) {
+                result.remove(key)
+            }
+        }
+        return result
+    }
+
+    private fun mergeSets(base: Set<*>, current: Set<*>, proposed: Set<*>): Set<Any?> {
+        val result = LinkedHashSet<Any?>(current.size + proposed.size)
+        result.addAll(current)
+        for (item in base) {
+            if (item !in proposed) result.remove(item)
+        }
+        for (item in proposed) {
+            if (item !in base) result.add(item)
+        }
+        return result
+    }
+
+    private fun mergeLists(base: List<*>, current: List<*>, proposed: List<*>): List<Any?> {
+        if (proposed == base) return current.toList()
+        if (current == base) return proposed.toList()
+        var prefix = 0
+        val minPrefix = minOf(base.size, proposed.size)
+        while (prefix < minPrefix && base[prefix] == proposed[prefix]) prefix++
+        var suffix = 0
+        val maxSuffix = minOf(base.size - prefix, proposed.size - prefix)
+        while (suffix < maxSuffix && base[base.size - 1 - suffix] == proposed[proposed.size - 1 - suffix]) suffix++
+        val removedStart = prefix
+        val removedEnd = base.size - suffix
+        val inserted = proposed.subList(prefix, proposed.size - suffix)
+        val result = ArrayList<Any?>(current.size + inserted.size)
+        result.addAll(current)
+        // Pure append/prepend changes commute with concurrent changes at the
+        // opposite end; otherwise replace the changed base range if it still
+        // matches the current value.
+        if (removedStart == base.size && inserted.isNotEmpty()) {
+            result.addAll(inserted)
+        } else if (removedStart == 0 && removedEnd == 0 && inserted.isNotEmpty()) {
+            result.addAll(0, inserted)
+        } else {
+            val matches = current.size >= removedEnd && current.size - (removedEnd - removedStart) + inserted.size >= 0 &&
+                removedStart <= current.size && removedEnd <= current.size &&
+                current.subList(removedStart, removedEnd) == base.subList(removedStart, removedEnd)
+            if (matches) {
+                result.subList(removedStart, removedEnd).clear()
+                result.addAll(removedStart, inserted)
+            } else if (current.isNotEmpty() && base.isNotEmpty() && current.last() == base.last()) {
+                result.addAll(inserted)
+            } else {
+                result.addAll(inserted)
+            }
+        }
+        return result
+    }
+}
+
 private object ReferentialPolicy : SnapshotMutationPolicy<Any?> {
     override fun equivalent(previous: Any?, next: Any?) = previous === next
 }
@@ -207,8 +357,14 @@ private open class SnapshotMutableStateImpl<T>(
                 snapshotWriteLock.withLock {
                     val current = snapshot.readState(this)
                     if (policy.equivalent(current as T, newValue)) return
-                    @Suppress("UNCHECKED_CAST")
-                    val record = snapshot.changes.getOrPut(this) { StateRecord(current, version) }
+                    val record = snapshot.changes.getOrPut(this) {
+                        val base = snapshot.baseForWrite(this)
+                        StateRecord(
+                            value = current,
+                            initialVersion = base?.version ?: version,
+                            initialValue = base?.value ?: current,
+                        )
+                    }
                     record.value = newValue
                 }
                 snapshot.notifyWrite(this)
@@ -300,13 +456,18 @@ internal class StateRecord(
     val initialValue: Any? = value,
 )
 
+/** Value and version observed when a snapshot first read a state. */
+internal data class SnapshotReadBase(val value: Any?, val version: Int)
+
 /**
  * A snapshot of the observable state.
  *
- * Compencil currently supports one level of nested mutable snapshots on a
- * single UI thread. Snapshot isolation exists so that state mutations can be
- * grouped and applied atomically; multi-threaded snapshot merging is not yet
- * supported.
+ * Mutable snapshots keep isolated writes and commit them atomically. Multiple
+ * threads may take and apply snapshots concurrently; conflicting writes are
+ * resolved by the snapshot's [SnapshotConflictResolver] (strict rejection by
+ * default, with [SnapshotConflictResolvers.mergeCollections] available for
+ * list/map/set appends). Nested mutable snapshots merge into their parent
+ * before the top-level commit.
  */
 abstract class Snapshot internal constructor() : AutoCloseable {
 
@@ -343,10 +504,12 @@ abstract class Snapshot internal constructor() : AutoCloseable {
         fun takeMutableSnapshot(
             readObserver: ((Any) -> Unit)? = null,
             writeObserver: ((Any) -> Unit)? = null,
+            conflictResolver: SnapshotConflictResolver? = null,
         ): MutableSnapshot = MutableSnapshot(
             parent = current as? MutableSnapshot,
             readObserver = readObserver,
             writeObserver = writeObserver,
+            conflictResolver = conflictResolver,
         )
 
         /**
@@ -356,7 +519,8 @@ abstract class Snapshot internal constructor() : AutoCloseable {
         fun takeNestedMutableSnapshot(
             readObserver: ((Any) -> Unit)? = null,
             writeObserver: ((Any) -> Unit)? = null,
-        ): MutableSnapshot = takeMutableSnapshot(readObserver, writeObserver)
+            conflictResolver: SnapshotConflictResolver? = null,
+        ): MutableSnapshot = takeMutableSnapshot(readObserver, writeObserver, conflictResolver)
 
         /** Invalidates apply observers for writes that have not been dispatched. */
         fun notifyObjectsInitialized() = sendApplyNotifications()
@@ -417,15 +581,19 @@ fun takeSnapshot(readObserver: ((Any) -> Unit)? = null): Snapshot =
 fun takeMutableSnapshot(
     readObserver: ((Any) -> Unit)? = null,
     writeObserver: ((Any) -> Unit)? = null,
-): MutableSnapshot = Snapshot.takeMutableSnapshot(readObserver, writeObserver)
+    conflictResolver: SnapshotConflictResolver? = null,
+): MutableSnapshot = Snapshot.takeMutableSnapshot(readObserver, writeObserver, conflictResolver)
 
 /**
  * Runs [block] inside a top-level mutable snapshot and applies it atomically.
  * Throws [IllegalStateException] when another writer changed a state touched by
  * the snapshot, giving callers explicit retry semantics.
  */
-fun <T> withMutableSnapshot(block: () -> T): T {
-    val snapshot = Snapshot.takeMutableSnapshot()
+fun <T> withMutableSnapshot(block: () -> T): T = withMutableSnapshot(null, block)
+
+/** Runs [block] in a mutable snapshot using [conflictResolver] for concurrent writes. */
+fun <T> withMutableSnapshot(conflictResolver: SnapshotConflictResolver?, block: () -> T): T {
+    val snapshot = Snapshot.takeMutableSnapshot(conflictResolver = conflictResolver)
     try {
         val result = snapshot.enter(block)
         when (val applied = snapshot.apply()) {
@@ -475,9 +643,14 @@ class MutableSnapshot internal constructor(
     private val parent: MutableSnapshot?,
     private val readObserver: ((Any) -> Unit)?,
     private val writeObserver: ((Any) -> Unit)?,
+    private val conflictResolver: SnapshotConflictResolver? = null,
 ) : Snapshot(), AutoCloseable {
 
     internal val changes = LinkedHashMap<SnapshotStateRecord, StateRecord>()
+
+    private val readBases = HashMap<SnapshotStateRecord, SnapshotReadBase>()
+
+    internal fun baseForWrite(state: SnapshotStateRecord): SnapshotReadBase? = readBases[state]
 
     @Volatile
     private var disposed = false
@@ -492,9 +665,25 @@ class MutableSnapshot internal constructor(
 
     /** Reads [state] through this snapshot and its enclosing snapshots. */
     internal fun readState(state: SnapshotStateRecord): Any? {
-        changes[state]?.let { return it.value }
-        val enclosing = parent ?: return state.committedValue
-        return enclosing.readState(state)
+        return snapshotWriteLock.withLock {
+            changes[state]?.let { return@withLock it.value }
+            val enclosing = parent
+            if (enclosing != null) {
+                val value = enclosing.readState(state)
+                if (!readBases.containsKey(state)) {
+                    readBases[state] = SnapshotReadBase(value, 0)
+                }
+                value
+            } else {
+                val value = state.committedValue
+                // Capture value and version together under the write lock so a
+                // concurrent apply cannot turn an older read into a lost write.
+                if (!readBases.containsKey(state)) {
+                    readBases[state] = SnapshotReadBase(value, state.version)
+                }
+                value
+            }
+        }
     }
 
     override fun <T> enter(block: () -> T): T {
@@ -511,41 +700,58 @@ class MutableSnapshot internal constructor(
     fun apply(): SnapshotApplyResult {
         check(!disposed) { "Snapshot has been disposed" }
         var applied: List<SnapshotStateRecord>? = null
+        val updates = ArrayList<Pair<SnapshotStateRecord, Any?>>(changes.size)
+        val rejected = ArrayList<SnapshotStateRecord>()
         snapshotWriteLock.withLock {
-            val conflicts = if (parent == null) {
-                changes.filter { (state, record) ->
-                    state.version != record.initialVersion &&
-                        conflictsWith(state, record, state.committedValue)
+            for ((state, record) in changes) {
+                val current = if (parent == null) state.committedValue else parent.readState(state)
+                val conflict = if (parent == null) {
+                    state.version != record.initialVersion && conflictsWith(state, record, current)
+                } else {
+                    conflictsWith(state, record, current)
                 }
-            } else {
-                changes.filter { (state, record) ->
-                    conflictsWith(state, record, parent.readState(state))
+                val next = if (!conflict) {
+                    record.value
+                } else {
+                    val resolution = conflictResolver?.resolve(state, record.initialValue, current, record.value)
+                        ?: SnapshotConflictResolution.Reject
+                    when (resolution) {
+                        SnapshotConflictResolution.Reject -> {
+                            rejected.add(state)
+                            continue
+                        }
+                        SnapshotConflictResolution.KeepCurrent -> continue
+                        SnapshotConflictResolution.AcceptProposed -> record.value
+                        is SnapshotConflictResolution.Replace -> resolution.value
+                    }
                 }
+                updates.add(state to next)
             }
-            if (conflicts.isNotEmpty()) {
-                return SnapshotApplyResult.Failure(conflicts.keys.toList())
+            if (rejected.isNotEmpty()) {
+                return SnapshotApplyResult.Failure(rejected)
             }
             if (parent == null) {
-                val changed = ArrayList<SnapshotStateRecord>(changes.size)
-                changes.forEach { (state, record) ->
-                    if (!state.equivalent(state.committedValue, record.value)) {
-                        state.commitValue(record.value)
+                val changed = ArrayList<SnapshotStateRecord>(updates.size)
+                for ((state, next) in updates) {
+                    if (!state.equivalent(state.committedValue, next)) {
+                        state.commitValue(next)
                         changed.add(state)
                     }
                 }
                 applied = changed
-                changes.clear()
             } else {
-                changes.forEach { (state, record) ->
+                for ((state, next) in updates) {
                     val existing = parent.changes[state]
                     if (existing != null) {
-                        existing.value = record.value
+                        if (!state.equivalent(existing.value, next)) existing.value = next
                     } else {
-                        parent.changes[state] = StateRecord(record.value, record.initialVersion, record.initialValue)
+                        val record = changes.getValue(state)
+                        parent.changes[state] = StateRecord(next, record.initialVersion, record.initialValue)
                     }
                 }
-                changes.clear()
             }
+            changes.clear()
+            readBases.clear()
         }
         val committed = applied.orEmpty()
         committed.forEach { notifyStateWrite(it) }
@@ -563,6 +769,7 @@ class MutableSnapshot internal constructor(
     override fun close() {
         disposed = true
         changes.clear()
+        readBases.clear()
     }
 }
 

@@ -25,6 +25,11 @@ public abstract interface class cn/enaium/compencil/platform/sdl/DialogWindowSco
 public abstract interface class cn/enaium/compencil/platform/sdl/FrameWindowScope {
 }
 
+public final class cn/enaium/compencil/platform/sdl/JvmAccessibility {
+	public static final field INSTANCE Lcn/enaium/compencil/platform/sdl/JvmAccessibility;
+	public final fun root (I)Ljavax/accessibility/Accessible;
+}
+
 public abstract interface class cn/enaium/compencil/platform/sdl/MenuBarScope {
 	public abstract fun Menu (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 }

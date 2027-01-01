@@ -22,6 +22,11 @@ import cn.enaium.compencil.runtime.Immutable
 /** Contextual information associated with a navigation history entry. */
 @Immutable
 abstract class NavigationEventInfo {
+    /** Resolved window or destination title, or null when unspecified. */
+    open val title: String? get() = null
+
+    /** Resolved URL or path for the destination, or null when unspecified. */
+    open val url: String? get() = null
 
     /** Empty placeholder info. */
     object None : NavigationEventInfo()

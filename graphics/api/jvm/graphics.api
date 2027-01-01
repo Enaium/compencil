@@ -843,6 +843,21 @@ public final class cn/enaium/compencil/graphics/ExternalFrame : cn/enaium/compen
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class cn/enaium/compencil/graphics/ExternalFrameCpuPixels {
+	public fun <init> (II[I)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()[I
+	public final fun copy (II[I)Lcn/enaium/compencil/graphics/ExternalFrameCpuPixels;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ExternalFrameCpuPixels;II[IILjava/lang/Object;)Lcn/enaium/compencil/graphics/ExternalFrameCpuPixels;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArgb ()[I
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class cn/enaium/compencil/graphics/ExternalFrameLease {
 	public abstract fun getFrame ()Lcn/enaium/compencil/graphics/ExternalFrame;
 	public abstract fun isReleased ()Z
@@ -973,6 +988,32 @@ public final class cn/enaium/compencil/graphics/ExternalImageHandle$Vulkan : cn/
 	public fun getResourceId ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/graphics/ExternalImageHandle$Yuv : cn/enaium/compencil/graphics/ExternalImageHandle {
+	public fun <init> (IILcn/enaium/compencil/graphics/OffscreenPixelFormat;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (IILcn/enaium/compencil/graphics/OffscreenPixelFormat;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/util/List;
+	public final fun copy (IILcn/enaium/compencil/graphics/OffscreenPixelFormat;Ljava/util/List;Ljava/util/List;)Lcn/enaium/compencil/graphics/ExternalImageHandle$Yuv;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/graphics/ExternalImageHandle$Yuv;IILcn/enaium/compencil/graphics/OffscreenPixelFormat;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/ExternalImageHandle$Yuv;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFormat ()Lcn/enaium/compencil/graphics/OffscreenPixelFormat;
+	public fun getGraphicsApi ()Lcn/enaium/compencil/graphics/OffscreenGraphicsApi;
+	public final fun getHeight ()I
+	public final fun getPlanes ()Ljava/util/List;
+	public fun getResourceId ()J
+	public final fun getStrides ()Ljava/util/List;
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/graphics/ExternalImageProvider {
+	public abstract fun readCpuPixels ()Lcn/enaium/compencil/graphics/ExternalFrameCpuPixels;
 }
 
 public abstract interface class cn/enaium/compencil/graphics/ExternalTexture {
@@ -1396,6 +1437,10 @@ public final class cn/enaium/compencil/graphics/OffscreenColorRange : java/lang/
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcn/enaium/compencil/graphics/OffscreenColorRange;
 	public static fun values ()[Lcn/enaium/compencil/graphics/OffscreenColorRange;
+}
+
+public final class cn/enaium/compencil/graphics/OffscreenFrameConversionKt {
+	public static final fun toImageBitmap (Lcn/enaium/compencil/graphics/ExternalFrame;)Lcn/enaium/compencil/graphics/ImageBitmap;
 }
 
 public final class cn/enaium/compencil/graphics/OffscreenFrameInfo {

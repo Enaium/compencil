@@ -159,4 +159,14 @@ public class ResultEventBus {
     public fun removeResult(resultKey: String) {
         channelMap.remove(resultKey)?.close()
     }
+
+    /**
+     * Removes every pending and future result key from this bus and closes all
+     * associated channels. Intended for cleanup when a navigation host is
+     * disposed or a hoisted bus is reused for a new flow.
+     */
+    public fun removeAllResults() {
+        val keys = channelMap.keys.toList()
+        for (key in keys) channelMap.remove(key)?.close()
+    }
 }

@@ -111,6 +111,7 @@ internal data class DeviceDraw(
     val backdrop: DrawCommand.DrawBackdropBlur? = null,
     val layer: DeviceLayer? = null,
     val external: ExternalFrame? = null,
+    val blendMode: BlendMode = BlendMode.SrcOver,
 )
 
 /**
@@ -125,10 +126,23 @@ internal class DeviceLayer(
     val textureHeight: Int,
     val filter: ImageFilter.Blur?,
     val blurPasses: Int,
+    val progressive: ImageFilter.ProgressiveBlur? = null,
+    val blurParams: FloatArray? = null,
+    val blurSeparable: Boolean = false,
     val colorMatrix: FloatArray? = null,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
+    val blendMode: BlendMode = BlendMode.SrcOver,
 )
+
+/** Blend modes representable by fixed-function GPU blend state. */
+internal fun BlendMode.usesFixedFunctionBlend(): Boolean = when (this) {
+    BlendMode.Clear, BlendMode.Src, BlendMode.Dst, BlendMode.SrcOver,
+    BlendMode.DstOver, BlendMode.SrcIn, BlendMode.DstIn, BlendMode.SrcOut,
+    BlendMode.DstOut, BlendMode.SrcAtop, BlendMode.DstAtop, BlendMode.Xor,
+    BlendMode.Plus, BlendMode.Modulate, BlendMode.Multiply, BlendMode.Screen -> true
+    else -> false
+}
 
 // General draws use two vec4s per instance. The OpenGL round/image shaders declare
 // 1 + MAX_BATCH_DRAWS * 6 vec4 uniforms, which must stay within the GLES 3 vertex limit.
@@ -171,21 +185,23 @@ internal class ParameterTable {
  */
 internal fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { command ->
     when (command) {
-        is DrawCommand.DrawRect -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawRoundRect -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawCircle -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawPath -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawLine -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawBorder -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawText -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawImage -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawExternalFrame -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawShadow -> command.blendMode != BlendMode.SrcOver
-        is DrawCommand.DrawLayer -> command.blendMode != BlendMode.SrcOver ||
+        is DrawCommand.DrawRect -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawRoundRect -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawCircle -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawPath -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawLine -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawBorder -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawText -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawImage -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawExternalFrame -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawShadow -> command.blendMode.requiresSoftwareBlend()
+        is DrawCommand.DrawLayer -> command.blendMode.requiresSoftwareBlend() ||
             command.content.requiresSoftwareBlend()
         else -> false
     }
 }
+
+internal fun BlendMode.requiresSoftwareBlend(): Boolean = !usesFixedFunctionBlend()
 
 /**
  * Rasterizes [this] list with the reference renderer and wraps the result as
@@ -229,6 +245,7 @@ internal class DeviceFrame(
     private val enableFastBorders: Boolean = false,
     private val enableGpuBlur: Boolean = false,
     private val enableGpuLayers: Boolean = false,
+    private val enableGpuYuv: Boolean = false,
     private val flipLayerV: Boolean = false,
     private val pathMasks: PathMaskCache? = null,
     private val enableFastGradients: Boolean = false,
@@ -278,6 +295,7 @@ internal class DeviceFrame(
     private var fastClipOk = true
     private var pathClipActive = false
     private var brushes: HashMap<Brush, Int>? = null
+    private var activeBlend = BlendMode.SrcOver
 
     init {
         table.clear()
@@ -522,10 +540,11 @@ internal class DeviceFrame(
     /**
      * Preserves painter order while routing consecutive solid rectangles, rounded fills and
      * image/text quads through their specialized pipelines. Everything else uses the general
-     * parameter-table pipeline. Batches stay within [MAX_BATCH_DRAWS].
+     * parameter-table pipeline. Batches stay within [maxGenericBatch] (default [MAX_BATCH_DRAWS]).
      */
     inline fun forEachOrderedBatch(
         maxSpecialized: Int = MAX_BATCH_DRAWS,
+        maxGenericBatch: Int = MAX_BATCH_DRAWS,
         fast: (first: Int, count: Int, opaque: Boolean) -> Unit,
         rounded: (first: Int, count: Int) -> Unit,
         gradient: (first: Int, count: Int) -> Unit = { _, _ -> },
@@ -550,13 +569,30 @@ internal class DeviceFrame(
                 index++
                 continue
             }
+            if (draw.blendMode != BlendMode.SrcOver && draw.external == null) {
+                var end = index + 1
+                val limit = minOf(index + maxGenericBatch, draws.size)
+                while (end < limit) {
+                    val candidate = draws[end]
+                    if (candidate.blendMode != draw.blendMode || candidate.backdrop != null ||
+                        candidate.layer != null || candidate.external != null
+                    ) break
+                    end++
+                }
+                generic(index, end - index, null, false)
+                index = end
+                continue
+            }
             if (draw.external != null) {
                 val frame = draw.external
                 val linear = draw.linear
+                val blend = draw.blendMode
                 var end = index + 1
                 val limit = if (maxSpecialized == Int.MAX_VALUE) draws.size
                     else minOf(index + maxSpecialized, draws.size)
-                while (end < limit && draws[end].external === frame && draws[end].linear == linear) end++
+                while (end < limit && draws[end].external === frame && draws[end].linear == linear &&
+                    draws[end].blendMode == blend
+                ) end++
                 external(index, end - index, frame, linear)
                 index = end
                 continue
@@ -609,12 +645,13 @@ internal class DeviceFrame(
                 index = end
             } else {
                 var end = index
-                val limit = minOf(index + MAX_BATCH_DRAWS, draws.size)
+                val limit = minOf(index + maxGenericBatch, draws.size)
                 var image: ImageBitmap? = null
                 var linear = false
                 while (end < limit) {
                     val candidate = draws[end]
-                    if (candidate.backdrop != null || candidate.layer != null || candidate.external != null ||
+                    if (candidate.blendMode != draw.blendMode ||
+                        candidate.backdrop != null || candidate.layer != null || candidate.external != null ||
                         candidate.fast != null || candidate.rounded != null || candidate.gradient != null ||
                         candidate.border != null || candidate.imageFast != null) break
                     if (candidate.image != null) {
@@ -734,19 +771,21 @@ internal class DeviceFrame(
                     pathClipActive = previous.pathActive
                 }
             }
-            is DrawCommand.DrawRect -> shape(RECT, c.rect, c.brush, c.alpha) {}
-            is DrawCommand.DrawRoundRect -> rounded(c.rect,c.cornerRadius,c.brush,c.alpha)
+            is DrawCommand.DrawRect -> { activeBlend = c.blendMode; shape(RECT, c.rect, c.brush, c.alpha) {} }
+            is DrawCommand.DrawRoundRect -> { activeBlend = c.blendMode; rounded(c.rect,c.cornerRadius,c.brush,c.alpha) }
             is DrawCommand.DrawCircle -> {
+                activeBlend = c.blendMode
                 val r = c.radius
                 rounded(Rect(c.center.x-r,c.center.y-r,c.center.x+r,c.center.y+r),CornerRadius.all(r),c.brush,c.alpha)
             }
-            is DrawCommand.DrawBorder -> shape(BORDER, c.rect, Brush.Solid(c.color), c.alpha,
+            is DrawCommand.DrawBorder -> { activeBlend = c.blendMode; shape(BORDER, c.rect, Brush.Solid(c.color), c.alpha,
                 corners = c.cornerRadius.clampedTo(c.rect), borderWidth = c.width) {
                 table.radii(c.cornerRadius.clampedTo(c.rect))
                 table.scalar(c.width)
-            }
-            is DrawCommand.DrawPath -> path(c.path,c.fillType,c.brush,c.alpha)
+            } }
+            is DrawCommand.DrawPath -> { activeBlend = c.blendMode; path(c.path,c.fillType,c.brush,c.alpha) }
             is DrawCommand.DrawLine -> {
+                activeBlend = c.blendMode
                 val direction = c.to - c.from
                 val half = c.width * 0.5f
                 val length = sqrt(direction.x * direction.x + direction.y * direction.y)
@@ -788,6 +827,7 @@ internal class DeviceFrame(
                 }
             }
             is DrawCommand.DrawImage -> {
+                activeBlend = c.blendMode
                 val whole = Rect(0f,0f,c.image.width.toFloat(),c.image.height.toFloat())
                 val source = c.source?.intersect(whole) ?: whole
                 if (!source.isEmpty) shape(IMAGE, c.destination, Brush.Solid(Color.White), c.alpha, c.image,
@@ -799,11 +839,15 @@ internal class DeviceFrame(
                 }
             }
             is DrawCommand.DrawExternalFrame -> {
+                activeBlend = c.blendMode
                 val frame = c.frame
                 val handle = frame.handle
-                if (handle is ExternalImageHandle.Cpu) {
+                val gpuYuv = handle is ExternalImageHandle.Yuv && enableGpuYuv && canUseGpuYuv(frame, handle)
+                val readable = if (handle is ExternalImageHandle.OpenGl || gpuYuv) null
+                    else decodePlatformExternalFrame(frame) ?: frame.toImageBitmap()
+                if (readable != null) {
                     encode(DrawCommand.DrawImage(
-                        handle.image,
+                        readable,
                         c.source,
                         c.destination,
                         c.alpha,
@@ -834,18 +878,36 @@ internal class DeviceFrame(
                             external = frame,
                         ) {
                             table.rect(uv)
+                            if (gpuYuv) {
+                                val info = frame.colorInfo
+                                table.scalar(if (info.range == OffscreenColorRange.LIMITED) 1f else 0f)
+                                val (kr, kb) = when (info.primaries) {
+                                    OffscreenColorPrimaries.BT601 -> 0.299f to 0.114f
+                                    OffscreenColorPrimaries.BT709, OffscreenColorPrimaries.DISPLAY_P3 -> 0.2126f to 0.0722f
+                                    OffscreenColorPrimaries.BT2020 -> 0.2627f to 0.0593f
+                                }
+                                table.scalar(kr)
+                                table.scalar(kb)
+                                table.scalar(when (info.transfer) {
+                                    OffscreenTransferFunction.SRGB -> 0f
+                                    OffscreenTransferFunction.LINEAR -> 1f
+                                    OffscreenTransferFunction.PQ -> 2f
+                                    OffscreenTransferFunction.HLG -> 3f
+                                })
+                            }
                         }
                     }
                 }
             }
             is DrawCommand.DrawText -> {
+                activeBlend = c.blendMode
                 val brush = Brush.Solid(c.color)
                 val glyphs = c.layout.glyphs
                 if (glyphs != null && c.layout.colorMask == null) {
                     val factor = c.alpha * alpha
                     val packedAlpha = (c.color.alpha * factor).roundToInt().coerceIn(0, 255)
-                    val fast = packedAlpha > 0 && !visible.isEmpty && transformFastScale > 0f &&
-                        !pathClipActive && (clipRecord == null || fastClipOk)
+                    val fast = c.blendMode == BlendMode.SrcOver && packedAlpha > 0 && !visible.isEmpty &&
+                        transformFastScale > 0f && !pathClipActive && (clipRecord == null || fastClipOk)
                     if (fast) {
                         val packed = (packedAlpha shl 24) or (c.color.red shl 16) or
                             (c.color.green shl 8) or c.color.blue
@@ -921,14 +983,17 @@ internal class DeviceFrame(
                 linear = false,
                 backdrop = c,
             ))
-            is DrawCommand.DrawLayer -> encodeLayer(c)
-            is DrawCommand.DrawShadow -> for (layer in 5 downTo 1) {
+            is DrawCommand.DrawLayer -> { activeBlend = c.blendMode; encodeLayer(c) }
+            is DrawCommand.DrawShadow -> {
+                activeBlend = c.blendMode
+                for (layer in 5 downTo 1) {
                 val fraction = layer/6f
                 val s = c.spread + c.blurRadius*fraction
                 val r = c.cornerRadius
                 rounded(c.rect.inflate(s,s).translate(c.offsetX,c.offsetY),
                     CornerRadius(r.topLeft+s,r.topRight+s,r.bottomRight+s,r.bottomLeft+s),
                     Brush.Solid(c.color),c.alpha*(1f-fraction)*0.35f)
+                }
             }
         }
     }
@@ -950,10 +1015,9 @@ internal class DeviceFrame(
         val sigmaX = filter.sigmaX
         val sigmaY = filter.sigmaY
         if (sigmaX <= 0f && sigmaY <= 0f) return true
-        if (sigmaX <= 0f || sigmaY <= 0f) return false
-        if (abs(sigmaX - sigmaY) > 0.01f) return false
-        if (sigmaX > 2.5f) return false
-        if (filter.tileMode != TileMode.Clamp && filter.tileMode != TileMode.Decal) return false
+        // Each pass uses a step-scaled 3x3 kernel so anisotropic sigmas up
+        // to the GPU budget are expressible; 32 passes bound the work.
+        if (sigmaX > MAX_GPU_BLUR_SIGMA || sigmaY > MAX_GPU_BLUR_SIGMA) return false
         return true
     }
 
@@ -962,6 +1026,7 @@ internal class DeviceFrame(
         val matrix: FloatArray?,
         val offsetX: Float,
         val offsetY: Float,
+        val progressive: ImageFilter.ProgressiveBlur? = null,
     )
 
     private class GpuLayerPlan(
@@ -970,6 +1035,7 @@ internal class DeviceFrame(
         val matrix: FloatArray?,
         val offsetX: Float,
         val offsetY: Float,
+        val progressive: ImageFilter.ProgressiveBlur? = null,
     )
 
     private fun colorMatrixOf(filter: ColorFilter?): FloatArray? = when (filter) {
@@ -1018,6 +1084,10 @@ internal class DeviceFrame(
                 if (!gpuBlurSupported(filter)) null
                 else LayerFilterPlan(filter, null, 0f, 0f)
             }
+            is ImageFilter.ProgressiveBlur -> {
+                if (!gpuProgressiveBlurSupported(filter)) null
+                else LayerFilterPlan(null, null, 0f, 0f, progressive = filter)
+            }
             is ImageFilter.Color -> {
                 val matrix = colorMatrixOf(filter.colorFilter) ?: return null
                 LayerFilterPlan(null, matrix, 0f, 0f)
@@ -1026,8 +1096,10 @@ internal class DeviceFrame(
             is ImageFilter.Chain -> {
                 val outer = planLayerFilter(filter.outer) ?: return null
                 val inner = planLayerFilter(filter.inner) ?: return null
-                if (inner.blur != null && outer.blur != null) return null
-                if (outer.blur != null &&
+                val outerBlur = outer.blur != null || outer.progressive != null
+                val innerBlur = inner.blur != null || inner.progressive != null
+                if (innerBlur && outerBlur) return null
+                if (outerBlur &&
                     (inner.matrix != null || inner.offsetX != 0f || inner.offsetY != 0f)
                 ) return null
                 LayerFilterPlan(
@@ -1035,6 +1107,7 @@ internal class DeviceFrame(
                     matrix = composeMatrices(outer.matrix, inner.matrix),
                     offsetX = inner.offsetX + outer.offsetX,
                     offsetY = inner.offsetY + outer.offsetY,
+                    progressive = outer.progressive ?: inner.progressive,
                 )
             }
             else -> null
@@ -1047,7 +1120,7 @@ internal class DeviceFrame(
         for (child in content.commands) {
             if (child is DrawCommand.DrawLayer && gpuLayerPlan(child) == null) return null
         }
-        return GpuLayerPlan(content, plan.blur, plan.matrix, plan.offsetX, plan.offsetY)
+        return GpuLayerPlan(content, plan.blur, plan.matrix, plan.offsetX, plan.offsetY, plan.progressive)
     }
 
     private fun encodeLayer(c: DrawCommand.DrawLayer) {
@@ -1055,7 +1128,9 @@ internal class DeviceFrame(
         if (gpuPlan != null) {
             val blurFilter = gpuPlan.blur
                 ?.takeIf { it.sigmaX > 0f || it.sigmaY > 0f }
-            val padding = layerPadding(blurFilter)
+            val progressiveFilter = gpuPlan.progressive
+                ?.takeIf { progressiveMaxSigma(it) > 0f }
+            val padding = layerPadding(c.filter)
             val inverse = transform.inverted()
             if (!visible.isEmpty && inverse != null) {
                 val localVisible = mapRect(visible, inverse)
@@ -1073,11 +1148,20 @@ internal class DeviceFrame(
                     if (textureWidth > 0 && textureHeight > 0 && opacity > 0f) {
                         val device = bounds(renderRect).inflate(0.5f, 0.5f).intersect(visible.inflate(0.5f, 0.5f))
                         if (!device.isEmpty) {
-                        val content = gpuPlan.content.withoutBackdropBlur()
-                            .translated(-renderRect.left, -renderRect.top)
-                            val passes = if (blurFilter != null) {
-                                ceil(maxOf(blurFilter.sigmaX, blurFilter.sigmaY)).toInt().coerceIn(1, 6)
-                            } else 0
+                            val content = gpuPlan.content.withoutBackdropBlur()
+                                .translated(-renderRect.left, -renderRect.top)
+                            val passes = when {
+                                blurFilter != null -> blurPassesFor(blurFilter)
+                                progressiveFilter != null -> progressiveBlurPassesFor(progressiveFilter)
+                                else -> 0
+                            }
+                            val blurParams = when {
+                                blurFilter != null -> encodeBlurParams(blurFilter, passes)
+                                progressiveFilter != null -> encodeBlurParams(
+                                    progressiveFilter, passes, textureWidth, textureHeight,
+                                )
+                                else -> null
+                            }
                             val white = Brush.Solid(Color.White)
                             val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
                                 .getOrPut(white) { writeBrush(white) }
@@ -1085,8 +1169,15 @@ internal class DeviceFrame(
                             draws.add(DeviceDraw(table.size, device, null, false,
                                 layer = DeviceLayer(
                                     content, renderRect, textureWidth, textureHeight, blurFilter, passes,
-                                    gpuPlan.matrix, gpuPlan.offsetX, gpuPlan.offsetY,
-                                )))
+                                    progressive = progressiveFilter,
+                                    blurParams = blurParams,
+                                    blurSeparable = progressiveFilter != null &&
+                                        progressiveBlurIsSeparable(progressiveFilter),
+                                    colorMatrix = gpuPlan.matrix,
+                                    offsetX = gpuPlan.offsetX,
+                                    offsetY = gpuPlan.offsetY,
+                                    blendMode = activeBlend,
+                                ), blendMode = activeBlend))
                             table.word(LAYER_IMAGE)
                             table.word(clipIndex)
                             table.word(paint)
@@ -1148,6 +1239,10 @@ internal class DeviceFrame(
         }
         return when (filter) {
             is ImageFilter.Blur -> forBlur(filter.sigmaX, filter.sigmaY, filter.tileMode)
+            is ImageFilter.ProgressiveBlur -> {
+                val sigma = progressiveMaxSigma(filter)
+                forBlur(sigma, sigma, filter.tileMode)
+            }
             is ImageFilter.Chain -> {
                 val inner = layerPadding(filter.inner)
                 val outer = layerPadding(filter.outer)
@@ -1159,6 +1254,39 @@ internal class DeviceFrame(
                 )
             }
             else -> LayerPadding(0, 0, 0, 0)
+        }
+    }
+
+    private fun canUseGpuYuv(frame: ExternalFrame, handle: ExternalImageHandle.Yuv): Boolean {
+        val format = frame.format
+        if (!format.isYuv || handle.format != format) return false
+        if (handle.width != frame.width || handle.height != frame.height) return false
+        if (frame.info.rotationDegrees % 360 != 0) return false
+        val width = handle.width
+        val height = handle.height
+        val planes = handle.planes
+        val lumaRow = if (format == OffscreenPixelFormat.P010) width * 2 else width
+        val lumaStride = handle.strides.getOrNull(0) ?: lumaRow
+        if (lumaStride < lumaRow || planes.isEmpty() || planes[0].size < lumaStride.toLong() * height) return false
+        val chromaWidth = (width + 1) / 2
+        val chromaHeight = (height + 1) / 2
+        return when (format) {
+            OffscreenPixelFormat.NV12 -> {
+                val stride = handle.strides.getOrNull(1) ?: width
+                planes.size >= 2 && stride >= width && planes[1].size >= stride.toLong() * chromaHeight
+            }
+            OffscreenPixelFormat.P010 -> {
+                val stride = handle.strides.getOrNull(1) ?: (width * 2)
+                planes.size >= 2 && stride >= width * 2 && planes[1].size >= stride.toLong() * chromaHeight
+            }
+            OffscreenPixelFormat.I420 -> {
+                val uStride = handle.strides.getOrNull(1) ?: chromaWidth
+                val vStride = handle.strides.getOrNull(2) ?: chromaWidth
+                planes.size >= 3 && uStride >= chromaWidth && vStride >= chromaWidth &&
+                    planes[1].size >= uStride.toLong() * chromaHeight &&
+                    planes[2].size >= vStride.toLong() * chromaHeight
+            }
+            else -> false
         }
     }
 
@@ -1208,6 +1336,7 @@ internal class DeviceFrame(
                              source: Rect = Rect(0f, 0f, 1f, 1f), borderWidth: Float = 0f,
                              blur: Boolean = false, external: ExternalFrame? = null, params: () -> Unit) {
         if (rect.isEmpty || opacity * alpha <= 0f || visible.isEmpty) return
+        val blend = activeBlend
         val resolved = if (brush is Brush.Shader) brush.toGradientBrush() else brush
         if (resolved is Brush.Shader) {
             encodeShaderShape(rect, resolved, opacity, Triple(kind, rect, corners)) {
@@ -1231,7 +1360,7 @@ internal class DeviceFrame(
             if (a == 0) return
             val packed = (a shl 24) or (solid.color.red shl 16) or (solid.color.green shl 8) or solid.color.blue
             val axisAlignedClip = clipRecord == null || (fastClipOk && roundedClip == null)
-            if (enableFastRects && kind == RECT && transform.isIdentity && axisAlignedClip) {
+            if (blend == BlendMode.SrcOver && enableFastRects && kind == RECT && transform.isIdentity && axisAlignedClip) {
                 val bounds = rect.intersect(visible)
                 if (bounds.isEmpty) return
                 val aligned = bounds.left == bounds.left.toInt().toFloat() &&
@@ -1241,7 +1370,7 @@ internal class DeviceFrame(
                 draws.add(DeviceDraw(0, bounds, null, false, fast = FastRect(bounds, packed, a == 255 && aligned)))
                 return
             }
-            if (fastClipAllowed && !pathClipActive && (kind == ROUNDED_RECT || (kind == RECT && clipRecord != null)) && fastScale > 0f) {
+            if (blend == BlendMode.SrcOver && fastClipAllowed && !pathClipActive && (kind == ROUNDED_RECT || (kind == RECT && clipRecord != null)) && fastScale > 0f) {
                 val device = deviceBounds(rect)
                 if (device.isEmpty) return
                 val shapeRect = mapFastRect(rect)
@@ -1258,7 +1387,7 @@ internal class DeviceFrame(
                 )))
                 return
             }
-            if (fastClipAllowed && !pathClipActive && (kind == IMAGE || kind == TEXT_MASK) && image != null && fastScale > 0f) {
+            if (blend == BlendMode.SrcOver && fastClipAllowed && !pathClipActive && (kind == IMAGE || kind == TEXT_MASK) && image != null && fastScale > 0f) {
                 val destination = mapFastRect(rect)
                 val clipped = destination.intersect(visible)
                 if (clipped.isEmpty) return
@@ -1277,7 +1406,7 @@ internal class DeviceFrame(
                 )))
                 return
             }
-            if (fastClipAllowed && !pathClipActive && enableFastBorders && kind == BORDER && borderWidth > 0f && fastScale > 0f) {
+            if (blend == BlendMode.SrcOver && fastClipAllowed && !pathClipActive && enableFastBorders && kind == BORDER && borderWidth > 0f && fastScale > 0f) {
                 val out = mapFastRect(rect)
                 val scaledCorners = corners.scaled(fastScale).clampedTo(out)
                 val radius = maxOf(scaledCorners.topLeft, scaledCorners.topRight, scaledCorners.bottomRight, scaledCorners.bottomLeft)
@@ -1324,7 +1453,7 @@ internal class DeviceFrame(
                 return
             }
         }
-        val gradientFast = if (enableFastGradients && fastClipAllowed && !pathClipActive && translationOnly &&
+        val gradientFast = if (blend == BlendMode.SrcOver && enableFastGradients && fastClipAllowed && !pathClipActive && translationOnly &&
             (kind == RECT || kind == ROUNDED_RECT) && resolved is Brush.Linear && resolved.colors.size == 2 &&
             resolved.stops.isEmpty() && resolved.tileMode == TileMode.Clamp) {
             val device = deviceBounds(rect)
@@ -1367,7 +1496,7 @@ internal class DeviceFrame(
         val paint = (brushes ?: HashMap<Brush, Int>().also { brushes = it })
             .getOrPut(resolved) { writeBrush(resolved) }
         val clipIndex = materializeClip(clipRecord)
-        draws.add(DeviceDraw(table.size, device, image, linear, external = external))
+        draws.add(DeviceDraw(table.size, device, image, linear, external = external, blendMode = blend))
         table.word(kind)
         table.word(clipIndex)
         table.word(paint)

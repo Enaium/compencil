@@ -55,9 +55,11 @@ class Scene {
         this.clipIndex = -1;
         this.pathClip = null;
         this.matrix = identity;
+        this.blendMode = 0;
         this.valid = true;
     }
     transform(a, b, c, d, tx, ty) { this.matrix = [a, b, c, d, tx, ty]; }
+    blend(mode) { this.blendMode = mode; }
     clip(x, y, w, h, tl, tr, br, bl) {
         const previous = this.clipIndex;
         this.clipStack.push(previous);
@@ -98,11 +100,11 @@ class Scene {
         };
         vertex(0, 0, 0, 0); vertex(layer.width, 0, 1, 0); vertex(0, layer.height, 0, 1);
         vertex(0, layer.height, 0, 1); vertex(layer.width, 0, 1, 0); vertex(layer.width, layer.height, 1, 1);
-        this.batches.push({ first, count: 6, id: layer.id, linear: true, layer });
+        this.batches.push({ first, count: 6, id: layer.id, linear: true, layer, blend: layer.blendMode || 0 });
     }
     backdrop(x, y, width, height, sigmaX, sigmaY, tile) {
         if (width <= 0 || height <= 0 || (sigmaX <= 0 && sigmaY <= 0)) return;
-        this.batches.push({first: 0, count: 0, id: -1, linear: false,
+        this.batches.push({first: 0, count: 0, id: -1, linear: false, blend: 0,
             backdrop: {x, y, width, height, sigmaX, sigmaY, tile}});
     }
     solid(argb, alpha) {
@@ -136,8 +138,9 @@ class Scene {
         vertex(0, 0, u, v); vertex(w, 0, uEnd, v); vertex(0, h, u, vEnd);
         vertex(0, h, u, vEnd); vertex(w, 0, uEnd, v); vertex(w, h, uEnd, vEnd);
         const previous = this.batches[this.batches.length - 1];
-        if (previous && !previous.backdrop && !previous.layer && previous.id === id && previous.linear === linear) previous.count += 6;
-        else this.batches.push({ first, count: 6, id, linear });
+        if (previous && !previous.backdrop && !previous.layer && previous.id === id &&
+            previous.linear === linear && previous.blend === this.blendMode) previous.count += 6;
+        else this.batches.push({ first, count: 6, id, linear, blend: this.blendMode });
     }
     beginPath() {
         this.path = new Path2D(); this.left = this.top = Infinity; this.right = this.bottom = -Infinity;
@@ -180,6 +183,14 @@ class Scene {
         if (width > this.device.limit || height > this.device.limit) { this.root.valid = false; return false; }
         this.device.upload(id, width, height, rgba);
         return true;
+    }
+    uploadCanvas(id, width, height, source) { return this.uploadExternal(id, width, height, source); }
+    uploadImage(id, width, height, source) { return this.uploadExternal(id, width, height, source); }
+    uploadVideo(id, width, height, source) { return this.uploadExternal(id, width, height, source); }
+    uploadExternal(id, width, height, source) {
+        if (width <= 0 || height <= 0) return false;
+        if (width > this.device.limit || height > this.device.limit) { this.root.valid = false; return false; }
+        return this.device.uploadExternal(id, width, height, source);
     }
     release(id) { this.device.release(id); }
     endFrame() {

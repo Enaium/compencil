@@ -33,5 +33,8 @@ kotlin {
         commonMain.dependencies {
             api(projects.utilities.koin.koinCoreAnnotations)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
     }
 }

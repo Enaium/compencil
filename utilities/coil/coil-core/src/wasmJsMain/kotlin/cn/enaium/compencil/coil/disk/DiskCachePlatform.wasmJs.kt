@@ -15,6 +15,36 @@
  * limitations under the License.
  */
 
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package cn.enaium.compencil.coil.disk
 
-internal actual fun diskCachePlatformSupported(): Boolean = false
+internal actual fun diskCachePlatformSupported(): Boolean = true
+
+internal actual fun createDiskCache(directory: String, maxSize: Long): DiskCache =
+    KeyValueDiskCache(
+        directory = directory,
+        maxSize = maxSize,
+        storage = if (hasLocalStorage()) LocalStorageDiskCacheStorage() else InMemoryDiskCacheStorage(),
+    )
+
+private fun hasLocalStorage(): Boolean = js("typeof localStorage !== 'undefined'")
+
+private fun localStorageGet(key: String): String? = js("localStorage.getItem(key)")
+
+private fun localStorageSet(key: String, value: String): Unit = js("localStorage.setItem(key, value)")
+
+private fun localStorageRemove(key: String): Unit = js("localStorage.removeItem(key)")
+
+private class LocalStorageDiskCacheStorage : DiskCacheKeyValueStorage {
+    override fun get(key: String): String? =
+        runCatching { localStorageGet(key) }.getOrNull()
+
+    override fun put(key: String, value: String) {
+        runCatching { localStorageSet(key, value) }
+    }
+
+    override fun remove(key: String) {
+        runCatching { localStorageRemove(key) }
+    }
+}

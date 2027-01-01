@@ -24,7 +24,10 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.sdl.SDLWindow
 
+/** Linux adapter class backed by the shared AT-SPI snapshot/action protocol. */
+internal class LinuxAtSpiAccessibilityBridge : NativeDesktopAccessibilityBridge()
+
 internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? =
-    InProcessSdlAccessibilityBridge()
+    LinuxAtSpiAccessibilityBridge()
 
 internal actual fun createSdlPlatformViewHost(window: SDLWindow): SdlPlatformViewHost? = null

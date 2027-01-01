@@ -2066,7 +2066,7 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         val scale = (size / upem).coerceAtLeast(0.01f)
         val bitmapWidth = ceil(boundsWidth * scale).toInt().coerceAtLeast(1)
         val bitmapHeight = ceil(boundsHeight * scale).toInt().coerceAtLeast(1)
-        val builder = DisplayListBuilder()
+        val rootBuilder = DisplayListBuilder()
         val root = Matrix(
             a = scale,
             b = 0f,
@@ -2075,29 +2075,45 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
             tx = -extents.xBearing * scale,
             ty = extents.yBearing * scale,
         )
-        builder.pushTransform(root)
-        val transformStack = ArrayList<Boolean>()
+        rootBuilder.pushTransform(root)
         val clipStack = ArrayList<ColorClip>()
         var insideClipPath = false
         var pendingClipPath: Path? = null
         var currentBrush: Brush = Brush.Solid(Color.Black)
         var colorGlyphPath: Path? = null
-        var currentBlend = BlendMode.SrcOver
-        val blendStack = ArrayList<BlendMode>()
+
+        /*
+         * COLRv1 paint groups are isolated layers. Each frame builds a
+         * nested display list in device-composited coordinates; on PopGroup
+         * the group is rasterized once at bitmap resolution and composited
+         * with its composite mode. This keeps group contents from blending
+         * directly into the backdrop and makes nested groups transitive.
+         */
+        class ColorFrame(
+            val builder: DisplayListBuilder,
+            var matrix: Matrix,
+            val startMatrix: Matrix,
+            val matrixStack: ArrayList<Matrix>,
+            val groupMode: BlendMode,
+        )
+        val frames = ArrayList<ColorFrame>()
+        frames.add(ColorFrame(rootBuilder, root, root, ArrayList(), BlendMode.SrcOver))
+        fun current(): ColorFrame = frames.last()
 
         fun colorOf(color: HbColor): Color =
             Color.fromArgb(color.alpha, color.red, color.green, color.blue)
 
         fun paintCurrentClip(brush: Brush) {
+            val target = current().builder
             val clip = clipStack.lastOrNull()
             val clipPath = clip?.path
             val clipRect = clip?.rect
             if (clipPath != null) {
-                builder.drawPath(clipPath, brush, fillType = clip.fillType, blendMode = currentBlend)
+                target.drawPath(clipPath, brush, fillType = clip.fillType, blendMode = BlendMode.SrcOver)
             } else if (clipRect != null) {
-                builder.drawRect(clipRect, brush, blendMode = currentBlend)
+                target.drawRect(clipRect, brush, blendMode = BlendMode.SrcOver)
             } else {
-                colorGlyphPath?.let { builder.drawPath(it, brush, blendMode = currentBlend) }
+                colorGlyphPath?.let { target.drawPath(it, brush, blendMode = BlendMode.SrcOver) }
             }
         }
 
@@ -2106,22 +2122,24 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                 is HbPaintOp.PushTransform -> {
                     val matrix = Matrix(op.xx, op.yx, op.xy, op.yy, op.dx, op.dy)
                     if (!matrix.isIdentity) {
-                        builder.pushTransform(matrix)
-                        transformStack.add(true)
-                    } else {
-                        transformStack.add(false)
+                        val frame = current()
+                        frame.builder.pushTransform(matrix)
+                        frame.matrixStack.add(frame.matrix)
+                        frame.matrix *= matrix
                     }
                 }
                 HbPaintOp.PopTransform -> {
-                    if (transformStack.isNotEmpty() && transformStack.removeAt(transformStack.lastIndex)) {
-                        builder.popTransform()
+                    val frame = current()
+                    if (frame.matrixStack.isNotEmpty()) {
+                        frame.builder.popTransform()
+                        frame.matrix = frame.matrixStack.removeAt(frame.matrixStack.lastIndex)
                     }
                 }
                 is HbPaintOp.PushClipGlyph -> {
                     val clipPath = path(op.glyph)
                     val pushed = clipPath != null && !clipPath.isEmpty
                     clipStack.add(ColorClip(path = clipPath, pushed = pushed))
-                    if (pushed) builder.pushClipPath(clipPath)
+                    if (pushed) current().builder.pushClipPath(clipPath)
                 }
                 is HbPaintOp.PushClipRectangle -> {
                     val left = minOf(op.xMin, op.xMax)
@@ -2131,7 +2149,7 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                     val rect = Rect(left, top, right, bottom)
                     val pushed = rect.width > 0f && rect.height > 0f
                     clipStack.add(ColorClip(rect = rect, pushed = pushed))
-                    if (pushed) builder.pushClip(rect)
+                    if (pushed) current().builder.pushClip(rect)
                 }
                 HbPaintOp.PushClipPathStart -> {
                     insideClipPath = true
@@ -2143,12 +2161,12 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                     pendingClipPath = null
                     val pushed = clipPath != null && !clipPath.isEmpty
                     clipStack.add(ColorClip(path = clipPath, pushed = pushed))
-                    if (pushed) builder.pushClipPath(clipPath)
+                    if (pushed) current().builder.pushClipPath(clipPath)
                 }
                 HbPaintOp.PopClip -> {
                     if (clipStack.isNotEmpty()) {
                         val clip = clipStack.removeAt(clipStack.lastIndex)
-                        if (clip.pushed) builder.popClip()
+                        if (clip.pushed) current().builder.popClip()
                     }
                 }
                 is HbPaintOp.ColorGlyph -> {
@@ -2157,7 +2175,11 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                 is HbPaintOp.FillGlyph -> {
                     val fillPath = if (op.isForeground) colorGlyphPath else path(op.glyph)
                     if (fillPath != null) {
-                        builder.drawPath(fillPath, Brush.Solid(colorOf(op.color)), blendMode = currentBlend)
+                        current().builder.drawPath(
+                            fillPath,
+                            Brush.Solid(colorOf(op.color)),
+                            blendMode = BlendMode.SrcOver,
+                        )
                     }
                 }
                 is HbPaintOp.Color -> {
@@ -2227,7 +2249,7 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                         val top = imageExtents.yBearing.toFloat()
                         val right = left + imageExtents.width
                         val bottom = top - imageExtents.height
-                        builder.drawImage(
+                        current().builder.drawImage(
                             image = bitmap,
                             destination = Rect(
                                 minOf(left, right),
@@ -2235,25 +2257,62 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                                 maxOf(left, right),
                                 maxOf(top, bottom),
                             ),
-                            blendMode = currentBlend,
+                            blendMode = BlendMode.SrcOver,
                         )
                     }
                 }
                 HbPaintOp.PushGroup -> {
-                    blendStack.add(currentBlend)
+                    val parent = current()
+                    val childBuilder = DisplayListBuilder()
+                    childBuilder.pushTransform(parent.matrix)
+                    frames.add(ColorFrame(
+                        builder = childBuilder,
+                        matrix = parent.matrix,
+                        startMatrix = parent.matrix,
+                        matrixStack = ArrayList(),
+                        groupMode = BlendMode.SrcOver,
+                    ))
                 }
                 is HbPaintOp.PushGroupFor -> {
-                    blendStack.add(currentBlend)
-                    currentBlend = harfBuzzCompositeBlendMode(op.mode)
+                    val parent = current()
+                    val childBuilder = DisplayListBuilder()
+                    childBuilder.pushTransform(parent.matrix)
+                    frames.add(ColorFrame(
+                        builder = childBuilder,
+                        matrix = parent.matrix,
+                        startMatrix = parent.matrix,
+                        matrixStack = ArrayList(),
+                        groupMode = harfBuzzCompositeBlendMode(op.mode),
+                    ))
                 }
                 is HbPaintOp.PopGroup -> {
-                    if (blendStack.isNotEmpty()) {
-                        currentBlend = blendStack.removeAt(blendStack.lastIndex)
+                    if (frames.size > 1) {
+                        val group = frames.removeAt(frames.lastIndex)
+                        val parent = current()
+                        val groupList = group.builder.build()
+                        if (!groupList.isEmpty) {
+                            val raster = SoftwareRenderer(bitmapWidth, bitmapHeight, Color.Transparent)
+                            try {
+                                raster.render(groupList)
+                                val image = ImageBitmap(bitmapWidth, bitmapHeight, raster.pixels.copyOf())
+                                val inverse = group.startMatrix.inverted()
+                                val pushInverse = inverse != null && !inverse.isIdentity
+                                if (pushInverse) parent.builder.pushTransform(inverse)
+                                parent.builder.drawImage(
+                                    image = image,
+                                    destination = Rect(0f, 0f, bitmapWidth.toFloat(), bitmapHeight.toFloat()),
+                                    blendMode = group.groupMode,
+                                )
+                                if (pushInverse) parent.builder.popTransform()
+                            } finally {
+                                raster.close()
+                            }
+                        }
                     }
                 }
             }
         }
-        val list = builder.build()
+        val list = current().builder.build()
         if (list.isEmpty) return null
         val renderer = SoftwareRenderer(bitmapWidth, bitmapHeight, Color.Transparent)
         try {

@@ -52,7 +52,19 @@ private class ParityProbe {
     var objectSeen = -1
     val childSeen = ArrayList<Int>()
     val stableSeen = ArrayList<Int>()
+    val sealedInput = mutableStateOf<StableResult>(StableValue(1))
+    var sealedRuns = 0
+    var sealedObserved = -1
+    var unstableSealedRuns = 0
 }
+
+private sealed interface StableResult
+private data class StableValue(val value: Int) : StableResult
+private data class StableText(val value: String) : StableResult
+private object StableNothing : StableResult
+
+private sealed interface MutableResult
+private open class MutableResultImpl(var value: Int) : MutableResult
 
 private var parityComputedCounter = 0
 
@@ -100,6 +112,22 @@ private fun parityComputedChild(input: ParityComputed) {
     val probe = LocalParityProbe.current
     probe.computedRuns++
     probe.computedSeen = input.next
+}
+
+@Composable
+private fun paritySealedChild(input: StableResult) {
+    val probe = LocalParityProbe.current
+    probe.sealedRuns++
+    probe.sealedObserved = when (input) {
+        is StableValue -> input.value
+        is StableText -> input.value.length
+        StableNothing -> 0
+    }
+}
+
+@Composable
+private fun parityUnstableSealedChild(input: MutableResult) {
+    LocalParityProbe.current.unstableSealedRuns++
 }
 
 @Composable
@@ -228,6 +256,41 @@ class CompilerParityTest {
             ui.render(100, 100)
             assertEquals(anyBefore + 1, probe.anyRuns)
             assertEquals(openBefore + 1, probe.openRuns)
+        }
+    }
+
+    @Test
+    fun sealedParametersWithOnlyStableFinalSubclassesAreSkipInputs() {
+        val probe = ParityProbe()
+        val mutable = MutableResultImpl(1)
+        UiComposition().use { ui ->
+            ui.setContent {
+                CompositionLocalProvider(LocalParityProbe provides probe) {
+                    probe.trigger.intValue
+                    paritySealedChild(probe.sealedInput.value)
+                    parityUnstableSealedChild(mutable)
+                }
+            }
+            ui.render(100, 100)
+            val sealedBaseline = probe.sealedRuns
+            val unstableBaseline = probe.unstableSealedRuns
+            assertTrue(sealedBaseline >= 1)
+            assertEquals(1, probe.sealedObserved)
+
+            probe.trigger.intValue++
+            ui.render(100, 100)
+            assertEquals(sealedBaseline, probe.sealedRuns, "stable sealed parameter should skip")
+            assertEquals(unstableBaseline + 1, probe.unstableSealedRuns, "sealed with a non-final subclass is unstable")
+
+            probe.sealedInput.value = StableText("changed")
+            ui.render(100, 100)
+            assertEquals(sealedBaseline + 1, probe.sealedRuns)
+            assertEquals(7, probe.sealedObserved)
+
+            probe.sealedInput.value = StableNothing
+            ui.render(100, 100)
+            assertEquals(sealedBaseline + 2, probe.sealedRuns)
+            assertEquals(0, probe.sealedObserved)
         }
     }
  }

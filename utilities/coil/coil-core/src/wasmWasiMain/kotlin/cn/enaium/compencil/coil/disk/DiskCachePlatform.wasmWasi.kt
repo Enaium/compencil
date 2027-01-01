@@ -18,3 +18,6 @@
 package cn.enaium.compencil.coil.disk
 
 internal actual fun diskCachePlatformSupported(): Boolean = false
+
+internal actual fun createDiskCache(directory: String, maxSize: Long): DiskCache =
+    error("Disk cache is not supported on this platform.")

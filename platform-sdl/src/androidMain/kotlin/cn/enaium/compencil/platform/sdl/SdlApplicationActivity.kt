@@ -105,6 +105,15 @@ abstract class SdlApplicationActivity :
     /** Return false to use the bitmap fallback for font diagnostics. */
     protected open fun useSystemTextEngine(): Boolean = true
 
+    /**
+     * Creates the host text engine. HarfBuzz reads Android's system font
+     * layout (including `/system/etc/fonts.xml`, CJK and script fallbacks) and
+     * is the default; [AndroidTextEngine] remains the fallback when HarfBuzz
+     * cannot load or an application overrides this method.
+     */
+    protected open fun createSystemTextEngine(): TextEngine =
+        cn.enaium.compencil.thorvg.loadAndroidHarfBuzzTextEngine() ?: AndroidTextEngine()
+
     @Volatile
     private var application: SdlApplication? = null
     @Volatile
@@ -131,7 +140,7 @@ abstract class SdlApplicationActivity :
         application = app
         app.onRendererReady = ::onRendererReady
         app.updateWindowInsets(latestWindowInsets)
-        val textEngine: TextEngine? = if (useSystemTextEngine()) AndroidTextEngine() else null
+        val textEngine: TextEngine? = if (useSystemTextEngine()) createSystemTextEngine() else null
         val androidViewHost = androidViewOverlay
         try {
             onApplicationCreated(app)

@@ -33,9 +33,12 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.theme.SystemAppearance
 import cn.enaium.compencil.thorvg.installThorVgImageDecoder
+import cn.enaium.compencil.ui.BackEvent
+import cn.enaium.compencil.ui.BackResult
 import cn.enaium.compencil.ui.PointerButton
 import cn.enaium.compencil.ui.PointerEventType
 import cn.enaium.compencil.ui.PointerType
+import cn.enaium.compencil.ui.PredictiveBackGestureDetector
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLEvent
@@ -381,6 +384,16 @@ class SdlWindowHost(
         private var lastMouseX = 0f
         private var lastMouseY = 0f
         private val activeTouches = HashMap<Int, Offset>()
+        private val predictiveBack = PredictiveBackGestureDetector(
+            onStart = { event -> ui.backDispatcher.dispatchBackStarted(event) },
+            onProgress = { event -> ui.backDispatcher.dispatchBackProgressed(event) },
+            onCancel = { ui.backDispatcher.dispatchBackCancelled() },
+            onCommit = {
+                if (ui.backDispatcher.dispatchBackCommitted() != BackResult.Consumed) {
+                    ui.backDispatcher.dispatchBack(BackEvent())
+                }
+            },
+        )
         private val cocoaDriver = SDL.getCurrentVideoDriver() == "cocoa"
         private val cocoaWheelPrecision = cocoaDriver
         private var preciseWheel = false
@@ -466,7 +479,10 @@ class SdlWindowHost(
                 is SDLEvent.MouseMotion -> {
                     lastMouseX = event.x
                     lastMouseY = event.y
-                    ui.pointerEvent(event.toPointerEvent(PointerEventType.Move, scaleMouse(event.x, event.y)))
+                    val position = scaleMouse(event.x, event.y)
+                    if (!predictiveBack.pointerMove(0, position.x, position.y)) {
+                        ui.pointerEvent(event.toPointerEvent(PointerEventType.Move, position))
+                    }
                 }
                 is SDLEvent.MouseButton -> {
                     lastMouseX = event.x
@@ -478,6 +494,18 @@ class SdlWindowHost(
                         else -> PointerButton.Primary
                     }
                     val position = scaleMouse(event.x, event.y)
+                    if (event.down) {
+                        if (button == PointerButton.Primary) {
+                            predictiveBack.pointerDown(
+                                0,
+                                position.x,
+                                position.y,
+                                window.sizeInPixels.x.toFloat(),
+                            )
+                        }
+                    } else {
+                        predictiveBack.pointerUp(0, position.x, position.y)
+                    }
                     ui.pointerEvent(event.toPointerEvent(type, position, button = button))
                     if (event.down && button == PointerButton.Primary) primaryPress = position
                 }
@@ -497,7 +525,17 @@ class SdlWindowHost(
                         } else {
                             activeTouches[pointerId] = position
                         }
-                        if (type == PointerEventType.Press) primaryPress = position
+                        if (type == PointerEventType.Press) {
+                            predictiveBack.pointerDown(pointerId, position.x, position.y, pixels.x.toFloat())
+                            primaryPress = position
+                        } else if (type == PointerEventType.Move) {
+                            if (predictiveBack.pointerMove(pointerId, position.x, position.y)) {
+                                inputBridge.sync(primaryPress)
+                                return
+                            }
+                        } else if (type == PointerEventType.Release) {
+                            predictiveBack.pointerUp(pointerId, position.x, position.y)
+                        }
                         ui.pointerEvent(
                             event.toPointerEvent(
                                 type,
@@ -531,6 +569,7 @@ class SdlWindowHost(
                     )
                 }
                 is SDLEvent.Unknown -> if (event.type == SDL_EVENT_FINGER_CANCELED) {
+                    predictiveBack.pointerCancel()
                     for ((pointerId, position) in activeTouches) {
                         ui.pointerEvent(
                             event.toPointerEvent(
@@ -626,6 +665,7 @@ class SdlWindowHost(
                 ui.requestFrame()
             }
             updateDensity(output.x)
+            accessibility?.poll()
             if (accessibility?.consumeSyncRequest() == true) ui.requestFrame()
             if (resumeFrames > 0) ui.requestFrame()
             if (appearanceCountdown-- <= 0) {
@@ -682,6 +722,7 @@ class SdlWindowHost(
         override fun close() {
             if (closed) return
             closed = true
+            predictiveBack.pointerCancel()
             runCatching { liveResizeWatcher?.close() }
             liveResizeWatcher = null
             actions.close()

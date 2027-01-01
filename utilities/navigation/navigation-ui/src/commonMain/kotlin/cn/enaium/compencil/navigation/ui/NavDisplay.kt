@@ -21,8 +21,10 @@ import cn.enaium.compencil.animation.AnimatedContent
 import cn.enaium.compencil.animation.AnimatedContentScope
 import cn.enaium.compencil.animation.AnimatedContentTransitionScope
 import cn.enaium.compencil.animation.ContentTransform
+import cn.enaium.compencil.animation.MutableContentTransform
 import cn.enaium.compencil.animation.SharedTransitionScope
 import cn.enaium.compencil.animation.SizeTransform
+import cn.enaium.compencil.animation.TransformValues
 import cn.enaium.compencil.animation.fadeIn
 import cn.enaium.compencil.animation.fadeOut
 import cn.enaium.compencil.animation.scaleOut
@@ -30,6 +32,7 @@ import cn.enaium.compencil.animation.spring
 import cn.enaium.compencil.animation.togetherWith
 import cn.enaium.compencil.animation.tween
 import cn.enaium.compencil.geometry.Alignment
+import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.lifecycle.Lifecycle
 import cn.enaium.compencil.lifecycle.LifecycleEventObserver
 import cn.enaium.compencil.lifecycle.LifecycleOwner
@@ -70,9 +73,11 @@ import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberCoroutineScope
 import cn.enaium.compencil.runtime.rememberUpdatedState
 import cn.enaium.compencil.ui.Box
+import cn.enaium.compencil.ui.GraphicsLayerScope
 import cn.enaium.compencil.ui.LocalInlineLayoutContent
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.graphicsLayer
+import cn.enaium.compencil.ui.onSizeChanged
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
@@ -94,6 +99,15 @@ object NavDisplay {
             AnimatedContentTransitionScope<Scene<*>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform?
             >
 
+    /**
+     * Metadata key defining a manually controlled predictive-pop transform for
+     * a scene. Takes precedence over [PredictivePopTransitionKey].
+     */
+    object PredictivePopTransformKey :
+        NavMetadataKey<
+            AnimatedContentTransitionScope<Scene<*>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?
+            >
+
     /** Builds metadata overriding the forward transition for a scene. */
     fun transitionSpec(
         transitionSpec: AnimatedContentTransitionScope<Scene<*>>.() -> ContentTransform?,
@@ -109,6 +123,12 @@ object NavDisplay {
         predictivePopTransitionSpec:
             AnimatedContentTransitionScope<Scene<*>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform?,
     ): Map<String, Any> = mapOf(PredictivePopTransitionKey.toString() to predictivePopTransitionSpec)
+
+    /** Builds metadata providing a manually controlled predictive-pop transform. */
+    fun predictivePopTransformSpec(
+        predictivePopTransformSpec:
+            AnimatedContentTransitionScope<Scene<*>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?,
+    ): Map<String, Any> = mapOf(PredictivePopTransformKey.toString() to predictivePopTransformSpec)
 }
 
 private const val DEFAULT_TRANSITION_DURATION_MILLISECOND = 700
@@ -181,6 +201,8 @@ fun <T : Any> NavDisplay(
     predictivePopTransitionSpec:
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    predictivePopTransformSpec:
+        (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? = null,
     entryProvider: (key: T) -> NavEntry<T>,
 ) {
     require(backStack.isNotEmpty()) { "NavDisplay backstack cannot be empty" }
@@ -200,6 +222,7 @@ fun <T : Any> NavDisplay(
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
         predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
         onBack = onBack,
     )
 }
@@ -221,6 +244,8 @@ fun <T : Any> NavDisplay(
     predictivePopTransitionSpec:
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    predictivePopTransformSpec:
+        (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? = null,
     onBack: () -> Unit,
 ) {
     require(entries.isNotEmpty()) { "NavDisplay entries cannot be empty" }
@@ -252,6 +277,7 @@ fun <T : Any> NavDisplay(
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
         predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
     )
 }
 
@@ -274,6 +300,8 @@ fun <T : Any> NavDisplay(
     predictivePopTransitionSpec:
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    predictivePopTransformSpec:
+        (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? = null,
     entryProvider: (key: T) -> NavEntry<T>,
 ) {
     NavDisplay(
@@ -287,6 +315,7 @@ fun <T : Any> NavDisplay(
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
         predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
         entryProvider = entryProvider,
     )
 }
@@ -306,6 +335,8 @@ fun <T : Any> NavDisplay(
     predictivePopTransitionSpec:
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    predictivePopTransformSpec:
+        (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? = null,
     onBack: () -> Unit,
 ) {
     NavDisplay(
@@ -317,6 +348,7 @@ fun <T : Any> NavDisplay(
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
         predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
         onBack = onBack,
     )
 }
@@ -336,6 +368,8 @@ fun <T : Any> NavDisplay(
     predictivePopTransitionSpec:
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    predictivePopTransformSpec:
+        (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? = null,
 ) {
     RenderNavDisplay(
         sceneState = sceneState,
@@ -346,6 +380,7 @@ fun <T : Any> NavDisplay(
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
         predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
     )
 }
 
@@ -533,6 +568,22 @@ private fun <T : Any> Scene<T>.predictivePopSpec():
     metadata[NavDisplay.PredictivePopTransitionKey] as?
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform?
 
+@Suppress("UNCHECKED_CAST")
+private fun <T : Any> Scene<T>.predictivePopTransformSpec():
+    (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? =
+    metadata[NavDisplay.PredictivePopTransformKey] as?
+        AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?
+
+private fun GraphicsLayerScope.applyPredictiveTransform(values: TransformValues?) {
+    if (values == null) return
+    alpha = values.alpha
+    scaleX = values.scale
+    scaleY = values.scale
+    translationX = values.offset.x.toFloat()
+    translationY = values.offset.y.toFloat()
+    transformOrigin = values.transformOrigin
+}
+
 @Composable
 private fun <T : Any> RenderNavDisplay(
     sceneState: SceneState<T>,
@@ -544,6 +595,8 @@ private fun <T : Any> RenderNavDisplay(
     popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform,
     predictivePopTransitionSpec:
         AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform,
+    predictivePopTransformSpec:
+        (AnimatedContentTransitionScope<Scene<T>>.(backEvent: () -> NavigationEvent) -> MutableContentTransform?)? = null,
 ) {
     val lifecycleEntries = sceneState.entries
 
@@ -605,6 +658,11 @@ private fun <T : Any> RenderNavDisplay(
     val previousScene = sceneState.previousScenes.lastOrNull()
     val inPredictiveBack = gestureEvent != null && previousScene != null
     val gestureProgress = gestureEvent?.progress?.coerceIn(0f, 1f) ?: 0f
+    val previewSize = remember { mutableStateOf(IntSize.Zero) }
+    val targetSize = remember { mutableStateOf(IntSize.Zero) }
+    var predictiveTransform: MutableContentTransform? = null
+    var predictiveInitial: TransformValues? = null
+    var predictiveTarget: TransformValues? = null
     if (gestureEvent != null && previousScene != null) {
         // Evaluate the predictive spec so metadata overrides are honored while the
         // gesture preview is displayed.
@@ -614,11 +672,19 @@ private fun <T : Any> RenderNavDisplay(
             targetState = previousScene,
             contentAlignment = contentAlignment,
         )
-        val predictiveSpec = sceneState.currentScene.predictivePopSpec()
-            ?.invoke(specScope, swipeEdge)
-            ?: predictivePopTransitionSpec(specScope, swipeEdge)
-        @Suppress("UNUSED_VARIABLE")
-        val evaluated = predictiveSpec
+        predictiveTransform = sceneState.currentScene.predictivePopTransformSpec()
+            ?.invoke(specScope) { gestureEvent }
+            ?: predictivePopTransformSpec?.invoke(specScope) { gestureEvent }
+        if (predictiveTransform == null) {
+            val predictiveSpec = sceneState.currentScene.predictivePopSpec()
+                ?.invoke(specScope, swipeEdge)
+                ?: predictivePopTransitionSpec(specScope, swipeEdge)
+            @Suppress("UNUSED_VARIABLE")
+            val evaluated = predictiveSpec
+        } else {
+            predictiveInitial = predictiveTransform?.initialValues(previewSize.value)
+            predictiveTarget = predictiveTransform?.targetValues(targetSize.value)
+        }
     }
 
     var animatedContentScope: AnimatedContentScope? = null
@@ -636,11 +702,17 @@ private fun <T : Any> RenderNavDisplay(
                         LocalEntriesToExcludeFromCurrentScene provides sceneState.currentScene.entries
                             .mapTo(HashSet()) { it.contentKey },
                     ) {
-                        previousScene.content()
+                        Box(
+                            Modifier.onSizeChanged { previewSize.value = it }.graphicsLayer {
+                                applyPredictiveTransform(predictiveInitial)
+                            },
+                        ) {
+                            previousScene.content()
+                        }
                     }
                 }
             }
-            val animatedModifier = if (inPredictiveBack) {
+            val animatedModifier = if (inPredictiveBack && predictiveTransform == null) {
                 Modifier.graphicsLayer {
                     val scale = 1f - 0.3f * gestureProgress
                     scaleX = scale
@@ -705,7 +777,17 @@ private fun <T : Any> RenderNavDisplay(
                     LocalEntriesToExcludeFromCurrentScene provides excluded,
                     LocalNavAnimatedContentScope provides this,
                 ) {
-                    targetScene.content()
+                    if (predictiveTransform != null) {
+                        Box(
+                            Modifier.onSizeChanged { targetSize.value = it }.graphicsLayer {
+                                applyPredictiveTransform(predictiveTarget)
+                            },
+                        ) {
+                            targetScene.content()
+                        }
+                    } else {
+                        targetScene.content()
+                    }
                 }
             }
             for (index in renderedOverlays.indices.reversed()) {

@@ -24,7 +24,10 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.sdl.SDLWindow
 
+/** Windows adapter class backed by the shared UIA snapshot/action protocol. */
+internal class WindowsUiaAccessibilityBridge : NativeDesktopAccessibilityBridge()
+
 internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? =
-    InProcessSdlAccessibilityBridge()
+    WindowsUiaAccessibilityBridge()
 
 internal actual fun createSdlPlatformViewHost(window: SDLWindow): SdlPlatformViewHost? = null

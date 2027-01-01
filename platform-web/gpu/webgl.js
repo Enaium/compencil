@@ -35,6 +35,20 @@ function openGl(canvas) {
         textureParameters(gl.NEAREST);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
     }
+    function uploadExternal(id, width, height, source) {
+        try {
+            let texture = images.get(id);
+            if (!texture) { texture = gl.createTexture(); images.set(id, texture); }
+            gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture);
+            textureParameters(gl.NEAREST);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+            return gl.getError() === gl.NO_ERROR;
+        } catch (error) {
+            for (let i = 0; i < 4 && gl.getError() !== gl.NO_ERROR; i++) {}
+            return false;
+        }
+    }
     function compileProgram(vertexSource, fragmentSource) {
         const result = gl.createProgram();
         for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
@@ -181,6 +195,26 @@ function openGl(canvas) {
         if (tile === 2) return gl.MIRRORED_REPEAT;
         return gl.CLAMP_TO_EDGE;
     }
+    function applyBlend(mode) {
+        switch (mode) {
+            case 1: gl.blendFuncSeparate(gl.ZERO, gl.ZERO, gl.ZERO, gl.ZERO); break;
+            case 2: gl.blendFuncSeparate(gl.ONE, gl.ZERO, gl.ONE, gl.ZERO); break;
+            case 3: gl.blendFuncSeparate(gl.ZERO, gl.ONE, gl.ZERO, gl.ONE); break;
+            case 4: gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE, gl.ONE_MINUS_DST_ALPHA, gl.ONE); break;
+            case 5: gl.blendFuncSeparate(gl.DST_ALPHA, gl.ZERO, gl.DST_ALPHA, gl.ZERO); break;
+            case 6: gl.blendFuncSeparate(gl.ZERO, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA); break;
+            case 7: gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ZERO, gl.ONE_MINUS_DST_ALPHA, gl.ZERO); break;
+            case 8: gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); break;
+            case 9: gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA); break;
+            case 10: gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.SRC_ALPHA, gl.ONE_MINUS_DST_ALPHA, gl.SRC_ALPHA); break;
+            case 11: gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE_MINUS_DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA); break;
+            case 12: gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE); break;
+            case 13: gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.DST_ALPHA, gl.ZERO); break;
+            case 14: gl.blendFuncSeparate(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA, gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA); break;
+            case 15: gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); break;
+            default: gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); break;
+        }
+    }
     function createRenderTarget(width, height) {
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -303,6 +337,7 @@ function openGl(canvas) {
                 gl.activeTexture(gl.TEXTURE0);
                 continue;
             }
+            applyBlend(batch.blend || 0);
             gl.activeTexture(gl.TEXTURE0);
             if (batch.layer) {
                 const entry = layerCache.get(batch.layer.id);
@@ -316,7 +351,7 @@ function openGl(canvas) {
         }
     }
     return {
-        canvas, limit, name: 'webgl2', close, upload,
+        canvas, limit, name: 'webgl2', close, upload, uploadExternal,
         release(id) { gl.deleteTexture(images.get(id)); images.delete(id); },
         render(scene) {
             if (gl.isContextLost()) return false;

@@ -18,19 +18,46 @@
 package cn.enaium.compencil.navigation.scene
 
 import cn.enaium.compencil.navigation.event.NavigationEventInfo
+import cn.enaium.compencil.navigation.runtime.NavMetadataKey
+import cn.enaium.compencil.navigation.runtime.get
 import cn.enaium.compencil.runtime.Immutable
+
+/** Metadata key for the destination title exposed through [SceneInfo.title]. */
+object TitleMetadataKey : NavMetadataKey<String>
+
+/** Metadata key for the destination URL or path exposed through [SceneInfo.url]. */
+object UrlMetadataKey : NavMetadataKey<String>
 
 /** Navigation event info snapshot for a visible scene. */
 @Immutable
-class SceneInfo<T : Any>(val scene: Scene<T>) : NavigationEventInfo() {
+class SceneInfo<T : Any>(
+    val scene: Scene<T>,
+    override val title: String? = null,
+    override val url: String? = null,
+) : NavigationEventInfo() {
+
+    /** Binary-compatible constructor for callers compiled without title/url overloads. */
+    constructor(scene: Scene<T>) : this(scene, title = null, url = null)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is SceneInfo<*>) return false
-        return scene == other.scene
+        return scene == other.scene && title == other.title && url == other.url
     }
 
-    override fun hashCode(): Int = scene.hashCode()
+    override fun hashCode(): Int {
+        var result = scene.hashCode()
+        result = 31 * result + title.hashCode()
+        result = 31 * result + url.hashCode()
+        return result
+    }
 
-    override fun toString(): String = "SceneInfo(scene=$scene)"
+    override fun toString(): String = "SceneInfo(scene=$scene, title=$title, url=$url)"
 }
+
+/** Resolves title and URL metadata from a scene's last entry metadata. */
+internal fun <T : Any> Scene<T>.toSceneInfo(): SceneInfo<T> = SceneInfo(
+    scene = this,
+    title = metadata[TitleMetadataKey],
+    url = metadata[UrlMetadataKey],
+)

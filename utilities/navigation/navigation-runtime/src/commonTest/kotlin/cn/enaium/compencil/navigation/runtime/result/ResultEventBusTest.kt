@@ -24,6 +24,7 @@ import cn.enaium.compencil.ui.UiComposition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ResultEventBusTest {
 
@@ -66,6 +67,16 @@ class ResultEventBusTest {
             assertEquals(7, state!!.value)
             bus!!.removeResult("count")
         }
+    }
+
+    @Test
+    fun removeAllResultsClearsEveryPendingKey() {
+        val bus = ResultEventBus()
+        bus.sendResult("first", 1)
+        bus.sendResult("second", 2)
+        assertTrue(bus.channelMap.isNotEmpty())
+        bus.removeAllResults()
+        assertTrue(bus.channelMap.isEmpty())
     }
 
     @Test

@@ -18,3 +18,6 @@
 package cn.enaium.compencil.coil.disk
 
 internal actual fun diskCachePlatformSupported(): Boolean = true
+
+internal actual fun createDiskCache(directory: String, maxSize: Long): DiskCache =
+    DirectoryDiskCache(directory, maxSize)

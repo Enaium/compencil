@@ -16,6 +16,7 @@
 
 package cn.enaium.compencil.paging.compose
 
+import cn.enaium.compencil.paging.ItemSnapshotList
 import cn.enaium.compencil.paging.Pager
 import cn.enaium.compencil.paging.PagingConfig
 import cn.enaium.compencil.paging.PagingData
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class LazyPagingItemsTest {
 
@@ -91,6 +93,16 @@ class LazyPagingItemsTest {
 
         assertEquals(10, items.itemKey<Int> { it }(0))
         assertEquals("number", items.itemContentType<Int> { "number" }(1))
+    }
+
+    @Test
+    fun itemSnapshotListExtensionsHandlePlaceholders() {
+        val snapshot = ItemSnapshotList(2, 1, listOf(10, 20))
+        assertEquals(10, snapshot.itemKey<Int> { it }(2))
+        assertEquals("number", snapshot.itemContentType<Int> { "number" }(3))
+        assertNotEquals(snapshot.itemKey<Int>()(0), snapshot.itemKey<Int>()(1))
+        assertEquals(PagingPlaceholderContentType, snapshot.itemContentType<Int> { "number" }(0))
+        assertEquals(null, snapshot.itemContentType<Int>()(2))
     }
 
     private class OffsetPagingSource : PagingSource<Int, Int>() {

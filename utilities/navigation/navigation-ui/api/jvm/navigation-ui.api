@@ -1,3 +1,72 @@
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureEntryResolver {
+	public fun <init> (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun resolve (Ljava/lang/Object;)Lcn/enaium/compencil/navigation/runtime/NavEntry;
+}
+
+public abstract interface class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState {
+}
+
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Failed : cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Failed;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Failed;Ljava/lang/String;ILjava/lang/Object;)Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Installed : cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Installed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Installing : cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState {
+	public fun <init> ()V
+	public fun <init> (F)V
+	public synthetic fun <init> (FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun copy (F)Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Installing;
+	public static synthetic fun copy$default (Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Installing;FILjava/lang/Object;)Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$Installing;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getProgress ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$NotInstalled : cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstallState$NotInstalled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstaller {
+	public abstract fun install (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureKt {
+	public static final fun rememberDynamicFeatureEntryProvider (Ljava/util/List;Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstaller;ZLkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun rememberDynamicFeatureEntryProvider$default (Ljava/util/List;Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureInstaller;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
+}
+
+public final class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureModule {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureModuleEntryProvider;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/String;Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureModuleEntryProvider;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEntryProvider ()Lcn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureModuleEntryProvider;
+	public final fun getInitialKey ()Ljava/lang/Object;
+	public final fun getLoadingContent ()Lkotlin/jvm/functions/Function1;
+	public final fun getModuleName ()Ljava/lang/String;
+}
+
+public abstract interface class cn/enaium/compencil/navigation/dynamicfeatures/DynamicFeatureModuleEntryProvider {
+	public abstract fun buildEntries (Lcn/enaium/compencil/navigation/runtime/EntryProviderScope;)V
+}
+
 public final class cn/enaium/compencil/navigation/event/NavigationEvent {
 	public static final field Companion Lcn/enaium/compencil/navigation/event/NavigationEvent$Companion;
 	public static final field EDGE_LEFT I
@@ -36,6 +105,8 @@ public final class cn/enaium/compencil/navigation/event/NavigationEventHistory {
 
 public abstract class cn/enaium/compencil/navigation/event/NavigationEventInfo {
 	public fun <init> ()V
+	public fun getTitle ()Ljava/lang/String;
+	public fun getUrl ()Ljava/lang/String;
 }
 
 public final class cn/enaium/compencil/navigation/event/NavigationEventInfo$None : cn/enaium/compencil/navigation/event/NavigationEventInfo {
@@ -151,8 +222,12 @@ public final class cn/enaium/compencil/navigation/scene/SceneDecoratorStrategySc
 
 public final class cn/enaium/compencil/navigation/scene/SceneInfo : cn/enaium/compencil/navigation/event/NavigationEventInfo {
 	public fun <init> (Lcn/enaium/compencil/navigation/scene/Scene;)V
+	public fun <init> (Lcn/enaium/compencil/navigation/scene/Scene;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcn/enaium/compencil/navigation/scene/Scene;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getScene ()Lcn/enaium/compencil/navigation/scene/Scene;
+	public fun getTitle ()Ljava/lang/String;
+	public fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -210,6 +285,14 @@ public final class cn/enaium/compencil/navigation/scene/SinglePaneSceneStrategy 
 	public fun then (Lcn/enaium/compencil/navigation/scene/SceneStrategy;)Lcn/enaium/compencil/navigation/scene/SceneStrategy;
 }
 
+public final class cn/enaium/compencil/navigation/scene/TitleMetadataKey : cn/enaium/compencil/navigation/runtime/NavMetadataKey {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/scene/TitleMetadataKey;
+}
+
+public final class cn/enaium/compencil/navigation/scene/UrlMetadataKey : cn/enaium/compencil/navigation/runtime/NavMetadataKey {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/scene/UrlMetadataKey;
+}
+
 public final class cn/enaium/compencil/navigation/ui/LocalNavAnimatedContentScopeKt {
 	public static final fun getLocalNavAnimatedContentScope ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
@@ -217,12 +300,17 @@ public final class cn/enaium/compencil/navigation/ui/LocalNavAnimatedContentScop
 public final class cn/enaium/compencil/navigation/ui/NavDisplay {
 	public static final field INSTANCE Lcn/enaium/compencil/navigation/ui/NavDisplay;
 	public final fun popTransitionSpec (Lkotlin/jvm/functions/Function1;)Ljava/util/Map;
+	public final fun predictivePopTransformSpec (Lkotlin/jvm/functions/Function2;)Ljava/util/Map;
 	public final fun predictivePopTransitionSpec (Lkotlin/jvm/functions/Function2;)Ljava/util/Map;
 	public final fun transitionSpec (Lkotlin/jvm/functions/Function1;)Ljava/util/Map;
 }
 
 public final class cn/enaium/compencil/navigation/ui/NavDisplay$PopTransitionKey : cn/enaium/compencil/navigation/runtime/NavMetadataKey {
 	public static final field INSTANCE Lcn/enaium/compencil/navigation/ui/NavDisplay$PopTransitionKey;
+}
+
+public final class cn/enaium/compencil/navigation/ui/NavDisplay$PredictivePopTransformKey : cn/enaium/compencil/navigation/runtime/NavMetadataKey {
+	public static final field INSTANCE Lcn/enaium/compencil/navigation/ui/NavDisplay$PredictivePopTransformKey;
 }
 
 public final class cn/enaium/compencil/navigation/ui/NavDisplay$PredictivePopTransitionKey : cn/enaium/compencil/navigation/runtime/NavMetadataKey {
@@ -234,16 +322,16 @@ public final class cn/enaium/compencil/navigation/ui/NavDisplay$TransitionKey : 
 }
 
 public final class cn/enaium/compencil/navigation/ui/NavDisplayKt {
-	public static final fun NavDisplay (Lcn/enaium/compencil/navigation/scene/SceneState;Lcn/enaium/compencil/navigation/event/compose/NavigationEventState;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
-	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
-	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
-	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
-	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun NavDisplay$default (Lcn/enaium/compencil/navigation/scene/SceneState;Lcn/enaium/compencil/navigation/event/compose/NavigationEventState;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun NavDisplay (Lcn/enaium/compencil/navigation/scene/SceneState;Lcn/enaium/compencil/navigation/event/compose/NavigationEventState;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
+	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
+	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
+	public static final fun NavDisplay (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun NavDisplay$default (Lcn/enaium/compencil/navigation/scene/SceneState;Lcn/enaium/compencil/navigation/event/compose/NavigationEventState;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lcn/enaium/compencil/navigation/scene/SceneStrategy;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun NavDisplay$default (Ljava/util/List;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function0;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcn/enaium/compencil/animation/SharedTransitionScope;Lcn/enaium/compencil/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun defaultPopTransitionSpec ()Lkotlin/jvm/functions/Function1;
 	public static final fun defaultPredictivePopTransitionSpec ()Lkotlin/jvm/functions/Function2;
 	public static final fun defaultTransitionSpec ()Lkotlin/jvm/functions/Function1;

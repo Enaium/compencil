@@ -197,6 +197,24 @@ tasks.register<JavaExec>("bouncingComponents") {
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 
+tasks.register<JavaExec>("soak") {
+    group = "verification"
+    description = "Runs a bounded 5,000-square heap/frame stability soak and fails on retained-heap growth."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.SoakJvmKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
+            providers.gradleProperty("frames").orNull?.let { "--frames=$it" },
+            providers.gradleProperty("count").orNull?.let { "--count=$it" },
+            providers.gradleProperty("gcEvery").orNull?.let { "--gc-every=$it" },
+            providers.gradleProperty("maxRetainedGrowthMb").orNull?.let { "--max-retained-growth-mb=$it" },
+        ),
+    )
+    jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseSerialGC")
+}
+
 tasks.register<JavaExec>("offscreen") {
     group = "application"
     description = "Benchmarks external offscreen frame pooling, UI display lists, CPU fallback, and OpenGL zero-copy drawing."

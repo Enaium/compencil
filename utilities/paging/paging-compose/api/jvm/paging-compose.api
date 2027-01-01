@@ -1,7 +1,11 @@
 public final class cn/enaium/compencil/paging/compose/LazyFoundationExtensionsKt {
+	public static final fun itemContentType (Lcn/enaium/compencil/paging/ItemSnapshotList;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 	public static final fun itemContentType (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun itemContentType$default (Lcn/enaium/compencil/paging/ItemSnapshotList;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
 	public static synthetic fun itemContentType$default (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
+	public static final fun itemKey (Lcn/enaium/compencil/paging/ItemSnapshotList;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 	public static final fun itemKey (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun itemKey$default (Lcn/enaium/compencil/paging/ItemSnapshotList;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
 	public static synthetic fun itemKey$default (Lcn/enaium/compencil/paging/compose/LazyPagingItems;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
 }
 

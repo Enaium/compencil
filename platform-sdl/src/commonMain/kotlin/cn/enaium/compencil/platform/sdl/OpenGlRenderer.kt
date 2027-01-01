@@ -24,14 +24,17 @@ package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Rect
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.DisplayList
 import cn.enaium.compencil.graphics.ExternalFrame
 import cn.enaium.compencil.graphics.ExternalImageHandle
 import cn.enaium.compencil.graphics.ImageBitmap
+import cn.enaium.compencil.graphics.OffscreenPixelFormat
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLGLAttribute
 import cn.enaium.sdl.SDLGLProfile
 import cn.enaium.sdl.SDLWindow
+import kotlin.math.sqrt
 
 private const val TEXTURE_2D = 0x0DE1
 private const val TEXTURE0 = 0x84C0
@@ -40,6 +43,10 @@ private const val MAG_FILTER = 0x2800
 private const val NEAREST = 0x2600
 private const val LINEAR = 0x2601
 private const val RGBA = 0x1908
+private const val RED = 0x1903
+private const val RG = 0x8227
+private const val R8 = 0x8229
+private const val RG8 = 0x822B
 private const val UNSIGNED_BYTE = 0x1401
 private const val FRAMEBUFFER = 0x8D40
 private const val READ_FRAMEBUFFER = 0x8CA8
@@ -49,8 +56,15 @@ private const val COLOR_ATTACHMENT0 = 0x8CE0
 private const val COLOR_BUFFER_BIT = 0x4000
 private const val ONE = 1
 private const val ZERO = 0
+private const val GENERIC_BATCH_DRAWS = 96
+
 private const val SRC_ALPHA = 0x0302
 private const val ONE_MINUS_SRC_ALPHA = 0x0303
+private const val DST_ALPHA = 0x0304
+private const val ONE_MINUS_DST_ALPHA = 0x0305
+private const val DST_COLOR = 0x0306
+private const val SRC_COLOR = 0x0300
+private const val ONE_MINUS_SRC_COLOR = 0x0301
 
 internal class OpenGlRenderer private constructor(
     private val window: SDLWindow,
@@ -67,6 +81,11 @@ internal class OpenGlRenderer private constructor(
     private val imageSamplerLocation: Int,
     private val blurDataLocation: Int,
     private val blurSamplerLocation: Int,
+    private val yuvProgram: Int,
+    private val yuvDataLocation: Int,
+    private val yuvParametersLocation: Int,
+    private val yuvSamplerLocation: Int,
+    private val yuvChromaLocation: Int,
     private val framebuffer: Int,
     private val colorBuffer: Int,
     private val windowFramebuffer: Int,
@@ -91,7 +110,7 @@ internal class OpenGlRenderer private constructor(
         var nextLayer = 0
     }
 
-    private val instances = FloatArray(MAX_BATCH_DRAWS * 8)
+    private val instances = FloatArray(GENERIC_BATCH_DRAWS * 8)
     private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
     private var parameterWidth = 0
@@ -108,6 +127,11 @@ internal class OpenGlRenderer private constructor(
     private var backdropHeight = 0
     private val backdropData = FloatArray(4 + 24)
     private val layerData = FloatArray(4 + 24)
+    private var yuvYTexture = 0
+    private var yuvChromaTexture = 0
+    private var yuvFrame: ExternalFrame? = null
+    private var yuvHandle: ExternalImageHandle.Yuv? = null
+    private var yuvSequence = Long.MIN_VALUE
 
     override fun resize(width: Int, height: Int) {
         if (width == this.width && height == this.height) return
@@ -149,6 +173,136 @@ internal class OpenGlRenderer private constructor(
     private fun filter(value: Int) {
         gl.texParameteri(TEXTURE_2D,MIN_FILTER,value)
         gl.texParameteri(TEXTURE_2D,MAG_FILTER,value)
+    }
+
+    private fun align4(value: Int): Int = (value + 3) and 3.inv()
+
+    private fun tenBit(sample: ByteArray, offset: Int): Int {
+        val low = sample[offset].toInt() and 0xFF
+        val high = if (offset + 1 < sample.size) sample[offset + 1].toInt() and 0x03 else 0
+        return ((high shl 8) or low) * 255 / 1023
+    }
+
+    private fun packYuvPlanes(frame: ExternalFrame, handle: ExternalImageHandle.Yuv): Pair<ByteArray, ByteArray>? {
+        val format = frame.format
+        val width = handle.width
+        val height = handle.height
+        val chromaWidth = (width + 1) / 2
+        val chromaHeight = (height + 1) / 2
+        val p010 = format == OffscreenPixelFormat.P010
+        val sampleBytes = if (p010) 2 else 1
+        val lumaRow = width * sampleBytes
+        val lumaStride = handle.strides.getOrNull(0) ?: lumaRow
+        if (lumaStride < lumaRow || handle.planes[0].size < lumaStride * height) return null
+        val lumaPaddedRow = align4(width)
+        val luma = ByteArray(lumaPaddedRow * height)
+        for (y in 0 until height) for (x in 0 until width) {
+            val value = if (p010) tenBit(handle.planes[0], y * lumaStride + x * 2)
+            else handle.planes[0][y * lumaStride + x].toInt() and 0xFF
+            luma[y * lumaPaddedRow + x] = value.toByte()
+        }
+        val chromaPaddedRow = align4(chromaWidth * 2)
+        val chroma = ByteArray(chromaPaddedRow * chromaHeight)
+        when (format) {
+            OffscreenPixelFormat.NV12, OffscreenPixelFormat.P010 -> {
+                if (handle.planes.size < 2) return null
+                val rowBytes = width * sampleBytes
+                val stride = handle.strides.getOrNull(1) ?: rowBytes
+                if (stride < rowBytes || handle.planes[1].size < stride * chromaHeight) return null
+                for (y in 0 until chromaHeight) for (x in 0 until chromaWidth) {
+                    val src = y * stride + x * sampleBytes * 2
+                    val u = if (p010) tenBit(handle.planes[1], src) else handle.planes[1][src].toInt() and 0xFF
+                    val v = if (p010) tenBit(handle.planes[1], src + sampleBytes) else handle.planes[1][src + 1].toInt() and 0xFF
+                    val dst = y * chromaPaddedRow + x * 2
+                    chroma[dst] = u.toByte()
+                    chroma[dst + 1] = v.toByte()
+                }
+            }
+            OffscreenPixelFormat.I420 -> {
+                if (handle.planes.size < 3) return null
+                val uStride = handle.strides.getOrNull(1) ?: chromaWidth
+                val vStride = handle.strides.getOrNull(2) ?: chromaWidth
+                if (uStride < chromaWidth || vStride < chromaWidth ||
+                    handle.planes[1].size < uStride * chromaHeight ||
+                    handle.planes[2].size < vStride * chromaHeight
+                ) return null
+                for (y in 0 until chromaHeight) for (x in 0 until chromaWidth) {
+                    val dst = y * chromaPaddedRow + x * 2
+                    chroma[dst] = handle.planes[1][y * uStride + x]
+                    chroma[dst + 1] = handle.planes[2][y * vStride + x]
+                }
+            }
+            else -> return null
+        }
+        return luma to chroma
+    }
+
+    private fun uploadYuvPlane(
+        name: Int,
+        width: Int,
+        height: Int,
+        internalFormat: Int,
+        format: Int,
+        bytes: ByteArray,
+        label: String,
+        sampling: Int,
+    ): Int {
+        var texture = name
+        if (texture == 0) {
+            val names = IntArray(1)
+            gl.genTextures(1, names)
+            if (names[0] == 0) return 0
+            texture = names[0]
+            gl.bindTexture(TEXTURE_2D, texture)
+            gl.texParameteri(TEXTURE_2D, 0x2802, 0x812F)
+            gl.texParameteri(TEXTURE_2D, 0x2803, 0x812F)
+        } else {
+            gl.bindTexture(TEXTURE_2D, texture)
+        }
+        filter(sampling)
+        gl.texImage2D(TEXTURE_2D, 0, internalFormat, width, height, 0, format, UNSIGNED_BYTE, bytes)
+        gl.checkError("YUV $label upload ${width}x$height")
+        return texture
+    }
+
+    private fun ensureYuvTextures(frame: ExternalFrame, handle: ExternalImageHandle.Yuv): Boolean {
+        if (yuvYTexture != 0 && yuvChromaTexture != 0 &&
+            yuvFrame === frame && yuvHandle === handle && yuvSequence == frame.sequence
+        ) return true
+        val planes = packYuvPlanes(frame, handle) ?: return false
+        val width = handle.width
+        val height = handle.height
+        val chromaWidth = (width + 1) / 2
+        val chromaHeight = (height + 1) / 2
+        val y = uploadYuvPlane(yuvYTexture, width, height, R8, RED, planes.first, "luma", LINEAR)
+        if (y == 0) return false
+        val chroma = uploadYuvPlane(
+            yuvChromaTexture, chromaWidth, chromaHeight, RG8, RG, planes.second, "chroma", NEAREST,
+        )
+        if (chroma == 0) {
+            if (yuvYTexture == 0) gl.deleteTextures(1, intArrayOf(y))
+            return false
+        }
+        yuvYTexture = y
+        yuvChromaTexture = chroma
+        yuvFrame = frame
+        yuvHandle = handle
+        yuvSequence = frame.sequence
+        return true
+    }
+
+    private fun releaseYuvTextures() {
+        if (yuvYTexture != 0) {
+            gl.deleteTextures(1, intArrayOf(yuvYTexture))
+            yuvYTexture = 0
+        }
+        if (yuvChromaTexture != 0) {
+            gl.deleteTextures(1, intArrayOf(yuvChromaTexture))
+            yuvChromaTexture = 0
+        }
+        yuvFrame = null
+        yuvHandle = null
+        yuvSequence = Long.MIN_VALUE
     }
 
     private fun createFramebufferTexture(width: Int, height: Int, label: String): Pair<Texture, Int> {
@@ -214,7 +368,7 @@ internal class OpenGlRenderer private constructor(
         return target
     }
 
-    private fun writeLayerQuad(width: Int, height: Int) {
+    private fun writeLayerQuad(width: Int, height: Int, params: FloatArray, vertical: Boolean) {
         layerData[0] = width.toFloat()
         layerData[1] = height.toFloat()
         val values = floatArrayOf(
@@ -222,20 +376,50 @@ internal class OpenGlRenderer private constructor(
             0f, 0f, width.toFloat(), height.toFloat(),
             0f, 1f, 1f, 0f,
             1f, 1f, 1f, 1f,
-            1f, 1f, 0f, 0f,
-            0f, 0f, 0f, 0f,
+            if (vertical) params[0] + BLUR_AXIS_VERTICAL else params[0],
+            params[1], params[2], params[3],
+            params[4], params[5], params[6], params[7],
         )
         values.copyInto(layerData, 4)
     }
 
-    private fun blurLayerTarget(target: LayerTarget, passes: Int, width: Int, height: Int): Texture {
+    private fun applyBlend(mode: BlendMode) {
+        when (mode) {
+            BlendMode.SrcOver -> gl.blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+            BlendMode.Clear -> gl.blendFuncSeparate(ZERO, ZERO, ZERO, ZERO)
+            BlendMode.Src -> gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
+            BlendMode.Dst -> gl.blendFuncSeparate(ZERO, ONE, ZERO, ONE)
+            BlendMode.DstOver -> gl.blendFuncSeparate(ONE_MINUS_DST_ALPHA, ONE, ONE_MINUS_DST_ALPHA, ONE)
+            BlendMode.SrcIn -> gl.blendFuncSeparate(DST_ALPHA, ZERO, DST_ALPHA, ZERO)
+            BlendMode.DstIn -> gl.blendFuncSeparate(ZERO, SRC_ALPHA, ZERO, SRC_ALPHA)
+            BlendMode.SrcOut -> gl.blendFuncSeparate(ONE_MINUS_DST_ALPHA, ZERO, ONE_MINUS_DST_ALPHA, ZERO)
+            BlendMode.DstOut -> gl.blendFuncSeparate(ZERO, ONE_MINUS_SRC_ALPHA, ZERO, ONE_MINUS_SRC_ALPHA)
+            BlendMode.SrcAtop -> gl.blendFuncSeparate(DST_ALPHA, ONE_MINUS_SRC_ALPHA, DST_ALPHA, ONE_MINUS_SRC_ALPHA)
+            BlendMode.DstAtop -> gl.blendFuncSeparate(ONE_MINUS_DST_ALPHA, SRC_ALPHA, ONE_MINUS_DST_ALPHA, SRC_ALPHA)
+            BlendMode.Xor -> gl.blendFuncSeparate(ONE_MINUS_DST_ALPHA, ONE_MINUS_SRC_ALPHA, ONE_MINUS_DST_ALPHA, ONE_MINUS_SRC_ALPHA)
+            BlendMode.Plus -> gl.blendFuncSeparate(ONE, ONE, ONE, ONE)
+            BlendMode.Modulate -> gl.blendFuncSeparate(DST_COLOR, ZERO, DST_ALPHA, ZERO)
+            BlendMode.Multiply -> gl.blendFuncSeparate(DST_COLOR, ONE_MINUS_SRC_ALPHA, DST_ALPHA, ONE_MINUS_SRC_ALPHA)
+            BlendMode.Screen -> gl.blendFuncSeparate(ONE, ONE_MINUS_SRC_COLOR, ONE, ONE_MINUS_SRC_ALPHA)
+            else -> gl.blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+        }
+    }
+
+    private fun blurLayerTarget(
+        target: LayerTarget,
+        passes: Int,
+        width: Int,
+        height: Int,
+        params: FloatArray,
+        separable: Boolean,
+    ): Texture {
         val a = checkNotNull(target.texture) { "Missing OpenGL layer texture" }
         if (passes <= 0) return a
         val b = checkNotNull(target.scratch) { "Missing OpenGL layer blur texture" }
         var source = a
         var destination = b
         var destinationFramebuffer = target.scratchFramebuffer
-        repeat(passes) {
+        repeat(passes) { pass ->
             gl.bindFramebuffer(FRAMEBUFFER, destinationFramebuffer)
             gl.viewport(0, 0, width, height)
             gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
@@ -245,7 +429,7 @@ internal class OpenGlRenderer private constructor(
             source.filter = LINEAR
             gl.useProgram(blurProgram)
             gl.uniform1i(blurSamplerLocation, 1)
-            writeLayerQuad(width, height)
+            writeLayerQuad(width, height, params, vertical = separable && pass % 2 == 1)
             gl.uniform4fv(blurDataLocation, 1 + 6, layerData)
             gl.drawArraysInstanced(0x0005, 0, 4, 1)
             val previous = source
@@ -288,17 +472,25 @@ internal class OpenGlRenderer private constructor(
         if (frameWidth <= 0 || frameHeight <= 0) return
         val table = ParameterTable()
         val frame = DeviceFrame(displayList, frameWidth, frameHeight, table,
-            enableFastRects = false, enableGpuLayers = true, flipLayerV = true, pathMasks = pathMasks)
+            enableFastRects = false, enableGpuLayers = true, enableGpuYuv = true,
+            flipLayerV = true, pathMasks = pathMasks)
         val renderedLayers = HashMap<DeviceLayer, Texture>()
         for (draw in frame.draws) {
             val layer = draw.layer ?: continue
             val target = ensureLayerTarget(context.nextLayer++, layer.textureWidth, layer.textureHeight,
-                layer.filter != null)
+                layer.blurPasses > 0)
             val source = checkNotNull(target.texture) { "Missing OpenGL layer texture" }
             renderFrame(layer.content, target.framebuffer, layer.textureWidth, layer.textureHeight,
                 Color.Transparent, context)
-            val result = if (layer.filter != null && layer.blurPasses > 0) {
-                blurLayerTarget(target, layer.blurPasses, layer.textureWidth, layer.textureHeight)
+            val result = if (layer.blurPasses > 0) {
+                blurLayerTarget(
+                    target,
+                    layer.blurPasses,
+                    layer.textureWidth,
+                    layer.textureHeight,
+                    checkNotNull(layer.blurParams) { "Missing OpenGL layer blur encoding" },
+                    layer.blurSeparable,
+                )
             } else source
             renderedLayers[layer] = result
         }
@@ -325,6 +517,8 @@ internal class OpenGlRenderer private constructor(
         fastData[1] = frameHeight.toFloat()
 
         fun drawGeneric(first: Int, count: Int, image: ImageBitmap?, linear: Boolean) {
+            val mode = frame.draws[first].blendMode
+            applyBlend(mode)
             val sampling = if (linear) LINEAR else NEAREST
             val texture = if (image == null) parameters else sourceTextures.get(image) { bitmap, owner ->
                 createTexture(owner, sampling).also {
@@ -343,6 +537,7 @@ internal class OpenGlRenderer private constructor(
             frame.writeInstances(first, count) { offset, value -> instances[offset] = value }
             gl.uniform4fv(instancesLocation, count * 2, instances)
             gl.drawArraysInstanced(0x0005, 0, 4, count) // GL_TRIANGLE_STRIP
+            if (mode != BlendMode.SrcOver) applyBlend(BlendMode.SrcOver)
         }
 
         fun drawRounded(first: Int, count: Int) {
@@ -374,10 +569,41 @@ internal class OpenGlRenderer private constructor(
             gl.drawArraysInstanced(0x0005, 0, 4, count)
         }
 
+        fun drawExternalYuv(first: Int, count: Int, externalFrame: ExternalFrame, handle: ExternalImageHandle.Yuv) {
+            if (!ensureYuvTextures(externalFrame, handle)) return
+            val mode = frame.draws[first].blendMode
+            applyBlend(mode)
+            gl.useProgram(yuvProgram)
+            gl.activeTexture(TEXTURE0)
+            gl.bindTexture(TEXTURE_2D, parameters.name)
+            gl.activeTexture(TEXTURE0 + 1)
+            gl.bindTexture(TEXTURE_2D, yuvYTexture)
+            filter(LINEAR)
+            gl.activeTexture(TEXTURE0 + 2)
+            gl.bindTexture(TEXTURE_2D, yuvChromaTexture)
+            filter(NEAREST)
+            gl.uniform1i(yuvParametersLocation, 0)
+            gl.uniform1i(yuvSamplerLocation, 1)
+            gl.uniform1i(yuvChromaLocation, 2)
+            frame.writeInstances(first, count) { offset, value -> instances[offset] = value }
+            gl.uniform4fv(yuvDataLocation, count * 2, instances)
+            gl.drawArraysInstanced(0x0005, 0, 4, count)
+            gl.activeTexture(TEXTURE0 + 1)
+            bound = 0
+            if (mode != BlendMode.SrcOver) applyBlend(BlendMode.SrcOver)
+        }
+
         fun drawExternal(first: Int, count: Int, externalFrame: ExternalFrame, linear: Boolean) {
-            val handle = externalFrame.handle as? ExternalImageHandle.OpenGl ?: return
+            val handle = externalFrame.handle
+            if (handle is ExternalImageHandle.Yuv) {
+                drawExternalYuv(first, count, externalFrame, handle)
+                return
+            }
+            if (handle !is ExternalImageHandle.OpenGl) return
             if (handle.target != TEXTURE_2D) return
             if (handle.contextId != 0L && handle.contextId != contextId) return
+            val mode = frame.draws[first].blendMode
+            applyBlend(mode)
             handle.sync?.awaitProducerReady()
             val sampling = if (linear) LINEAR else NEAREST
             gl.useProgram(program)
@@ -391,6 +617,7 @@ internal class OpenGlRenderer private constructor(
             gl.uniform4fv(instancesLocation, count * 2, instances)
             gl.drawArraysInstanced(0x0005, 0, 4, count)
             handle.sync?.markConsumerSubmitted()
+            if (mode != BlendMode.SrcOver) applyBlend(BlendMode.SrcOver)
         }
 
         fun drawLayer(index: Int) {
@@ -408,9 +635,13 @@ internal class OpenGlRenderer private constructor(
             }
             frame.writeInstances(index, 1) { offset, value -> instances[offset] = value }
             gl.uniform4fv(instancesLocation, 2, instances)
-            gl.blendFuncSeparate(ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+            if (layer.blendMode == BlendMode.SrcOver) {
+                gl.blendFuncSeparate(ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+            } else {
+                applyBlend(layer.blendMode)
+            }
             gl.drawArraysInstanced(0x0005, 0, 4, 1)
-            gl.blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+            applyBlend(BlendMode.SrcOver)
         }
 
         fun ensureBackdropTargets() {
@@ -459,7 +690,7 @@ internal class OpenGlRenderer private constructor(
             gl.bindFramebuffer(FRAMEBUFFER, framebuffer)
         }
 
-        fun setBackdropQuad(bounds: Rect, uv: Rect) {
+        fun setBackdropQuad(bounds: Rect, uv: Rect, blurParams: FloatArray? = null) {
             backdropData[0] = width.toFloat()
             backdropData[1] = height.toFloat()
             val values = floatArrayOf(
@@ -467,8 +698,10 @@ internal class OpenGlRenderer private constructor(
                 bounds.left, bounds.top, bounds.right, bounds.bottom,
                 uv.left, uv.top, uv.right, uv.bottom,
                 1f, 1f, 1f, 1f,
-                1f, 1f, 0f, 0f,
-                0f, 0f, 0f, 0f,
+                blurParams?.get(0) ?: 1f, blurParams?.get(1) ?: 1f,
+                blurParams?.get(2) ?: 0f, blurParams?.get(3) ?: 0f,
+                blurParams?.get(4) ?: 0f, blurParams?.get(5) ?: 0f,
+                blurParams?.get(6) ?: 0f, blurParams?.get(7) ?: 0f,
             )
             values.copyInto(backdropData, 4)
         }
@@ -489,7 +722,11 @@ internal class OpenGlRenderer private constructor(
             val surface = Rect(0f, 0f, width.toFloat(), height.toFloat())
             val bounds = command.bounds.intersect(surface)
             if (bounds.isEmpty) return
-            val passes = maxOf(1, kotlin.math.ceil(maxOf(command.sigmaX, command.sigmaY)).toInt().coerceAtMost(6))
+            val maxSigma = maxOf(command.sigmaX, command.sigmaY)
+            val passes = kotlin.math.ceil(2f * maxSigma * maxSigma).toInt().coerceIn(1, 32)
+            val blurParams = encodeBackdropBlurParams(
+                command.sigmaX, command.sigmaY, passes, command.tileMode,
+            )
             val padding = (passes + 2).toFloat()
             val region = Rect(
                 (bounds.left - padding).coerceAtLeast(0f),
@@ -525,6 +762,7 @@ internal class OpenGlRenderer private constructor(
                         region.right / width,
                         (height - region.bottom) / height,
                     ),
+                    blurParams,
                 )
                 drawBackdropQuad(source, blurProgram, blurDataLocation, blurSamplerLocation)
                 val previous = source
@@ -551,6 +789,7 @@ internal class OpenGlRenderer private constructor(
         }
 
         frame.forEachOrderedBatch(
+            maxGenericBatch = GENERIC_BATCH_DRAWS,
             fast = { first, count, _ -> drawGeneric(first, count, null, false) },
             rounded = ::drawRounded,
             fastImage = { first, count, image, linear, _, _ -> drawImage(first, count, image, linear) },
@@ -605,6 +844,7 @@ internal class OpenGlRenderer private constructor(
         OpenGlContextTracker.invalidate(contextId)
         releaseLayerTargets()
         releaseBackdropTargets()
+        releaseYuvTextures()
         resources.close()
     }
 
@@ -666,10 +906,19 @@ internal class OpenGlRenderer private constructor(
                     }
                     return program
                 }
-                val program = compile(DeviceShaders.vertexSource, DeviceShaders.fragmentSource, "display list")
+                val genericVertexSource = DeviceShaders.vertexSource.replace(
+                    "instances[64]",
+                    "instances[${GENERIC_BATCH_DRAWS * 2}]",
+                )
+                val program = compile(genericVertexSource, DeviceShaders.fragmentSource, "display list")
                 val roundProgram = compile(DeviceShaders.roundVertexSource, DeviceShaders.roundFragmentSource, "rounded rectangle")
                 val imageProgram = compile(DeviceShaders.imageVertexSource, DeviceShaders.imageFragmentSource, "image")
                 val blurProgram = compile(DeviceShaders.imageVertexSource, DeviceShaders.blurFragmentSource, "blur")
+                val yuvProgram = compile(
+                    genericVertexSource,
+                    "#define COMPENCIL_YUV 1\n" + DeviceShaders.fragmentSource,
+                    "yuv display list",
+                )
                 fun uniform(program: Int, name: String) =
                     gl.getUniformLocation(program,name).also { check(it>=0) { "Missing GL uniform $name" } }
                 val instancesLocation = uniform(program,"instances[0]")
@@ -678,6 +927,14 @@ internal class OpenGlRenderer private constructor(
                 val imageSamplerLocation = uniform(imageProgram,"image")
                 val blurDataLocation = uniform(blurProgram,"data[0]")
                 val blurSamplerLocation = uniform(blurProgram,"image")
+                val yuvDataLocation = uniform(yuvProgram, "instances[0]")
+                val yuvParametersLocation = uniform(yuvProgram, "parameters")
+                val yuvSamplerLocation = uniform(yuvProgram, "image")
+                val yuvChromaLocation = uniform(yuvProgram, "yuvChroma")
+                gl.useProgram(yuvProgram)
+                gl.uniform1i(yuvParametersLocation, 0)
+                gl.uniform1i(yuvSamplerLocation, 1)
+                gl.uniform1i(yuvChromaLocation, 2)
                 gl.useProgram(program)
                 gl.uniform1i(uniform(program,"parameters"),0)
                 gl.uniform1i(uniform(program,"image"),1)
@@ -708,7 +965,8 @@ internal class OpenGlRenderer private constructor(
                 return OpenGlRenderer(window, gl, resources, name,
                     program, instancesLocation, roundProgram, imageProgram, blurProgram, roundDataLocation,
                     imageDataLocation, imageSamplerLocation, blurDataLocation, blurSamplerLocation,
-                    framebuffer[0], colorBuffer[0], drawable[0], contextId)
+                    yuvProgram, yuvDataLocation, yuvParametersLocation, yuvSamplerLocation,
+                    yuvChromaLocation, framebuffer[0], colorBuffer[0], drawable[0], contextId)
             } catch (error: Throwable) {
                 resources.close()
                 throw error

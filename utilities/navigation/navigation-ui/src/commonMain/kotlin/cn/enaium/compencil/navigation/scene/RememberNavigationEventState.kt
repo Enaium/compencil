@@ -27,6 +27,6 @@ fun <T : Any> rememberNavigationEventState(
     sceneState: SceneState<T>,
 ): NavigationEventState<SceneInfo<T>> =
     rememberNavigationEventState(
-        currentInfo = SceneInfo(sceneState.currentScene),
-        backInfo = sceneState.previousScenes.map { SceneInfo(it) },
+        currentInfo = sceneState.currentScene.toSceneInfo(),
+        backInfo = sceneState.previousScenes.map { it.toSceneInfo() },
     )

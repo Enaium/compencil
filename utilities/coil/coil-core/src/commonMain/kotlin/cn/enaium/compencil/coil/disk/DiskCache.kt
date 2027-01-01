@@ -163,7 +163,7 @@ interface DiskCache {
             } else {
                 maxSizeBytes
             }
-            return DirectoryDiskCache(
+            return createDiskCache(
                 directory = directory,
                 maxSize = maxSize,
             )
@@ -177,9 +177,11 @@ interface DiskCache {
 }
 
 /**
- * Disk cache support for the current platform.
- *
- * Browser JavaScript and all Wasm targets intentionally do not provide a
- * synchronous file system. Node.js JavaScript is supported by kotlinx-io.
+ * Disk cache support for the current platform. JVM, Android, Native, and Node.js
+ * use the file system; browser JavaScript and browser Wasm use synchronous
+ * key-value persistence (`localStorage`).
  */
 internal expect fun diskCachePlatformSupported(): Boolean
+
+/** Creates the platform-backed persistent cache implementation. */
+internal expect fun createDiskCache(directory: String, maxSize: Long): DiskCache
