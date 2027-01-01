@@ -35,6 +35,7 @@ import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.UiComposition
 import cn.enaium.compencil.ui.size
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,6 +95,77 @@ class AndroidTextColorTest {
         assertTrue(
             "glyph line-height centering drifted: inkCenter=$inkCenter boxCenter=$boxCenter",
             abs(inkCenter - boxCenter) <= 1.5f,
+        )
+    }
+
+    @Test
+    fun preservesDescendersWithExplicitLineHeight() {
+        val layout = AndroidTextEngine().layout(
+            TextMeasureRequest(
+                text = "jpq",
+                style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+                maxWidth = 300,
+                maxHeight = 300,
+                density = Density(3f, 1f),
+                layoutDirection = LayoutDirection.Ltr,
+            ),
+        )
+        val mask = layout.mask
+        var maxInkY = -1
+        for (y in 0 until mask.height) {
+            for (x in 0 until mask.width) {
+                if ((mask.pixels[y * mask.width + x] ushr 24) != 0) {
+                    if (y > maxInkY) maxInkY = y
+                }
+            }
+        }
+        val baseline = layout.lines.first().baseline
+        val info = "height=${layout.height} lineHeight=${layout.lineHeight} " +
+            "baseline=$baseline maxInkY=$maxInkY lines=${layout.lines}"
+        assertTrue("no glyph ink in text mask: $info", maxInkY >= 0)
+        assertTrue(
+            "layout height does not reserve the requested line height: $info",
+            layout.height >= layout.lines.size * layout.lineHeight,
+        )
+        assertTrue("descenders are clipped below the baseline: $info", maxInkY > baseline + 5)
+    }
+
+    @Test
+    fun multiLineExplicitLineHeightPreservesSpacingAndDescenders() {
+        val layout = AndroidTextEngine().layout(
+            TextMeasureRequest(
+                text = "jpq\njpq",
+                style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+                maxWidth = 300,
+                maxHeight = Int.MAX_VALUE,
+                density = Density(3f, 1f),
+                layoutDirection = LayoutDirection.Ltr,
+            ),
+        )
+        assertEquals(2, layout.lines.size)
+        assertEquals(24 * 3, layout.lineHeight)
+        val lineSpacing = layout.lines[1].baseline - layout.lines[0].baseline
+        assertTrue(
+            "unexpected line baseline spacing $lineSpacing for lineHeight=${layout.lineHeight}",
+            abs(lineSpacing - layout.lineHeight) <= 1,
+        )
+        assertTrue(
+            "multi-line layout height does not reserve two line-height bands: height=${layout.height}",
+            layout.height >= 2 * layout.lineHeight,
+        )
+        val mask = layout.mask
+        var maxInkY = -1
+        for (y in 0 until mask.height) {
+            for (x in 0 until mask.width) {
+                if ((mask.pixels[y * mask.width + x] ushr 24) != 0) {
+                    if (y > maxInkY) maxInkY = y
+                }
+            }
+        }
+        val bottomBaseline = layout.lines[1].baseline
+        assertTrue(
+            "second line descenders are clipped: baseline=$bottomBaseline maxInkY=$maxInkY height=${layout.height}",
+            maxInkY > bottomBaseline + 5,
         )
     }
 

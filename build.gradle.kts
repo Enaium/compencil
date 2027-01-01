@@ -60,6 +60,7 @@ apiValidation {
         "fluent",
         "tiny",
         "text",
+        "webview",
         "compencil",
         "mvvm",
         "material3-benchmark",

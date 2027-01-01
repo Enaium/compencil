@@ -56,6 +56,7 @@ import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.ui.BackEdge
 import cn.enaium.compencil.ui.BackEvent
+import cn.enaium.compencil.ui.LocalAndroidViewHost
 import cn.enaium.compencil.ui.LocalTextEngine
 import cn.enaium.compencil.ui.WindowInsets
 import org.libsdl.app.SDLActivity
@@ -111,6 +112,9 @@ abstract class SdlApplicationActivity :
 
     private var accessibilityOverlay: AndroidAccessibilityOverlay? = null
 
+    @Volatile
+    private var androidViewOverlay: AndroidViewOverlay? = null
+
     final override fun getLibraries(): Array<String> = arrayOf("sdl_jni")
 
     final override fun main() {
@@ -128,10 +132,14 @@ abstract class SdlApplicationActivity :
         app.onRendererReady = ::onRendererReady
         app.updateWindowInsets(latestWindowInsets)
         val textEngine: TextEngine? = if (useSystemTextEngine()) AndroidTextEngine() else null
+        val androidViewHost = androidViewOverlay
         try {
             onApplicationCreated(app)
             app.run(windowConfig) {
-                CompositionLocalProvider(LocalTextEngine provides (textEngine ?: BitmapTextEngine)) {
+                CompositionLocalProvider(
+                    LocalTextEngine provides (textEngine ?: BitmapTextEngine),
+                    LocalAndroidViewHost provides androidViewHost,
+                ) {
                     Content()
                 }
             }
@@ -171,11 +179,20 @@ abstract class SdlApplicationActivity :
     }
 
     override fun onDestroy() {
+        val androidViewParent = mLayout
+        val androidViewHost = androidViewOverlay
         accessibilityOverlay?.let { AndroidAccessibilityHost.uninstall(mLayout, it) }
         accessibilityOverlay = null
         lifecycle.handleLifecycleEvent(LifecycleEvent.ON_DESTROY)
         if (!isChangingConfigurations) viewModelStore.clear()
-        super.onDestroy()
+        try {
+            super.onDestroy()
+        } finally {
+            androidViewOverlay = null
+            if (androidViewHost != null) {
+                AndroidViewHostInstaller.uninstall(androidViewParent, androidViewHost)
+            }
+        }
     }
 
     /** Keeps ViewModels and saved state alive across configuration changes. */
@@ -297,6 +314,7 @@ abstract class SdlApplicationActivity :
             ) { onPlatformBack() }
         }
         if (mBrokenLibraries) return
+        androidViewOverlay = AndroidViewHostInstaller.install(this, mLayout)
         accessibilityOverlay = AndroidAccessibilityHost.install(this, mLayout)
         val mode = window.attributes.softInputMode
         val adjust = if (Build.VERSION.SDK_INT >= 30) {

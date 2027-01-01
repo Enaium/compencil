@@ -38,6 +38,49 @@ fun main() {
 
 使用 `SdlApplicationActivity` 作为 Activity 基类，并提供窗口配置和组合内容。Activity 转发尺寸、插入区域、输入法和系统返回事件，包括 API 34 预测性返回阶段。输入法在 UI 返回链之前处理自己的关闭。Android JVM 提供虚拟无障碍节点提供器；Android Native 示例通过 `CompencilNativeActivity` 的虚拟节点覆盖层桥接语义快照。应用进入后台再回到前台时，宿主保留组合状态和已选择的 GPU 渲染器，由 SDL 重建窗口表面；恢复后的第一帧会等待新表面后再呈现。
 
+### Android 原生视图
+
+在 Android JVM 上，`AndroidView` 通过每个 Activity 的 `FrameLayout` 覆盖层把 `android.view.View` 嵌入到 SDL 表面上方。factory、update 和 release 回调在 Android 主线程执行。Compencil 在布局和滚动期间同步原生视图的像素边界、可见性和 Z 序；原生视图自行接收触摸和键盘输入，其范围外的触摸继续交给 Compencil 表面。
+
+```kotlin
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.AndroidView
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.height
+
+@Composable
+fun EmbeddedWebView(url: String) {
+    AndroidView(
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                webViewClient = WebViewClient()
+                tag = url
+                loadUrl(url)
+            }
+        },
+        modifier = Modifier.fillMaxWidth().height(320.dp),
+        update = { webView ->
+            if (webView.tag != url) {
+                webView.tag = url
+                webView.loadUrl(url)
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.webViewClient = WebViewClient()
+            webView.destroy()
+        },
+    )
+}
+```
+
+原生视图位于 Compencil 绘制内容之上：Compencil 的弹出层和对话框无法覆盖它，目前只同步根区域的矩形可见性以及平移/滚动位置，不镜像祖先裁剪、任意形状裁剪或绘制阶段变换与透明度。Android Native 宿主不提供 `AndroidView`。可运行示例位于 `samples/webview`；自定义 Android 宿主通过 `LocalAndroidViewHost` 提供覆盖层。
+
 ## iOS 与原生平台
 
 原生 SDL 宿主在 Apple 平台创建 AppKit 或 UIKit 窗口。iOS 使用平台文本整形和 UIKit 无障碍元素。同一套组合代码可以运行在 macOS、Linux 和 Windows 原生目标上。

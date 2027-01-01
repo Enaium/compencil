@@ -58,6 +58,59 @@ On background/foreground transitions the host keeps the composition alive and
 preserves the selected GPU renderer while SDL recreates the window surface; the
 first resumed frame waits for that surface before presenting.
 
+### Native Android views
+
+On Android JVM, `AndroidView` embeds an `android.view.View` through a
+per-activity `FrameLayout` overlay above the SDL surface. The factory, update,
+and release callbacks run on the Android main thread. Compencil synchronizes the
+view's pixel bounds, visibility, and z-order during layout and scrolling; native
+views receive their own touches and keyboard input while touches outside them
+continue to the Compencil surface.
+
+```kotlin
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.ui.AndroidView
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.height
+
+@Composable
+fun EmbeddedWebView(url: String) {
+    AndroidView(
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                webViewClient = WebViewClient()
+                tag = url
+                loadUrl(url)
+            }
+        },
+        modifier = Modifier.fillMaxWidth().height(320.dp),
+        update = { webView ->
+            if (webView.tag != url) {
+                webView.tag = url
+                webView.loadUrl(url)
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.webViewClient = WebViewClient()
+            webView.destroy()
+        },
+    )
+}
+```
+
+The native view sits above Compencil drawing: Compencil popups and dialogs
+cannot cover it, only root rectangular visibility and translation/scroll
+synchronization are applied, and ancestor clips, non-rectangular clips, or
+draw-time transforms and opacity are not mirrored. Android Native hosts do not
+expose `AndroidView`. The runnable example lives in `samples/webview`; custom
+Android hosts provide their overlay through `LocalAndroidViewHost`.
+
 ## iOS and native platforms
 
 Native SDL hosts create AppKit or UIKit windows on Apple platforms. iOS uses

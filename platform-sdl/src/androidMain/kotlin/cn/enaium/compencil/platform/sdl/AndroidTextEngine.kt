@@ -271,13 +271,21 @@ class AndroidTextEngine : TextEngine, AutoCloseable {
         } else {
             max(1, minOf(measuredMaxLine, width))
         }
-        val layoutHeight = if (request.maxHeight in 1 until Int.MAX_VALUE) {
-            minOf(layout.height, request.maxHeight).coerceAtLeast(1)
-        } else {
-            layout.height.coerceAtLeast(1)
-        }
         val resolvedLineHeight = if (style.lineHeight.isSpecified) lineHeight else {
             if (lineCount > 0) max(1, layout.getLineBottom(0) - layout.getLineTop(0)) else lineHeight
+        }
+        // StaticLayout omits the trailing line-spacing adjustment from its own
+        // height, so an explicit lineHeight larger than the font metrics would
+        // shrink the raster frame. Reserve a full line-height band per line and
+        // also cover any ink pushed down by the centering translation.
+        val contentHeight = max(
+            max(1, lineCount) * resolvedLineHeight,
+            layout.height + lineVerticalOffset,
+        ).coerceAtLeast(1)
+        val layoutHeight = if (request.maxHeight in 1 until Int.MAX_VALUE) {
+            minOf(contentHeight, request.maxHeight).coerceAtLeast(1)
+        } else {
+            contentHeight
         }
         if (containsEmoji(text)) {
             val pixelCount = layoutWidth * layoutHeight
