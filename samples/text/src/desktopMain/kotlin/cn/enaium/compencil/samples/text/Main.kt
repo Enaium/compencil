@@ -42,9 +42,9 @@ fun runTextShowcase(
             contentDensity = contentDensity,
             contentFontScale = contentFontScale,
             initialSavedState = initialSavedState,
-        ).run(WindowConfig(TextShowcaseTitle, 720, 860)) {
+        ).run(WindowConfig(TextShowcaseTitle, 720, 920)) {
             CompositionLocalProvider(LocalTextEngine provides (engine ?: BitmapTextEngine)) {
-                TextShowcaseApp()
+                TextShowcaseApp(fontWarnings = engine?.fontDiagnostics.orEmpty())
             }
         }
     }

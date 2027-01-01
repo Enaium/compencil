@@ -156,10 +156,14 @@ class DesktopSystemFontTest {
             val wqy = otherDir.resolve("wqy-zenhei.ttc").apply { writeBytes(byteArrayOf(3)) }
             val emojiDir = temp.resolve("emoji").apply { mkdirs() }
             val emoji = emojiDir.resolve("NotoColorEmoji.ttf").apply { writeBytes(byteArrayOf(5)) }
+            val notoSans = temp.resolve("NotoSans-Regular.ttf").apply { writeBytes(byteArrayOf(6)) }
+            val monoEmoji = emojiDir.resolve("NotoEmoji-Regular.ttf").apply { writeBytes(byteArrayOf(7)) }
             otherDir.resolve("Unrelated.ttf").writeBytes(byteArrayOf(4))
             val discovered = discoverLinuxFonts(listOf(temp.absolutePath))
             assertEquals(listOf(noto.absolutePath, wqy.absolutePath), discovered.cjkPaths)
             assertEquals(listOf(emoji.absolutePath), discovered.colorFontPaths)
+            assertEquals(notoSans.absolutePath, discovered.fontFiles["NotoSans-Regular.ttf"])
+            assertEquals(monoEmoji.absolutePath, discovered.fontFiles["NotoEmoji-Regular.ttf"])
             assertEquals(listOf(noto.absolutePath, wqy.absolutePath), findLinuxCjkFontPaths(listOf(temp.absolutePath)))
         } finally {
             temp.deleteRecursively()
@@ -214,6 +218,209 @@ class DesktopSystemFontTest {
         assertContentEquals(byteArrayOf(5), cjkOnly.primary)
         assertEquals(1, cjkOnly.faceSources.size)
         assertEquals(2, cjkOnly.faceSources.single().index)
+    }
+
+    private fun minimalFontHeader(): ByteArray = ByteArray(16).also { bytes ->
+        bytes[0] = 0
+        bytes[1] = 1
+        bytes[2] = 0
+        bytes[3] = 0
+    }
+
+    @Test
+    fun linuxDiscoveryBuildsLazyWeightedFamiliesAndFallbacks() {
+        val files = linkedMapOf(
+            "NotoSans-Regular.ttf" to "/virtual/NotoSans-Regular.ttf",
+            "NotoSans-Bold.ttf" to "/virtual/NotoSans-Bold.ttf",
+            "NotoSans-Italic.ttf" to "/virtual/NotoSans-Italic.ttf",
+            "NotoSansMono-Regular.ttf" to "/virtual/NotoSansMono-Regular.ttf",
+            "NotoSerif-Regular.ttf" to "/virtual/NotoSerif-Regular.ttf",
+            "NotoSansCJK-Regular.ttc" to "/virtual/NotoSansCJK-Regular.ttc",
+            "NotoSansCJK-Bold.ttc" to "/virtual/NotoSansCJK-Bold.ttc",
+            "NotoSansDevanagari-Regular.ttf" to "/virtual/NotoSansDevanagari-Regular.ttf",
+            "NotoEmoji-Regular.ttf" to "/virtual/NotoEmoji-Regular.ttf",
+        )
+        val primaryPath = files.getValue("NotoSans-Regular.ttf")
+        val discovery = LinuxFontDiscovery(
+            cjkPaths = listOf(files.getValue("NotoSansCJK-Regular.ttc")),
+            colorFontPaths = emptyList(),
+            fontFiles = files,
+            preferredFonts = mapOf(HarfBuzzFontCategory.SANS to LinuxFontRef(primaryPath)),
+        )
+        val requested = ArrayList<String>()
+        val data = loadDesktopFontData(
+            osName = "Linux",
+            windowsDirectory = null,
+            linuxDiscovery = discovery,
+            locale = "ja-JP",
+        ) { path ->
+            requested.add(path)
+            minimalFontHeader()
+        }
+        assertNotNull(data)
+        assertEquals(listOf(primaryPath), requested, "lazy fonts were read during startup")
+        val primary = data.faceSources.single()
+        assertEquals("Noto Sans", primary.family)
+        assertEquals(HarfBuzzFontCategory.SANS, primary.category)
+        assertEquals(FontWeight.Normal, primary.weight)
+        assertTrue(data.lazySources.any { it.category == HarfBuzzFontCategory.SANS && it.weight == FontWeight.Bold })
+        assertTrue(
+            data.lazySources.any {
+                it.category == HarfBuzzFontCategory.SANS && it.style == FontStyle.Italic
+            },
+        )
+        assertTrue(data.lazySources.any { it.category == HarfBuzzFontCategory.MONOSPACE })
+        assertTrue(data.lazySources.any { it.category == HarfBuzzFontCategory.SERIF })
+        val cjk = data.lazySources.filter { it.category == HarfBuzzFontCategory.CJK }
+        assertEquals(2, cjk.size)
+        assertTrue(
+            cjk.any {
+                it.family == "Noto Sans CJK JP" && it.preferredFaceName == "CJK JP" &&
+                    it.index == 0 && it.weight == FontWeight.Normal
+            },
+        )
+        assertTrue(cjk.any { it.weight == FontWeight.Bold })
+        assertTrue(
+            data.lazySources.any {
+                it.category == HarfBuzzFontCategory.FALLBACK && "Deva" in it.scriptTags
+            },
+        )
+        assertTrue(data.lazySources.any { it.family == "Noto Emoji" })
+        assertFalse(data.diagnostics.any { it.contains("No CJK", ignoreCase = true) })
+        assertFalse(data.diagnostics.any { it.contains("No monospace", ignoreCase = true) })
+        assertFalse(data.diagnostics.any { it.contains("No serif", ignoreCase = true) })
+    }
+
+    @Test
+    fun linuxDiscoveryUsesLocaleForCjkFaceSelection() {
+        val files = mapOf(
+            "NotoSans-Regular.ttf" to "/virtual/NotoSans-Regular.ttf",
+            "NotoSansCJK-Regular.ttc" to "/virtual/NotoSansCJK-Regular.ttc",
+        )
+        val cases = listOf(
+            Triple("ja-JP", "CJK JP", 0),
+            Triple("ko-KR", "CJK KR", 1),
+            Triple("zh-CN", "CJK SC", 2),
+            Triple("zh-TW", "CJK TC", 3),
+            Triple("zh-HK", "CJK HK", 4),
+        )
+        for ((locale, preferredFace, fallbackIndex) in cases) {
+            val data = loadDesktopFontData(
+                osName = "Linux",
+                windowsDirectory = null,
+                linuxDiscovery = LinuxFontDiscovery(
+                    cjkPaths = listOf(files.getValue("NotoSansCJK-Regular.ttc")),
+                    colorFontPaths = emptyList(),
+                    fontFiles = files,
+                    preferredFonts = mapOf(
+                        HarfBuzzFontCategory.SANS to LinuxFontRef(files.getValue("NotoSans-Regular.ttf")),
+                    ),
+                ),
+                locale = locale,
+            ) { minimalFontHeader() }
+            assertNotNull(data, locale)
+            val cjk = data.lazySources.single { it.category == HarfBuzzFontCategory.CJK }
+            assertEquals(preferredFace, cjk.preferredFaceName, locale)
+            assertEquals(fallbackIndex, cjk.index, locale)
+            assertEquals("Noto Sans CJK ${preferredFace.removePrefix("CJK ")}", cjk.family, locale)
+        }
+    }
+
+    @Test
+    fun linuxPreferredFontWinsOverCatalogOrder() {
+        val files = mapOf(
+            "NotoSans-Regular.ttf" to "/virtual/NotoSans-Regular.ttf",
+            "DejaVuSans.ttf" to "/virtual/DejaVuSans.ttf",
+        )
+        val preferred = loadDesktopFontData(
+            "Linux",
+            null,
+            linuxDiscovery = LinuxFontDiscovery(
+                cjkPaths = emptyList(),
+                colorFontPaths = emptyList(),
+                fontFiles = files,
+                preferredFonts = mapOf(
+                    HarfBuzzFontCategory.SANS to LinuxFontRef(files.getValue("DejaVuSans.ttf")),
+                ),
+            ),
+        ) { minimalFontHeader() }
+        assertNotNull(preferred)
+        assertEquals("DejaVu Sans", preferred.faceSources.single().family)
+
+        val fallback = loadDesktopFontData(
+            "Linux",
+            null,
+            linuxDiscovery = LinuxFontDiscovery(
+                cjkPaths = emptyList(),
+                colorFontPaths = emptyList(),
+                fontFiles = files,
+            ),
+        ) { minimalFontHeader() }
+        assertNotNull(fallback)
+        assertEquals("Noto Sans", fallback.faceSources.single().family)
+    }
+
+    @Test
+    fun linuxCorruptPrimarySkipsToNextPlausibleVariant() {
+        val regular = "/virtual/DejaVuSans.ttf"
+        val bold = "/virtual/DejaVuSans-Bold.ttf"
+        val requested = ArrayList<String>()
+        val data = loadDesktopFontData(
+            "Linux",
+            null,
+            linuxDiscovery = LinuxFontDiscovery(
+                cjkPaths = emptyList(),
+                colorFontPaths = emptyList(),
+                fontFiles = linkedMapOf("DejaVuSans.ttf" to regular, "DejaVuSans-Bold.ttf" to bold),
+            ),
+        ) { path ->
+            requested.add(path)
+            if (path == regular) byteArrayOf(1, 2, 3, 4) else minimalFontHeader()
+        }
+        assertNotNull(data)
+        assertEquals(listOf(regular, bold), requested)
+        assertEquals(FontWeight.Bold, data.faceSources.single().weight)
+        assertEquals(regular, data.lazySources.single { it.weight == FontWeight.Normal }.path)
+    }
+
+    @Test
+    fun corruptEagerFaceFallsBackToLazyFace() {
+        val fallback = fixture(
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+        )
+        assumeTrue(fallback != null, "no system fallback font available")
+        val engine = HarfBuzzTextEngine(
+            sources = listOf(
+                HarfBuzzFontSource(byteArrayOf(0, 1, 0, 0), category = HarfBuzzFontCategory.SANS),
+            ),
+            lazySources = listOf(
+                LazyHarfBuzzFontSource(
+                    path = requireNotNull(fallback).absolutePath,
+                    category = HarfBuzzFontCategory.SANS,
+                    family = "Fallback",
+                ),
+            ),
+        )
+        engine.use {
+            val layout = it.layout(request("Typography", TextStyle(fontSize = 20.sp)))
+            assertTrue(layout.mask.pixels.any { pixel -> (pixel ushr 24) != 0 })
+        }
+    }
+
+    @Test
+    fun parsesLinuxFontconfigMatchOutput() {
+        assertEquals(
+            LinuxFontRef("/usr/share/fonts/noto/NotoSans-Regular.ttf", 0),
+            parseLinuxFontconfigMatch("/usr/share/fonts/noto/NotoSans-Regular.ttf\n0\n"),
+        )
+        assertEquals(
+            LinuxFontRef("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 2),
+            parseLinuxFontconfigMatch("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc\n2\n"),
+        )
+        assertNull(parseLinuxFontconfigMatch(""))
     }
 
     @Test

@@ -25,6 +25,18 @@ package cn.enaium.compencil.thorvg
 import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.FontWeight
 
+/** Logical role of a desktop font face. */
+internal enum class HarfBuzzFontCategory {
+    /** Legacy or Android face list: preserve the caller-provided order. */
+    DEFAULT,
+    SANS,
+    SERIF,
+    MONOSPACE,
+    CURSIVE,
+    CJK,
+    FALLBACK,
+}
+
 /**
  * One face inside a system or bundled font file. [index] selects a face in a
  * TTC collection; [weight] and [style] describe the selected face so variable
@@ -37,4 +49,23 @@ internal data class HarfBuzzFontSource(
     val style: FontStyle = FontStyle.Normal,
     val family: String = "",
     val weightAxisValues: Map<Int, Float> = emptyMap(),
+    val category: HarfBuzzFontCategory = HarfBuzzFontCategory.DEFAULT,
+    val scriptTags: Set<String> = emptySet(),
+)
+
+/**
+ * A font file that is read only when text actually needs its glyphs. Linux
+ * discovery uses these to keep startup independent of the number of installed
+ * weights, CJK faces, and script fallbacks.
+ */
+internal data class LazyHarfBuzzFontSource(
+    val path: String,
+    val index: Int = 0,
+    val weight: FontWeight = FontWeight.Normal,
+    val style: FontStyle = FontStyle.Normal,
+    val family: String = "",
+    val category: HarfBuzzFontCategory = HarfBuzzFontCategory.FALLBACK,
+    val scriptTags: Set<String> = emptySet(),
+    /** Resolve a TTC face by name (for example "CJK SC") before using [index]. */
+    val preferredFaceName: String? = null,
 )

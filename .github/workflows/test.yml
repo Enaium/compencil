@@ -47,7 +47,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-noto-color-emoji >/dev/null
+          sudo apt-get install -y fonts-noto-color-emoji fonts-noto-cjk fonts-noto-core >/dev/null
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
           yes | "$sdkmanager" --licenses >/dev/null || true
@@ -63,6 +63,12 @@ jobs:
           :compiler-contract:test
           apiCheck
           :benchmarks:compencil:performanceGate
+
+      - name: Run Linux native font and text tests
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :thorvg:linuxX64Test
+          :samples:text:linuxX64Test
 
       - name: Build Android samples
         run: >

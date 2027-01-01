@@ -33,12 +33,33 @@ Text(
 
 Use `maxLines` and `overflow` for bounded labels. Text shaping, font fallback,
 and CJK coverage depend on the host text engine; desktop hosts use the system
-font chain or a configured real-font engine. On Linux the desktop loader scans
-the standard system and user font directories, selects one Latin primary face,
-and loads a single CJK fallback such as Noto Sans CJK SC (face index 2),
-WenQuanYi, Droid Sans Fallback, or Source Han Sans without reading every
-installed font. When a Noto Color Emoji font is installed, its first existing
-candidate path is loaded for color emoji fallback.
+font chain or a configured real-font engine.
+
+On Linux the desktop loader resolves default sans, serif, monospace, and
+cursive families through fontconfig (`fc-match`) and falls back to a scanned
+font catalog covering `/usr/share/fonts`, `/usr/local/share/fonts`,
+`/run/host/fonts`, `/run/current-system/sw/share/fonts`, XDG data/config
+directories, and user font folders. Fonts are read lazily: startup loads one
+default face, while additional weights, italic faces, monospace/serif/cursive
+families, script fallbacks (for example Noto Sans Arabic, Devanagari, Thai,
+Bengali, and Tamil), and CJK collections are loaded when requested.
+
+CJK collection faces are selected by family name and locale (JP, KR, SC, TC,
+or HK) rather than a fixed index. Pass an explicit BCP-47 tag to
+`loadDesktopTextEngine("ja-JP")` or rely on `LC_ALL`/`LC_CTYPE`/`LANG`. When
+Noto Color Emoji is installed it provides color emoji; if only Noto Emoji is
+installed it acts as a monochrome fallback. Missing fonts are reported through
+`HarfBuzzTextEngine.fontDiagnostics` and displayed by the text sample. Complex
+emoji sequences (ZWJ families, flags, skin tones, keycaps, and variation
+selectors) stay in one cluster, while RTL/mixed-direction text uses bracket
+mirroring, isolate controls, and HarfBuzz language tags.
+
+Install the Linux font packages for CJK, emoji, and script coverage:
+
+- Debian/Ubuntu: `fonts-noto-cjk fonts-noto-color-emoji fonts-noto-core`
+- Arch: `noto-fonts-cjk noto-fonts-emoji noto-fonts`
+- Fedora: `google-noto-sans-cjk-fonts google-noto-emoji-color-fonts`
+  plus the `google-noto-sans-*-fonts` packages for additional scripts.
 
 ### Rich text and custom fonts
 

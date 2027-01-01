@@ -37,6 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HarfBuzzTextEngineTest {
@@ -460,6 +461,93 @@ class HarfBuzzTextEngineTest {
         engine!!.use {
             val layout = it.layout(request("Compencil"))
             assertTrue(layout.lines.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun complexEmojiSequencesUseColorMasks() {
+        val engine = loadDesktopHarfBuzzTextEngine()
+        assumeTrue(engine != null, "no supported desktop font is installed")
+        engine!!.use {
+            val probe = it.layout(request("😀")).colorMask
+            assumeTrue(probe != null, "the host has no color emoji font")
+            data class EmojiSample(val text: String, val requireColor: Boolean)
+            val samples = listOf(
+                EmojiSample("👨‍👩‍👧‍👦", requireColor = false),
+                EmojiSample("👩‍💻", requireColor = true),
+                EmojiSample("🏳️‍🌈", requireColor = true),
+                EmojiSample("🇨🇳", requireColor = true),
+                EmojiSample("🇨🇳🇺🇸", requireColor = true),
+                EmojiSample("👍🏽", requireColor = true),
+                EmojiSample("1️⃣", requireColor = true),
+                EmojiSample("❤️", requireColor = true),
+            )
+            val widths = HashMap<String, Int>()
+            for (sample in samples) {
+                val layout = it.layout(request(sample.text))
+                val colorMask = layout.colorMask
+                assertNotNull(colorMask, "complex emoji ${sample.text} produced no color mask")
+                val ink = colorMask.pixels.count { pixel -> (pixel ushr 24) != 0 }
+                assertTrue(ink > 0, "complex emoji ${sample.text} produced no ink")
+                val colored = colorMask.pixels.count { pixel ->
+                    val alpha = pixel ushr 24
+                    val red = (pixel ushr 16) and 0xFF
+                    val green = (pixel ushr 8) and 0xFF
+                    val blue = pixel and 0xFF
+                    alpha != 0 && (red != green || green != blue)
+                }
+                if (sample.requireColor) {
+                    assertTrue(colored > 5, "complex emoji ${sample.text} produced no chromatic pixels")
+                }
+                widths[sample.text] = layout.width
+            }
+            assertTrue(
+                (widths["🇨🇳🇺🇸"] ?: 0) > (widths["🇨🇳"] ?: 0),
+                "adjacent regional-indicator flags merged into one cluster",
+            )
+        }
+    }
+
+    @Test
+    fun languageTagNormalizationAndLocaleLoader() {
+        assertEquals("ja-JP", normalizeLanguageTag("ja_JP.UTF-8"))
+        assertEquals("zh-TW", normalizeLanguageTag("zh_TW@variant"))
+        assertNull(normalizeLanguageTag(""))
+        val engine = loadDesktopHarfBuzzTextEngine("ja-JP")
+        assumeTrue(engine != null, "no supported desktop font is installed")
+        engine!!.use {
+            assertEquals("ja-JP", it.shapingLanguage)
+            assertTrue(it.layout(request("Typography")).lines.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun rtlMixedDigitsPlaceToTheLeftOfArabic() {
+        val font = fixture(
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        )
+        HarfBuzzTextEngine(font.readBytes()).use { engine ->
+            val layout = engine.layout(
+                TextMeasureRequest(
+                    text = "مرحبا 123",
+                    style = TextStyle(fontSize = 24.sp),
+                    maxWidth = Int.MAX_VALUE,
+                    maxHeight = Int.MAX_VALUE,
+                    density = Density.Default,
+                    layoutDirection = LayoutDirection.Rtl,
+                ),
+            )
+            val result = layout.asTextLayoutResult()
+            val arabic = result.getBoundingBox(0)
+            val digit = result.getBoundingBox(6)
+            assertTrue(arabic.width > 0f && digit.width > 0f)
+            assertTrue(
+                digit.left < arabic.left,
+                "RTL mixed digits should sit left of Arabic: digit=$digit arabic=$arabic",
+            )
         }
     }
 

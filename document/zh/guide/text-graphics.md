@@ -30,7 +30,17 @@ Text(
 )
 ```
 
-使用 `maxLines` 和 `overflow` 限制标签。文本整形、字体回退和中文覆盖范围取决于宿主文本引擎；桌面宿主使用系统字体链或配置的真实字体引擎。在 Linux 上，桌面加载器会扫描标准系统与用户字体目录，只选择一个拉丁主字体和一个 CJK 回退字体（例如 Noto Sans CJK SC 的索引 2、文泉驿、Droid Sans Fallback 或思源黑体），不会读取所有已安装字体。若系统安装了 Noto Color Emoji 字体，会按候选路径加载第一个实际存在的文件作为彩色 emoji 回退。
+使用 `maxLines` 和 `overflow` 限制标签。文本整形、字体回退和中文覆盖范围取决于宿主文本引擎；桌面宿主使用系统字体链或配置的真实字体引擎。
+
+在 Linux 上，桌面加载器通过 fontconfig（`fc-match`）解析默认 sans、serif、monospace、cursive 字体族，并以扫描字体目录作为回退，覆盖 `/usr/share/fonts`、`/usr/local/share/fonts`、`/run/host/fonts`、`/run/current-system/sw/share/fonts`、XDG 数据/配置目录及用户字体目录。字体按需读取：启动时只加载一个默认字体面，其他字重、斜体、等宽/衬线/手写字体族、脚本回退（例如 Noto Sans Arabic、Devanagari、Thai、Bengali、Tamil）和 CJK 字体集合在需要时才加载。
+
+CJK 字体集合按字体族名称和语言区域（JP、KR、SC、TC、HK）选择字体面，而不是固定索引。可以向 `loadDesktopTextEngine("ja-JP")` 传入显式 BCP-47 标签，或依赖 `LC_ALL`/`LC_CTYPE`/`LANG`。安装 Noto Color Emoji 时提供彩色 emoji；若只安装 Noto Emoji，则作为单色回退。缺失字体会通过 `HarfBuzzTextEngine.fontDiagnostics` 报告，并在 text 示例中显示。复杂 emoji 序列（ZWJ 家庭、国旗、肤色、keycap、变体选择符）会保留在同一簇内；RTL 与混合方向文本使用括号镜像、隔离控制符和 HarfBuzz 语言标签。
+
+Linux 上建议安装以下字体包以获得 CJK、emoji 和脚本覆盖：
+
+- Debian/Ubuntu：`fonts-noto-cjk fonts-noto-color-emoji fonts-noto-core`
+- Arch：`noto-fonts-cjk noto-fonts-emoji noto-fonts`
+- Fedora：`google-noto-sans-cjk-fonts google-noto-emoji-color-fonts`，以及对应脚本的 `google-noto-sans-*-fonts` 包。
 
 ### 富文本与自定义字体
 

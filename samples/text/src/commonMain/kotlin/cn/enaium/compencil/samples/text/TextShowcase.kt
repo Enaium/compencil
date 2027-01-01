@@ -26,9 +26,12 @@ import cn.enaium.compencil.foundation.rememberScrollState
 import cn.enaium.compencil.foundation.verticalScroll
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.graphics.RoundedCornerShape
+import cn.enaium.compencil.graphics.text.Font
+import cn.enaium.compencil.graphics.text.FontFamily
 import cn.enaium.compencil.graphics.text.FontStyle
 import cn.enaium.compencil.graphics.text.FontWeight
 import cn.enaium.compencil.graphics.text.TextAlign
@@ -42,6 +45,7 @@ import cn.enaium.compencil.material3.Switch
 import cn.enaium.compencil.material3.darkColorScheme
 import cn.enaium.compencil.material3.lightColorScheme
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BorderStroke
@@ -49,6 +53,7 @@ import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalDensity
+import cn.enaium.compencil.ui.LocalLayoutDirection
 import cn.enaium.compencil.ui.LocalWindowInsets
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Row
@@ -67,7 +72,10 @@ import cn.enaium.compencil.ui.width
 const val TextShowcaseTitle = "Compencil · Text Showcase"
 
 @Composable
-fun TextShowcaseApp(initialDark: Boolean = false) {
+fun TextShowcaseApp(
+    initialDark: Boolean = false,
+    fontWarnings: List<String> = emptyList(),
+) {
     val dark = remember { mutableStateOf(initialDark) }
     MaterialTheme(colorScheme = if (dark.value) darkColorScheme() else lightColorScheme()) {
         val scheme = MaterialTheme.colorScheme
@@ -94,12 +102,16 @@ fun TextShowcaseApp(initialDark: Boolean = false) {
                     verticalArrangement = VerticalArrangement.spacedBy(16.dp),
                 ) {
                     ShowcaseHeader(dark.value) { dark.value = it }
+                    if (fontWarnings.isNotEmpty()) {
+                        FontDiagnosticsCard(fontWarnings)
+                    }
+                    ScriptShowcase()
+                    FontFamilyShowcase()
                     SizeShowcase()
                     WeightShowcase()
                     StyleShowcase()
                     ColorShowcase()
                     AlignmentShowcase()
-                    ScriptShowcase()
                     MaterialTypeScaleShowcase()
                 }
             }
@@ -388,17 +400,130 @@ private fun AlignmentShowcase() {
 }
 
 @Composable
+private fun FontDiagnosticsCard(warnings: List<String>) {
+    val scheme = MaterialTheme.colorScheme
+    ShowcaseCard(
+        "System font fallback",
+        "Missing system fonts or fallback notes reported by the desktop text engine.",
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(6.dp)) {
+            for (warning in warnings) {
+                Text(
+                    "• $warning",
+                    color = scheme.error,
+                    style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FontFamilyShowcase() {
+    val scheme = MaterialTheme.colorScheme
+    ShowcaseCard(
+        "Font families",
+        "Default, SansSerif, Serif, Monospace, Cursive, custom faces, and packaged resources.",
+    ) {
+        val customFamily = remember { FontFamily.Custom(listOf(Font("sample-custom"))) }
+        val resourceFamily = remember {
+            FontFamily.Custom(listOf(Font.resource("fonts/SampleCustom.ttf")))
+        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(8.dp)) {
+            val families = listOf(
+                "Default" to FontFamily.Default,
+                "SansSerif" to FontFamily.SansSerif,
+                "Serif" to FontFamily.Serif,
+                "Monospace" to FontFamily.Monospace,
+                "Cursive" to FontFamily.Cursive,
+            )
+            for ((label, family) in families) {
+                Text(
+                    "$label · Typography 123 · 中文 123",
+                    color = scheme.onSurface,
+                    style = TextStyle(fontSize = 18.sp, fontFamily = family),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                "Custom family · explicit face binding (fallback-safe)",
+                color = scheme.onSurface,
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    fontFamily = customFamily,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "Font.resource · host-packaged face (fallback-safe)",
+                color = scheme.onSurface,
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    fontFamily = resourceFamily,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ScriptShowcase() {
     val scheme = MaterialTheme.colorScheme
-    ShowcaseCard("Scripts & emoji", "Latin, CJK, Cyrillic, Arabic, and emoji fallback.") {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(8.dp)) {
+    ShowcaseCard(
+        "Scripts & emoji",
+        "Latin, CJK, Cyrillic, Arabic, real font styles, bidi, and complex emoji fallback.",
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = VerticalArrangement.spacedBy(7.dp)) {
             Text("Latin · The quick brown fox jumps over the lazy dog", color = scheme.onSurface)
             Text("中文 · 文字渲染示例：各种字号与颜色", color = scheme.onSurface)
             Text("日本語 · 文字レンダリングのサンプル", color = scheme.onSurface)
             Text("한국어 · 텍스트 렌더링 예제", color = scheme.onSurface)
             Text("Русский · Пример отображения текста", color = scheme.onSurface)
             Text("العربية · مرحباً بالعالم", color = scheme.onSurface)
-            Text("Emoji · 😀 🚀 🎨 ✨", color = scheme.onSurface, style = TextStyle(fontSize = 20.sp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = HorizontalArrangement.spacedBy(16.dp),
+            ) {
+                for ((label, weight) in listOf(
+                    "Thin" to FontWeight.Thin,
+                    "Normal" to FontWeight.Normal,
+                    "Bold" to FontWeight.Bold,
+                    "Black" to FontWeight.Black,
+                )) {
+                    Text(
+                        "$label 中文",
+                        color = scheme.onSurface,
+                        style = TextStyle(fontSize = 18.sp, fontWeight = weight),
+                    )
+                }
+            }
+            Text(
+                "CJK italic · 中文斜体示例",
+                color = scheme.onSurface,
+                style = TextStyle(fontSize = 18.sp, fontStyle = FontStyle.Italic),
+            )
+            Text(
+                "CJK monospace · 中文等宽 12345",
+                color = scheme.onSurface,
+                style = TextStyle(fontSize = 18.sp, fontFamily = FontFamily.Monospace),
+            )
+            Text(
+                "Mixed baseline · Latin 中文 123 Åé",
+                color = scheme.onSurface,
+                style = TextStyle(fontSize = 18.sp, letterSpacing = 0.5.sp, lineHeight = 24.sp),
+            )
+            Text("Emoji ZWJ · 👨‍👩‍👧‍👦 👩‍💻 🏳️‍🌈", color = scheme.onSurface, style = TextStyle(fontSize = 20.sp))
+            Text("Flags & tones · 🇨🇳 🇺🇸 🇯🇵 👍🏽 👋🏻", color = scheme.onSurface, style = TextStyle(fontSize = 20.sp))
+            Text("Keycaps & VS16 · 1️⃣ 2️⃣ ❤️ ✨", color = scheme.onSurface, style = TextStyle(fontSize = 20.sp))
+            Text("Emoji baseline · Latin 中文 😀 🚀", color = scheme.onSurface, style = TextStyle(fontSize = 20.sp))
+            Text("Bidi · العربية (123) English مرحبا 456", color = scheme.onSurface)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text("RTL · العربية 123 (English) مرحبا", color = scheme.onSurface)
+            }
         }
     }
 }

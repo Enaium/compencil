@@ -30,11 +30,26 @@ internal class DesktopFontData(
     internal val faceSources: List<HarfBuzzFontSource>,
     internal val italicSource: HarfBuzzFontSource? = null,
     internal val monospaceSource: HarfBuzzFontSource? = null,
+    internal val lazySources: List<LazyHarfBuzzFontSource> = emptyList(),
+    internal val diagnostics: List<String> = emptyList(),
 ) {
     val primary: ByteArray get() = faceSources.first().bytes
     val fallbacks: List<ByteArray> get() = faceSources.drop(1).map { it.bytes }
     val italic: ByteArray? get() = italicSource?.bytes
     val monospace: ByteArray? get() = monospaceSource?.bytes
+}
+
+/** A fontconfig match with its TTC face index. */
+internal data class LinuxFontRef(
+    val path: String,
+    val index: Int = 0,
+)
+
+internal fun parseLinuxFontconfigMatch(output: String): LinuxFontRef? {
+    val lines = output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    val path = lines.firstOrNull() ?: return null
+    val index = lines.getOrNull(1)?.toIntOrNull() ?: 0
+    return LinuxFontRef(path, index.coerceAtLeast(0))
 }
 
 private val macLegacyCjkFontPaths = listOf(
@@ -96,6 +111,11 @@ internal val linuxColorFontFileNames = listOf(
     "NotoColorEmoji.ttf",
 )
 
+internal val linuxMonochromeEmojiFileNames = listOf(
+    "NotoEmoji-Regular.ttf",
+    "NotoEmoji-Bold.ttf",
+)
+
 private val linuxColorFontPaths = listOf(
     "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
     "/usr/share/fonts/noto/NotoColorEmoji.ttf",
@@ -146,48 +166,448 @@ private val linuxCjkFontPaths = listOf(
 internal data class LinuxFontDiscovery(
     val cjkPaths: List<String>,
     val colorFontPaths: List<String>,
+    val fontFiles: Map<String, String> = emptyMap(),
+    val preferredFonts: Map<HarfBuzzFontCategory, LinuxFontRef> = emptyMap(),
 )
 
-private fun linuxCjkSource(path: String, bytes: ByteArray): HarfBuzzFontSource {
-    val fileName = path.substringAfterLast('/')
-    val collection = fileName.endsWith(".ttc", ignoreCase = true)
-    // Noto CJK collections order JP, KR, SC, TC, HK (followed by Mono faces);
-    // select the Simplified Chinese face instead of the Japanese index 0.
-    val index = if (collection && (fileName.startsWith("NotoSansCJK") || fileName.startsWith("NotoSerifCJK"))) {
-        2
-    } else {
-        0
+private fun isPlausibleFontBytes(bytes: ByteArray): Boolean {
+    if (bytes.size < 12) return false
+    fun byteAt(index: Int): Int = bytes[index].toInt() and 0xFF
+    return when {
+        byteAt(0) == 0 && byteAt(1) == 1 && byteAt(2) == 0 && byteAt(3) == 0 -> true
+        byteAt(0) == 'O'.code && byteAt(1) == 'T'.code && byteAt(2) == 'T'.code && byteAt(3) == 'O'.code -> true
+        byteAt(0) == 't'.code && byteAt(1) == 't'.code && byteAt(2) == 'c'.code && byteAt(3) == 'f'.code -> true
+        byteAt(0) == 't'.code && byteAt(1) == 'r'.code && byteAt(2) == 'u'.code && byteAt(3) == 'e'.code -> true
+        byteAt(0) == 't'.code && byteAt(1) == 'y'.code && byteAt(2) == 'p'.code && byteAt(3) == '1'.code -> true
+        else -> false
     }
-    val family = when {
-        fileName.startsWith("NotoSansCJK") -> "Noto Sans CJK SC"
+}
+
+private val cjkCollectionPrefixes = listOf("NotoSansCJK", "NotoSerifCJK")
+
+private fun isNotoCjkCollection(path: String): Boolean {
+    val fileName = path.substringAfterLast('/')
+    val collection = fileName.endsWith(".ttc", ignoreCase = true) || fileName.endsWith(".otc", ignoreCase = true)
+    return collection && cjkCollectionPrefixes.any { fileName.startsWith(it, ignoreCase = true) }
+}
+
+private fun linuxCjkFallbackIndex(region: String): Int = when (region) {
+    "JP" -> 0
+    "KR" -> 1
+    "SC" -> 2
+    "TC" -> 3
+    "HK" -> 4
+    else -> 2
+}
+
+private fun resolveLinuxCjkIndex(
+    path: String,
+    bytes: ByteArray,
+    locale: String?,
+    spec: LinuxFontFamilySpec?,
+): Int {
+    val region = linuxCjkRegion(locale)
+    val fallback = linuxCjkFallbackIndex(region)
+    val names = openTypeFamilyNames(bytes)
+    if (!names.isNullOrEmpty()) {
+        if (spec?.cjkCollection == true || (spec == null && isNotoCjkCollection(path))) {
+            val match = names.indexOfFirst { name ->
+                name != null && !name.contains("Mono", ignoreCase = true) &&
+                    (name.contains("CJK $region", ignoreCase = true) ||
+                        name.endsWith(" $region", ignoreCase = true))
+            }
+            if (match >= 0) return match
+        }
+        val displayName = spec?.displayName.orEmpty()
+        if (displayName.isNotEmpty() && path.endsWith(".ttc", ignoreCase = true)) {
+            val match = names.indexOfFirst { name ->
+                name != null && !name.contains("Mono", ignoreCase = true) &&
+                    name.contains(displayName, ignoreCase = true)
+            }
+            if (match >= 0) return match
+        }
+    }
+    return if (spec?.cjkCollection == true || (spec == null && isNotoCjkCollection(path))) fallback else 0
+}
+
+private fun linuxCjkFamilyName(path: String, spec: LinuxFontFamilySpec?, locale: String?): String {
+    val region = linuxCjkRegion(locale)
+    if (spec != null) {
+        return if (spec.cjkCollection) "${spec.displayName} $region" else spec.displayName
+    }
+    val fileName = path.substringAfterLast('/')
+    return when {
+        fileName.startsWith("NotoSansCJK") -> "Noto Sans CJK $region"
         fileName.startsWith("NotoSansSC") -> "Noto Sans SC"
-        fileName.startsWith("NotoSerifCJK") -> "Noto Serif CJK SC"
+        fileName.startsWith("NotoSerifCJK") -> "Noto Serif CJK $region"
+        fileName.startsWith("NotoSerifCJKsc") -> "Noto Serif CJK SC"
         fileName.startsWith("wqy-zenhei") -> "WenQuanYi Zen Hei"
         fileName.startsWith("wqy-microhei") -> "WenQuanYi Micro Hei"
         fileName.startsWith("DroidSansFallback") -> "Droid Sans Fallback"
         fileName.startsWith("SourceHanSans") -> "Source Han Sans SC"
         else -> ""
     }
-    return HarfBuzzFontSource(bytes, index = index, weight = FontWeight.Normal, family = family)
 }
+
+private fun linuxCjkSource(
+    path: String,
+    bytes: ByteArray,
+    locale: String? = null,
+): HarfBuzzFontSource {
+    val fileName = path.substringAfterLast('/')
+    val spec = linuxVariantForFile(fileName)?.first
+    val variant = linuxVariantForFile(fileName)?.second
+    val index = resolveLinuxCjkIndex(path, bytes, locale, spec)
+    val family = linuxCjkFamilyName(path, spec, locale)
+    return HarfBuzzFontSource(
+        bytes = bytes,
+        index = index,
+        weight = variant?.weight ?: FontWeight.Normal,
+        style = variant?.style ?: FontStyle.Normal,
+        family = family,
+        category = HarfBuzzFontCategory.CJK,
+        scriptTags = spec?.scriptTags ?: setOf("Hani", "Hira", "Kana", "Hang", "Bopo", "Yiii"),
+    )
+}
+
+private fun preferredFaceNameFor(
+    spec: LinuxFontFamilySpec,
+    fileName: String,
+    locale: String?,
+): String? {
+    val region = linuxCjkRegion(locale)
+    return when {
+        spec.cjkCollection -> "CJK $region"
+        spec.category == HarfBuzzFontCategory.CJK && fileName.endsWith(".ttc", ignoreCase = true) -> spec.displayName
+        else -> null
+    }
+}
+
+private fun fallbackIndexFor(spec: LinuxFontFamilySpec, locale: String?): Int {
+    val region = linuxCjkRegion(locale)
+    return when {
+        spec.cjkCollection -> linuxCjkFallbackIndex(region)
+        else -> 0
+    }
+}
+
+private fun linuxFamilyDisplayName(
+    spec: LinuxFontFamilySpec,
+    locale: String?,
+): String = if (spec.cjkCollection) "${spec.displayName} ${linuxCjkRegion(locale)}" else spec.displayName
 
 private fun loadLinuxFontSources(
     extraCjkPaths: List<String>,
     read: (String) -> ByteArray?,
+    locale: String? = null,
 ): List<HarfBuzzFontSource> {
     val primary = readFirstWithPath(linuxPrimaryFontPaths, read)
     val cjk = readFirstWithPath((extraCjkPaths + linuxCjkFontPaths).distinct(), read)
     if (primary == null && cjk == null) return emptyList()
     val sources = ArrayList<HarfBuzzFontSource>(2)
     if (primary != null) {
-        sources.add(HarfBuzzFontSource(primary.second))
+        val fileName = primary.first.substringAfterLast('/')
+        val spec = linuxVariantForFile(fileName)?.first
+        val variant = linuxVariantForFile(fileName)?.second
+        sources.add(
+            HarfBuzzFontSource(
+                bytes = primary.second,
+                index = variant?.fixedIndex ?: 0,
+                weight = variant?.weight ?: FontWeight.Normal,
+                style = variant?.style ?: FontStyle.Normal,
+                family = spec?.displayName.orEmpty(),
+                category = HarfBuzzFontCategory.SANS,
+            ),
+        )
         if (cjk != null && cjk.first != primary.first) {
-            sources.add(linuxCjkSource(cjk.first, cjk.second))
+            sources.add(linuxCjkSource(cjk.first, cjk.second, locale))
         }
     } else if (cjk != null) {
-        sources.add(linuxCjkSource(cjk.first, cjk.second))
+        sources.add(linuxCjkSource(cjk.first, cjk.second, locale))
     }
     return sources
+}
+
+private fun availableLinuxVariants(
+    family: LinuxFontFamilySpec,
+    files: Map<String, String>,
+): List<Pair<LinuxFontVariant, String>> = family.variants.mapNotNull { variant ->
+    files[variant.fileName]?.let { variant to it }
+}
+
+private fun loadLinuxFontData(
+    extraCjkPaths: List<String>,
+    discovery: LinuxFontDiscovery,
+    locale: String?,
+    read: (String) -> ByteArray?,
+): DesktopFontData? {
+    val files = discovery.fontFiles
+    val eager = ArrayList<HarfBuzzFontSource>(2)
+    val lazy = ArrayList<LazyHarfBuzzFontSource>()
+    val usedPaths = HashSet<String>()
+
+    fun lazySource(
+        path: String,
+        family: LinuxFontFamilySpec?,
+        variant: LinuxFontVariant?,
+        category: HarfBuzzFontCategory,
+        displayName: String,
+        index: Int = variant?.fixedIndex ?: 0,
+        preferredFaceName: String? = null,
+    ): LazyHarfBuzzFontSource = LazyHarfBuzzFontSource(
+        path = path,
+        index = index,
+        weight = variant?.weight ?: FontWeight.Normal,
+        style = variant?.style ?: FontStyle.Normal,
+        family = displayName,
+        category = category,
+        scriptTags = family?.scriptTags.orEmpty(),
+        preferredFaceName = preferredFaceName,
+    )
+
+    fun addFamilyLazy(
+        spec: LinuxFontFamilySpec,
+        category: HarfBuzzFontCategory,
+        skipPath: String? = null,
+    ) {
+        val display = linuxFamilyDisplayName(spec, locale)
+        for ((variant, path) in availableLinuxVariants(spec, files)) {
+            if (path == skipPath || !usedPaths.add(path)) continue
+            lazy.add(
+                lazySource(
+                    path = path,
+                    family = spec,
+                    variant = variant,
+                    category = category,
+                    displayName = display,
+                    index = fallbackIndexFor(spec, locale),
+                    preferredFaceName = preferredFaceNameFor(spec, variant.fileName, locale),
+                ),
+            )
+        }
+    }
+
+    fun selectPrimaryFamily(category: HarfBuzzFontCategory): Pair<LinuxFontFamilySpec?, LinuxFontRef?> {
+        val preferred = discovery.preferredFonts[category]
+        if (preferred != null) {
+            val fileName = preferred.path.substringAfterLast('/')
+            val spec = linuxVariantForFile(fileName)?.first
+            return spec to preferred
+        }
+        val spec = linuxFamiliesFor(category).firstOrNull { family ->
+            family.variants.any { it.fileName in files }
+        }
+        return spec to null
+    }
+
+    // Load the default sans primary eagerly; keep all other weights and
+    // fallback families as lazy file references.
+    var primaryLoaded = false
+    val (sansFamily, sansPreferred) = selectPrimaryFamily(HarfBuzzFontCategory.SANS)
+    if (sansFamily != null) {
+        val available = availableLinuxVariants(sansFamily, files).sortedBy {
+            if (it.first.style == FontStyle.Normal && it.first.weight == FontWeight.Normal) 0 else 1
+        }
+        var loadedPath: String? = null
+        for ((variant, path) in available) {
+            val bytes = read(path)?.takeIf { it.isNotEmpty() && isPlausibleFontBytes(it) } ?: continue
+            val isCjk = sansFamily.cjkCollection || sansFamily.category == HarfBuzzFontCategory.CJK
+            val index = if (isCjk) {
+                resolveLinuxCjkIndex(path, bytes, locale, sansFamily)
+            } else {
+                variant.fixedIndex ?: 0
+            }
+            eager.add(
+                HarfBuzzFontSource(
+                    bytes = bytes,
+                    index = index,
+                    weight = variant.weight,
+                    style = variant.style,
+                    family = linuxFamilyDisplayName(sansFamily, locale),
+                    category = HarfBuzzFontCategory.SANS,
+                    scriptTags = sansFamily.scriptTags,
+                ),
+            )
+            usedPaths.add(path)
+            loadedPath = path
+            primaryLoaded = true
+            break
+        }
+        addFamilyLazy(sansFamily, HarfBuzzFontCategory.SANS, skipPath = loadedPath)
+    }
+    if (!primaryLoaded && sansPreferred != null) {
+        val bytes = read(sansPreferred.path)?.takeIf { it.isNotEmpty() && isPlausibleFontBytes(it) }
+        if (bytes != null) {
+            val fileName = sansPreferred.path.substringAfterLast('/')
+            val spec = linuxVariantForFile(fileName)?.first
+            val variant = linuxVariantForFile(fileName)?.second
+            val isCjk = spec?.cjkCollection == true || isNotoCjkCollection(sansPreferred.path)
+            eager.add(
+                HarfBuzzFontSource(
+                    bytes = bytes,
+                    index = if (isCjk) resolveLinuxCjkIndex(sansPreferred.path, bytes, locale, spec) else sansPreferred.index,
+                    weight = variant?.weight ?: FontWeight.Normal,
+                    style = variant?.style ?: FontStyle.Normal,
+                    family = spec?.displayName ?: fileName.substringBeforeLast('.').replaceFirstChar { it.uppercase() },
+                    category = HarfBuzzFontCategory.SANS,
+                    scriptTags = spec?.scriptTags.orEmpty(),
+                ),
+            )
+            usedPaths.add(sansPreferred.path)
+            primaryLoaded = true
+        }
+    }
+    if (!primaryLoaded) {
+        // A minimal system may only provide a serif, mono, or CJK face.
+        val categories = listOf(
+            HarfBuzzFontCategory.SERIF,
+            HarfBuzzFontCategory.MONOSPACE,
+            HarfBuzzFontCategory.CURSIVE,
+            HarfBuzzFontCategory.CJK,
+        )
+        for (category in categories) {
+            val family = linuxFamiliesFor(category).firstOrNull { spec ->
+                spec.variants.any { it.fileName in files }
+            } ?: continue
+            val available = availableLinuxVariants(family, files).sortedBy {
+                if (it.first.style == FontStyle.Normal && it.first.weight == FontWeight.Normal) 0 else 1
+            }
+            var loadedPath: String? = null
+            for ((variant, path) in available) {
+                val bytes = read(path)?.takeIf { it.isNotEmpty() && isPlausibleFontBytes(it) } ?: continue
+                eager.add(
+                    HarfBuzzFontSource(
+                        bytes = bytes,
+                        index = if (family.cjkCollection || family.category == HarfBuzzFontCategory.CJK) {
+                            resolveLinuxCjkIndex(path, bytes, locale, family)
+                        } else {
+                            0
+                        },
+                        weight = variant.weight,
+                        style = variant.style,
+                        family = linuxFamilyDisplayName(family, locale),
+                        category = HarfBuzzFontCategory.SANS,
+                        scriptTags = family.scriptTags,
+                    ),
+                )
+                usedPaths.add(path)
+                loadedPath = path
+                primaryLoaded = true
+                break
+            }
+            addFamilyLazy(family, HarfBuzzFontCategory.SANS, skipPath = loadedPath)
+            if (primaryLoaded) break
+        }
+    }
+    if (!primaryLoaded) {
+        val fallback = readFirstWithPath((extraCjkPaths + linuxCjkFontPaths).distinct(), read)
+        if (fallback != null && isPlausibleFontBytes(fallback.second)) {
+            eager.add(linuxCjkSource(fallback.first, fallback.second, locale))
+            usedPaths.add(fallback.first)
+            primaryLoaded = true
+        }
+    }
+    if (!primaryLoaded && lazy.isEmpty()) return null
+
+    // Serif, monospace, and cursive families are loaded only when requested.
+    for (category in listOf(
+        HarfBuzzFontCategory.SERIF,
+        HarfBuzzFontCategory.MONOSPACE,
+        HarfBuzzFontCategory.CURSIVE,
+    )) {
+        val (family, preferred) = selectPrimaryFamily(category)
+        if (family != null && availableLinuxVariants(family, files).isNotEmpty()) {
+            addFamilyLazy(family, category)
+        } else if (preferred != null && usedPaths.add(preferred.path)) {
+            val fileName = preferred.path.substringAfterLast('/')
+            lazy.add(
+                lazySource(
+                    path = preferred.path,
+                    family = null,
+                    variant = null,
+                    category = category,
+                    displayName = fileName.substringBeforeLast('.').replaceFirstChar { it.uppercase() },
+                    index = preferred.index,
+                ),
+            )
+        }
+    }
+
+    // CJK fallback family: first available catalog family, otherwise extra
+    // paths passed by the platform loader.
+    val cjkFamilies = linuxFamiliesFor(HarfBuzzFontCategory.CJK).filter { family ->
+        family.variants.any { it.fileName in files }
+    }
+    if (cjkFamilies.isNotEmpty()) {
+        for (family in cjkFamilies) addFamilyLazy(family, HarfBuzzFontCategory.CJK)
+    } else {
+        for (path in extraCjkPaths) {
+            if (!usedPaths.add(path)) continue
+            val spec = linuxVariantForFile(path.substringAfterLast('/'))?.first
+            val variant = linuxVariantForFile(path.substringAfterLast('/'))?.second
+            val fileName = path.substringAfterLast('/')
+            lazy.add(
+                lazySource(
+                    path = path,
+                    family = spec,
+                    variant = variant,
+                    category = HarfBuzzFontCategory.CJK,
+                    displayName = linuxCjkFamilyName(path, spec, locale),
+                    index = fallbackIndexFor(spec ?: LinuxFontFamilySpec("", "", HarfBuzzFontCategory.CJK, emptyList()), locale),
+                    preferredFaceName = preferredFaceNameFor(
+                        spec ?: LinuxFontFamilySpec("", "", HarfBuzzFontCategory.CJK, emptyList()),
+                        fileName,
+                        locale,
+                    ),
+                ),
+            )
+        }
+    }
+
+    // Script and symbol fallback families remain lazy until a glyph is needed.
+    for (family in linuxFamiliesFor(HarfBuzzFontCategory.FALLBACK)) {
+        addFamilyLazy(family, HarfBuzzFontCategory.FALLBACK)
+    }
+    for (fileName in linuxMonochromeEmojiFileNames) {
+        val path = files[fileName] ?: continue
+        if (!usedPaths.add(path)) continue
+        val weight = if (fileName.contains("Bold", ignoreCase = true)) FontWeight.Bold else FontWeight.Normal
+        lazy.add(
+            LazyHarfBuzzFontSource(
+                path = path,
+                weight = weight,
+                family = "Noto Emoji",
+                category = HarfBuzzFontCategory.FALLBACK,
+                scriptTags = emptySet(),
+            ),
+        )
+    }
+
+    val diagnostics = ArrayList<String>()
+    if (eager.isEmpty()) {
+        diagnostics.add("Primary system font could not be loaded; using fallback faces.")
+    }
+    val hasCjk = eager.any { it.category == HarfBuzzFontCategory.CJK || "Hani" in it.scriptTags } ||
+        lazy.any { it.category == HarfBuzzFontCategory.CJK }
+    if (!hasCjk) {
+        diagnostics.add("No CJK fallback font found (install Noto Sans CJK or WenQuanYi).")
+    }
+    val hasMono = lazy.any { it.category == HarfBuzzFontCategory.MONOSPACE } ||
+        eager.any { it.category == HarfBuzzFontCategory.MONOSPACE }
+    if (!hasMono) {
+        diagnostics.add("No monospace font found; FontFamily.Monospace may fall back to proportional text.")
+    }
+    val hasSerif = lazy.any { it.category == HarfBuzzFontCategory.SERIF } ||
+        eager.any { it.category == HarfBuzzFontCategory.SERIF }
+    if (!hasSerif) {
+        diagnostics.add("No serif font found; FontFamily.Serif may fall back to sans.")
+    }
+    val hasCursive = lazy.any { it.category == HarfBuzzFontCategory.CURSIVE } ||
+        eager.any { it.category == HarfBuzzFontCategory.CURSIVE }
+    if (!hasCursive) {
+        diagnostics.add("No cursive font found; FontFamily.Cursive may fall back to sans.")
+    }
+    return DesktopFontData(eager, lazySources = lazy, diagnostics = diagnostics)
 }
 
 private fun readFirst(paths: List<String>, read: (String) -> ByteArray?): ByteArray? =
@@ -241,6 +661,8 @@ internal fun loadDesktopFontData(
     osName: String,
     windowsDirectory: String?,
     extraCjkPaths: List<String> = emptyList(),
+    linuxDiscovery: LinuxFontDiscovery? = null,
+    locale: String? = null,
     read: (String) -> ByteArray?,
 ): DesktopFontData? {
     if (osName.contains("Android", ignoreCase = true)) {
@@ -249,7 +671,10 @@ internal fun loadDesktopFontData(
         return DesktopFontData(sources)
     }
     if (osName.startsWith("Linux", ignoreCase = true)) {
-        val sources = loadLinuxFontSources(extraCjkPaths, read)
+        if (linuxDiscovery != null) {
+            loadLinuxFontData(extraCjkPaths, linuxDiscovery, locale, read)?.let { return it }
+        }
+        val sources = loadLinuxFontSources(extraCjkPaths, read, locale)
         if (sources.isEmpty()) return null
         return DesktopFontData(sources)
     }

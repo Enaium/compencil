@@ -28,6 +28,7 @@ import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
+import cn.enaium.compencil.graphics.BlendMode
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.ImageBitmap
@@ -60,6 +61,7 @@ import cn.enaium.harfbuzz.HbGlyphExtents
 import cn.enaium.harfbuzz.HbOtVarAxis
 import cn.enaium.harfbuzz.HbPaintOp
 import cn.enaium.harfbuzz.HbPathCommand
+import cn.enaium.harfbuzz.HbUnicode
 import cn.enaium.harfbuzz.HbVariation
 import cn.enaium.harfbuzz.drawPath
 import cn.enaium.harfbuzz.hasColorPaint
@@ -73,6 +75,18 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
+internal fun normalizeLanguageTag(locale: String?): String? {
+    if (locale.isNullOrBlank()) return null
+    val cleaned = locale
+        .substringBefore('.')
+        .substringBefore('@')
+        .trim()
+        .replace('_', '-')
+        .trim('-')
+    if (cleaned.isEmpty()) return null
+    return cleaned
+}
+
 /**
  * HarfBuzz-shaped text with HarfBuzz outline extraction and an explicit
  * fallback face chain. The local `cn.enaium.harfbuzz:harfbuzz-kmp` binding
@@ -84,7 +98,13 @@ class HarfBuzzTextEngine private constructor(
     private val italicSource: HarfBuzzFontSource?,
     private val monospaceSource: HarfBuzzFontSource?,
     private val colorFontPath: String?,
+    private val lazyFontSources: List<LazyHarfBuzzFontSource>,
+    private val language: String?,
+    private val diagnostics: List<String>,
 ) : TextEngine, AutoCloseable {
+
+    /** Human-readable missing-font and fallback diagnostics collected at load time. */
+    val fontDiagnostics: List<String> get() = diagnostics
 
     constructor(
         primaryFont: ByteArray,
@@ -100,6 +120,9 @@ class HarfBuzzTextEngine private constructor(
         italicFont?.let { HarfBuzzFontSource(it, style = FontStyle.Italic) },
         monospaceFont?.let { HarfBuzzFontSource(it, family = "monospace") },
         colorFontPath,
+        emptyList(),
+        null,
+        emptyList(),
     )
 
     internal constructor(
@@ -107,7 +130,22 @@ class HarfBuzzTextEngine private constructor(
         colorFontPath: String? = null,
         italicSource: HarfBuzzFontSource? = null,
         monospaceSource: HarfBuzzFontSource? = null,
-    ) : this(sources, italicSource, monospaceSource, colorFontPath)
+        lazySources: List<LazyHarfBuzzFontSource> = emptyList(),
+        language: String? = null,
+        diagnostics: List<String> = emptyList(),
+    ) : this(
+        sources,
+        italicSource,
+        monospaceSource,
+        colorFontPath,
+        lazySources,
+        normalizeLanguageTag(language),
+        diagnostics,
+    )
+
+    internal val shapingLanguage: String? get() = language
+
+    internal val primaryFamilyName: String? get() = fontSources.firstOrNull()?.family?.ifEmpty { null }
 
     private class Face(
         val blob: HbBlob,
@@ -120,6 +158,9 @@ class HarfBuzzTextEngine private constructor(
         val family: String,
         val weight: FontWeight,
         val style: FontStyle,
+        val category: HarfBuzzFontCategory = HarfBuzzFontCategory.DEFAULT,
+        val scriptTags: Set<String> = emptySet(),
+        val order: Int = 0,
         sourceWeightAxisValues: Map<Int, Float> = emptyMap(),
     ) : AutoCloseable {
         private val variationAxes: List<HbOtVarAxis> =
@@ -147,6 +188,23 @@ class HarfBuzzTextEngine private constructor(
         private val asciiCoverage = ByteArray(128)
         private val otherCoverage = HashMap<Int, Boolean>()
 
+        fun hasGlyph(cp: Int): Boolean {
+            if (cp < 128) {
+                val state = asciiCoverage[cp].toInt()
+                if (state != 0) return state == 1
+                val covered = font.glyph(cp)?.let { it != 0 } == true
+                asciiCoverage[cp] = if (covered) 1 else 2
+                return covered
+            }
+            val cached = otherCoverage[cp]
+            if (cached != null) return cached
+            val covered = font.glyph(cp)?.let { it != 0 } == true
+            otherCoverage[cp] = covered
+            return covered
+        }
+
+        fun covers(codepoints: IntArray): Boolean = codepoints.all(::hasGlyph)
+
         fun covers(text: String): Boolean {
             var index = 0
             while (index < text.length) {
@@ -161,24 +219,7 @@ class HarfBuzzTextEngine private constructor(
                 } else {
                     first
                 }
-                if (cp < 128) {
-                    val state = asciiCoverage[cp].toInt()
-                    if (state == 2) return false
-                    if (state == 0) {
-                        val covered = font.glyph(cp)?.let { it != 0 } == true
-                        asciiCoverage[cp] = if (covered) 1 else 2
-                        if (!covered) return false
-                    }
-                } else {
-                    val cached = otherCoverage[cp]
-                    if (cached == null) {
-                        val covered = font.glyph(cp)?.let { it != 0 } == true
-                        otherCoverage[cp] = covered
-                        if (!covered) return false
-                    } else if (!cached) {
-                        return false
-                    }
-                }
+                if (!hasGlyph(cp)) return false
                 index += if (cp > 0xFFFF) 2 else 1
             }
             return true
@@ -192,6 +233,61 @@ class HarfBuzzTextEngine private constructor(
         }
     }
 
+    private fun createFaceFromBlob(
+        blob: HbBlob,
+        name: String,
+        family: String,
+        weight: FontWeight,
+        style: FontStyle,
+        index: Int = 0,
+        weightAxisValues: Map<Int, Float> = emptyMap(),
+        category: HarfBuzzFontCategory = HarfBuzzFontCategory.DEFAULT,
+        scriptTags: Set<String> = emptySet(),
+        order: Int = 0,
+        forceColor: Boolean = false,
+    ): Face {
+        var face: HbFace? = null
+        var font: HbFont? = null
+        var outlineFont: HbFont? = null
+        try {
+            val createdFace = HbFace.create(blob, index)
+            face = createdFace
+            if (createdFace.upem <= 0 || createdFace.glyphCount <= 0) {
+                throw IllegalArgumentException("Invalid font face at index $index")
+            }
+            val createdFont = HbFont.create(createdFace)
+            font = createdFont
+            val createdOutline = HbFont.create(createdFace).apply {
+                setScale(createdFace.upem, createdFace.upem)
+                setPpem(createdFace.upem, createdFace.upem)
+            }
+            outlineFont = createdOutline
+            val color = forceColor || createdFace.hasColorPaint() || createdFace.hasColorSvg() || createdFace.otColorHasPng()
+            return Face(
+                blob = blob,
+                face = createdFace,
+                font = createdFont,
+                outlineFont = createdOutline,
+                outline = GlyphPaths(createdOutline, isColor = color),
+                isColor = color,
+                name = name,
+                family = family,
+                weight = weight,
+                style = style,
+                category = category,
+                scriptTags = scriptTags,
+                order = order,
+                sourceWeightAxisValues = weightAxisValues,
+            )
+        } catch (error: Throwable) {
+            outlineFont?.close()
+            font?.close()
+            face?.close()
+            blob.close()
+            throw error
+        }
+    }
+
     private fun createFace(
         bytes: ByteArray,
         name: String,
@@ -200,55 +296,61 @@ class HarfBuzzTextEngine private constructor(
         style: FontStyle,
         index: Int = 0,
         weightAxisValues: Map<Int, Float> = emptyMap(),
-    ): Face {
-        val blob = HbBlob.fromBytes(bytes)
-        val face = HbFace.create(blob, index)
-        val font = HbFont.create(face)
-        val outlineFont = HbFont.create(face).apply {
-            setScale(face.upem, face.upem)
-            setPpem(face.upem, face.upem)
-        }
-        val color = face.hasColorPaint() || face.hasColorSvg() || face.otColorHasPng()
-        return Face(
-            blob,
-            face,
-            font,
-            outlineFont,
-            GlyphPaths(outlineFont, isColor = color),
-            color,
-            name,
-            family,
-            weight,
-            style,
-            weightAxisValues,
-        )
-    }
+        category: HarfBuzzFontCategory = HarfBuzzFontCategory.DEFAULT,
+        scriptTags: Set<String> = emptySet(),
+        order: Int = 0,
+    ): Face = createFaceFromBlob(
+        blob = HbBlob.fromBytes(bytes),
+        name = name,
+        family = family,
+        weight = weight,
+        style = style,
+        index = index,
+        weightAxisValues = weightAxisValues,
+        category = category,
+        scriptTags = scriptTags,
+        order = order,
+    )
 
     private val faces = fontSources.mapIndexed { index, source ->
-        createFace(
-            source.bytes,
-            if (index == 0) "primary" else "fallback-$index",
-            source.family,
-            source.weight,
-            source.style,
-            source.index,
-            source.weightAxisValues,
-        )
-    }
+        try {
+            createFace(
+                bytes = source.bytes,
+                name = if (index == 0) "primary" else "fallback-$index",
+                family = source.family,
+                weight = source.weight,
+                style = source.style,
+                index = source.index,
+                weightAxisValues = source.weightAxisValues,
+                category = source.category,
+                scriptTags = source.scriptTags,
+                order = index,
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }.filterNotNull()
     private val italicFace: Face? = italicSource?.let {
-        createFace(it.bytes, "italic", it.family, it.weight, it.style, it.index, it.weightAxisValues)
+        runCatching {
+            createFace(it.bytes, "italic", it.family, it.weight, it.style, it.index, it.weightAxisValues)
+        }.getOrNull()
     }
     private val monospaceFace: Face? = monospaceSource?.let {
-        createFace(
-            it.bytes,
-            "monospace",
-            it.family.ifEmpty { "monospace" },
-            it.weight,
-            it.style,
-            it.index,
-            it.weightAxisValues,
-        )
+        runCatching {
+            createFace(
+                it.bytes,
+                "monospace",
+                it.family.ifEmpty { "monospace" },
+                it.weight,
+                it.style,
+                it.index,
+                it.weightAxisValues,
+            )
+        }.getOrNull()
     }
+    private val structured = fontSources.any { it.category != HarfBuzzFontCategory.DEFAULT } ||
+        lazyFontSources.isNotEmpty()
+    private val lazyFaces = HashMap<String, Face?>()
     private val registryFaces = HashMap<String, Face>()
     private val dynamicFaces = HashMap<String, Face>()
     private var colorFace: Face? = null
@@ -257,6 +359,7 @@ class HarfBuzzTextEngine private constructor(
     private val shapeCache = LinkedHashMap<ShapeCacheKey, ShapedLine>()
     private val orderedFacesCache = LinkedHashMap<OrderedFacesKey, List<Face>>()
     private val variationCache = HashMap<String, HbVariation?>()
+    private val scriptTagCache = HashMap<Int, String>()
 
     private data class OrderedFacesKey(
         val family: FontFamily?,
@@ -286,24 +389,14 @@ class HarfBuzzTextEngine private constructor(
         colorFaceLoaded = true
         val path = colorFontPath ?: return null
         colorFace = try {
-            val blob = HbBlob.fromFile(path)
-            val face = HbFace.create(blob)
-            val font = HbFont.create(face)
-            val outlineFont = HbFont.create(face).apply {
-                setScale(face.upem, face.upem)
-                setPpem(face.upem, face.upem)
-            }
-            Face(
-                blob,
-                face,
-                font,
-                outlineFont,
-                GlyphPaths(outlineFont, isColor = true),
-                isColor = true,
+            createFaceFromBlob(
+                blob = HbBlob.fromFile(path),
                 name = "color-emoji",
                 family = "emoji",
                 weight = FontWeight.Normal,
                 style = FontStyle.Normal,
+                order = -1,
+                forceColor = true,
             )
         } catch (_: Exception) {
             null
@@ -342,7 +435,236 @@ class HarfBuzzTextEngine private constructor(
         return created
     }
 
+    private fun matchScore(
+        weight: FontWeight,
+        fontStyle: FontStyle,
+        requestedWeight: FontWeight,
+        requestedStyle: FontStyle,
+    ): Int {
+        val stylePenalty = when {
+            fontStyle == requestedStyle -> 0
+            requestedStyle == FontStyle.Italic && fontStyle == FontStyle.Normal -> 1
+            else -> 2
+        }
+        return stylePenalty * 1000 + abs(weight.value - requestedWeight.value)
+    }
+
+    private fun matchScore(face: Face, style: TextStyle): Int =
+        matchScore(face.weight, face.style, style.fontWeight, style.fontStyle)
+
+    private fun matchScore(source: LazyHarfBuzzFontSource, style: TextStyle): Int =
+        matchScore(source.weight, source.style, style.fontWeight, style.fontStyle)
+
+    private fun familyCategory(family: FontFamily?): HarfBuzzFontCategory = when (family) {
+        FontFamily.Serif -> HarfBuzzFontCategory.SERIF
+        FontFamily.Monospace -> HarfBuzzFontCategory.MONOSPACE
+        FontFamily.Cursive -> HarfBuzzFontCategory.CURSIVE
+        else -> HarfBuzzFontCategory.SANS
+    }
+
+    private fun lazyKey(source: LazyHarfBuzzFontSource): String =
+        "${source.path}|${source.index}|${source.weight.value}|${source.style.name}|" +
+            "${source.category.name}|${source.preferredFaceName.orEmpty()}"
+
+    private fun materializeLazy(
+        source: LazyHarfBuzzFontSource,
+        order: Int,
+        preferredFaceOverride: String? = null,
+    ): Face? {
+        val key = lazyKey(source) + "|" + preferredFaceOverride.orEmpty()
+        if (lazyFaces.containsKey(key)) return lazyFaces[key]
+        val created = try {
+            val blob = HbBlob.fromFile(source.path)
+            try {
+                val faceName = preferredFaceOverride ?: source.preferredFaceName
+                val fallbackIndex = if (
+                    preferredFaceOverride != null && preferredFaceOverride.startsWith("Mono CJK ") &&
+                    source.preferredFaceName?.startsWith("CJK ") == true
+                ) {
+                    source.index + 5
+                } else {
+                    source.index
+                }
+                val index = faceName?.let { name ->
+                    resolveFaceIndexByName(blob.toByteArray(), name, fallbackIndex)
+                } ?: fallbackIndex
+                createFaceFromBlob(
+                    blob = blob,
+                    name = source.family.ifEmpty { source.path.substringAfterLast('/') },
+                    family = source.family,
+                    weight = source.weight,
+                    style = source.style,
+                    index = index,
+                    category = source.category,
+                    scriptTags = source.scriptTags,
+                    order = order,
+                )
+            } catch (error: Throwable) {
+                blob.close()
+                throw error
+            }
+        } catch (_: Exception) {
+            null
+        }
+        lazyFaces[key] = created
+        return created
+    }
+
+    private fun scriptTagOf(cp: Int): String {
+        if (cp in 'A'.code..'Z'.code || cp in 'a'.code..'z'.code || cp in '0'.code..'9'.code) return "Latn"
+        val cached = scriptTagCache[cp]
+        if (cached != null) return cached
+        val tag = runCatching { HbUnicode.scriptTag(cp) }.getOrDefault("Zyyy")
+        if (scriptTagCache.size >= 4096) scriptTagCache.clear()
+        scriptTagCache[cp] = tag
+        return tag
+    }
+
+    private fun isEmojiCluster(codepoints: IntArray): Boolean {
+        if (codepoints.any { it == 0xFE0E }) return false
+        return codepoints.any { cp ->
+            cp == 0xFE0F || cp == 0x200D || cp == 0x20E3 ||
+                cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF ||
+                cp in 0x2300..0x23FF || cp in 0x2B00..0x2BFF ||
+                cp in 0x1F1E6..0x1F1FF || cp in 0x1F3FB..0x1F3FF ||
+                cp in 0xE0020..0xE007F
+        }
+    }
+
+    private fun isClusterIgnorable(cp: Int): Boolean =
+        cp == 0x200D || cp in 0xFE00..0xFE0F || cp in 0xE0020..0xE007F ||
+            cp == 0x20E3 || cp in 0x1F3FB..0x1F3FF
+
+    private fun Face.coversCluster(codepoints: IntArray): Boolean {
+        var checked = false
+        for (cp in codepoints) {
+            if (isClusterIgnorable(cp)) continue
+            checked = true
+            if (!hasGlyph(cp)) return false
+        }
+        return checked || codepoints.any { hasGlyph(it) }
+    }
+
+    private fun ensureLazyFaceForCodepoints(
+        codepoints: IntArray,
+        style: TextStyle,
+        scriptHint: String? = null,
+    ): Face? {
+        if (lazyFontSources.isEmpty()) return null
+        val significant = codepoints.filterNot(::isClusterIgnorable)
+        val tags = significant.map(::scriptTagOf)
+            .filter { it.isNotEmpty() && it != "Zyyy" && it != "Zinh" && it != "Zsye" }
+            .toMutableSet()
+        if (tags.isEmpty() && !scriptHint.isNullOrEmpty() &&
+            scriptHint != "Zyyy" && scriptHint != "Zinh" && scriptHint != "Zsye"
+        ) {
+            tags.add(scriptHint)
+        }
+        val candidates = lazyFontSources.withIndex().filter {
+            it.value.category == HarfBuzzFontCategory.CJK || it.value.category == HarfBuzzFontCategory.FALLBACK
+        }
+        val matching = if (tags.isEmpty()) {
+            candidates.filter { it.value.scriptTags.isEmpty() }
+        } else {
+            candidates.filter { entry -> entry.value.scriptTags.any { it in tags } }
+        }
+        val generic = if (tags.isEmpty()) emptyList() else {
+            candidates.filter { it.value.scriptTags.isEmpty() }
+        }
+        val emojiCluster = isEmojiCluster(codepoints)
+        // CJK punctuation has Common script; keep CJK as a last resort for
+        // non-emoji clusters while avoiding a 19 MB load for missing emoji.
+        val cjkFallback = if (tags.isEmpty() && !emojiCluster) {
+            candidates.filter { it.value.category == HarfBuzzFontCategory.CJK }
+        } else {
+            emptyList()
+        }
+        val groups = listOf(matching, generic, cjkFallback)
+        val wantsSerif = style.fontFamily == FontFamily.Serif
+        val ordered = groups.flatMap { group ->
+            group.distinctBy { it.index }
+                .sortedWith(
+                    compareBy(
+                        {
+                            val source = it.value
+                            var score = matchScore(source, style)
+                            if (source.category == HarfBuzzFontCategory.CJK) {
+                                val serif = source.family.contains("Serif", ignoreCase = true)
+                                score += when {
+                                    wantsSerif && !serif -> 10_000
+                                    !wantsSerif && serif -> 2_000
+                                    else -> 0
+                                }
+                            }
+                            if (emojiCluster && source.family == "Noto Emoji") score -= 5_000
+                            score
+                        },
+                        { it.index },
+                    ),
+                )
+        }.distinctBy { it.index }
+        for (entry in ordered) {
+            val source = entry.value
+            val faceNameOverride = if (
+                style.fontFamily == FontFamily.Monospace &&
+                source.preferredFaceName != null &&
+                source.preferredFaceName.startsWith("CJK ")
+            ) {
+                "Mono ${source.preferredFaceName}"
+            } else {
+                null
+            }
+            val face = materializeLazy(source, fontSources.size + entry.index, faceNameOverride) ?: continue
+            if (face.coversCluster(codepoints)) return face
+        }
+        return null
+    }
+
+    private fun familyFaces(category: HarfBuzzFontCategory, style: TextStyle): List<Face> {
+        val eager = faces.filter { it.category == category }
+            .sortedWith(compareBy({ matchScore(it, style) }, { it.order }))
+        val lazy = lazyFontSources.withIndex()
+            .filter { it.value.category == category }
+            .sortedWith(compareBy({ matchScore(it.value, style) }, { it.index }))
+        val selected = ArrayList<Face>(eager.size + 1)
+        if (eager.isEmpty()) {
+            for ((index, source) in lazy) {
+                val face = materializeLazy(source, fontSources.size + index) ?: continue
+                selected.add(face)
+                break
+            }
+        } else {
+            val bestEager = matchScore(eager.first(), style)
+            for ((index, source) in lazy) {
+                val score = matchScore(source, style)
+                if (score >= bestEager) break
+                val face = materializeLazy(source, fontSources.size + index) ?: continue
+                selected.add(face)
+                break
+            }
+            selected.addAll(eager)
+        }
+        return selected.sortedWith(compareBy({ matchScore(it, style) }, { it.order }))
+    }
+
+    private fun structuredBaseFaces(style: TextStyle): List<Face> {
+        val category = familyCategory(style.fontFamily)
+        val result = ArrayList<Face>()
+        result.addAll(familyFaces(category, style))
+        if (category != HarfBuzzFontCategory.SANS) {
+            result.addAll(familyFaces(HarfBuzzFontCategory.SANS, style))
+        }
+        for (face in faces) {
+            if (result.none { it === face }) {
+                result.add(face)
+            }
+        }
+        if (result.isEmpty()) result.addAll(faces)
+        return result
+    }
+
     private fun baseFaces(style: TextStyle): List<Face> {
+        if (structured) return structuredBaseFaces(style)
         val primary = when {
             style.fontFamily == FontFamily.Monospace -> monospaceFace
             style.fontStyle == FontStyle.Italic -> italicFace
@@ -357,10 +679,12 @@ class HarfBuzzTextEngine private constructor(
     private fun orderedFaces(style: TextStyle): List<Face> {
         syncRegistry()
         val family = style.fontFamily
+        val cacheKey = if (family != null) OrderedFacesKey(family, style.fontWeight, style.fontStyle) else null
+        if (cacheKey != null) {
+            orderedFacesCache[cacheKey]?.let { return it }
+        }
         val base = baseFaces(style)
-        if (family == null || family == FontFamily.Default) return base
-        val cacheKey = OrderedFacesKey(family, style.fontWeight, style.fontStyle)
-        orderedFacesCache[cacheKey]?.let { return it }
+        if (family == null || cacheKey == null) return base
         val preferred = ArrayList<Face>()
         for (candidate in ThorVgFontRegistry.candidates(family, style.fontWeight, style.fontStyle)) {
             val face = ensureFace(candidate) ?: continue
@@ -447,10 +771,11 @@ class HarfBuzzTextEngine private constructor(
         var maxAdvance = 0f
         var maxInkBottom = 0f
         var y = 0f
-        val ordered = orderedFaces(style)
-        val layout = selectFace(request.text, ordered) ?: return emptyLayout(request)
         val opticalSize = style.fontSize.value * request.density.fontScale
+        val ordered = orderedFaces(style)
+        val layout = selectFace(request.text, ordered, style) ?: return emptyLayout(request)
         ordered.forEach { configure(it, size, opticalSize, style) }
+        configure(layout, size, opticalSize, style)
         colorFace()?.let { configure(it, size, opticalSize, style) }
         val ascent = layout.ascent.coerceAtLeast(1f)
         val descent = layout.descent.coerceAtLeast(0f)
@@ -763,7 +1088,7 @@ class HarfBuzzTextEngine private constructor(
             registryGeneration = registryGeneration,
         )
         shapeCache[key]?.let { return it }
-        val result = shapeLine(text, size, availableFaces, rtl, letterSpacing)
+        val result = shapeLine(text, size, opticalSize, availableFaces, rtl, letterSpacing, style)
         if (shapeCache.size >= 1024) {
             shapeCache.keys.firstOrNull()?.let(shapeCache::remove)
         }
@@ -775,10 +1100,11 @@ class HarfBuzzTextEngine private constructor(
         check(!closed) { "text engine is closed" }
         syncRegistry()
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
-        val ordered = orderedFaces(request.style)
-        val face = selectFace(request.text, ordered) ?: return 0f to Unit
         val opticalSize = request.style.fontSize.value * request.density.fontScale
+        val ordered = orderedFaces(request.style)
+        val face = selectFace(request.text, ordered, request.style) ?: return 0f to Unit
         ordered.forEach { configure(it, size, opticalSize, request.style) }
+        configure(face, size, opticalSize, request.style)
         colorFace()?.let { configure(it, size, opticalSize, request.style) }
         val letterSpacing = with(request.density) { request.style.letterSpacing.toPx() }
         val line = shapeLineCached(
@@ -884,12 +1210,37 @@ class HarfBuzzTextEngine private constructor(
         else -> 0.05f
     }
 
-    private fun selectFace(text: String, availableFaces: List<Face> = faces): Face? {
+    private fun textCodepoints(text: String): IntArray {
+        if (text.isEmpty()) return IntArray(0)
+        val result = ArrayList<Int>(text.length)
+        var index = 0
+        while (index < text.length) {
+            val cp = codePointAt(text, index)
+            result.add(cp)
+            index += if (cp > 0xFFFF) 2 else 1
+        }
+        return result.toIntArray()
+    }
+
+    private fun selectFace(
+        text: String,
+        availableFaces: List<Face> = faces,
+        style: TextStyle? = null,
+    ): Face? {
         for (entry in availableFaces) {
             if (entry.covers(text)) return entry
         }
-        colorFace()?.let { entry ->
-            if (entry.covers(text)) return entry
+        val codepoints = textCodepoints(text)
+        val emoji = isEmojiCluster(codepoints)
+        if (emoji) {
+            colorFace()?.takeIf { it.coversCluster(codepoints) }?.let { return it }
+        }
+        colorFace()?.takeIf { it.covers(text) }?.let { return it }
+        if (style != null) {
+            ensureLazyFaceForCodepoints(codepoints, style)?.let { return it }
+        }
+        if (!emoji) {
+            colorFace()?.takeIf { it.coversCluster(codepoints) }?.let { return it }
         }
         return availableFaces.firstOrNull() ?: faces.firstOrNull()
     }
@@ -1153,14 +1504,17 @@ class HarfBuzzTextEngine private constructor(
     private fun shapeLine(
         text: String,
         size: Float,
+        opticalSize: Float,
         availableFaces: List<Face>,
         rtl: Boolean,
         letterSpacing: Float,
+        style: TextStyle,
     ): ShapedLine {
         if (text.isEmpty()) return ShapedLine(emptyList(), 0f)
         val primary = availableFaces.firstOrNull()
         if (!rtl && primary != null && isSimpleAscii(text) && primary.covers(text)) {
-            val shaped = shapeRun(text, size, primary, false)
+            configure(primary, size, opticalSize, style)
+            val shaped = shapeRun(text, size, primary, false, "Latn")
             var advance = shaped.advance
             if (letterSpacing != 0f && shaped.glyphs.size > 1) {
                 advance += letterSpacing * (shaped.glyphs.size - 1)
@@ -1169,8 +1523,9 @@ class HarfBuzzTextEngine private constructor(
         }
         val glyphs = ArrayList<ShapedGlyph>()
         var advance = 0f
-        for (run in splitRuns(text, rtl, availableFaces)) {
-            val shaped = shapeRun(run.text, size, run.face, run.rtl)
+        for (run in splitRuns(text, rtl, availableFaces, style)) {
+            configure(run.face, size, opticalSize, style)
+            val shaped = shapeRun(run.text, size, run.face, run.rtl, run.script)
             for (glyph in shaped.glyphs) {
                 glyphs.add(glyph.copy(cluster = run.start + glyph.cluster))
             }
@@ -1190,23 +1545,37 @@ class HarfBuzzTextEngine private constructor(
         return true
     }
 
-    private data class TextRun(val face: Face, val text: String, val rtl: Boolean = false, val start: Int = 0)
+    private data class TextRun(
+        val face: Face,
+        val text: String,
+        val rtl: Boolean = false,
+        val start: Int = 0,
+        val level: Int = 0,
+        val script: String = "",
+    )
 
     /**
      * Splits a line into runs that share a fallback face, bidi level and script.
      * Clusters are kept intact so combining marks, variation selectors and ZWJ
      * emoji sequences are never handed to different fonts.
      */
-    private fun splitRuns(text: String, baseRtl: Boolean, availableFaces: List<Face>): List<TextRun> {
+    private fun splitRuns(
+        text: String,
+        baseRtl: Boolean,
+        availableFaces: List<Face>,
+        style: TextStyle,
+    ): List<TextRun> {
         if (text.isEmpty()) return emptyList()
         val runs = ArrayList<TextRun>()
-        val baseLevel = if (baseRtl) 1 else 0
-        var previousScript = 0
+        val levels = resolveBidiLevels(text, baseRtl)
+        val fallbackLevel = if (baseRtl) 1 else 0
+        var previousScript = ""
         var runStart = 0
         var runEnd = 0
         var runFace: Face? = null
         var runRtl = false
-        var runScript = 0
+        var runScript = ""
+        var runLevel = 0
         var index = 0
         while (index < text.length) {
             val clusterStart = index
@@ -1215,44 +1584,58 @@ class HarfBuzzTextEngine private constructor(
                 clusterEnd = nextScalar(text, clusterEnd)
             }
             val codepoints = codepoints(text, clusterStart until clusterEnd)
-            val face = faceForCluster(codepoints, availableFaces) ?: return emptyList()
-            val level = bidiLevel(codepoints, baseLevel)
-            var script = codepoints.firstOrNull()?.let(::scriptOf) ?: 0
-            if (script <= 0) script = previousScript
-            if (script > 0) previousScript = script
-            val rtlRun = level == 1
-                if (runFace != null && runFace === face && runRtl == rtlRun && runScript == script) {
-                    runEnd = clusterEnd
-                    if (script > 0) runScript = script
-                } else {
-                    if (runFace != null) {
-                        runs.add(TextRun(runFace, text.substring(runStart, runEnd), runRtl, runStart))
-                    }
-                    runStart = clusterStart
-                    runEnd = clusterEnd
-                    runFace = face
-                    runRtl = rtlRun
-                    runScript = script
+            val level = levels.getOrElse(clusterStart) { fallbackLevel }
+            val script = scriptTagForCluster(codepoints, previousScript)
+            val face = faceForCluster(codepoints, availableFaces, style, script) ?: return emptyList()
+            if (script.isNotEmpty()) previousScript = script
+            val rtlRun = level % 2 == 1
+            if (runFace != null && runFace === face && runRtl == rtlRun &&
+                runScript == script && runLevel == level
+            ) {
+                runEnd = clusterEnd
+            } else {
+                if (runFace != null) {
+                    runs.add(
+                        TextRun(
+                            face = runFace,
+                            text = text.substring(runStart, runEnd),
+                            rtl = runRtl,
+                            start = runStart,
+                            level = runLevel,
+                            script = runScript,
+                        ),
+                    )
                 }
+                runStart = clusterStart
+                runEnd = clusterEnd
+                runFace = face
+                runRtl = rtlRun
+                runScript = script
+                runLevel = level
+            }
             index = clusterEnd
         }
         if (runFace != null) {
-            runs.add(TextRun(runFace, text.substring(runStart, runEnd), runRtl, runStart))
+            runs.add(
+                TextRun(
+                    face = runFace,
+                    text = text.substring(runStart, runEnd),
+                    rtl = runRtl,
+                    start = runStart,
+                    level = runLevel,
+                    script = runScript,
+                ),
+            )
         }
         if (runs.size > 1) {
-            fun levelOf(run: TextRun): Int = if (baseRtl) {
-                if (run.rtl) 1 else 2
-            } else {
-                if (run.rtl) 1 else 0
-            }
-            val minOdd = runs.map(::levelOf).filter { it % 2 == 1 }.minOrNull() ?: return runs
-            val maxLevel = runs.maxOf(::levelOf)
+            val minOdd = runs.map { it.level }.filter { it % 2 == 1 }.minOrNull() ?: return runs
+            val maxLevel = runs.maxOf { it.level }
             for (level in maxLevel downTo minOdd) {
                 var start = 0
                 while (start < runs.size) {
-                    if (levelOf(runs[start]) >= level) {
+                    if (runs[start].level >= level) {
                         var end = start + 1
-                        while (end < runs.size && levelOf(runs[end]) >= level) end++
+                        while (end < runs.size && runs[end].level >= level) end++
                         if (end - start > 1) runs.subList(start, end).reverse()
                         start = end
                     } else {
@@ -1264,79 +1647,70 @@ class HarfBuzzTextEngine private constructor(
         return runs
     }
 
-    private fun scriptOfRun(text: String): Int {
-        var script = 0
-        var index = 0
-        while (index < text.length) {
-            val cp = codePointAt(text, index)
-            val next = scriptOf(cp)
-            if (next > 0) script = next
-            index += if (cp > 0xFFFF) 2 else 1
+    private fun scriptTagForCluster(codepoints: IntArray, previousScript: String): String {
+        if (isEmojiCluster(codepoints)) return ""
+        var fallback = ""
+        for (cp in codepoints) {
+            if (isClusterIgnorable(cp)) continue
+            val tag = scriptTagOf(cp)
+            if (tag.isNotEmpty() && tag != "Zyyy" && tag != "Zinh" && tag != "Zsye") return tag
+            if (tag == "Zyyy" || tag == "Zsye") fallback = previousScript
         }
-        return script
+        return fallback.ifEmpty { previousScript }
     }
 
-    private fun faceForCluster(codepoints: IntArray, availableFaces: List<Face>): Face? {
-        availableFaces.firstOrNull { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
-            ?.let { return it }
-        colorFace()?.takeIf { face -> codepoints.all { cp -> face.font.glyph(cp)?.let { it != 0 } == true } }
-            ?.let { return it }
+    private fun faceForCluster(
+        codepoints: IntArray,
+        availableFaces: List<Face>,
+        style: TextStyle,
+        scriptHint: String = "",
+    ): Face? {
+        val emoji = isEmojiCluster(codepoints)
+        if (emoji) {
+            colorFace()?.takeIf { it.coversCluster(codepoints) }?.let { return it }
+        }
+        availableFaces.firstOrNull { it.coversCluster(codepoints) }?.let { return it }
+        if (!emoji) {
+            colorFace()?.takeIf { it.coversCluster(codepoints) }?.let { return it }
+        }
+        ensureLazyFaceForCodepoints(codepoints, style, scriptHint)?.let { return it }
         val base = codepoints.firstOrNull() ?: return availableFaces.firstOrNull() ?: faces.firstOrNull()
-        return faceFor(base, availableFaces)
+        return faceFor(base, availableFaces, style, scriptHint)
     }
 
-    private fun faceFor(codepoint: Int, availableFaces: List<Face> = faces): Face? {
-        for (face in availableFaces) {
-            if (face.font.glyph(codepoint)?.let { it != 0 } == true) return face
+    private fun faceFor(
+        codepoint: Int,
+        availableFaces: List<Face> = faces,
+        style: TextStyle? = null,
+        scriptHint: String? = null,
+    ): Face? {
+        availableFaces.firstOrNull { it.hasGlyph(codepoint) }?.let { return it }
+        colorFace()?.takeIf { it.hasGlyph(codepoint) }?.let { return it }
+        if (style != null) {
+            ensureLazyFaceForCodepoints(intArrayOf(codepoint), style, scriptHint)?.let { return it }
         }
-        return colorFace()?.takeIf { face ->
-            face.font.glyph(codepoint)?.let { it != 0 } == true
-        } ?: availableFaces.firstOrNull() ?: faces.firstOrNull()
+        return availableFaces.firstOrNull() ?: faces.firstOrNull()
     }
 
     private fun isClusterContinuation(text: String, clusterStart: Int, index: Int): Boolean {
-        val previous = codePointAt(text, previousScalar(text, index))
+        val previousIndex = previousScalar(text, index)
+        val previous = codePointAt(text, previousIndex)
         val cp = codePointAt(text, index)
         if (isCombining(cp) || cp in 0xFE00..0xFE0F || cp in 0xE0100..0xE01EF) return true
         if (cp == 0x200D || previous == 0x200D) return true
         if (cp in 0x1F3FB..0x1F3FF || cp == 0x20E3) return true
         if (cp in 0xE0020..0xE007F) return true
         if (cp in 0x1F1E6..0x1F1FF && previous in 0x1F1E6..0x1F1FF) {
-            return clusterStart == previousScalar(text, previousScalar(text, index))
+            // Pair two regional indicators, then start a new cluster for the
+            // next flag so adjacent flags do not merge into one run.
+            return previousIndex == clusterStart
         }
         if (previous == 0x000D && cp == 0x000A) return true
         return false
     }
 
-    private fun bidiLevel(codepoints: IntArray, baseLevel: Int): Int {
-        for (cp in codepoints) {
-            when (cp) {
-                in 0x0590..0x08FF, in 0xFB1D..0xFDFF, in 0xFE70..0xFEFF, in 0x10800..0x10FFF -> return 1
-                in 0x0030..0x0039, in 0x0041..0x005A, in 0x0061..0x007A, in 0x00C0..0x02FF,
-                in 0x0370..0x052F, in 0x0900..0x1FFF, in 0x2C00..0xD7FF,
-                in 0x1E00..0x1FFF -> return 0
-            }
-        }
-        return baseLevel
-    }
-
     private fun isCombining(cp: Int): Boolean = cp in 0x0300..0x036F ||
         cp in 0x1AB0..0x1AFF || cp in 0x1DC0..0x1DFF || cp in 0x20D0..0x20FF || cp in 0xFE20..0xFE2F
-
-    private fun scriptOf(cp: Int): Int = when (cp) {
-        in 0x0041..0x007A, in 0x00C0..0x024F, in 0x1E00..0x1EFF -> 1 // Latin
-        in 0x0370..0x03FF, in 0x1F00..0x1FFF -> 2 // Greek
-        in 0x0400..0x052F, in 0x2DE0..0x2DFF, in 0xA640..0xA69F -> 3 // Cyrillic
-        in 0x0590..0x05FF, in 0xFB1D..0xFB4F -> 4 // Hebrew
-        in 0x0600..0x06FF, in 0x0750..0x077F, in 0x08A0..0x08FF, in 0xFB50..0xFDFF, in 0xFE70..0xFEFF -> 5 // Arabic
-        in 0x0900..0x097F -> 6 // Devanagari
-        in 0x0E00..0x0E7F -> 7 // Thai
-        in 0x2E80..0x2FFF, in 0x3400..0x4DBF, in 0x4E00..0x9FFF, in 0xF900..0xFAFF, in 0x20000..0x2FA1F -> 8 // Han
-        in 0x3040..0x309F -> 9 // Hiragana
-        in 0x30A0..0x30FF -> 10 // Katakana
-        in 0x1100..0x11FF, in 0xAC00..0xD7AF -> 11 // Hangul
-        else -> 0
-    }
 
     private fun nextScalar(text: String, index: Int): Int {
         val first = text[index].code
@@ -1375,12 +1749,53 @@ class HarfBuzzTextEngine private constructor(
         return result.toIntArray()
     }
 
-    private fun shapeRun(text: String, size: Float, face: Face, rtl: Boolean): ShapedLine {
+    private fun appendCodePoint(builder: StringBuilder, cp: Int) {
+        if (cp <= 0xFFFF) {
+            builder.append(cp.toChar())
+        } else {
+            val value = cp - 0x10000
+            builder.append((0xD800 + (value shr 10)).toChar())
+            builder.append((0xDC00 + (value and 0x3FF)).toChar())
+        }
+    }
+
+    private fun mirrorRtlText(text: String): String {
+        if (text.isEmpty()) return text
+        val builder = StringBuilder(text.length)
+        var index = 0
+        while (index < text.length) {
+            val cp = codePointAt(text, index)
+            val length = if (cp > 0xFFFF) 2 else 1
+            val mirrored = runCatching { HbUnicode.mirroring(cp) }.getOrDefault(0)
+            val target = if (mirrored > 0 && mirrored != cp) mirrored else cp
+            val targetLength = if (target > 0xFFFF) 2 else 1
+            if (targetLength == length) {
+                appendCodePoint(builder, target)
+            } else {
+                builder.append(text, index, index + length)
+            }
+            index += length
+        }
+        return builder.toString()
+    }
+
+    private fun shapeRun(
+        text: String,
+        size: Float,
+        face: Face,
+        rtl: Boolean,
+        script: String = "",
+    ): ShapedLine {
         val buffer = HbBuffer.create()
         try {
-            buffer.addUtf16(text)
+            val shapedText = if (rtl) mirrorRtlText(text) else text
+            buffer.addUtf16(shapedText)
             buffer.guessSegmentProperties()
-            if (rtl) buffer.direction = HbDirection.RTL
+            buffer.direction = if (rtl) HbDirection.RTL else HbDirection.LTR
+            if (script.isNotEmpty() && script != "Zyyy" && script != "Zinh" && script != "Zsye") {
+                runCatching { buffer.setScript(script) }
+            }
+            language?.let { buffer.language = it }
             HarfBuzz.shape(face.font, buffer)
             val infos = buffer.glyphInfos()
             val positions = buffer.glyphPositions()
@@ -1440,6 +1855,8 @@ class HarfBuzzTextEngine private constructor(
         registryFaces.clear()
         dynamicFaces.values.forEach { it.close() }
         dynamicFaces.clear()
+        lazyFaces.values.forEach { it?.close() }
+        lazyFaces.clear()
         italicFace?.close()
         monospaceFace?.close()
         colorFace?.close()
@@ -1452,6 +1869,33 @@ class HarfBuzzTextEngine private constructor(
  * scaled to units-per-em, so path coordinates stay in font units and can be
  * shared by every text size.
  */
+internal fun harfBuzzCompositeBlendMode(mode: Int): BlendMode = when (mode) {
+    0 -> BlendMode.Clear
+    1 -> BlendMode.Src
+    2 -> BlendMode.SrcOver
+    3 -> BlendMode.SrcIn
+    4 -> BlendMode.SrcOut
+    5 -> BlendMode.SrcAtop
+    6 -> BlendMode.Xor
+    7 -> BlendMode.Plus
+    8 -> BlendMode.Screen
+    9 -> BlendMode.Overlay
+    10 -> BlendMode.Darken
+    11 -> BlendMode.Lighten
+    12 -> BlendMode.ColorDodge
+    13 -> BlendMode.ColorBurn
+    14 -> BlendMode.HardLight
+    15 -> BlendMode.SoftLight
+    16 -> BlendMode.Difference
+    17 -> BlendMode.Exclusion
+    18 -> BlendMode.Multiply
+    19 -> BlendMode.Hue
+    20 -> BlendMode.Saturation
+    21 -> BlendMode.Color
+    22 -> BlendMode.Luminosity
+    else -> BlendMode.SrcOver
+}
+
 private data class GlyphStyleKey(val bold: Float, val slant: Float, val variations: List<HbVariation>)
 
 private class GlyphMaskKey(
@@ -1586,7 +2030,7 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         if (colors.containsKey(key)) return colors[key]
         val result = try {
             val ops = font.paintGlyph(glyph)
-            val image = ops.filterIsInstance<HbPaintOp.Image>().firstOrNull()
+            val image = ops.singleOrNull() as? HbPaintOp.Image
             if (image != null) {
                 val bitmap = ThorVg.renderImage(image.bytes, image.width, image.height)
                 ColorGlyphImage(bitmap, image.extents ?: font.glyphExtents(glyph))
@@ -1638,6 +2082,8 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         var pendingClipPath: Path? = null
         var currentBrush: Brush = Brush.Solid(Color.Black)
         var colorGlyphPath: Path? = null
+        var currentBlend = BlendMode.SrcOver
+        val blendStack = ArrayList<BlendMode>()
 
         fun colorOf(color: HbColor): Color =
             Color.fromArgb(color.alpha, color.red, color.green, color.blue)
@@ -1647,11 +2093,11 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
             val clipPath = clip?.path
             val clipRect = clip?.rect
             if (clipPath != null) {
-                builder.drawPath(clipPath, brush, fillType = clip.fillType)
+                builder.drawPath(clipPath, brush, fillType = clip.fillType, blendMode = currentBlend)
             } else if (clipRect != null) {
-                builder.drawRect(clipRect, brush)
+                builder.drawRect(clipRect, brush, blendMode = currentBlend)
             } else {
-                colorGlyphPath?.let { builder.drawPath(it, brush) }
+                colorGlyphPath?.let { builder.drawPath(it, brush, blendMode = currentBlend) }
             }
         }
 
@@ -1711,7 +2157,7 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                 is HbPaintOp.FillGlyph -> {
                     val fillPath = if (op.isForeground) colorGlyphPath else path(op.glyph)
                     if (fillPath != null) {
-                        builder.drawPath(fillPath, Brush.Solid(colorOf(op.color)))
+                        builder.drawPath(fillPath, Brush.Solid(colorOf(op.color)), blendMode = currentBlend)
                     }
                 }
                 is HbPaintOp.Color -> {
@@ -1773,11 +2219,38 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
                         }
                     }
                 }
-                is HbPaintOp.Image,
-                HbPaintOp.PushGroup,
-                is HbPaintOp.PushGroupFor,
-                is HbPaintOp.PopGroup,
-                -> Unit
+                is HbPaintOp.Image -> {
+                    val bitmap = runCatching { ThorVg.renderImage(op.bytes, op.width, op.height) }.getOrNull()
+                    val imageExtents = op.extents ?: font.glyphExtents(glyph)
+                    if (bitmap != null && imageExtents != null) {
+                        val left = imageExtents.xBearing.toFloat()
+                        val top = imageExtents.yBearing.toFloat()
+                        val right = left + imageExtents.width
+                        val bottom = top - imageExtents.height
+                        builder.drawImage(
+                            image = bitmap,
+                            destination = Rect(
+                                minOf(left, right),
+                                minOf(top, bottom),
+                                maxOf(left, right),
+                                maxOf(top, bottom),
+                            ),
+                            blendMode = currentBlend,
+                        )
+                    }
+                }
+                HbPaintOp.PushGroup -> {
+                    blendStack.add(currentBlend)
+                }
+                is HbPaintOp.PushGroupFor -> {
+                    blendStack.add(currentBlend)
+                    currentBlend = harfBuzzCompositeBlendMode(op.mode)
+                }
+                is HbPaintOp.PopGroup -> {
+                    if (blendStack.isNotEmpty()) {
+                        currentBlend = blendStack.removeAt(blendStack.lastIndex)
+                    }
+                }
             }
         }
         val list = builder.build()

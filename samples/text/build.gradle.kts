@@ -159,6 +159,11 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(projects.renderer)
         }
+        jvmTest.dependencies {
+            implementation(libs.kotlin.test.junit5)
+            runtimeOnly(libs.junit.jupiter.engine)
+            runtimeOnly(libs.junit.platform.launcher)
+        }
     }
 }
 

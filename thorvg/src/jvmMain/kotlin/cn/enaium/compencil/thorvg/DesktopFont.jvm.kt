@@ -28,3 +28,10 @@ package cn.enaium.compencil.thorvg
  * same coverage-mask contract as the other engines.
  */
 fun loadDesktopTextEngine(): HarfBuzzTextEngine? = loadDesktopHarfBuzzTextEngine()
+
+/**
+ * Opens the JVM desktop text engine with an explicit BCP-47 locale for
+ * locale-sensitive CJK face and HarfBuzz language selection.
+ */
+fun loadDesktopTextEngine(locale: String?): HarfBuzzTextEngine? =
+    loadDesktopHarfBuzzTextEngine(locale)
