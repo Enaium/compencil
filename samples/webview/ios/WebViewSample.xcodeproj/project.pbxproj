@@ -1,0 +1,372 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A7E0109783F2322FABA1BF4B /* WebViewSample.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = E978D51E323DACA283FF7D1C /* WebViewSample.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		D83CB48C56B291218139325B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90E177359D090785C7E6A57F /* main.swift */; };
+		E3E392C01B3B44DED43AE5D3 /* WebViewSample.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E978D51E323DACA283FF7D1C /* WebViewSample.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E9C52332617236B18BCB2DE2 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				A7E0109783F2322FABA1BF4B /* WebViewSample.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		90E177359D090785C7E6A57F /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		E1856A2F92D2347D9B347A7B /* WebViewDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WebViewDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E978D51E323DACA283FF7D1C /* WebViewSample.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebViewSample.framework; path = build/WebViewSample.framework; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7FC2631BBAF5EB8BCA372D68 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3E392C01B3B44DED43AE5D3 /* WebViewSample.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0D076E4810FEE3531339A694 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				90E177359D090785C7E6A57F /* main.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		34423582CC5E62D9FE13506E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E1856A2F92D2347D9B347A7B /* WebViewDemo.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		62A338E20BCF7C4F57E84A22 = {
+			isa = PBXGroup;
+			children = (
+				0D076E4810FEE3531339A694 /* Sources */,
+				F3D7EE90341158D74363C625 /* Frameworks */,
+				34423582CC5E62D9FE13506E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F3D7EE90341158D74363C625 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				E978D51E323DACA283FF7D1C /* WebViewSample.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BAA3587AC77C0B1602F39D36 /* WebViewDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3E7084892A33D1C0FA9E8102 /* Build configuration list for PBXNativeTarget "WebViewDemo" */;
+			buildPhases = (
+				5ACF6FF57AB4ADD3B0FF2C1C /* Build Kotlin iOS framework */,
+				F7307BAB8FD2C0DFFDFD15B7 /* Sources */,
+				7FC2631BBAF5EB8BCA372D68 /* Frameworks */,
+				E9C52332617236B18BCB2DE2 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WebViewDemo;
+			packageProductDependencies = (
+			);
+			productName = WebViewDemo;
+			productReference = E1856A2F92D2347D9B347A7B /* WebViewDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DFBFE55047A30B442811CCAE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 65A9666154AFEFD3A319669C /* Build configuration list for PBXProject "WebViewSample" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 62A338E20BCF7C4F57E84A22;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 34423582CC5E62D9FE13506E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BAA3587AC77C0B1602F39D36 /* WebViewDemo */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		5ACF6FF57AB4ADD3B0FF2C1C /* Build Kotlin iOS framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Kotlin iOS framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\ncd \"$SRCROOT/../../..\"\nif [ \"$CONFIGURATION\" = \"Release\" ]; then\n  gradle_configuration=\"Release\"\n  framework_kind=\"releaseFramework\"\nelse\n  gradle_configuration=\"Debug\"\n  framework_kind=\"debugFramework\"\nfi\nframework_destination=\"$SRCROOT/build\"\nrm -rf \"$framework_destination/WebViewSample.framework\"\nmkdir -p \"$framework_destination\"\nif [ \"$PLATFORM_NAME\" = \"iphoneos\" ]; then\n  ./gradlew --console=plain \":samples:webview:link${gradle_configuration}FrameworkIosArm64\"\n  cp -R \"$SRCROOT/../build/bin/iosArm64/$framework_kind/WebViewSample.framework\" \"$framework_destination/\"\nelif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then\n  build_arm64=0\n  build_x64=0\n  case \"$ARCHS\" in *arm64*) build_arm64=1 ;; esac\n  case \"$ARCHS\" in *x86_64*) build_x64=1 ;; esac\n  if [ \"$build_arm64\" = 0 ] && [ \"$build_x64\" = 0 ]; then build_arm64=1; fi\n  tasks=\"\"\n  if [ \"$build_arm64\" = 1 ]; then\n    tasks=\"$tasks :samples:webview:link${gradle_configuration}FrameworkIosSimulatorArm64\"\n  fi\n  if [ \"$build_x64\" = 1 ]; then\n    tasks=\"$tasks :samples:webview:link${gradle_configuration}FrameworkIosX64\"\n  fi\n  ./gradlew --console=plain $tasks\n  arm64_framework=\"$SRCROOT/../build/bin/iosSimulatorArm64/$framework_kind/WebViewSample.framework\"\n  x64_framework=\"$SRCROOT/../build/bin/iosX64/$framework_kind/WebViewSample.framework\"\n  if [ \"$build_arm64\" = 1 ] && [ \"$build_x64\" = 1 ]; then\n    cp -R \"$arm64_framework\" \"$framework_destination/\"\n    lipo -create \"$arm64_framework/WebViewSample\" \"$x64_framework/WebViewSample\" -output \"$framework_destination/WebViewSample.framework/WebViewSample\"\n  elif [ \"$build_arm64\" = 1 ]; then\n    cp -R \"$arm64_framework\" \"$framework_destination/\"\n  else\n    cp -R \"$x64_framework\" \"$framework_destination/\"\n  fi\nelse\n  echo \"Unsupported iOS platform: $PLATFORM_NAME\" >&2\n  exit 1\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F7307BAB8FD2C0DFFDFD15B7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D83CB48C56B291218139325B /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		83E83C5DFA49053D7143C993 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E245A2D85201C2BA87A7770E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/build",
+					"\"build\"",
+				);
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					WebViewSample,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cn.enaium.compencil.samples.webview.ios;
+				PRODUCT_MODULE_NAME = WebViewDemo;
+				PRODUCT_NAME = WebViewSample;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E39F77A715D8D0A53C368BF5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/build",
+					"\"build\"",
+				);
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					WebViewSample,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cn.enaium.compencil.samples.webview.ios;
+				PRODUCT_MODULE_NAME = WebViewDemo;
+				PRODUCT_NAME = WebViewSample;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E72D433B5D5F59E4ABAF1312 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3E7084892A33D1C0FA9E8102 /* Build configuration list for PBXNativeTarget "WebViewDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E245A2D85201C2BA87A7770E /* Debug */,
+				E39F77A715D8D0A53C368BF5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		65A9666154AFEFD3A319669C /* Build configuration list for PBXProject "WebViewSample" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E72D433B5D5F59E4ABAF1312 /* Debug */,
+				83E83C5DFA49053D7143C993 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DFBFE55047A30B442811CCAE /* Project object */;
+}

@@ -117,6 +117,69 @@ Native SDL hosts create AppKit or UIKit windows on Apple platforms. iOS uses
 platform text shaping and UIKit accessibility elements. The same composition
 code can run on macOS, Linux, and Windows native targets.
 
+### Native UIKit views
+
+On iOS and tvOS, `UIKitView` embeds a `UIView` through a transparent UIKit
+overlay above the SDL root view. `SdlApplication` installs the per-window host
+and provides it through `LocalUIKitViewHost`. The factory, update, and release
+callbacks run on the main thread. Compencil synchronizes the native view's
+frame, visibility, and z-order during layout and scrolling; the host passes
+touches outside native views through to the SDL surface, while native views
+receive their own touches and keyboard input.
+
+```kotlin
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.UIKitView
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.height
+import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
+
+private class WebViewRequestTracker {
+    var lastUrl: String? = null
+}
+
+@Composable
+fun EmbeddedWKWebView(url: String) {
+    val requests = remember { WebViewRequestTracker() }
+    UIKitView(
+        factory = {
+            WKWebView(
+                frame = CGRectMake(0.0, 0.0, 0.0, 0.0),
+                configuration = WKWebViewConfiguration(),
+            )
+        },
+        modifier = Modifier.fillMaxWidth().height(320.dp),
+        update = { webView ->
+            if (requests.lastUrl != url) {
+                val nsUrl = NSURL.URLWithString(url) ?: return@UIKitView
+                requests.lastUrl = url
+                webView.loadRequest(NSURLRequest(nsUrl))
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.navigationDelegate = null
+            webView.UIDelegate = null
+        },
+    )
+}
+```
+
+The native view sits above Compencil drawing: Compencil popups and dialogs
+cannot cover it, only root rectangular visibility and frame/scroll updates are
+applied, and ancestor clips, non-rectangular clips, draw-time transforms, or
+opacity are not mirrored. The host does not arbitrate cooperative gestures
+with Compencil scrolling; native views own touches inside their bounds. Custom
+UIKit hosts provide their overlay through `LocalUIKitViewHost`. The runnable
+WKWebView example lives in `samples/webview` (`samples/webview/ios` for Xcode).
+
 ## Rendering and effects
 
 SDL_GPU (Vulkan/Metal), OpenGL/GLES, WebGL2, and WebGPU render `graphicsLayer`,

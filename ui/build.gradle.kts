@@ -25,6 +25,14 @@ plugins {
     id("cn.enaium.compencil.compiler")
 }
 kotlin {
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        val family = konanTarget.family
+        if (family == org.jetbrains.kotlin.konan.target.Family.IOS ||
+            family == org.jetbrains.kotlin.konan.target.Family.TVOS
+        ) {
+            compilations.getByName("main").defaultSourceSet.kotlin.srcDir("src/uikitMain/kotlin")
+        }
+    }
     sourceSets {
         commonMain.dependencies {
             api(projects.geometry)

@@ -334,3 +334,5 @@ private fun setAttribute(element: HTMLElement, name: String, value: String?) {
 
 internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? =
     WasmDomAccessibilityBridge()
+
+internal actual fun createSdlPlatformViewHost(window: SDLWindow): SdlPlatformViewHost? = null

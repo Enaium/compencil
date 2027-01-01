@@ -33,6 +33,8 @@ class WebViewExampleActivity : SdlApplicationActivity() {
 
     @Composable
     override fun Content() {
-        WebViewExample()
+        WebViewExample("AndroidView + WebView") { url, modifier ->
+            AndroidEmbeddedWebView(url, modifier)
+        }
     }
 }

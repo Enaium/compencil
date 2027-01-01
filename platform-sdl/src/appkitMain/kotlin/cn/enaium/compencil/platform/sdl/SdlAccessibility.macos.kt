@@ -49,6 +49,8 @@ internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessib
     return CocoaAccessibilityBridge(view)
 }
 
+internal actual fun createSdlPlatformViewHost(window: SDLWindow): SdlPlatformViewHost? = null
+
 // A separate transparent subview lets AppKit keep discovering unrelated views automatically.
 private class AccessibilityView(frame: CValue<CGRect>) : NSView(frame) {
     override fun hitTest(point: CValue<CGPoint>): NSView? = null

@@ -22,8 +22,6 @@
 
 package cn.enaium.compencil.samples.webview
 
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RectangleShape
 import cn.enaium.compencil.material3.Button
@@ -33,7 +31,6 @@ import cn.enaium.compencil.material3.Surface
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
-import cn.enaium.compencil.ui.AndroidView
 import cn.enaium.compencil.ui.CenterVertically
 import cn.enaium.compencil.ui.Column
 import cn.enaium.compencil.ui.HorizontalArrangement
@@ -44,9 +41,14 @@ import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.safeDrawingPadding
+import cn.enaium.compencil.ui.weight
 
 @Composable
-fun WebViewExample() {
+fun WebViewExample(
+    title: String,
+    webView: @Composable (url: String, modifier: Modifier) -> Unit,
+) {
     val url = remember { mutableStateOf("https://example.com") }
     val requestedUrl = remember { mutableStateOf("https://example.com") }
 
@@ -57,11 +59,11 @@ fun WebViewExample() {
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
+                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
                 verticalArrangement = VerticalArrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "AndroidView + WebView",
+                    title,
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Row(
@@ -82,9 +84,9 @@ fun WebViewExample() {
                         Text("Load")
                     }
                 }
-                EmbeddedWebView(
-                    url = requestedUrl.value,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                webView(
+                    requestedUrl.value,
+                    Modifier.fillMaxWidth().weight(1f),
                 )
                 Text(
                     "The native WebView is hosted above the Compencil surface and updated in place.",
@@ -94,42 +96,4 @@ fun WebViewExample() {
             }
         }
     }
-}
-
-/**
- * Minimal [AndroidView] wrapper around a platform [WebView].
- *
- * The URL is only loaded when it changes, so recompositions that only touch
- * surrounding Compencil UI do not reload the page. [WebView.destroy] runs from
- * [AndroidView]'s release callback when the view leaves the composition or the
- * Activity is destroyed.
- */
-@Composable
-fun EmbeddedWebView(
-    url: String,
-    modifier: Modifier = Modifier,
-) {
-    AndroidView(
-        factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                webViewClient = WebViewClient()
-                tag = url
-                loadUrl(url)
-            }
-        },
-        modifier = modifier,
-        update = { webView ->
-            if (webView.tag != url) {
-                webView.tag = url
-                webView.loadUrl(url)
-            }
-        },
-        onRelease = { webView ->
-            webView.stopLoading()
-            webView.webViewClient = WebViewClient()
-            webView.destroy()
-        },
-    )
 }

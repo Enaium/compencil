@@ -47,7 +47,7 @@ documentation: overview, quick start, gallery commands, docs links, and license.
 | `samples:material` | Material 3 component gallery, foundation examples, screenshot fixtures, and `material/android` (JVM and Native hosts) + `material/ios` apps |
 | `samples:fluent` | Fluent 2 component gallery, interactive examples, style reference, and `fluent/android` (JVM and Native hosts) + `fluent/ios` apps |
 | `samples:tiny` | Minimal Compose-style greeting example with `tiny/android` (JVM and Native hosts) and `tiny/ios` apps |
-| `samples:webview` | Android JVM `AndroidView` sample embedding a platform `WebView` through the native view overlay; runnable app in `webview/android` |
+| `samples:webview` | Native view interop samples: Android JVM `AndroidView` + `WebView` (`webview/android`) and iOS `UIKitView` + `WKWebView` (`webview/ios`) |
 | `samples:text` | Text rendering showcase covering sizes, weights, colors, decorations, alignment, wrapping, scripts, and Material typography tokens; `text/android` (JVM and Native hosts) + `text/ios` apps |
 | `benchmarks:compencil` | KMP (JVM + desktop Native + JS/Wasm browser) layout, back-dispatch, performance-gate, offscreen external-frame, bouncing-square/component, graphics-modifier, real-window, and scenario benchmarks; browser runs bouncing-squares through `platform-web` |
 | `benchmarks:mvvm` | KMP (JVM + Native) ViewModel, SavedStateHandle, Lifecycle, and ViewModel-backed composition benchmarks |

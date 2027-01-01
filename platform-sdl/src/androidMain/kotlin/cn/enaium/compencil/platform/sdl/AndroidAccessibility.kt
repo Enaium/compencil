@@ -46,6 +46,8 @@ import cn.enaium.sdl.SDLWindow
 internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? =
     AndroidAccessibilityHost.current()?.let(::AndroidAccessibilityBridge)
 
+internal actual fun createSdlPlatformViewHost(window: SDLWindow): SdlPlatformViewHost? = null
+
 private class AndroidAccessibilityBridge(
     private val overlay: AndroidAccessibilityOverlay,
 ) : SdlAccessibilityBridge {

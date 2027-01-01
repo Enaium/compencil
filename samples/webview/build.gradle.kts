@@ -35,10 +35,23 @@ kotlin {
         minSdk = 26
     }
 
+    listOf(iosArm64(), iosX64(), iosSimulatorArm64()).forEach { ios ->
+        ios.binaries.framework {
+            baseName = "WebViewSample"
+            isStatic = false
+        }
+    }
+
     sourceSets {
+        commonMain.dependencies {
+            implementation(projects.material3)
+            implementation(projects.foundation)
+        }
         androidMain.dependencies {
             implementation(projects.platformSdl)
-            implementation(projects.material3)
+        }
+        iosMain.dependencies {
+            implementation(projects.platformSdl)
         }
     }
 }

@@ -1,0 +1,111 @@
+name: WebViewSample
+options:
+  bundleIdPrefix: cn.enaium.compencil.samples
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+targets:
+  WebViewDemo:
+    type: application
+    platform: iOS
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Compencil WKWebView
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: SDLSceneConfiguration
+                UISceneDelegateClassName: SDLUIKitSceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.enaium.compencil.samples.webview.ios
+        PRODUCT_MODULE_NAME: WebViewDemo
+        PRODUCT_NAME: WebViewSample
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ENABLE_BITCODE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        OTHER_LDFLAGS:
+          - -framework
+          - WebViewSample
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/build
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+    preBuildScripts:
+      - name: Build Kotlin iOS framework
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          cd "$SRCROOT/../../.."
+          if [ "$CONFIGURATION" = "Release" ]; then
+            gradle_configuration="Release"
+            framework_kind="releaseFramework"
+          else
+            gradle_configuration="Debug"
+            framework_kind="debugFramework"
+          fi
+          framework_destination="$SRCROOT/build"
+          rm -rf "$framework_destination/WebViewSample.framework"
+          mkdir -p "$framework_destination"
+          if [ "$PLATFORM_NAME" = "iphoneos" ]; then
+            ./gradlew --console=plain ":samples:webview:link${gradle_configuration}FrameworkIosArm64"
+            cp -R "$SRCROOT/../build/bin/iosArm64/$framework_kind/WebViewSample.framework" "$framework_destination/"
+          elif [ "$PLATFORM_NAME" = "iphonesimulator" ]; then
+            build_arm64=0
+            build_x64=0
+            case "$ARCHS" in *arm64*) build_arm64=1 ;; esac
+            case "$ARCHS" in *x86_64*) build_x64=1 ;; esac
+            if [ "$build_arm64" = 0 ] && [ "$build_x64" = 0 ]; then build_arm64=1; fi
+            tasks=""
+            if [ "$build_arm64" = 1 ]; then
+              tasks="$tasks :samples:webview:link${gradle_configuration}FrameworkIosSimulatorArm64"
+            fi
+            if [ "$build_x64" = 1 ]; then
+              tasks="$tasks :samples:webview:link${gradle_configuration}FrameworkIosX64"
+            fi
+            ./gradlew --console=plain $tasks
+            arm64_framework="$SRCROOT/../build/bin/iosSimulatorArm64/$framework_kind/WebViewSample.framework"
+            x64_framework="$SRCROOT/../build/bin/iosX64/$framework_kind/WebViewSample.framework"
+            if [ "$build_arm64" = 1 ] && [ "$build_x64" = 1 ]; then
+              cp -R "$arm64_framework" "$framework_destination/"
+              lipo -create "$arm64_framework/WebViewSample" "$x64_framework/WebViewSample" -output "$framework_destination/WebViewSample.framework/WebViewSample"
+            elif [ "$build_arm64" = 1 ]; then
+              cp -R "$arm64_framework" "$framework_destination/"
+            else
+              cp -R "$x64_framework" "$framework_destination/"
+            fi
+          else
+            echo "Unsupported iOS platform: $PLATFORM_NAME" >&2
+            exit 1
+          fi
+    dependencies:
+      - framework: build/WebViewSample.framework
+        embed: true
+        codeSign: true
+schemes:
+  WebViewDemo:
+    build:
+      targets:
+        WebViewDemo: all
+    run:
+      config: Debug
+    archive:
+      config: Release

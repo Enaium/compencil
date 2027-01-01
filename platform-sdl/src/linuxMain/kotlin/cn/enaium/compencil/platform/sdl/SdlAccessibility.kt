@@ -26,3 +26,5 @@ import cn.enaium.sdl.SDLWindow
 
 internal actual fun createSdlAccessibilityBridge(window: SDLWindow): SdlAccessibilityBridge? =
     InProcessSdlAccessibilityBridge()
+
+internal actual fun createSdlPlatformViewHost(window: SDLWindow): SdlPlatformViewHost? = null

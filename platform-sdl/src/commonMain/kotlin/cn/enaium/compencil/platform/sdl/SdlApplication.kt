@@ -410,6 +410,7 @@ class SdlApplication(
         val window = surface.window
         val mainLoop = sdlMainLoop()
         DeviceResources().use { resources ->
+            val platformViewHost = createSdlPlatformViewHost(window)?.also(resources::own)
             val restoredState = initialSavedState
                 ?: savedStateStore?.let { runCatching { it.load() }.getOrNull() }
             val ui = UiComposition(
@@ -426,7 +427,10 @@ class SdlApplication(
             currentContentDensity?.let { ui.density = Density(it, currentContentFontScale) }
             ui.windowInsets = windowInsets
             ui.systemAppearance = systemAppearanceProvider()
-            ui.setContent(content)
+            ui.setContent {
+                val viewHost = platformViewHost
+                if (viewHost != null) viewHost.ProvideContent(content) else content()
+            }
             // SDL_GPU swapchain acquisition and presentation must run on the
             // window-owning thread. Keep presentation and device recovery on
             // the SDL loop; a background renderer is only safe for backends
@@ -553,6 +557,7 @@ class SdlApplication(
             try {
             while (!exitRequested) {
                 mainLoop.drain()
+                platformViewHost?.sync()
                 while (true) {
                     val action = accessibilityActions.tryReceive().getOrNull() ?: break
                     try {

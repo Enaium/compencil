@@ -85,6 +85,57 @@ fun EmbeddedWebView(url: String) {
 
 原生 SDL 宿主在 Apple 平台创建 AppKit 或 UIKit 窗口。iOS 使用平台文本整形和 UIKit 无障碍元素。同一套组合代码可以运行在 macOS、Linux 和 Windows 原生目标上。
 
+### 原生 UIKit 视图
+
+在 iOS 和 tvOS 上，`UIKitView` 通过 SDL 根视图上方的透明 UIKit 覆盖层嵌入 `UIView`。`SdlApplication` 安装每个窗口的宿主，并通过 `LocalUIKitViewHost` 提供。factory、update 和 release 回调在主线程执行。Compencil 在布局和滚动期间同步原生视图的 frame、可见性和 Z 序；宿主会把落在原生视图之外的触摸传递给 SDL 表面，原生视图自行接收其范围内的触摸和键盘输入。
+
+```kotlin
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
+import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.UIKitView
+import cn.enaium.compencil.ui.fillMaxWidth
+import cn.enaium.compencil.ui.height
+import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
+
+private class WebViewRequestTracker {
+    var lastUrl: String? = null
+}
+
+@Composable
+fun EmbeddedWKWebView(url: String) {
+    val requests = remember { WebViewRequestTracker() }
+    UIKitView(
+        factory = {
+            WKWebView(
+                frame = CGRectMake(0.0, 0.0, 0.0, 0.0),
+                configuration = WKWebViewConfiguration(),
+            )
+        },
+        modifier = Modifier.fillMaxWidth().height(320.dp),
+        update = { webView ->
+            if (requests.lastUrl != url) {
+                val nsUrl = NSURL.URLWithString(url) ?: return@UIKitView
+                requests.lastUrl = url
+                webView.loadRequest(NSURLRequest(nsUrl))
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.navigationDelegate = null
+            webView.UIDelegate = null
+        },
+    )
+}
+```
+
+原生视图位于 Compencil 绘制内容之上：Compencil 的弹出层和对话框无法覆盖它，目前只同步根区域的矩形可见性以及 frame/滚动位置，不镜像祖先裁剪、任意形状裁剪、绘制阶段变换或透明度。宿主不负责与 Compencil 滚动进行协作式手势仲裁；原生视图自己负责其边界内的触摸。自定义 UIKit 宿主通过 `LocalUIKitViewHost` 提供覆盖层。可运行的 WKWebView 示例位于 `samples/webview`（Xcode 工程位于 `samples/webview/ios`）。
+
 ## 渲染与效果
 
 SDL_GPU（Vulkan/Metal）、OpenGL/GLES、WebGL2 和 WebGPU 会把 `graphicsLayer`、透明度组和模糊层渲染到离屏纹理，并按预乘
