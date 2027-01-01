@@ -40,20 +40,71 @@ private val macPingFangAssetPaths: List<String> by lazy {
     result
 }
 
+internal fun discoverLinuxFonts(roots: List<String>): LinuxFontDiscovery {
+    val cjkNames = linuxCjkFontFileNames.toSet()
+    val colorNames = linuxColorFontFileNames.toSet()
+    val foundCjk = HashMap<String, String>()
+    val foundColor = HashMap<String, String>()
+    for (path in roots) {
+        val root = File(path)
+        if (!root.isDirectory) continue
+        try {
+            root.walkTopDown().maxDepth(5).forEach { file ->
+                if (!file.isFile) return@forEach
+                val name = file.name
+                if (name in cjkNames && name !in foundCjk) foundCjk[name] = file.absolutePath
+                if (name in colorNames && name !in foundColor) foundColor[name] = file.absolutePath
+            }
+        } catch (_: SecurityException) {
+            // Ignore unreadable user/system font roots and continue with the rest.
+        }
+    }
+    return LinuxFontDiscovery(
+        cjkPaths = linuxCjkFontFileNames.mapNotNull(foundCjk::get),
+        colorFontPaths = linuxColorFontFileNames.mapNotNull(foundColor::get),
+    )
+}
+
+internal fun findLinuxCjkFontPaths(roots: List<String>): List<String> =
+    discoverLinuxFonts(roots).cjkPaths
+
+private val discoveredLinuxFonts: LinuxFontDiscovery by lazy {
+    val home = System.getProperty("user.home")
+    discoverLinuxFonts(buildList {
+        add("/usr/share/fonts")
+        add("/usr/local/share/fonts")
+        add("/run/host/fonts")
+        add("/run/current-system/sw/share/fonts")
+        if (!home.isNullOrEmpty()) {
+            add("$home/.local/share/fonts")
+            add("$home/.fonts")
+        }
+    })
+}
+
 /**
  * Opens the JVM desktop HarfBuzz engine from the first supported system font.
  * The engine tries the remaining candidates as explicit shaping fallbacks.
  */
 fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
     val osName = System.getProperty("os.name")
-    val extraCjk = if (osName.startsWith("Mac", ignoreCase = true)) macPingFangAssetPaths else emptyList()
+    val linuxFonts = if (osName.startsWith("Linux", ignoreCase = true)) discoveredLinuxFonts else null
+    val extraCjk = when {
+        osName.startsWith("Mac", ignoreCase = true) -> macPingFangAssetPaths
+        else -> linuxFonts?.cjkPaths.orEmpty()
+    }
     val fonts = loadDesktopFontData(osName, System.getenv("SystemRoot"), extraCjk) { path ->
         try { File(path).readBytes() } catch (_: IOException) { null } catch (_: SecurityException) { null }
     }
     fonts?.let {
         HarfBuzzTextEngine(
             it.faceSources,
-            colorFontPath = loadDesktopColorFontPath(osName, System.getenv("SystemRoot")),
+            colorFontPath = loadDesktopColorFontPath(
+                osName = osName,
+                windowsDirectory = System.getenv("SystemRoot"),
+                extraColorFontPath = linuxFonts?.colorFontPaths?.firstOrNull(),
+                exists = { path -> File(path).isFile },
+            ),
             italicSource = it.italicSource,
             monospaceSource = it.monospaceSource,
         )

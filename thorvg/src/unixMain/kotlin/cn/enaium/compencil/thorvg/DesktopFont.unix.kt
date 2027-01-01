@@ -29,6 +29,7 @@ import platform.posix.R_OK
 import platform.posix.access
 import platform.posix.closedir
 import platform.posix.fopen
+import platform.posix.getenv
 import platform.posix.opendir
 import platform.posix.readdir
 import kotlin.experimental.ExperimentalNativeApi
@@ -66,13 +67,65 @@ private fun findMacFontAssets(fileName: String): List<String> {
     return result
 }
 
+private val discoveredLinuxFonts: LinuxFontDiscovery by lazy { discoverLinuxFonts() }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun discoverLinuxFonts(): LinuxFontDiscovery {
+    val home = getenv("HOME")?.toKString()
+    val roots = buildList {
+        add("/usr/share/fonts")
+        add("/usr/local/share/fonts")
+        add("/run/host/fonts")
+        add("/run/current-system/sw/share/fonts")
+        if (!home.isNullOrEmpty()) {
+            add("$home/.local/share/fonts")
+            add("$home/.fonts")
+        }
+    }
+    val cjkNames = linuxCjkFontFileNames.toSet()
+    val colorNames = linuxColorFontFileNames.toSet()
+    val foundCjk = HashMap<String, String>()
+    val foundColor = HashMap<String, String>()
+    fun visit(dir: String, depth: Int) {
+        if (depth > 5) return
+        val handle = opendir(dir) ?: return
+        try {
+            while (true) {
+                val entry = readdir(handle) ?: break
+                val name = entry.pointed.d_name.toKString()
+                if (name == "." || name == "..") continue
+                val path = "$dir/$name"
+                if (name in cjkNames || name in colorNames) {
+                    if (access(path, R_OK) == 0) {
+                        if (name in cjkNames && name !in foundCjk) foundCjk[name] = path
+                        if (name in colorNames && name !in foundColor) foundColor[name] = path
+                    }
+                    continue
+                }
+                val child = opendir(path)
+                if (child != null) {
+                    closedir(child)
+                    visit(path, depth + 1)
+                }
+            }
+        } finally {
+            closedir(handle)
+        }
+    }
+    for (root in roots) visit(root, 0)
+    return LinuxFontDiscovery(
+        cjkPaths = linuxCjkFontFileNames.mapNotNull(foundCjk::get),
+        colorFontPaths = linuxColorFontFileNames.mapNotNull(foundColor::get),
+    )
+}
+
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
     val osName = Platform.osFamily.name
-    val extraCjk = if (osName.startsWith("Mac", ignoreCase = true)) {
-        findMacFontAssets("PingFang.ttc")
-    } else {
-        emptyList()
+    val linuxFonts = if (osName.startsWith("Linux", ignoreCase = true)) discoveredLinuxFonts else null
+    val extraCjk = when {
+        osName.startsWith("Mac", ignoreCase = true) -> findMacFontAssets("PingFang.ttc")
+        else -> linuxFonts?.cjkPaths.orEmpty()
     }
     val fonts = loadDesktopFontData(osName, null, extraCjk) { path ->
         readFont(fopen(path, "rb"))
@@ -80,7 +133,12 @@ fun loadDesktopHarfBuzzTextEngine(): HarfBuzzTextEngine? = try {
     fonts?.let {
         HarfBuzzTextEngine(
             it.faceSources,
-            colorFontPath = loadDesktopColorFontPath(osName, null),
+            colorFontPath = loadDesktopColorFontPath(
+                osName = osName,
+                windowsDirectory = null,
+                extraColorFontPath = linuxFonts?.colorFontPaths?.firstOrNull(),
+                exists = { path -> access(path, R_OK) == 0 },
+            ),
             italicSource = it.italicSource,
             monospaceSource = it.monospaceSource,
         )

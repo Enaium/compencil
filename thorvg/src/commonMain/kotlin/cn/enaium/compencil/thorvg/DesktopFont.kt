@@ -55,6 +55,141 @@ private val macPrimaryFontPaths = listOf(
     "/System/Library/Fonts/Helvetica.ttc",
 )
 
+private val linuxPrimaryFontPaths = listOf(
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/liberation2/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/truetype/cantarell/Cantarell-Regular.otf",
+    "/usr/share/fonts/cantarell/Cantarell-Regular.otf",
+    "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
+    "/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf",
+)
+
+/**
+ * Common CJK filenames and directories on Linux. Platform loaders also scan
+ * the standard font roots and pass any discovered paths through `extraCjkPaths`.
+ */
+internal val linuxCjkFontFileNames = listOf(
+    "NotoSansCJK-Regular.ttc",
+    "NotoSansCJK-VF.otf.ttc",
+    "NotoSansCJKsc-Regular.otf",
+    "NotoSansSC-Regular.otf",
+    "SourceHanSansSC-Regular.otf",
+    "SourceHanSansCN-Regular.otf",
+    "wqy-zenhei.ttc",
+    "wqy-microhei.ttc",
+    "DroidSansFallbackFull.ttf",
+    "DroidSansFallback.ttf",
+    "NotoSerifCJK-Regular.ttc",
+    "NotoSerifCJKsc-Regular.otf",
+)
+
+internal val linuxColorFontFileNames = listOf(
+    "NotoColorEmoji.ttf",
+)
+
+private val linuxColorFontPaths = listOf(
+    "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+    "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+    "/usr/share/fonts/truetype/noto-emoji/NotoColorEmoji.ttf",
+    "/usr/share/fonts/google-noto-emoji/NotoColorEmoji.ttf",
+    "/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",
+    "/usr/share/fonts/truetype/NotoColorEmoji.ttf",
+)
+
+private val linuxCjkFontPaths = listOf(
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-VF.otf.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-VF.otf.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJKsc-Regular.otf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
+    "/usr/share/fonts/noto-cjk/NotoSansSC-Regular.otf",
+    "/usr/share/fonts/opentype/noto/NotoSansSC-Regular.otf",
+    "/usr/share/fonts/truetype/noto/NotoSansSC-Regular.otf",
+    "/usr/share/fonts/adobe-source-han-sans/SourceHanSansSC-Regular.otf",
+    "/usr/share/fonts/adobe-source-han-sans/OTFs/SimplifiedChinese/SourceHanSansSC-Regular.otf",
+    "/usr/share/fonts/opentype/adobe-source-han-sans/SourceHanSansSC-Regular.otf",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc",
+    "/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/wqy-microhei/wqy-microhei.ttc",
+    "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/truetype/droid/DroidSansFallback.ttf",
+    "/usr/share/fonts/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/google-droid-sans-fonts/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-cjk/NotoSerifCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSerifCJK-Regular.ttc",
+)
+
+/**
+ * Fonts discovered by walking the standard Linux font roots. Platform loaders
+ * share this shape so extra CJK and color-emoji paths can be passed to the
+ * common loader before falling back to the built-in path lists.
+ */
+internal data class LinuxFontDiscovery(
+    val cjkPaths: List<String>,
+    val colorFontPaths: List<String>,
+)
+
+private fun linuxCjkSource(path: String, bytes: ByteArray): HarfBuzzFontSource {
+    val fileName = path.substringAfterLast('/')
+    val collection = fileName.endsWith(".ttc", ignoreCase = true)
+    // Noto CJK collections order JP, KR, SC, TC, HK (followed by Mono faces);
+    // select the Simplified Chinese face instead of the Japanese index 0.
+    val index = if (collection && (fileName.startsWith("NotoSansCJK") || fileName.startsWith("NotoSerifCJK"))) {
+        2
+    } else {
+        0
+    }
+    val family = when {
+        fileName.startsWith("NotoSansCJK") -> "Noto Sans CJK SC"
+        fileName.startsWith("NotoSansSC") -> "Noto Sans SC"
+        fileName.startsWith("NotoSerifCJK") -> "Noto Serif CJK SC"
+        fileName.startsWith("wqy-zenhei") -> "WenQuanYi Zen Hei"
+        fileName.startsWith("wqy-microhei") -> "WenQuanYi Micro Hei"
+        fileName.startsWith("DroidSansFallback") -> "Droid Sans Fallback"
+        fileName.startsWith("SourceHanSans") -> "Source Han Sans SC"
+        else -> ""
+    }
+    return HarfBuzzFontSource(bytes, index = index, weight = FontWeight.Normal, family = family)
+}
+
+private fun loadLinuxFontSources(
+    extraCjkPaths: List<String>,
+    read: (String) -> ByteArray?,
+): List<HarfBuzzFontSource> {
+    val primary = readFirstWithPath(linuxPrimaryFontPaths, read)
+    val cjk = readFirstWithPath((extraCjkPaths + linuxCjkFontPaths).distinct(), read)
+    if (primary == null && cjk == null) return emptyList()
+    val sources = ArrayList<HarfBuzzFontSource>(2)
+    if (primary != null) {
+        sources.add(HarfBuzzFontSource(primary.second))
+        if (cjk != null && cjk.first != primary.first) {
+            sources.add(linuxCjkSource(cjk.first, cjk.second))
+        }
+    } else if (cjk != null) {
+        sources.add(linuxCjkSource(cjk.first, cjk.second))
+    }
+    return sources
+}
+
 private fun readFirst(paths: List<String>, read: (String) -> ByteArray?): ByteArray? =
     readFirstWithPath(paths, read)?.second
 
@@ -83,17 +218,10 @@ internal fun loadDesktopFontCandidates(osName: String, windowsDirectory: String?
             readFirst(macBroadFontPaths, read),
         )
     }
+    if (osName.startsWith("Linux", ignoreCase = true)) {
+        return loadLinuxFontSources(emptyList(), read).map { it.bytes }
+    }
     val paths = when {
-        osName.startsWith("Linux", ignoreCase = true) -> listOf(
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
-            "/usr/share/fonts/TTF/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        )
         osName.startsWith("Windows", ignoreCase = true) -> {
             val dir = windowsDirectory ?: "C:/Windows"
             listOf("$dir/Fonts/arial.ttf", "$dir/Fonts/segoeui.ttf", "$dir/Fonts/msyh.ttc", "$dir/Fonts/simsun.ttc")
@@ -117,6 +245,11 @@ internal fun loadDesktopFontData(
 ): DesktopFontData? {
     if (osName.contains("Android", ignoreCase = true)) {
         val sources = loadAndroidFontSources(read)
+        if (sources.isEmpty()) return null
+        return DesktopFontData(sources)
+    }
+    if (osName.startsWith("Linux", ignoreCase = true)) {
+        val sources = loadLinuxFontSources(extraCjkPaths, read)
         if (sources.isEmpty()) return null
         return DesktopFontData(sources)
     }
@@ -153,13 +286,15 @@ internal fun loadDesktopFontData(
 }
 
 /** The preferred color-emoji font path for desktop fallback, or null when the platform has no known candidate. */
-internal fun loadDesktopColorFontPath(osName: String, windowsDirectory: String?): String? = when {
+internal fun loadDesktopColorFontPath(
+    osName: String,
+    windowsDirectory: String?,
+    extraColorFontPath: String? = null,
+    exists: (String) -> Boolean = { true },
+): String? = when {
     osName.startsWith("Mac", ignoreCase = true) -> "/System/Library/Fonts/Apple Color Emoji.ttc"
-    osName.startsWith("Linux", ignoreCase = true) -> listOf(
-        "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
-        "/usr/share/fonts/noto/NotoColorEmoji.ttf",
-        "/usr/share/fonts/truetype/noto-emoji/NotoColorEmoji.ttf",
-    ).first()
+    osName.startsWith("Linux", ignoreCase = true) ->
+        (listOfNotNull(extraColorFontPath) + linuxColorFontPaths).firstOrNull(exists)
     osName.startsWith("Windows", ignoreCase = true) -> "${windowsDirectory ?: "C:/Windows"}/Fonts/seguiemj.ttf"
     osName.contains("Android", ignoreCase = true) -> "/system/fonts/NotoColorEmoji.ttf"
     else -> null

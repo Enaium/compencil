@@ -33,7 +33,12 @@ Text(
 
 Use `maxLines` and `overflow` for bounded labels. Text shaping, font fallback,
 and CJK coverage depend on the host text engine; desktop hosts use the system
-font chain or a configured real-font engine.
+font chain or a configured real-font engine. On Linux the desktop loader scans
+the standard system and user font directories, selects one Latin primary face,
+and loads a single CJK fallback such as Noto Sans CJK SC (face index 2),
+WenQuanYi, Droid Sans Fallback, or Source Han Sans without reading every
+installed font. When a Noto Color Emoji font is installed, its first existing
+candidate path is loaded for color emoji fallback.
 
 ### Rich text and custom fonts
 
