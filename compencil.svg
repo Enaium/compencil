@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="compencil logo">
+  <title>compencil</title>
+  <defs>
+    <linearGradient id="composeKotlinGrad" x1="10%" y1="8%" x2="90%" y2="92%">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="55%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#7F52FF"/>
+    </linearGradient>
+
+    <linearGradient id="pencilTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#7F52FF"/>
+    </linearGradient>
+    <linearGradient id="pencilBotGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7F52FF"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+
+    <linearGradient id="eraserGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E44857"/>
+    </linearGradient>
+
+    <mask id="pencilKnockout" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect x="0" y="0" width="128" height="128" fill="white"/>
+      <g stroke="black" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round" fill="black">
+        <polygon points="38.18,79.25 49.74,61.26 59.54,78.24"/>
+        <polygon points="59.54,78.24 96.34,56.99 86.54,40.01 49.74,61.26"/>
+        <polygon points="98.25,55.89 103.45,52.89 93.65,35.91 88.45,38.91"/>
+        <path d="M 105.35,51.79 L 108.90,49.74 A 9.80,9.80 0 0 0 99.10,32.76 L 95.55,34.81 Z"/>
+      </g>
+    </mask>
+  </defs>
+
+  <g mask="url(#pencilKnockout)">
+    <g transform="translate(6.60, 12.60) scale(4.4500)" fill="url(#composeKotlinGrad)">
+      <path d="M12.135.003a2.577 2.577 0 0 0-1.42.344L2.55 5.06a2.577 2.577 0 0 0-.953.967l3.957 2.17a1.765 1.765 0 0 1 .603-.588l4.951-2.86a1.761 1.761 0 0 1 1.76 0l4.951 2.86a1.753 1.753 0 0 1 .526.46l3.921-2.265a2.577 2.577 0 0 0-.816-.744L13.291.347a2.577 2.577 0 0 0-1.152-.34Z"/>
+      <path d="M22.422 6.064l-3.92 2.26a1.757 1.757 0 0 1 .2.812v5.715c0 .627-.332 1.21-.88 1.528l-4.95 2.86a1.761 1.761 0 0 1-.64.214v4.524a2.577 2.577 0 0 0 1.059-.313l8.162-4.713a2.577 2.577 0 0 0 1.289-2.23V7.297a2.577 2.577 0 0 0-.318-1.228Z"/>
+      <path d="M1.485 6.302a2.577 2.577 0 0 0-.227.99v9.43c0 .918.491 1.767 1.293 2.229l8.162 4.713a2.577 2.577 0 0 0 1.225.336v-4.531a1.761 1.761 0 0 1-.833-.235L6.156 16.38a1.765 1.765 0 0 1-.877-1.528V9.136a1.776 1.776 0 0 1 .131-.676Z"/>
+    </g>
+  </g>
+
+  <g id="pencil">
+    <polygon points="38.18,79.25 49.74,61.26 59.54,78.24" fill="#FDE68A"/>
+    <polygon points="38.18,79.25 54.64,69.75 49.74,61.26" fill="#F59E0B" opacity="0.3"/>
+    <polygon points="38.18,79.25 42.96,71.52 47.27,78.98" fill="#334155"/>
+
+    <polygon points="54.64,69.75 59.54,78.24 96.34,56.99 91.44,48.50" fill="url(#pencilTopGrad)"/>
+    <polygon points="54.64,69.75 49.74,61.26 86.54,40.01 91.44,48.50" fill="url(#pencilBotGrad)"/>
+
+    <polygon points="98.25,55.89 103.45,52.89 93.65,35.91 88.45,38.91" fill="#94A3B8"/>
+
+    <path d="M 105.35,51.79 L 108.90,49.74 A 9.80,9.80 0 0 0 99.10,32.76 L 95.55,34.81 Z" fill="url(#eraserGrad)"/>
+  </g>
+</svg>
