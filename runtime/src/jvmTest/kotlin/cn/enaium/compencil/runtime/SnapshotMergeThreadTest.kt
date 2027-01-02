@@ -33,6 +33,52 @@ import kotlin.test.assertNull
 class SnapshotMergeThreadTest {
 
     @Test
+    fun concurrentMultiWriterListsAndMapsMergeWithoutLostUpdates() {
+        val list = mutableStateOf(listOf("seed"))
+        val map = mutableStateOf(mapOf("seed" to 0))
+        val threads = 12
+        val iterations = 50
+        val ready = CountDownLatch(threads)
+        val start = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>()
+        val writers = List(threads) { writer ->
+            thread(name = "snapshot-merge-mixed-$writer") {
+                try {
+                    ready.countDown()
+                    check(start.await(5, TimeUnit.SECONDS))
+                    repeat(iterations) { iteration ->
+                        val snapshot = Snapshot.takeMutableSnapshot(
+                            conflictResolver = SnapshotConflictResolvers.mergeCollections(),
+                        )
+                        try {
+                            val value = "w$writer-$iteration"
+                            snapshot.enter {
+                                list.value = list.value + value
+                                map.value = map.value + (value to iteration)
+                            }
+                            when (snapshot.apply()) {
+                                SnapshotApplyResult.Success -> Unit
+                                is SnapshotApplyResult.Failure -> error("unexpected conflict: $value")
+                            }
+                        } finally {
+                            snapshot.close()
+                        }
+                    }
+                } catch (error: Throwable) {
+                    failure.compareAndSet(null, error)
+                }
+            }
+        }
+        check(ready.await(5, TimeUnit.SECONDS))
+        start.countDown()
+        writers.forEach { it.join(20_000) }
+        assertNull(failure.get())
+        assertEquals(threads * iterations + 1, list.value.size)
+        assertEquals(threads * iterations + 1, list.value.toSet().size)
+        assertEquals(threads * iterations + 1, map.value.size)
+    }
+
+    @Test
     fun concurrentMultiWriterListSnapshotsMergeAllAppends() {
         val state = mutableStateOf(listOf("seed"))
         val threads = 8

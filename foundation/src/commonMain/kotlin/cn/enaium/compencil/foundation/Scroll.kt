@@ -79,7 +79,19 @@ internal suspend fun animateScrollPixels(
 /** A scrollable position in pixels. */
 class ScrollState(initial: Int = 0) : ScrollableState {
 
-    var value by mutableStateOf(initial)
+    private val valueState = mutableStateOf(initial)
+    private var plainValue = initial
+
+    /** Current scroll offset; reads are observable in composition and placement. */
+    var value: Int
+        get() = valueState.value
+        set(newValue) {
+            plainValue = newValue
+            valueState.value = newValue
+        }
+
+    /** Last offset without registering a snapshot read dependency. */
+    internal val layoutValue: Int get() = plainValue
 
     var maxValue by mutableStateOf(0)
         internal set
@@ -237,10 +249,11 @@ private data class ScrollModifier(
             state.measuredMaxValue = maxScroll
             state.maxValue = maxScroll
         }
-        if (state.value !in 0..maxScroll) state.scrollTo(state.value)
+        val rawValue = state.layoutValue
+        if (rawValue !in 0..maxScroll) state.scrollTo(rawValue)
         state.drag.reverseHorizontal = horizontalReverse
-        val offset = state.value
         return scope.layout(viewportWidth, viewportHeight) { originX, originY ->
+            val offset = state.value
             if (horizontal) {
                 val x = if (horizontalReverse) offset - maxScroll else -offset
                 placeable.place(originX + x, originY)

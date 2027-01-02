@@ -377,9 +377,32 @@ Frame intervals are vsync-bounded at 60 Hz; `paint_ns` measures the canvas
 display-list build, while `update_ns` stays at or below 0.1 ms median. With
 `backend=software` and 5,000 squares (2 warmup / 10 samples), frame medians
 were 316.7 ms (JS) and 100.0 ms (WasmJS), so software is a fallback rather than
-the interactive path. Headless Chrome exposes no `navigator.gpu`, so WebGPU
-benchmark execution is not covered by this run; the renderer name is reported
-from the canvas `data-compencil-renderer` attribute.
+the interactive path. Standard headless Chrome exposes no working `navigator.gpu`
+adapter, so WebGPU benchmark execution is skipped by default. Running the same
+`jsBrowserTest` with a GPU-enabled Chrome launcher
+(`CHROME_BIN` wrapper adding `--enable-unsafe-webgpu --ignore-gpu-blocklist
+--use-angle=metal`) exercised the real WebGPU renderer on Apple M5: 5,000
+squares with 2 warmup / 5 samples reported `renderer=webgpu` with 16.6–16.7 ms
+frame intervals and 0.2–0.3 ms `paint_ns`. The output now also includes
+`frame`/`update`/`paint` median, p95, p99, and max summary lines.
+
+## Stability soak and snapshot stress
+
+```bash
+./gradlew :benchmarks:compencil:soak -Pframes=300 -Pwarmup=30 -Pcount=5000
+./gradlew :benchmarks:compencil:soakWindow -Pbackend=Metal -Pframes=300 -Pwarmup=30 -Pcount=5000
+./gradlew :benchmarks:compencil:snapshotStress -Pthreads=16 -Piterations=200 -Pwarmup=10
+```
+
+`soak` runs the 5,000-square workload through the headless software reference;
+`soakWindow` drives the same workload through a real SDL window and GPU
+renderer, including presentation and swapchain rotation. Both report
+heap/direct/resident memory before and after a warm-up boundary, retained
+growth, frame and paint jitter percentiles, GC count/time, and the expected
+`status=passed` line; `soakWindow` additionally reports renderer recoveries and
+driver anomalies. `snapshotStress` runs concurrent mutable snapshots with
+`SnapshotConflictResolvers.mergeCollections` over immutable list and map state,
+verifies no lost updates or duplicates, and reports throughput.
 
 Link and run the Kotlin/Native release benchmarks on macOS arm64:
 

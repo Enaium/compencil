@@ -35,6 +35,8 @@ import cn.enaium.compencil.graphics.PathBuilder
 import cn.enaium.compencil.graphics.StrokeCap
 import cn.enaium.compencil.graphics.StrokeJoin
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BitmapPainter
 import cn.enaium.compencil.ui.Image
@@ -60,6 +62,8 @@ fun Icon(
 }
 
 /** Foundation icon for a [Painter], tinted with [tint]. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Icon(
     painter: Painter,

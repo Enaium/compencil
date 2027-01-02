@@ -27,5 +27,6 @@ import kotlin.native.concurrent.ThreadLocal
 @ThreadLocal
 private var context: RuntimeThreadContext? = null
 
+@PublishedApi
 internal actual fun runtimeThreadContext(): RuntimeThreadContext =
     context ?: RuntimeThreadContext().also { context = it }

@@ -233,6 +233,10 @@ class DisplayList internal constructor(
 
     companion object {
         val Empty = DisplayList(emptyList())
+
+        /** Wraps an ordered command list, for renderers that rewrite or partition a frame. */
+        fun fromCommands(commands: List<DrawCommand>): DisplayList =
+            if (commands.isEmpty()) Empty else DisplayList(commands)
     }
 }
 

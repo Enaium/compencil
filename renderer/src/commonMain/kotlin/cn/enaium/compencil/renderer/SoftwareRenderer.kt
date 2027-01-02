@@ -380,45 +380,101 @@ private class Rasterizer(
         val rowWidth = x1 - x0
         if (rowWidth <= 0) return
         val rowCoverage = FloatArray(rowWidth)
-        val crossings = ArrayList<PathCrossing>()
+        var edgeCount = 0
+        for (polygon in polygons) {
+            val count = polygon.size / 2
+            if (count >= 3) edgeCount += count
+        }
+        if (edgeCount == 0) return
+        val edges = FloatArray(edgeCount * 4)
+        val edgeDirection = IntArray(edgeCount)
+        var edgeIndex = 0
+        for (polygon in polygons) {
+            val count = polygon.size / 2
+            if (count < 3) continue
+            var previous = count - 1
+            for (index in 0 until count) {
+                val ax = polygon[previous * 2]
+                val ay = polygon[previous * 2 + 1]
+                val bx = polygon[index * 2]
+                val by = polygon[index * 2 + 1]
+                if (ay != by) {
+                    val base = edgeIndex * 4
+                    edges[base] = ax
+                    edges[base + 1] = ay
+                    edges[base + 2] = bx
+                    edges[base + 3] = by
+                    edgeDirection[edgeIndex] = if (by > ay) 1 else -1
+                    edgeIndex++
+                }
+                previous = index
+            }
+        }
+        val actualEdges = edgeIndex
+        val activeEdges = IntArray(actualEdges)
+        val crossingX = FloatArray(actualEdges)
+        val crossingDirection = IntArray(actualEdges)
         val rowWeight = 1f / PATH_SUBSAMPLES
         val clipLeft = x0.toFloat()
         val clipRight = x1.toFloat()
         for (y in y0 until y1) {
             rowCoverage.fill(0f)
+            val rowTop = y.toFloat()
+            val rowBottom = rowTop + 1f
+            var activeCount = 0
+            for (edge in 0 until actualEdges) {
+                val base = edge * 4
+                val ay = edges[base + 1]
+                val by = edges[base + 3]
+                val minY = if (ay < by) ay else by
+                val maxY = if (ay < by) by else ay
+                if (maxY <= rowTop || minY >= rowBottom) continue
+                activeEdges[activeCount++] = edge
+            }
+            if (activeCount == 0) continue
             for (subscanline in 0 until PATH_SUBSAMPLES) {
                 val sy = y + (subscanline + 0.5f) / PATH_SUBSAMPLES
-                crossings.clear()
-                for (polygon in polygons) {
-                    val count = polygon.size / 2
-                    if (count < 3) continue
-                    var previous = count - 1
-                    for (index in 0 until count) {
-                        val x1Edge = polygon[previous * 2]
-                        val y1Edge = polygon[previous * 2 + 1]
-                        val x2Edge = polygon[index * 2]
-                        val y2Edge = polygon[index * 2 + 1]
-                        if ((y1Edge <= sy) != (y2Edge <= sy)) {
-                            val x = x1Edge + (sy - y1Edge) * (x2Edge - x1Edge) / (y2Edge - y1Edge)
-                            crossings.add(PathCrossing(x, if (y2Edge > y1Edge) 1 else -1))
-                        }
-                        previous = index
+                var crossingCount = 0
+                for (active in 0 until activeCount) {
+                    val edge = activeEdges[active]
+                    val base = edge * 4
+                    val ay = edges[base + 1]
+                    val by = edges[base + 3]
+                    if ((ay <= sy) != (by <= sy)) {
+                        val ax = edges[base]
+                        val bx = edges[base + 2]
+                        crossingX[crossingCount] = ax + (sy - ay) * (bx - ax) / (by - ay)
+                        crossingDirection[crossingCount] = edgeDirection[edge]
+                        crossingCount++
                     }
                 }
-                if (crossings.isEmpty()) continue
-                crossings.sortBy { it.x }
+                if (crossingCount == 0) continue
+                var sortIndex = 1
+                while (sortIndex < crossingCount) {
+                    val keyX = crossingX[sortIndex]
+                    val keyDirection = crossingDirection[sortIndex]
+                    var insert = sortIndex - 1
+                    while (insert >= 0 && crossingX[insert] > keyX) {
+                        crossingX[insert + 1] = crossingX[insert]
+                        crossingDirection[insert + 1] = crossingDirection[insert]
+                        insert--
+                    }
+                    crossingX[insert + 1] = keyX
+                    crossingDirection[insert + 1] = keyDirection
+                    sortIndex++
+                }
                 var winding = 0
                 var inside = false
                 var spanStart = 0f
-                for (crossing in crossings) {
+                for (crossing in 0 until crossingCount) {
                     val wasInside = inside
-                    winding += crossing.direction
+                    winding += crossingDirection[crossing]
                     inside = if (fillType == PathFillType.NonZero) winding != 0 else (winding and 1) != 0
                     if (!wasInside && inside) {
-                        spanStart = crossing.x
+                        spanStart = crossingX[crossing]
                     } else if (wasInside && !inside) {
                         val left = max(spanStart, clipLeft)
-                        val right = min(crossing.x, clipRight)
+                        val right = min(crossingX[crossing], clipRight)
                         if (right > left) {
                             val first = floor(left).toInt().coerceIn(x0, x1 - 1)
                             val last = ceil(right).toInt().coerceIn(x0, x1)

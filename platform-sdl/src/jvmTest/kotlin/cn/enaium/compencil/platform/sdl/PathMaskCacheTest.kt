@@ -23,6 +23,7 @@
 package cn.enaium.compencil.platform.sdl
 
 import cn.enaium.compencil.geometry.Matrix
+import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Path
 import cn.enaium.compencil.graphics.PathFillType
@@ -58,6 +59,17 @@ class PathMaskCacheTest {
         val mask = assertNotNull(cache.get(path, PathFillType.NonZero, Matrix.Identity))
         assertSame(mask, cache.get(path, PathFillType.NonZero, Matrix.Identity))
         assertEquals(Rect(-1f, -1f, 9f, 9f), mask.rect)
+    }
+
+    @Test
+    fun changingComplexPathsWaitForARepeatedGeometry() {
+        val cache = PathMaskCache(firstSightingMaxArea = 24_000)
+        val first = Path().addCircle(Offset(50f, 50f), 40f)
+        val second = Path().addCircle(Offset(52f, 50f), 40f)
+
+        assertNull(cache.get(first, PathFillType.NonZero, Matrix.Identity))
+        assertNull(cache.get(second, PathFillType.NonZero, Matrix.Identity))
+        assertNotNull(cache.get(first, PathFillType.NonZero, Matrix.Identity))
     }
 
     @Test

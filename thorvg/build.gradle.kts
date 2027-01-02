@@ -81,6 +81,8 @@ kotlin {
         jvmMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
         androidMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
         nativeMain.get().kotlin.srcDir("src/harfbuzzMain/kotlin")
+        jvmMain.get().kotlin.srcDir("src/jvmAndroidMain/kotlin")
+        androidMain.get().kotlin.srcDir("src/jvmAndroidMain/kotlin")
         jvmMain.dependencies {
             implementation(libs.harfbuzz.kmp)
             implementation(projects.renderer)

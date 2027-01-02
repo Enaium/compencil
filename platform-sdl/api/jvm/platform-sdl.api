@@ -98,6 +98,7 @@ public final class cn/enaium/compencil/platform/sdl/SdlApplication : cn/enaium/c
 	public final fun getAccessibilityTree ()Lcn/enaium/compencil/platform/SemanticsAccessibilityTree;
 	public final fun getActiveRendererName ()Ljava/lang/String;
 	public final fun getOnRendererReady ()Lkotlin/jvm/functions/Function1;
+	public final fun getRendererRecoveryCount ()I
 	public final fun readPixels ()Lcn/enaium/compencil/platform/sdl/SdlFramePixels;
 	public final fun requestExit ()V
 	public fun run (Lcn/enaium/compencil/platform/WindowConfig;Lkotlin/jvm/functions/Function0;)V

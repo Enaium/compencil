@@ -25,7 +25,6 @@ package cn.enaium.compencil.benchmarks
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.renderer.SoftwareRenderer
 import cn.enaium.compencil.ui.UiComposition
-import java.lang.management.ManagementFactory
 
 /**
  * Bounded long-soak run for the 5,000-square window stress workload.
@@ -57,23 +56,15 @@ fun main(args: Array<String>) {
         }
     }
     require(warmup >= 0 && frames > 0 && count > 0)
-    val runtime = Runtime.getRuntime()
-    val memory = ManagementFactory.getMemoryMXBean()
-    fun usedHeap(): Long = runtime.totalMemory() - runtime.freeMemory()
-    fun collect() {
-        repeat(3) {
-            System.gc()
-            Thread.sleep(15)
-        }
-    }
-
     val squares = BouncingSquaresSimulation(count)
     val frameNanos = LongArray(frames)
     val drawPasses = IntArray(1)
     var heapPeak = 0L
-    var heapAfterWarmup = 0L
-    var heapEnd = 0L
     var framesRun = 0
+    var warmupMemory = soakMemorySample()
+    var endMemory = warmupMemory
+    var gcWarmup = gcCounters()
+    var gcEnd = gcWarmup
     val width = BouncingSquaresWidth.toInt()
     val height = BouncingSquaresHeight.toInt()
     UiComposition().use { ui ->
@@ -86,34 +77,41 @@ fun main(args: Array<String>) {
             squares.update(1f / 60f)
             ui.requestFrame()
             renderer.render(ui.render(width, height))
-            heapPeak = maxOf(heapPeak, usedHeap())
+            heapPeak = maxOf(heapPeak, heapUsedBytes())
         }
-        collect()
-        heapAfterWarmup = usedHeap()
+        collectGarbageForBaseline()
+        warmupMemory = soakMemorySample()
+        gcWarmup = gcCounters()
         for (frame in 0 until frames) {
             val start = benchmarkNanoTime()
             squares.update(1f / 60f)
             ui.requestFrame()
             renderer.render(ui.render(width, height))
             frameNanos[frame] = benchmarkNanoTime() - start
-            heapPeak = maxOf(heapPeak, usedHeap())
-            if (gcEvery > 0 && (frame + 1) % gcEvery == 0) collect()
+            heapPeak = maxOf(heapPeak, heapUsedBytes())
+            if (gcEvery > 0 && (frame + 1) % gcEvery == 0) collectGarbageForBaseline()
             framesRun++
         }
-        collect()
-        heapEnd = usedHeap()
+        collectGarbageForBaseline()
+        endMemory = soakMemorySample()
+        gcEnd = gcCounters()
     }
     check(drawPasses[0] >= framesRun) { "Canvas did not redraw every soak frame" }
-    val sorted = frameNanos.sortedArray()
-    val medianMs = sorted[sorted.size / 2] / 1_000_000.0
-    val p95Ms = sorted[(sorted.size * 0.95).toInt().coerceAtMost(sorted.lastIndex)] / 1_000_000.0
-    val retainedGrowthMb = (heapEnd - heapAfterWarmup) / (1024.0 * 1024.0)
+    val retainedGrowthMb = (endMemory.heapUsedBytes - warmupMemory.heapUsedBytes) / (1024.0 * 1024.0)
     val peakHeapMb = heapPeak / (1024.0 * 1024.0)
-    val gcCount = ManagementFactory.getGarbageCollectorMXBeans().sumOf { it.collectionCount }
-    println("configuration count=$count warmup=$warmup frames=$frames gcEvery=$gcEvery")
-    println("heapPeakMb=${"%.2f".format(peakHeapMb)} heapAfterWarmupMb=${"%.2f".format(heapAfterWarmup / (1024.0 * 1024.0))} heapEndMb=${"%.2f".format(heapEnd / (1024.0 * 1024.0))} retainedGrowthMb=${"%.2f".format(retainedGrowthMb)} maxRetainedGrowthMb=${"%.2f".format(maxRetainedGrowthMb)}")
-    println("frameMedianMs=${"%.3f".format(medianMs)} frameP95Ms=${"%.3f".format(p95Ms)} gcCount=$gcCount")
+    val directGrowthMb = (endMemory.directBytes - warmupMemory.directBytes) / (1024.0 * 1024.0)
+    val residentGrowthMb = if (endMemory.residentBytes != null && warmupMemory.residentBytes != null) {
+        (endMemory.residentBytes - warmupMemory.residentBytes) / (1024.0 * 1024.0)
+    } else null
+    println("configuration mode=headless count=$count warmup=$warmup frames=$frames gcEvery=$gcEvery")
+    println("renderer software")
+    println(formatMemoryLine("warmup", warmupMemory))
+    println(formatMemoryLine("end", endMemory))
+    println("heapPeakMb=${"%.2f".format(peakHeapMb)} retainedGrowthMb=${"%.2f".format(retainedGrowthMb)} maxRetainedGrowthMb=${"%.2f".format(maxRetainedGrowthMb)} directGrowthMb=${"%.2f".format(directGrowthMb)} residentGrowthMb=${residentGrowthMb?.let { "%.2f".format(it) } ?: "n/a"}")
+    println(formatFrameMetrics("frame", frameNanos))
+    println("gcCount=${gcEnd.count - gcWarmup.count} gcTimeMs=${gcEnd.timeMs - gcWarmup.timeMs} gcTotalCount=${gcEnd.count} gcTotalTimeMs=${gcEnd.timeMs}")
     check(retainedGrowthMb <= maxRetainedGrowthMb) {
         "Retained heap grew by ${"%.2f".format(retainedGrowthMb)} MB (limit ${"%.2f".format(maxRetainedGrowthMb)} MB)"
     }
+    println("status=passed")
 }

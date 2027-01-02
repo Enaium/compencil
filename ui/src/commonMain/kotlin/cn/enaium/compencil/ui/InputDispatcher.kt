@@ -1826,7 +1826,8 @@ private fun UiNode.clippedBounds(incoming: Rect, forChildren: Boolean): Rect {
     // A caller can name a control outside its offset; the clickable modifier defines its action area.
     val target = if (forChildren) null else clickableElement() ?: modifierElements.firstOrNull {
         it is FocusableElement || it is PointerInputElement || it is ScrollElement || it is ModalElement ||
-            it is HoverableElement || it is SemanticsElement || it is SuspendPointerInputElement ||
+            it is HoverableElement || it is SemanticsElement || it is DynamicSemanticsElement ||
+            it is SuspendPointerInputElement ||
             it is CombinedClickableElement || it is SelectableElement || it is ToggleableElement ||
             it is FocusPropertiesElement || it is OnFocusChangedElement || it is FocusGroupElement ||
             it is FocusRestorerElement || it is ClearAndSetSemanticsElement ||
@@ -1852,6 +1853,7 @@ internal fun UiNode.explicitSemantics(): SemanticsProperties? {
         when (element) {
             is ClearAndSetSemanticsElement -> return element.properties
             is SemanticsElement -> result = mergeSemanticsProperties(result, element.properties)
+            is DynamicSemanticsElement -> result = mergeSemanticsProperties(result, element.provider())
         }
     }
     return result

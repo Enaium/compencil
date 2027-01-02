@@ -281,12 +281,26 @@ internal fun startBouncingSquaresBrowser(
     return session
 }
 
+private fun summary(prefix: String, values: LongArray): String {
+    if (values.isEmpty()) return "$prefix MedianMs=0.000 P95Ms=0.000 P99Ms=0.000 MaxMs=0.000"
+    val sorted = values.copyOf().also { it.sort() }
+    fun at(percentile: Double): Double {
+        val index = kotlin.math.ceil(percentile * sorted.size).toInt().coerceIn(1, sorted.size) - 1
+        return sorted[index] / 1_000_000.0
+    }
+    return "$prefix MedianMs=${formatMillis(at(0.50))} P95Ms=${formatMillis(at(0.95))} " +
+        "P99Ms=${formatMillis(at(0.99))} MaxMs=${formatMillis(sorted.last() / 1_000_000.0)}"
+}
+
 private fun formatResult(result: BouncingSquaresBrowserResult): List<String> = buildList {
     add("configuration ${result.count} ${result.width} ${result.height} $BouncingSquaresSeed")
     add("renderer ${result.renderer}")
     add("framebuffer ${result.frameWidth} ${result.frameHeight}")
     add("platform browser-${result.backend.name.lowercase()}")
     add("status complete")
+    add(summary("frame", result.intervals))
+    add(summary("update", result.updates))
+    add(summary("paint", result.paints))
     for (index in 0 until result.samples) {
         add("sample_ns ${result.intervals[index]}")
         add("update_ns ${result.updates[index]}")

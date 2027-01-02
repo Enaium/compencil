@@ -30,6 +30,8 @@ import kotlinx.coroutines.cancel
 /**
  * Runs [effect] after the current composition pass has finished applying.
  */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun SideEffect(effect: () -> Unit) {
     val scope = currentComposer.scope
@@ -136,6 +138,10 @@ class DisposableEffectResult internal constructor(
 
 internal class LaunchedEffectHolder(var key: List<Any?>? = null) : RememberObserver {
 
+    var singleKey: Any? = null
+
+    var hasSingleKey: Boolean = false
+
     var job: Job? = null
 
     var generation: Int = 0
@@ -160,10 +166,11 @@ fun LaunchedEffect(key1: Any?, block: suspend CoroutineScope.() -> Unit) {
     val composer = currentComposer
     val scope = composer.scope
     val holder = remember { LaunchedEffectHolder() }
-    val keys = listOf(key1)
-    if (holder.key != keys || holder.job == null) {
+    if (!holder.hasSingleKey || holder.singleKey != key1 || holder.job == null) {
         holder.job?.cancel()
-        holder.key = keys
+        holder.hasSingleKey = true
+        holder.singleKey = key1
+        holder.key = null
         val generation = ++holder.generation
         scope.recomposer.runAfterComposition {
             if (!holder.disposed && generation == holder.generation) {
@@ -191,6 +198,7 @@ fun LaunchedEffect(
     val keyList = keys.toList()
     if (holder.key != keyList || holder.job == null) {
         holder.job?.cancel()
+        holder.hasSingleKey = false
         holder.key = keyList
         val generation = ++holder.generation
         scope.recomposer.runAfterComposition {

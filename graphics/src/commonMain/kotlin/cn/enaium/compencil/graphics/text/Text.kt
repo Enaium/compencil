@@ -262,10 +262,25 @@ class TextLayout(
     /** Optional RGBA glyphs, such as color emoji, drawn without text tint. */
     colorMask: ImageBitmap? = null,
     /** Optional per-glyph alpha masks for GPU rendering. */
-    val glyphs: TextGlyphRun? = null,
+    glyphs: TextGlyphRun? = null,
     /** Optional shaping and constraint metadata used by layout query methods. */
     val metadata: TextLayoutMetadata? = null,
 ) {
+
+    private var resolvedGlyphs: TextGlyphRun? = glyphs
+
+    private var glyphLoader: (() -> TextGlyphRun?)? = null
+
+    /** Optional per-glyph alpha masks for GPU rendering. */
+    val glyphs: TextGlyphRun?
+        get() {
+            resolvedGlyphs?.let { return it }
+            val loader = glyphLoader ?: return null
+            val loaded = loader()
+            resolvedGlyphs = loaded
+            glyphLoader = null
+            return loaded
+        }
 
     @Volatile
     private var resolvedMask: ImageBitmap? = mask.seal()
@@ -281,6 +296,10 @@ class TextLayout(
     val needsMaskWarmup: Boolean
         get() = (resolvedMask == null && maskLoader != null) ||
             (resolvedColorMask == null && colorMaskLoader != null)
+
+    /** Whether the alpha coverage mask is ready to draw without rasterizing. */
+    val isMaskReady: Boolean
+        get() = resolvedMask != null || maskLoader == null
 
     /** Alpha coverage mask. Platform engines may rasterize it lazily on first draw. */
     val mask: ImageBitmap
@@ -308,7 +327,7 @@ class TextLayout(
 
     val baseline: Int get() = lines.firstOrNull()?.baseline ?: lineHeight
 
-    val isEmpty: Boolean get() = lines.isEmpty() || lines.all { it.text.isEmpty() }
+    val isEmpty: Boolean = lines.isEmpty() || lines.all { it.text.isEmpty() }
 
     /** Compose-compatible query adapter for this layout. */
     val result: TextLayoutResult by lazy { TextLayoutResult(this) }
@@ -393,6 +412,7 @@ class TextLayout(
             colorMask: (() -> ImageBitmap)? = null,
             glyphs: TextGlyphRun? = null,
             metadata: TextLayoutMetadata? = null,
+            glyphLoader: (() -> TextGlyphRun?)? = null,
         ): TextLayout {
             val layout = TextLayout(
                 width = width,
@@ -409,6 +429,8 @@ class TextLayout(
             layout.maskLoader = mask
             layout.resolvedColorMask = null
             layout.colorMaskLoader = colorMask
+            layout.resolvedGlyphs = glyphs
+            layout.glyphLoader = glyphLoader
             return layout
         }
     }

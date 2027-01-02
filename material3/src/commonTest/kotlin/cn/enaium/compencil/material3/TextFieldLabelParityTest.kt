@@ -23,11 +23,17 @@
 package cn.enaium.compencil.material3
 
 import cn.enaium.compencil.geometry.Density
+import cn.enaium.compencil.geometry.dp
+import cn.enaium.compencil.graphics.DrawCommand
 import cn.enaium.compencil.runtime.mutableStateOf
+import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.SemanticsNode
 import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.UiComposition
+import cn.enaium.compencil.ui.height
+import cn.enaium.compencil.ui.width
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TextFieldLabelParityTest {
@@ -59,6 +65,48 @@ class TextFieldLabelParityTest {
             value.value = "hello"
             ui.render(320, 100)
             assertTrue("Email" in labels())
+        }
+    }
+
+    @Test
+    fun emptyLabelStaysCenteredInTallOutlinedField() {
+        UiComposition().use { ui ->
+            ui.density = Density(1f, 1f)
+            ui.setContent {
+                MaterialTheme {
+                    OutlinedTextField(
+                        value = "",
+                        onValueChange = {},
+                        label = "Name",
+                        modifier = Modifier.width(220.dp).height(80.dp),
+                    )
+                }
+            }
+            val frame = ui.render(240, 120)
+            val caption = frame.commands.filterIsInstance<DrawCommand.DrawText>()
+                .single { it.layout.lines.first().text == "Name" }
+            val outline = frame.commands.filterIsInstance<DrawCommand.DrawPath>()
+                .maxBy { it.path.bounds().width * it.path.bounds().height }
+            var outlineOffsetY = 0f
+            var currentOffsetY = 0f
+            val transforms = ArrayList<Float>()
+            for (command in frame.commands) {
+                when (command) {
+                    is DrawCommand.PushTransform -> {
+                        transforms.add(currentOffsetY)
+                        currentOffsetY += command.matrix.ty
+                    }
+                    DrawCommand.PopTransform -> {
+                        if (transforms.isNotEmpty()) currentOffsetY = transforms.removeAt(transforms.lastIndex)
+                    }
+                    is DrawCommand.DrawPath -> if (command === outline) outlineOffsetY = currentOffsetY
+                    else -> Unit
+                }
+            }
+            val outlineTop = outline.path.bounds().top + outlineOffsetY
+            val outlineCenter = outlineTop + outline.path.bounds().height / 2f
+            val captionCenter = caption.origin.y + caption.layout.height / 2f
+            assertEquals(outlineCenter, captionCenter, 1f)
         }
     }
 }

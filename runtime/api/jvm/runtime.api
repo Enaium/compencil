@@ -35,6 +35,7 @@ public final class cn/enaium/compencil/runtime/Applier$DefaultImpls {
 
 public final class cn/enaium/compencil/runtime/BroadcastFrameClock : cn/enaium/compencil/runtime/MonotonicFrameClock {
 	public fun <init> ()V
+	public final fun addFrameCallback (Lcn/enaium/compencil/runtime/FrameCallback;)Ljava/lang/AutoCloseable;
 	public fun fold (Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
 	public fun get (Lkotlin/coroutines/CoroutineContext$Key;)Lkotlin/coroutines/CoroutineContext$Element;
 	public fun getKey ()Lkotlin/coroutines/CoroutineContext$Key;
@@ -66,13 +67,24 @@ public abstract interface annotation class cn/enaium/compencil/runtime/Composabl
 }
 
 public final class cn/enaium/compencil/runtime/Composer {
+	public final fun beginStateless1 (Ljava/lang/String;Ljava/lang/Object;)Z
+	public final fun beginStateless2 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun beginStateless3 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun beginStateless4 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun beginStateless5 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun beginStateless6 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun beginStateless7 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun beginStateless8 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
 	public final fun changed (Ljava/lang/Object;)Z
 	public final fun changed (Ljava/lang/Object;I)Z
 	public final fun endCallGroup ()V
 	public final fun endGroup ()V
 	public final fun endMovableGroup ()V
 	public final fun endReplaceableGroup ()V
+	public final fun endStateless ()V
 	public final fun getCanRestartCalls ()Z
+	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun remember (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
@@ -80,12 +92,55 @@ public final class cn/enaium/compencil/runtime/Composer {
 	public final fun remember ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun restartCall (Ljava/lang/String;[Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
 	public final fun restartCallWithInputMatching (Ljava/lang/String;[Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching0 (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching1 (Ljava/lang/String;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching17 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching2 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching23 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching3 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching4 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching5 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching6 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching7 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching8 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
+	public final fun restartCallWithInputMatching9 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZLkotlin/jvm/functions/Function1;)V
 	public final fun startCallGroup (Ljava/lang/String;)V
 	public final fun startGroup (I)V
 	public final fun startGroup (ILjava/lang/Object;)V
 	public final fun startMovableCallGroup (Ljava/lang/String;)V
 	public final fun startMovableGroup (ILjava/lang/Object;)V
 	public final fun startReplaceableGroup (I)V
+	public final fun trySkipCall1 (Ljava/lang/String;Ljava/lang/Object;)Z
+	public final fun trySkipCall10 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall11 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall12 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall13 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall14 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall15 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall16 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall17 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall18 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall19 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall2 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall20 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall21 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall22 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall23 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall3 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall4 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall5 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall6 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall7 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall8 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipCall9 (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart1 (Ljava/lang/Object;)Z
+	public final fun trySkipRestart2 (Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart3 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart4 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart5 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart6 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart7 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+	public final fun trySkipRestart8 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
 }
 
 public final class cn/enaium/compencil/runtime/Composition : cn/enaium/compencil/runtime/ControlledComposition, java/lang/AutoCloseable {
@@ -122,7 +177,12 @@ public final class cn/enaium/compencil/runtime/CompositionContext$DefaultImpls {
 public abstract interface class cn/enaium/compencil/runtime/CompositionEmissionTracker {
 	public abstract fun begin ()I
 	public abstract fun finish (I)Ljava/lang/Object;
+	public fun finish (ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun replay (Ljava/lang/Object;)Z
+}
+
+public final class cn/enaium/compencil/runtime/CompositionEmissionTracker$DefaultImpls {
+	public static fun finish (Lcn/enaium/compencil/runtime/CompositionEmissionTracker;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class cn/enaium/compencil/runtime/CompositionKt {
@@ -141,12 +201,20 @@ public final class cn/enaium/compencil/runtime/CompositionKt {
 
 public abstract class cn/enaium/compencil/runtime/CompositionLocal {
 	public final fun getCurrent ()Ljava/lang/Object;
+	public final fun getDefaultFactory ()Lkotlin/jvm/functions/Function0;
 	public final fun getDefaultValue ()Ljava/lang/Object;
+	public final fun getReadHook ()Lkotlin/jvm/functions/Function0;
+	public final fun read (Lcn/enaium/compencil/runtime/CompositionLocalContext;)Ljava/lang/Object;
+	public final fun setReadHook (Lkotlin/jvm/functions/Function0;)V
 }
 
 public final class cn/enaium/compencil/runtime/CompositionLocalContext {
 	public static final field Companion Lcn/enaium/compencil/runtime/CompositionLocalContext$Companion;
+	public final fun getBaseValues ()Ljava/util/Map;
 	public final fun getCompositionLocals ()Lcn/enaium/compencil/runtime/CompositionLocalMap;
+	public final fun getOverrideLocal ()Lcn/enaium/compencil/runtime/CompositionLocal;
+	public final fun getOverrideValue ()Ljava/lang/Object;
+	public final fun getParent ()Lcn/enaium/compencil/runtime/CompositionLocalContext;
 }
 
 public final class cn/enaium/compencil/runtime/CompositionLocalContext$Companion {
@@ -155,12 +223,16 @@ public final class cn/enaium/compencil/runtime/CompositionLocalContext$Companion
 
 public final class cn/enaium/compencil/runtime/CompositionLocalKt {
 	public static final fun CompositionLocalProvider (Lcn/enaium/compencil/runtime/CompositionLocalContext;Lkotlin/jvm/functions/Function0;)V
+	public static final fun CompositionLocalProvider (Lcn/enaium/compencil/runtime/ProvidedValue;Lcn/enaium/compencil/runtime/ProvidedValue;Lkotlin/jvm/functions/Function0;)V
+	public static final fun CompositionLocalProvider (Lcn/enaium/compencil/runtime/ProvidedValue;Lkotlin/jvm/functions/Function0;)V
 	public static final fun CompositionLocalProvider ([Lcn/enaium/compencil/runtime/ProvidedValue;Lkotlin/jvm/functions/Function0;)V
 	public static final fun compositionLocalOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun compositionLocalOf (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun compositionLocalWithHostDefaultOf (Lcn/enaium/compencil/runtime/HostDefaultKey;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getCurrentCompositionLocalContext ()Lcn/enaium/compencil/runtime/CompositionLocalContext;
 	public static final fun getLocalHostDefaultProvider ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun provides (Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;Ljava/lang/Object;Z)Lcn/enaium/compencil/runtime/ProvidedValue;
+	public static final fun runtimeCompositionLocals ()Lcn/enaium/compencil/runtime/CompositionLocalContext;
 	public static final fun staticCompositionLocalOf (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
@@ -224,9 +296,17 @@ public final class cn/enaium/compencil/runtime/FlowEffectsKt {
 	public static final fun produceState (Ljava/lang/Object;[Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Lcn/enaium/compencil/runtime/State;
 }
 
+public abstract interface class cn/enaium/compencil/runtime/FrameCallback {
+	public abstract fun onFrame (J)Z
+}
+
 public final class cn/enaium/compencil/runtime/FrameClockKt {
+	public static final fun currentBroadcastFrameClock ()Lcn/enaium/compencil/runtime/BroadcastFrameClock;
 	public static final fun withFrameMillis (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun withFrameNanos (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface annotation class cn/enaium/compencil/runtime/GroupFreeComposable : java/lang/annotation/Annotation {
 }
 
 public abstract interface class cn/enaium/compencil/runtime/HostDefaultKey {
@@ -368,12 +448,14 @@ public final class cn/enaium/compencil/runtime/RecomposeScope {
 	public final fun getEmissionTracker ()Lcn/enaium/compencil/runtime/CompositionEmissionTracker;
 	public final fun getOnComposed ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnDisposed ()Lkotlin/jvm/functions/Function0;
+	public final fun getRecomposeGate ()Lkotlin/jvm/functions/Function0;
 	public final fun invalidate ()V
 	public final fun isDisposed ()Z
 	public final fun recomposeNow ()V
 	public final fun setEmissionTracker (Lcn/enaium/compencil/runtime/CompositionEmissionTracker;)V
 	public final fun setOnComposed (Lkotlin/jvm/functions/Function0;)V
 	public final fun setOnDisposed (Lkotlin/jvm/functions/Function0;)V
+	public final fun setRecomposeGate (Lkotlin/jvm/functions/Function0;)V
 	public final fun update (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/runtime/CompositionLocalContext;)V
 }
 
@@ -382,6 +464,8 @@ public final class cn/enaium/compencil/runtime/Recomposer : java/lang/AutoClosea
 	public fun <init> (Lcn/enaium/compencil/runtime/BroadcastFrameClock;Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public synthetic fun <init> (Lcn/enaium/compencil/runtime/BroadcastFrameClock;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
+	public final fun createChildScope (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/RecomposeScope;
+	public static synthetic fun createChildScope$default (Lcn/enaium/compencil/runtime/Recomposer;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/RecomposeScope;
 	public final fun createComposition (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/ControlledComposition;
 	public final fun createComposition (Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/runtime/CompositionContext;)Lcn/enaium/compencil/runtime/ControlledComposition;
 	public final fun createHeadlessScope (Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/runtime/RecomposeScope;
@@ -392,10 +476,14 @@ public final class cn/enaium/compencil/runtime/Recomposer : java/lang/AutoClosea
 	public final fun getEffectCoroutineContext ()Lkotlin/coroutines/CoroutineContext;
 	public final fun getFrameClock ()Lcn/enaium/compencil/runtime/BroadcastFrameClock;
 	public final fun getHasPendingWork ()Z
+	public final fun getRecompositionBudgetNanos ()J
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun hasPendingRecomposition ()Z
 	public final fun performRecompose ()Z
 	public final fun runRecomposeAndApplyChanges (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun scheduleGatedScopes ()Z
 	public final fun sendFrame (J)Z
+	public final fun setRecompositionBudgetNanos (J)V
 }
 
 public final class cn/enaium/compencil/runtime/Recomposer$State : java/lang/Enum {
@@ -412,6 +500,12 @@ public final class cn/enaium/compencil/runtime/Recomposer$State : java/lang/Enum
 
 public final class cn/enaium/compencil/runtime/RememberLambdaKt {
 	public static final fun rememberComposableLambda ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public static final fun rememberComposableLambda0 (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public static final fun rememberComposableLambda1 (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public static final fun rememberComposableLambda2 (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public static final fun rememberComposableLambda3 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public static final fun rememberComposableLambda4 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public static final fun rememberComposableLambda5 (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public abstract interface class cn/enaium/compencil/runtime/RememberObserver {
@@ -423,6 +517,20 @@ public abstract interface class cn/enaium/compencil/runtime/RememberObserver {
 public final class cn/enaium/compencil/runtime/RememberObserver$DefaultImpls {
 	public static fun onAbandoned (Lcn/enaium/compencil/runtime/RememberObserver;)V
 	public static fun onRemembered (Lcn/enaium/compencil/runtime/RememberObserver;)V
+}
+
+public final class cn/enaium/compencil/runtime/RuntimeThreadContext {
+	public fun <init> ()V
+	public final fun getComposer ()Lcn/enaium/compencil/runtime/Composer;
+	public final fun getLocals ()Lcn/enaium/compencil/runtime/CompositionLocalContext;
+	public final fun getReadObserver ()Lkotlin/jvm/functions/Function1;
+	public final fun getSnapshot ()Lcn/enaium/compencil/runtime/Snapshot;
+	public final fun getWriteObserver ()Lkotlin/jvm/functions/Function1;
+	public final fun setComposer (Lcn/enaium/compencil/runtime/Composer;)V
+	public final fun setLocals (Lcn/enaium/compencil/runtime/CompositionLocalContext;)V
+	public final fun setReadObserver (Lkotlin/jvm/functions/Function1;)V
+	public final fun setSnapshot (Lcn/enaium/compencil/runtime/Snapshot;)V
+	public final fun setWriteObserver (Lkotlin/jvm/functions/Function1;)V
 }
 
 public final class cn/enaium/compencil/runtime/SaveableStateHolder {
@@ -679,5 +787,9 @@ public final class cn/enaium/compencil/runtime/StateCollectionsKt {
 	public static final fun toMutableStateList (Ljava/util/Collection;)Lcn/enaium/compencil/runtime/SnapshotStateList;
 	public static final fun toMutableStateMap (Ljava/util/Map;)Lcn/enaium/compencil/runtime/SnapshotStateMap;
 	public static final fun toMutableStateSet (Ljava/util/Collection;)Lcn/enaium/compencil/runtime/SnapshotStateSet;
+}
+
+public final class cn/enaium/compencil/runtime/ThreadContext_jvmKt {
+	public static final fun runtimeThreadContext ()Lcn/enaium/compencil/runtime/RuntimeThreadContext;
 }
 

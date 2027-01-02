@@ -29,21 +29,47 @@ import cn.enaium.compencil.geometry.LayoutDirection
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
+import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
+import cn.enaium.compencil.graphics.DisplayListBuilder
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.BitmapTextEngine
+import cn.enaium.compencil.graphics.text.FontFamily
+import cn.enaium.compencil.graphics.text.FontStyle
+import cn.enaium.compencil.graphics.text.FontWeight
+import cn.enaium.compencil.graphics.text.TextAlign
+import cn.enaium.compencil.graphics.text.TextDecoration
 import cn.enaium.compencil.graphics.text.TextEngine
 import cn.enaium.compencil.graphics.text.TextLayout
 import cn.enaium.compencil.graphics.text.TextLayoutResult
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalContext
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.mutableStateOf
+import kotlinx.atomicfu.locks.reentrantLock
+import kotlinx.atomicfu.locks.withLock
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+private data class DigitCellKey(
+    val style: TextStyle,
+    val engine: TextEngine,
+    val density: Density,
+    val direction: LayoutDirection,
+)
+
+private val digitCellLock = reentrantLock()
+private val digitCellCache = HashMap<DigitCellKey, Int>(8)
+
+internal fun clearDigitCellCache() {
+    digitCellLock.withLock { digitCellCache.clear() }
+}
 
 class TextNode internal constructor(composition: UiComposition) : UiNode("Text", composition), SelectableTextNode {
 
@@ -54,7 +80,9 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
         private set
 
     var color: Color = Color.Black
-        private set
+        internal set
+
+    internal var colorState: State<Color>? = null
 
     var engine: TextEngine = BitmapTextEngine
         private set
@@ -68,6 +96,23 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
     var onTextLayout: ((TextLayoutResult) -> Unit)? = null
         private set
 
+    internal var rawTextInputs: Any? = null
+    internal var rawTextStyle: TextStyle = TextStyle.Default
+    internal var rawTextColor: Color? = null
+    internal var rawTextMaxLines: Int = Int.MIN_VALUE
+    internal var rawTextOverflow: Any? = null
+    internal var rawTextSoftWrap: Boolean = false
+    internal var rawTextMinLines: Int = Int.MIN_VALUE
+    internal var rawTextOnLayout: Any? = null
+    internal var rawFontSize: Sp = Sp.Unspecified
+    internal var rawFontStyle: FontStyle = FontStyle.Normal
+    internal var rawFontWeight: FontWeight = FontWeight.Normal
+    internal var rawFontFamily: FontFamily? = null
+    internal var rawLetterSpacing: Sp = Sp.Unspecified
+    internal var rawTextDecoration: TextDecoration? = null
+    internal var rawTextAlign: TextAlign? = null
+    internal var rawLineHeight: Sp = Sp.Unspecified
+
     private var reportedLayout: TextLayout? = null
 
     override var selectionRegistrar: SelectionRegistrar? = null
@@ -75,6 +120,7 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
     var selectionColor: Color = SelectionHighlightColor
 
     private var layout: TextLayout? = null
+    private var layoutEmpty: Boolean = true
 
     override val selectableNode: UiNode get() = this
 
@@ -109,6 +155,43 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
     }
 
     private var layoutKey: LayoutKey? = null
+    private var layoutReportedWidth: Int = 0
+    private var layoutReportedHeight: Int = 0
+
+    private fun digitsOnly(): Boolean {
+        if (text.length <= 1) return false
+        for (index in 0 until text.length) {
+            val c = text[index]
+            if (c < '0' || c > '9') return false
+        }
+        return true
+    }
+
+    private fun reportedWidth(
+        measured: TextLayout,
+        style: TextStyle,
+        engine: TextEngine,
+        density: Density,
+        direction: LayoutDirection,
+    ): Int {
+        if (!digitsOnly()) return measured.width
+        val key = DigitCellKey(style, engine, density, direction)
+        val cell = digitCellLock.withLock {
+            digitCellCache[key] ?: run {
+                val measurer = TextMeasurer(engine, density, direction)
+                var widest = 0f
+                for (digit in '0'..'9') {
+                    val advance = measurer.measureAdvance(digit.toString(), style)
+                    if (advance > widest) widest = advance
+                }
+                val computed = if (widest <= 0f) measured.width else ceil(widest).toInt()
+                if (digitCellCache.size >= 64) digitCellCache.clear()
+                digitCellCache[key] = computed
+                computed
+            }
+        }
+        return cell * text.length
+    }
 
     internal fun update(
         text: String,
@@ -120,18 +203,48 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
         onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     ) {
         val layoutStyle = if (style.color == null) style else style.copy(color = null)
+        val nextMinLines = minLines.coerceAtLeast(1)
+        val previousLayout = layout
+        val previousKey = layoutKey
         if (this.text != text || this.style != layoutStyle || this.engine !== engine ||
-            this.softWrap != softWrap || this.minLines != minLines
+            this.softWrap != softWrap || this.minLines != nextMinLines
         ) {
+            val layoutReportedWidthBefore = layoutReportedWidth
             this.text = text
             this.style = layoutStyle
             this.engine = engine
             this.softWrap = softWrap
-            this.minLines = minLines.coerceAtLeast(1)
-            layout = null
-            layoutKey = null
-            reportedLayout = null
-            invalidateMeasure()
+            this.minLines = nextMinLines
+            val canPreview = previousLayout != null && previousKey != null &&
+                onTextLayout == null && this.onTextLayout == null &&
+                previousKey.engine === engine && previousKey.softWrap == softWrap &&
+                previousKey.minLines == nextMinLines && previousKey.style == layoutStyle &&
+                previousKey.density == density && previousKey.direction == layoutDirection
+            if (canPreview) {
+                val maxWidth = if (softWrap) previousKey.maxWidth else Int.MAX_VALUE
+                val measured = TextMeasurer(engine, previousKey.density, previousKey.direction)
+                    .measure(text, layoutStyle, maxWidth, previousKey.maxHeight)
+                val nextKey = LayoutKey(
+                    text, layoutStyle, maxWidth, previousKey.maxHeight, previousKey.density,
+                    previousKey.direction, engine, softWrap, nextMinLines,
+                )
+                val previousHeight = maxOf(previousLayout.height, previousLayout.lineHeight * previousKey.minLines)
+                val nextHeight = maxOf(measured.height, measured.lineHeight * nextMinLines)
+                val nextWidth = reportedWidth(measured, layoutStyle, engine, previousKey.density, previousKey.direction)
+                layout = measured
+                layoutEmpty = measured.isEmpty
+                layoutKey = nextKey
+                reportedLayout = measured
+                layoutReportedWidth = nextWidth
+                layoutReportedHeight = nextHeight
+                if (nextWidth != layoutReportedWidthBefore || nextHeight != previousHeight) invalidateMeasure()
+            } else {
+                layout = null
+                layoutEmpty = true
+                layoutKey = null
+                reportedLayout = null
+                invalidateMeasure()
+            }
         }
         this.color = color
         this.onTextLayout = onTextLayout
@@ -150,24 +263,46 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
             softWrap,
             minLines,
         )
-        val measured = if (layout == null || layoutKey != key) {
+        val previousLayout = layout
+        val previousKey = layoutKey
+        val measured = if (previousLayout == null || previousKey == null) {
             TextMeasurer(engine, scope.density, scope.layoutDirection)
                 .measure(text, style, measureMaxWidth, constraints.maxHeight)
                 .also {
                     layout = it
+                    layoutEmpty = it.isEmpty
                     layoutKey = key
                 }
+        } else if (previousKey == key) {
+            previousLayout
+        } else if (previousKey.sameContent(key) &&
+            !previousLayout.didOverflowWidth && !previousLayout.didOverflowHeight &&
+            previousLayout.width <= measureMaxWidth && previousLayout.height <= constraints.maxHeight &&
+            previousLayout.lines.size == previousKey.text.count { it == '\n' } + 1
+        ) {
+            layoutKey = key
+            previousLayout
         } else {
-            layout!!
+            TextMeasurer(engine, scope.density, scope.layoutDirection)
+                .measure(text, style, measureMaxWidth, constraints.maxHeight)
+                .also {
+                    layout = it
+                    layoutEmpty = it.isEmpty
+                    layoutKey = key
+                }
         }
         if (reportedLayout !== measured) {
             reportedLayout = measured
             onTextLayout?.invoke(measured.asTextLayoutResult())
         }
         val minHeight = measured.lineHeight * minLines.coerceAtLeast(1)
+        val reportedWidth = reportedWidth(measured, style, engine, scope.density, scope.layoutDirection)
+        val reportedHeight = maxOf(measured.height, minHeight)
+        layoutReportedWidth = reportedWidth
+        layoutReportedHeight = reportedHeight
         return scope.layout(
-            constraints.constrainWidth(measured.width),
-            constraints.constrainHeight(maxOf(measured.height, minHeight)),
+            constraints.constrainWidth(reportedWidth),
+            constraints.constrainHeight(reportedHeight),
         )
     }
 
@@ -181,7 +316,8 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
                 }
             }
         }
-        if (!measured.isEmpty) {
+        if (!layoutEmpty) {
+            val drawColor = colorState?.value ?: color
             val available = scope.size.width
             val dx = when (style.textAlign) {
                 cn.enaium.compencil.graphics.text.TextAlign.Start ->
@@ -192,9 +328,43 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
                     ((available - measured.width) * 0.5f).coerceAtLeast(0f)
                 cn.enaium.compencil.graphics.text.TextAlign.Justify -> 0f
             }
-            if (dx > 0f) scope.drawText(measured, Offset(dx, 0f), color)
-            else scope.drawText(measured, color)
+            if (dx > 0f) scope.drawText(measured, Offset(dx, 0f), drawColor)
+            else scope.drawText(measured, drawColor)
         }
+    }
+
+    /** Draws directly into [builder] without allocating a [DrawScope] for the common unselected case. */
+    internal fun drawContentFast(builder: DisplayListBuilder, bounds: Rect): Boolean {
+        val registrar = selectionRegistrar
+        if (registrar != null) {
+            val selected = registrar.selection
+            if (selected != null && selected.selectableId == semanticsId && !selected.isCollapsed) {
+                return false
+            }
+        }
+        if (layoutEmpty) return true
+        val measured = layout ?: return true
+        val drawColor = colorState?.value ?: color
+        val available = bounds.width
+        val dx = when (style.textAlign) {
+            cn.enaium.compencil.graphics.text.TextAlign.Start ->
+                if (layoutDirection.isRtl) (available - measured.width).coerceAtLeast(0f) else 0f
+            cn.enaium.compencil.graphics.text.TextAlign.End ->
+                if (layoutDirection.isRtl) 0f else (available - measured.width).coerceAtLeast(0f)
+            cn.enaium.compencil.graphics.text.TextAlign.Center ->
+                ((available - measured.width) * 0.5f).coerceAtLeast(0f)
+            cn.enaium.compencil.graphics.text.TextAlign.Justify -> 0f
+        }
+        val x = bounds.left + dx
+        val y = bounds.top
+        measured.colorMask?.let { colorLayer ->
+            builder.drawImage(
+                colorLayer,
+                Rect(x, y, x + colorLayer.width, y + colorLayer.height),
+            )
+        }
+        builder.drawText(Offset(x, y), measured, drawColor)
+        return true
     }
 
     private data class LayoutKey(
@@ -207,12 +377,19 @@ class TextNode internal constructor(composition: UiComposition) : UiNode("Text",
         val engine: TextEngine,
         val softWrap: Boolean,
         val minLines: Int,
-    )
+    ) {
+        fun sameContent(other: LayoutKey): Boolean =
+            text == other.text && style == other.style && density == other.density &&
+                direction == other.direction && engine === other.engine &&
+                softWrap == other.softWrap && minLines == other.minLines
+    }
 }
 
 class CanvasNode internal constructor(composition: UiComposition) : UiNode("Canvas", composition) {
 
     var onDraw: ((DrawScope) -> Unit)? = null
+
+    internal var drawBlock: (DrawScope.() -> Unit)? = null
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult =
         scope.layout(
@@ -221,7 +398,7 @@ class CanvasNode internal constructor(composition: UiComposition) : UiNode("Canv
         )
 
     override fun drawContent(scope: DrawScope) {
-        onDraw?.invoke(scope)
+        drawBlock?.invoke(scope) ?: onDraw?.invoke(scope)
     }
 }
 
@@ -271,7 +448,8 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         contentDescription: String?,
         clipToBounds: Boolean,
     ) {
-        val painterChanged = this.painter !== painter
+        val previousPainter = this.painter
+        val painterChanged = previousPainter !== painter
         this.painter = painter
         this.contentScale = contentScale
         this.alignment = alignment
@@ -280,7 +458,11 @@ class ImageNode internal constructor(composition: UiComposition) : UiNode("Image
         this.colorFilter = colorFilter
         this.contentDescription = contentDescription
         this.clipToBounds = clipToBounds
-        if (painterChanged) invalidateMeasure()
+        if (painterChanged) {
+            val previousSize = previousPainter?.intrinsicSize(density)
+            val nextSize = painter.intrinsicSize(density)
+            if (previousSize != nextSize) invalidateMeasure()
+        }
     }
 
     override fun measureContent(scope: MeasureScope, constraints: Constraints): MeasureResult {
@@ -528,6 +710,8 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
         val previousEngine = this.engine
         val previousMinLines = this.minLines
         val previousMaxLines = this.maxLines
+        val previousLayout = layout
+        val previousLayoutKey = layoutKey
         if (this.value != value) {
             undoHistory.clear()
             redoHistory.clear()
@@ -541,9 +725,6 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
             )
             originalSelection = keptSelection
             originalText = keptText
-            layout = null
-            layoutKey = null
-            reportedLayout = null
         }
         this.value = value
         this.onValueChange = onValueChange
@@ -583,15 +764,62 @@ class BasicTextFieldNode internal constructor(composition: UiComposition) :
                 originalText = null
             }
         }
-        if (previousValue != this.value ||
+        val contentChanged = previousValue != this.value ||
             previousTextStyle != this.textStyle ||
             previousSingleLine != this.singleLine ||
             previousPlaceholder != this.placeholder ||
             previousEngine !== this.engine ||
             previousMinLines != this.minLines ||
-            previousMaxLines != this.maxLines ||
-            visualChanged
-        ) {
+            previousMaxLines != this.maxLines
+        if (contentChanged) {
+            val canPreview = this.singleLine && previousSingleLine && previousValue != this.value &&
+                previousPlaceholder == this.placeholder &&
+                previousTextStyle == this.textStyle && previousEngine === this.engine &&
+                previousMinLines == this.minLines && previousMaxLines == this.maxLines &&
+                !visualChanged && onTextLayout == null &&
+                previousLayout != null && previousLayoutKey != null &&
+                previousLayoutKey.density == density && previousLayoutKey.direction == layoutDirection &&
+                previousLayoutKey.engine === this.engine &&
+                previousLayoutKey.style == this.textStyle
+            if (canPreview) {
+                val oldKey = previousLayoutKey!!
+                val oldLayout = previousLayout!!
+                val measured = TextMeasurer(engine, oldKey.density, oldKey.direction).measure(
+                    if (inputState.text.isEmpty()) " " else inputState.text,
+                    this.textStyle,
+                    Int.MAX_VALUE,
+                )
+                val nextKey = LayoutKey(
+                    inputState.text,
+                    this.textStyle,
+                    Int.MAX_VALUE,
+                    oldKey.density,
+                    oldKey.direction,
+                    engine,
+                )
+                val previousHeight = maxOf(
+                    oldLayout.height,
+                    if (previousMinLines > 1) oldLayout.lineHeight.coerceAtLeast(1) * previousMinLines else 1,
+                    1,
+                )
+                val nextHeight = maxOf(
+                    measured.height,
+                    if (this.minLines > 1) measured.lineHeight.coerceAtLeast(1) * this.minLines else 1,
+                    1,
+                )
+                layout = measured
+                layoutKey = nextKey
+                reportedLayout = measured
+                if (measured.width != oldLayout.width || nextHeight != previousHeight) {
+                    invalidateMeasure()
+                }
+            } else {
+                layout = null
+                layoutKey = null
+                reportedLayout = null
+                invalidateMeasure()
+            }
+        } else if (visualChanged) {
             invalidateMeasure()
         }
         if (!enabled && isFocused) composition.inputDispatcher.invalidateFocus(this)

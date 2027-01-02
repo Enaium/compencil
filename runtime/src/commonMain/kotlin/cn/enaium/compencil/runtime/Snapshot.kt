@@ -344,15 +344,27 @@ private open class SnapshotMutableStateImpl<T>(
 
     override var value: T
         get() {
-            notifyStateRead(this)
-            val snapshot = Snapshot.current
+            val context = runtimeThreadContext()
+            val observer = context.readObserver
+            val snapshot = context.snapshot
+            if (snapshot === GlobalSnapshot) {
+                if (observer == null && !SnapshotObservation.hasGlobalReadObservers()) return committed
+                if (observer != null) observer(this)
+                SnapshotObservation.notifyReadObservers(this)
+                return committed
+            }
+            if (observer != null) observer(this)
+            SnapshotObservation.notifyReadObservers(this)
             if (snapshot is MutableSnapshot) {
+                snapshot.notifyRead(this)
                 return snapshot.readState(this) as T
             }
+            snapshot.notifyRead(this)
             return committed
         }
         set(newValue) {
-            val snapshot = Snapshot.current
+            val context = runtimeThreadContext()
+            val snapshot = context.snapshot
             if (snapshot is MutableSnapshot) {
                 snapshotWriteLock.withLock {
                     val current = snapshot.readState(this)
@@ -370,13 +382,16 @@ private open class SnapshotMutableStateImpl<T>(
                 snapshot.notifyWrite(this)
             } else {
                 check(snapshot === GlobalSnapshot) { "Cannot write state inside a read-only snapshot" }
+                if (policy.equivalent(committed, newValue)) return
                 snapshotWriteLock.withLock {
                     if (policy.equivalent(committed, newValue)) return
                     committed = newValue
                     version++
                 }
                 ApplyObservation.schedule(this)
-                notifyStateWrite(this)
+                val writeObserver = context.writeObserver
+                if (writeObserver != null) writeObserver(this)
+                SnapshotObservation.notifyWriteObservers(this)
             }
         }
 
@@ -795,6 +810,10 @@ private class ObserverSet {
     @Volatile
     private var entries: Array<ObserverRegistration> = emptyArray()
 
+    @Volatile
+    var nonEmpty: Boolean = false
+        private set
+
     private val lock = reentrantLock()
 
     fun add(callback: (Any) -> Unit): ObserverRegistration {
@@ -804,6 +823,7 @@ private class ObserverSet {
             entries = Array(old.size + 1) { index ->
                 if (index < old.size) old[index] else registration
             }
+            nonEmpty = true
         }
         return registration
     }
@@ -813,6 +833,7 @@ private class ObserverSet {
         lock.withLock {
             if (entries.none { it === registration }) return
             entries = entries.filterNot { it === registration }.toTypedArray()
+            nonEmpty = entries.isNotEmpty()
         }
     }
 
@@ -820,7 +841,7 @@ private class ObserverSet {
         for (entry in entries) entry.dispatch(state)
     }
 
-    fun isEmpty(): Boolean = entries.isEmpty()
+    fun isEmpty(): Boolean = !nonEmpty
 }
 
 internal object SnapshotObservation {
@@ -849,7 +870,7 @@ internal object SnapshotObservation {
 
     fun removeWriteObserver(registration: ObserverRegistration) = writeObservers.remove(registration)
 
-    fun hasReadObservers(): Boolean = readObserver != null || !readObservers.isEmpty()
+    fun hasReadObservers(): Boolean = readObserver != null || readObservers.nonEmpty
 
     fun notifyRead(state: Any) {
         readObserver?.invoke(state)
@@ -860,17 +881,34 @@ internal object SnapshotObservation {
         writeObserver?.invoke(state)
         writeObservers.dispatch(state)
     }
+
+    fun hasGlobalReadObservers(): Boolean = readObservers.nonEmpty
+
+    fun notifyReadObservers(state: Any) {
+        val observers = readObservers
+        if (observers.nonEmpty) observers.dispatch(state)
+    }
+
+    fun notifyWriteObservers(state: Any) {
+        val observers = writeObservers
+        if (observers.nonEmpty) observers.dispatch(state)
+    }
 }
 
 internal fun notifyStateRead(state: Any) {
-    if (SnapshotObservation.hasReadObservers()) {
-        SnapshotObservation.notifyRead(state)
-    }
-    Snapshot.current.notifyRead(state)
+    val context = runtimeThreadContext()
+    val observer = context.readObserver
+    if (observer != null) observer(state)
+    SnapshotObservation.notifyReadObservers(state)
+    val snapshot = context.snapshot
+    if (snapshot !== GlobalSnapshot) snapshot.notifyRead(state)
 }
 
 internal fun notifyStateWrite(state: Any) {
-    SnapshotObservation.notifyWrite(state)
+    val context = runtimeThreadContext()
+    val observer = context.writeObserver
+    if (observer != null) observer(state)
+    SnapshotObservation.notifyWriteObservers(state)
 }
 
 private class ApplyObserverRegistration(val callback: (Set<Any>, Snapshot) -> Unit) {

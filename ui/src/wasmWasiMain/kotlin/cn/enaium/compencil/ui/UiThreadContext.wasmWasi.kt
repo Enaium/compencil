@@ -24,4 +24,5 @@ package cn.enaium.compencil.ui
 
 private val context = UiThreadContext()
 
+@PublishedApi
 internal actual fun uiThreadContext(): UiThreadContext = context

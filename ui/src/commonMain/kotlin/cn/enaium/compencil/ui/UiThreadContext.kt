@@ -23,9 +23,12 @@
 package cn.enaium.compencil.ui
 
 /** Per-thread composition cursor for retained UI host content. */
+@PublishedApi
 internal class UiThreadContext {
 
-    var scope: UiScope? = null
+    @PublishedApi
+    internal var scope: UiScope? = null
 }
 
+@PublishedApi
 internal expect fun uiThreadContext(): UiThreadContext

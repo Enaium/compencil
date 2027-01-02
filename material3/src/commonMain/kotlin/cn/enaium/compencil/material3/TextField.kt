@@ -46,6 +46,7 @@ import cn.enaium.compencil.graphics.text.AnnotatedString
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.NonRestartableComposable
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BasicTextField
@@ -101,13 +102,13 @@ fun TextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = TextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = TextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) {
     MaterialField(
@@ -137,13 +138,13 @@ fun OutlinedTextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedOutlinedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = OutlinedTextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) {
     MaterialField(
@@ -156,7 +157,45 @@ fun OutlinedTextField(
     )
 }
 
+/** Outlined field with the common string label and read-only configuration. */
+@Composable
+fun OutlinedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    label: String?,
+    readOnly: Boolean,
+) {
+    MaterialField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = true,
+        label = label,
+        placeholder = null,
+        singleLine = true,
+        isError = false,
+        leadingIcon = null,
+        trailingIcon = null,
+        outlined = true,
+        readOnly = readOnly,
+        textStyle = LocalTextStyle.current,
+        prefix = null,
+        suffix = null,
+        supportingText = null,
+        colors = LocalColorScheme.current.resolvedOutlinedTextFieldColors,
+        visualTransformation = VisualTransformation.None,
+        keyboardOptions = DefaultKeyboardOptions,
+        keyboardActions = KeyboardActions.Default,
+        maxLines = 1,
+        minLines = 1,
+        shape = LocalShapes.current.extraSmall,
+        interactionSource = null,
+    )
+}
+
 private val FieldHeight = MaterialSizeLimits(minHeight = 56.dp)
+private val DefaultKeyboardOptions = KeyboardOptions()
 private val FieldIconSize = MaterialSizeLimits(minHeight = 48.dp, minWidth = 48.dp)
 
 /** State-based Material 3 filled text field. */
@@ -176,13 +215,13 @@ fun TextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = TextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = TextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) {
     MaterialField(
@@ -215,13 +254,13 @@ fun OutlinedTextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedOutlinedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = OutlinedTextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) {
     MaterialField(
@@ -255,13 +294,13 @@ fun TextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = TextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = TextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) = MaterialField(
     value, onValueChange, modifier, enabled, null, null, singleLine, isError,
@@ -291,13 +330,13 @@ fun OutlinedTextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedOutlinedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = OutlinedTextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) = MaterialField(
     value, onValueChange, modifier, enabled, null, null, singleLine, isError,
@@ -326,13 +365,13 @@ fun TextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = TextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = TextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) = MaterialField(
     state.text, { if (!readOnly) state.setTextAndPlaceCursorAtEnd(it) },
@@ -363,13 +402,13 @@ fun OutlinedTextField(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    colors: TextFieldColors = LocalColorScheme.current.resolvedOutlinedTextFieldColors,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(),
+    keyboardOptions: KeyboardOptions = DefaultKeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = OutlinedTextFieldDefaults.shape,
+    shape: Shape = LocalShapes.current.extraSmall,
     interactionSource: MutableInteractionSource? = null,
 ) = MaterialField(
     state.text, { if (!readOnly) state.setTextAndPlaceCursorAtEnd(it) },
@@ -383,6 +422,7 @@ fun OutlinedTextField(
     state = state,
 )
 
+@NonRestartableComposable
 @Composable
 private fun MaterialField(
     value: String,
@@ -913,7 +953,6 @@ private class OutlineBorderCache {
 }
 
 private val FieldLabelHorizontalPadding = 4.dp
-private val OutlinedFieldLabelRestTop = 16.dp
 private val OutlinedFieldLabelRestInset = 16.dp
 private val OutlinedFieldLabelLeadingInset = 52.dp
 
@@ -976,7 +1015,6 @@ private fun OutlinedFieldFrameWithLabel(
             val gapEnd = gapX + gapWidth
             val labelPadding = with(scope.density) { FieldLabelHorizontalPadding.roundToPx() }
             val restInset = with(scope.density) { labelRestInset.roundToPx() }
-            val restTop = headroom + with(scope.density) { OutlinedFieldLabelRestTop.roundToPx() }
             val labelX = if (scope.layoutDirection.isRtl) {
                 val restRight = width - restInset + labelPadding
                 val endRight = width - inset
@@ -987,7 +1025,10 @@ private fun OutlinedFieldFrameWithLabel(
                 val endLeft = inset
                 (restLeft + (endLeft - restLeft) * labelProgress).roundToInt()
             }
-            val labelY = (restTop * (1f - labelProgress)).roundToInt()
+            // Rest at the vertical center of the outline and float onto its top edge.
+            val restCenter = headroom + height / 2f
+            val labelCenter = restCenter + (headroom - restCenter) * labelProgress
+            val labelY = (labelCenter - caption.height / 2f).roundToInt()
             if (roundedShape != null) {
                 val size = Size(width.toFloat(), height.toFloat())
                 val rtl = scope.layoutDirection.isRtl

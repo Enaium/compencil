@@ -26,6 +26,8 @@ import cn.enaium.compencil.animation.AnimatableFloat
 import cn.enaium.compencil.animation.AnimationSpec
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.State
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.withFrameNanos
 
@@ -58,12 +60,14 @@ internal suspend fun animateMaterialFloat(
  * external value changes once the gesture ends.
  */
 @Composable
-internal fun animatedSliderFraction(
+internal fun animatedSliderFractionState(
     target: Float,
     dragging: Boolean,
     spec: AnimationSpec = ControlMotion,
-): Float {
+): State<Float> {
     val animation = remember { AnimatableFloat(target) }
+    val dragged = remember { mutableStateOf(target) }
+    if (dragging) dragged.value = target
     LaunchedEffect(target, dragging) {
         if (dragging) {
             animation.snapTo(target)
@@ -71,8 +75,15 @@ internal fun animatedSliderFraction(
             animation.animateTo(target, spec)
         }
     }
-    return if (dragging) target else animation.value.value
+    return if (dragging) dragged else animation.value
 }
+
+@Composable
+internal fun animatedSliderFraction(
+    target: Float,
+    dragging: Boolean,
+    spec: AnimationSpec = ControlMotion,
+): Float = animatedSliderFractionState(target, dragging, spec).value
 
 /** Returns the shortest signed angular delta from [from] to [to] in degrees. */
 internal fun shortestAngleDelta(from: Float, to: Float): Float {

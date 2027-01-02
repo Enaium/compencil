@@ -22,8 +22,8 @@
 
 package cn.enaium.compencil.ui
 
-import cn.enaium.compencil.runtime.DisposableEffect
 import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
@@ -50,15 +50,27 @@ import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.geometry.Sp
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.compositionLocalOf
+import cn.enaium.compencil.runtime.currentCompositionLocalContext
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import kotlinx.coroutines.delay
 import kotlin.math.max
 
+private var localContentColorReadCount = 0
+
 /** The color used by text and icons that do not specify an explicit color. */
-val LocalContentColor = compositionLocalOf { Color.Black }
+val LocalContentColor = compositionLocalOf({ Color.Black }) { localContentColorReadCount++ }
+
+/**
+ * Optional draw-time content color state. Primitives such as [Text] resolve
+ * this state during drawing so selection-driven content colors can change
+ * without recomposing the content subtree.
+ */
+val LocalContentColorState = compositionLocalOf<State<Color>?> { null }
 
 /** The default text style used by text and text fields. */
 val LocalTextStyle = compositionLocalOf { TextStyle() }
@@ -129,7 +141,8 @@ fun Box(
     propagateMinConstraints: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val node = currentUiScope.obtainLayout("Box", boxPolicy(contentAlignment, propagateMinConstraints))
+    val scope = currentUiScope
+    val node = scope.obtainLayout("Box", boxPolicy(scope.composition, contentAlignment, propagateMinConstraints))
     node.modifier = modifier
     node.composeInlineChildren(BoxScopeInstance, content)
 }
@@ -142,7 +155,8 @@ fun Row(
     verticalAlignment: Alignment = CenterVertically,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val node = currentUiScope.obtainLayout("Row", rowPolicy(horizontalArrangement, verticalAlignment))
+    val scope = currentUiScope
+    val node = scope.obtainLayout("Row", rowPolicy(scope.composition, horizontalArrangement, verticalAlignment))
     node.modifier = modifier
     node.composeInlineChildren(RowScopeInstance, content)
 }
@@ -155,11 +169,13 @@ fun Column(
     horizontalAlignment: Alignment = Alignment.CenterStart,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val node = currentUiScope.obtainLayout("Column", columnPolicy(verticalArrangement, horizontalAlignment))
+    val scope = currentUiScope
+    val node = scope.obtainLayout("Column", columnPolicy(scope.composition, verticalArrangement, horizontalAlignment))
     node.modifier = modifier
     node.composeInlineChildren(ColumnScopeInstance, content)
 }
 
+@GroupFreeComposable
 @NonRestartableComposable
 @Composable
 fun Spacer(modifier: Modifier) {
@@ -167,6 +183,7 @@ fun Spacer(modifier: Modifier) {
     node.modifier = modifier
 }
 
+@GroupFreeComposable
 @NonRestartableComposable
 @Composable
 fun Text(
@@ -188,37 +205,142 @@ fun Text(
     textAlign: TextAlign = style.textAlign,
     lineHeight: Sp = style.lineHeight,
 ) {
-    val engine = LocalTextEngine.current
-    val resolvedColor = color ?: style.color ?: LocalContentColor.current
-    val resolvedStyle = style.copy(
-        fontSize = fontSize,
-        fontWeight = fontWeight,
-        fontStyle = fontStyle,
-        fontFamily = fontFamily,
-        letterSpacing = letterSpacing,
-        decoration = textDecoration,
-        textAlign = textAlign,
-        lineHeight = lineHeight,
-        maxLines = maxLines,
-        overflow = overflow,
-    )
-    val registrar = LocalSelectionRegistrar.current
+    val locals = currentCompositionLocalContext
     val node = currentUiScope.obtainText()
+    if (node.colorState == null &&
+        node.selectionRegistrar == null &&
+        node.text == text &&
+        (node.rawTextStyle === style || node.rawTextStyle == style) &&
+        node.rawTextColor == color &&
+        node.rawTextMaxLines == maxLines &&
+        node.rawTextOverflow == overflow &&
+        node.rawTextSoftWrap == softWrap &&
+        node.rawTextMinLines == minLines &&
+        node.rawTextOnLayout === onTextLayout &&
+        node.rawFontSize == fontSize &&
+        node.rawFontStyle == fontStyle &&
+        node.rawFontWeight == fontWeight &&
+        node.rawFontFamily == fontFamily &&
+        node.rawLetterSpacing == letterSpacing &&
+        node.rawTextDecoration == textDecoration &&
+        node.rawTextAlign == textAlign &&
+        node.rawLineHeight == lineHeight &&
+        node.modifier === modifier
+    ) {
+        if (locals === node.rawTextInputs) return
+        val engine = LocalTextEngine.read(locals)
+        if (engine === node.engine && LocalSelectionRegistrar.read(locals) == null) {
+            val resolvedColor = color ?: style.color ?: LocalContentColor.read(locals)
+            if (node.color != resolvedColor) node.color = resolvedColor
+            node.rawTextInputs = locals
+            return
+        }
+    }
+    val engine = LocalTextEngine.read(locals)
+    val dynamicColor = if (color == null && style.color == null) LocalContentColorState.read(locals) else null
+    val resolvedColor = if (dynamicColor != null) {
+        Color.Black
+    } else {
+        color ?: style.color ?: LocalContentColor.read(locals)
+    }
+    val resolvedStyle = if (
+        fontSize == style.fontSize && fontWeight == style.fontWeight && fontStyle == style.fontStyle &&
+        fontFamily == style.fontFamily && letterSpacing == style.letterSpacing &&
+        textDecoration == style.decoration && textAlign == style.textAlign &&
+        lineHeight == style.lineHeight && maxLines == style.maxLines && overflow == style.overflow
+    ) {
+        style
+    } else {
+        style.copy(
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            fontStyle = fontStyle,
+            fontFamily = fontFamily,
+            letterSpacing = letterSpacing,
+            decoration = textDecoration,
+            textAlign = textAlign,
+            lineHeight = lineHeight,
+            maxLines = maxLines,
+            overflow = overflow,
+        )
+    }
+    val registrar = LocalSelectionRegistrar.read(locals)
     node.update(text, resolvedStyle, resolvedColor, engine, softWrap, minLines, onTextLayout)
     node.updateSelectionRegistrar(registrar)
     if (registrar != null) {
-        node.selectionColor = LocalSelectionColors.current.backgroundColor
-        DisposableEffect(node, registrar) {
-            onDispose {
-                if (node.selectionRegistrar === registrar) {
-                    (registrar as? SelectionRegistry)?.unregister(node)
-                }
-            }
-        }
+        node.selectionColor = LocalSelectionColors.read(locals).backgroundColor
     }
     node.modifier = modifier
+    node.colorState = dynamicColor
+    node.rawTextInputs = locals
+    node.rawTextStyle = style
+    node.rawTextColor = color
+    node.rawTextMaxLines = maxLines
+    node.rawTextOverflow = overflow
+    node.rawTextSoftWrap = softWrap
+    node.rawTextMinLines = minLines
+    node.rawTextOnLayout = onTextLayout
+    node.rawFontSize = fontSize
+    node.rawFontStyle = fontStyle
+    node.rawFontWeight = fontWeight
+    node.rawFontFamily = fontFamily
+    node.rawLetterSpacing = letterSpacing
+    node.rawTextDecoration = textDecoration
+    node.rawTextAlign = textAlign
+    node.rawLineHeight = lineHeight
 }
 
+/**
+ * Draws text whose color is resolved from [colorState] during the draw pass,
+ * so selection-driven color changes do not recompose the text.
+ */
+@NonRestartableComposable
+@Composable
+fun DynamicColorText(
+    text: String,
+    colorState: State<Color>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+) {
+    val locals = currentCompositionLocalContext
+    val engine = LocalTextEngine.read(locals)
+    val layoutStyle = if (style.color == null) style else style.copy(color = null)
+    val registrar = LocalSelectionRegistrar.read(locals)
+    val node = currentUiScope.obtainText()
+    node.update(text, layoutStyle, Color.Black, engine, softWrap = true, minLines = 1)
+    node.updateSelectionRegistrar(registrar)
+    if (registrar != null) {
+        node.selectionColor = LocalSelectionColors.read(locals).backgroundColor
+    }
+    node.modifier = modifier
+    node.colorState = colorState
+    node.rawTextInputs = null
+}
+
+/**
+ * Provides [initialColor] to composition-time content readers while exposing
+ * [colorState] to primitives that resolve the color during drawing. If content
+ * reads [LocalContentColor] directly while composing, [onCompositionRead] runs
+ * so the caller can subscribe to the underlying state.
+ */
+@NonRestartableComposable
+@Composable
+fun DynamicContentColor(
+    colorState: State<Color>,
+    initialColor: Color,
+    content: @Composable () -> Unit,
+    onCompositionRead: () -> Unit = {},
+) {
+    val before = localContentColorReadCount
+    CompositionLocalProvider(
+        LocalContentColor provides initialColor,
+        LocalContentColorState provides colorState,
+        content = content,
+    )
+    if (localContentColorReadCount != before) onCompositionRead()
+}
+
+@GroupFreeComposable
 @NonRestartableComposable
 @Composable
 fun BasicText(
@@ -251,10 +373,11 @@ fun Canvas(
     onDraw: DrawScope.() -> Unit,
 ) {
     val node = currentUiScope.obtainCanvas()
-    node.onDraw = { scope -> scope.onDraw() }
+    node.drawBlock = onDraw
     node.modifier = modifier
 }
 
+@GroupFreeComposable
 @NonRestartableComposable
 @Composable
 fun Image(
@@ -290,6 +413,7 @@ fun Image(
     }
 }
 
+@GroupFreeComposable
 @NonRestartableComposable
 @Composable
 fun Image(
@@ -303,7 +427,7 @@ fun Image(
     filterQuality: FilterQuality = FilterQuality.Low,
     clipToBounds: Boolean = true,
 ) {
-    val painter = remember(image) { BitmapPainter(image) }
+    val painter = BitmapPainter(image)
     Image(
         painter = painter,
         contentDescription = contentDescription,
@@ -465,6 +589,7 @@ fun BasicTextField(
     decorationBox(inner)
 }
 
+@NonRestartableComposable
 @Composable
 private fun BasicTextFieldCore(
     value: String,
@@ -595,15 +720,37 @@ private fun createBoxPolicy(
             constraints.constrainHeight(constraints.minHeight),
         )
     }
+    if (count == 1) {
+        val measurable = measurables[0]
+        val node = (measurable as? ChildMeasurable)?.node
+        if (node?.matchParentSize == true) {
+            val width = constraints.constrainWidth(constraints.minWidth)
+            val height = constraints.constrainHeight(constraints.minHeight)
+            val placeable = measurable.measure(Constraints.fixed(width, height))
+            return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+                placeable.place(originX, originY)
+            }
+        }
+        val placeable = measurable.measure(childConstraints)
+        val width = constraints.constrainWidth(placeable.width)
+        val height = constraints.constrainHeight(placeable.height)
+        val alignment = node?.alignmentValue ?: contentAlignment
+        return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+            val offsetX = alignment.alignX(placeable.width, width, scope.layoutDirection)
+            val offsetY = alignment.alignY(placeable.height, height)
+            placeable.place(originX + offsetX, originY + offsetY)
+        }
+    }
     val placeables = arrayOfNulls<Placeable>(count)
-    val matchParent = BooleanArray(count)
     var width = constraints.minWidth
     var height = constraints.minHeight
+    var hasMatchParent = false
     for (index in 0 until count) {
         val node = (measurables[index] as? ChildMeasurable)?.node
-        val matches = node?.modifier?.matchParentSizeElement != null
-        matchParent[index] = matches
-        if (matches) continue
+        if (node?.matchParentSize == true) {
+            hasMatchParent = true
+            continue
+        }
         val placeable = measurables[index].measure(childConstraints)
         placeables[index] = placeable
         if (placeable.width > width) width = placeable.width
@@ -613,27 +760,25 @@ private fun createBoxPolicy(
     height = constraints.constrainHeight(height)
     // Match-parent children are measured against the resolved box size so
     // they never influence how large the box itself becomes.
-    val hasMatchParent = matchParent.any { it }
     if (hasMatchParent) {
         val fixed = Constraints.fixed(width, height)
         for (index in 0 until count) {
-            if (matchParent[index]) placeables[index] = measurables[index].measure(fixed)
+            val node = (measurables[index] as? ChildMeasurable)?.node
+            if (node?.matchParentSize == true) placeables[index] = measurables[index].measure(fixed)
         }
     }
     scope.layout(width, height) { originX, originY ->
         for (index in 0 until count) {
             val placeable = placeables[index] ?: continue
-            if (matchParent[index]) {
+            val node = (measurables[index] as? ChildMeasurable)?.node
+            if (node?.matchParentSize == true) {
                 placeable.place(originX, originY)
                 continue
             }
-            val alignment = (measurables[index] as? ChildMeasurable)?.node?.alignmentValue ?: contentAlignment
-            val offset = alignment.align(
-                IntSize(placeable.width, placeable.height),
-                IntSize(width, height),
-                scope.layoutDirection,
-            )
-            placeable.place(originX + offset.x, originY + offset.y)
+            val alignment = node?.alignmentValue ?: contentAlignment
+            val offsetX = alignment.alignX(placeable.width, width, scope.layoutDirection)
+            val offsetY = alignment.alignY(placeable.height, height)
+            placeable.place(originX + offsetX, originY + offsetY)
         }
     }
 }
@@ -641,11 +786,11 @@ private fun createBoxPolicy(
 private val DefaultBoxPolicy = createBoxPolicy(Alignment.TopStart, false)
 
 private fun boxPolicy(
+    composition: UiComposition,
     contentAlignment: Alignment,
     propagateMinConstraints: Boolean = false,
 ): MeasurePolicy {
     if (contentAlignment == Alignment.TopStart && !propagateMinConstraints) return DefaultBoxPolicy
-    val composition = currentUiScope.composition
     val last = composition.lastBoxPolicy
     if (last != null &&
         contentAlignment == composition.lastBoxAlignment &&
@@ -680,6 +825,63 @@ private fun createRowPolicy(
             constraints.constrainWidth(0),
             constraints.constrainHeight(constraints.minHeight),
         ) { _, _ -> }
+    }
+    val fastGap = arrangement.fastSpacing()
+    if (fastGap != null) {
+        var special = false
+        for (index in 0 until count) {
+            val node = (measurables[index] as? ChildMeasurable)?.node
+            if (node?.weightElement != null || node?.alignByElement != null) {
+                special = true
+                break
+            }
+        }
+        if (!special) {
+            val gap = if (fastGap == Dp.Zero) 0 else with(scope.density) { fastGap.roundToPx() }
+            if (count == 1) {
+                val placeable = measurables[0].measure(
+                    Constraints(0, maxWidth, 0, constraints.maxHeight),
+                )
+                val width = constraints.constrainWidth(placeable.width)
+                val height = constraints.constrainHeight(maxOf(constraints.minHeight, placeable.height))
+                val node = (measurables[0] as? ChildMeasurable)?.node
+                val alignment = node?.alignmentValue ?: verticalAlignment
+                return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+                    val offsetY = alignment.alignY(placeable.height, height)
+                    placeable.place(originX, originY + offsetY)
+                }
+            }
+            val placeables = arrayOfNulls<Placeable>(count)
+            var usedWidth = gap * (count - 1)
+            for (index in 0 until count) {
+                val available = if (boundedWidth) (maxWidth - usedWidth).coerceAtLeast(0) else maxWidth
+                val placeable = measurables[index].measure(
+                    Constraints(0, available, 0, constraints.maxHeight),
+                )
+                placeables[index] = placeable
+                usedWidth += placeable.width
+            }
+            val width = constraints.constrainWidth(usedWidth)
+            var maxHeight = constraints.minHeight
+            for (index in 0 until count) {
+                val placeable = placeables[index] ?: continue
+                if (placeable.height > maxHeight) maxHeight = placeable.height
+            }
+            val height = constraints.constrainHeight(maxHeight)
+            val rtl = scope.layoutDirection.isRtl
+            return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+                var cursor = 0
+                for (index in 0 until count) {
+                    val placeable = placeables[index] ?: continue
+                    val node = (measurables[index] as? ChildMeasurable)?.node
+                    val alignment = node?.alignmentValue ?: verticalAlignment
+                    val offsetY = alignment.alignY(placeable.height, height)
+                    val x = if (rtl) width - cursor - placeable.width else cursor
+                    placeable.place(originX + x, originY + offsetY)
+                    cursor += placeable.width + gap
+                }
+            }
+        }
     }
     val nodes = arrayOfNulls<UiNode>(count)
     val hasWeight = BooleanArray(count)
@@ -783,7 +985,7 @@ private fun createRowPolicy(
         var commonAnchor = Int.MIN_VALUE
         val anchors = IntArray(count) { Int.MIN_VALUE }
         for (index in 0 until count) {
-            val alignBy = nodes[index]?.modifier?.alignByElement ?: continue
+            val alignBy = nodes[index]?.alignByElement ?: continue
             val placeable = placeables[index] ?: continue
             val anchor = anchorOffset(alignBy.alignment.verticalBias, placeable.height)
             anchors[index] = anchor
@@ -795,11 +997,7 @@ private fun createRowPolicy(
                 commonAnchor - anchors[index]
             } else {
                 val alignment = nodes[index]?.alignmentValue ?: verticalAlignment
-                alignment.align(
-                    IntSize(placeable.width, placeable.height),
-                    IntSize(width, height),
-                    scope.layoutDirection,
-                ).y
+                alignment.alignY(placeable.height, height)
             }
             placeable.place(originX + positions[index], originY + offsetY)
         }
@@ -813,17 +1011,32 @@ private fun anchorOffset(bias: Float, size: Int): Int =
 private val DefaultRowPolicy = createRowPolicy(HorizontalArrangement.Start, CenterVertically)
 
 private fun rowPolicy(
+    composition: UiComposition,
     arrangement: HorizontalArrangement,
     verticalAlignment: Alignment,
 ): MeasurePolicy {
     if (arrangement === HorizontalArrangement.Start && verticalAlignment == CenterVertically) {
         return DefaultRowPolicy
     }
-    val composition = currentUiScope.composition
     val last = composition.lastRowPolicy
     if (last != null && verticalAlignment == composition.lastRowAlignment &&
         (arrangement === composition.lastRowArrangement || arrangement == composition.lastRowArrangement)
     ) return last
+    val recentAlignments = composition.recentRowAlignments
+    val recentArrangements = composition.recentRowArrangements
+    for (index in 0 until 4) {
+        val recentAlignment = recentAlignments[index] ?: continue
+        val recentArrangement = recentArrangements[index] ?: continue
+        if (verticalAlignment == recentAlignment &&
+            (arrangement === recentArrangement || arrangement == recentArrangement)
+        ) {
+            val policy = composition.recentRowPolicies[index]!!
+            composition.lastRowArrangement = arrangement
+            composition.lastRowAlignment = verticalAlignment
+            composition.lastRowPolicy = policy
+            return policy
+        }
+    }
     val cache = composition.rowPolicyCache
     val key = arrangement to verticalAlignment
     cache[key]?.let {
@@ -835,6 +1048,11 @@ private fun rowPolicy(
     if (cache.size >= 64) cache.clear()
     return createRowPolicy(arrangement, verticalAlignment).also {
         cache[key] = it
+        val slot = composition.recentRowNext
+        composition.recentRowNext = (slot + 1) and 3
+        recentArrangements[slot] = arrangement
+        recentAlignments[slot] = verticalAlignment
+        composition.recentRowPolicies[slot] = it
         composition.lastRowArrangement = arrangement
         composition.lastRowAlignment = verticalAlignment
         composition.lastRowPolicy = it
@@ -853,6 +1071,58 @@ private fun createColumnPolicy(
             constraints.constrainWidth(constraints.minWidth),
             constraints.constrainHeight(0),
         ) { _, _ -> }
+    }
+    val fastGap = arrangement.fastSpacing()
+    if (fastGap != null) {
+        var special = false
+        for (index in 0 until count) {
+            val node = (measurables[index] as? ChildMeasurable)?.node
+            if (node?.weightElement != null || node?.alignByElement != null) {
+                special = true
+                break
+            }
+        }
+        if (!special) {
+            val gap = if (fastGap == Dp.Zero) 0 else with(scope.density) { fastGap.roundToPx() }
+            if (count == 1) {
+                val placeable = measurables[0].measure(
+                    Constraints(0, constraints.maxWidth, 0, maxHeight),
+                )
+                val width = constraints.constrainWidth(maxOf(constraints.minWidth, placeable.width))
+                val height = constraints.constrainHeight(placeable.height)
+                val node = (measurables[0] as? ChildMeasurable)?.node
+                val alignment = node?.alignmentValue ?: horizontalAlignment
+                return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+                    val offsetX = alignment.alignX(placeable.width, width, scope.layoutDirection)
+                    placeable.place(originX + offsetX, originY)
+                }
+            }
+            val placeables = arrayOfNulls<Placeable>(count)
+            var usedHeight = gap * (count - 1)
+            var maxWidth = constraints.minWidth
+            for (index in 0 until count) {
+                val available = if (boundedHeight) (maxHeight - usedHeight).coerceAtLeast(0) else maxHeight
+                val placeable = measurables[index].measure(
+                    Constraints(0, constraints.maxWidth, 0, available),
+                )
+                placeables[index] = placeable
+                usedHeight += placeable.height
+                if (placeable.width > maxWidth) maxWidth = placeable.width
+            }
+            val width = constraints.constrainWidth(maxWidth)
+            val height = constraints.constrainHeight(usedHeight)
+            return@MeasurePolicy scope.layout(width, height) { originX, originY ->
+                var cursor = 0
+                for (index in 0 until count) {
+                    val placeable = placeables[index] ?: continue
+                    val node = (measurables[index] as? ChildMeasurable)?.node
+                    val alignment = node?.alignmentValue ?: horizontalAlignment
+                    val offsetX = alignment.alignX(placeable.width, width, scope.layoutDirection)
+                    placeable.place(originX + offsetX, originY + cursor)
+                    cursor += placeable.height + gap
+                }
+            }
+        }
     }
     val nodes = arrayOfNulls<UiNode>(count)
     val hasWeight = BooleanArray(count)
@@ -951,7 +1221,7 @@ private fun createColumnPolicy(
         var commonAnchor = Int.MIN_VALUE
         val anchors = IntArray(count) { Int.MIN_VALUE }
         for (index in 0 until count) {
-            val alignBy = nodes[index]?.modifier?.alignByElement ?: continue
+            val alignBy = nodes[index]?.alignByElement ?: continue
             val placeable = placeables[index] ?: continue
             val bias = if (rtl) -alignBy.alignment.horizontalBias else alignBy.alignment.horizontalBias
             val anchor = anchorOffset(bias, placeable.width)
@@ -964,11 +1234,7 @@ private fun createColumnPolicy(
                 commonAnchor - anchors[index]
             } else {
                 val alignment = nodes[index]?.alignmentValue ?: horizontalAlignment
-                alignment.align(
-                    IntSize(placeable.width, placeable.height),
-                    IntSize(width, height),
-                    scope.layoutDirection,
-                ).x
+                alignment.alignX(placeable.width, width, scope.layoutDirection)
             }
             placeable.place(originX + offsetX, originY + positions[index])
         }
@@ -978,13 +1244,13 @@ private fun createColumnPolicy(
 private val DefaultColumnPolicy = createColumnPolicy(VerticalArrangement.Top, Alignment.CenterStart)
 
 private fun columnPolicy(
+    composition: UiComposition,
     arrangement: VerticalArrangement,
     horizontalAlignment: Alignment,
 ): MeasurePolicy {
     if (arrangement === VerticalArrangement.Top && horizontalAlignment == Alignment.CenterStart) {
         return DefaultColumnPolicy
     }
-    val composition = currentUiScope.composition
     val last = composition.lastColumnPolicy
     if (last != null && horizontalAlignment == composition.lastColumnAlignment &&
         (arrangement === composition.lastColumnArrangement || arrangement == composition.lastColumnArrangement)

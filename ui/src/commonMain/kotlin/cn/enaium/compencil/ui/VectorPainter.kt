@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Matrix
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
+import cn.enaium.compencil.graphics.Brush
 import cn.enaium.compencil.graphics.ColorFilter
 import cn.enaium.compencil.graphics.FilterQuality
 import cn.enaium.compencil.graphics.ImageBitmap
@@ -78,6 +79,10 @@ private object VectorGeometryCache {
 /** A painter that renders an [ImageVector] through the shared draw pipeline. */
 class VectorPainter(val image: ImageVector) : Painter() {
 
+    private var cachedBoundsWidth = -1f
+    private var cachedBoundsHeight = -1f
+    private var cachedBaseMatrix: Matrix? = null
+
     override fun intrinsicSize(density: Density): Size = with(density) {
         Size(image.defaultWidth.toPx(), image.defaultHeight.toPx())
     }
@@ -90,10 +95,18 @@ class VectorPainter(val image: ImageVector) : Painter() {
         filterQuality: FilterQuality,
     ) {
         if (alpha <= 0f || bounds.width <= 0f || bounds.height <= 0f) return
-        val base = Matrix.scale(
-            bounds.width / image.viewportWidth,
-            bounds.height / image.viewportHeight,
-        )
+        val base = if (bounds.width == cachedBoundsWidth && bounds.height == cachedBoundsHeight) {
+            cachedBaseMatrix!!
+        } else {
+            Matrix.scale(
+                bounds.width / image.viewportWidth,
+                bounds.height / image.viewportHeight,
+            ).also {
+                cachedBoundsWidth = bounds.width
+                cachedBoundsHeight = bounds.height
+                cachedBaseMatrix = it
+            }
+        }
         drawGroup(image.root, base, alpha, scope, colorFilter)
     }
 
@@ -109,12 +122,19 @@ class VectorPainter(val image: ImageVector) : Painter() {
         colorFilter: ColorFilter?,
     ) {
         if (parentAlpha <= 0f) return
-        val groupMatrix = Matrix.translation(group.translationX, group.translationY) *
-            Matrix.translation(group.pivotX, group.pivotY) *
-            Matrix.rotation(group.rotation) *
-            Matrix.scale(group.scaleX, group.scaleY) *
-            Matrix.translation(-group.pivotX, -group.pivotY)
-        val matrix = parentMatrix * groupMatrix
+        val matrix = if (
+            group.translationX == 0f && group.translationY == 0f &&
+            group.rotation == 0f && group.scaleX == 1f && group.scaleY == 1f
+        ) {
+            parentMatrix
+        } else {
+            val groupMatrix = Matrix.translation(group.translationX, group.translationY) *
+                Matrix.translation(group.pivotX, group.pivotY) *
+                Matrix.rotation(group.rotation) *
+                Matrix.scale(group.scaleX, group.scaleY) *
+                Matrix.translation(-group.pivotX, -group.pivotY)
+            parentMatrix * groupMatrix
+        }
         val alpha = parentAlpha * group.alpha
         if (group.clipPathData.isNotEmpty()) {
             val clip = VectorGeometryCache.clip(group.clipPathData) {
@@ -150,13 +170,28 @@ class VectorPainter(val image: ImageVector) : Painter() {
         val path: Path,
     )
 
+    private class FilteredBrush(val source: Brush, val filter: ColorFilter, val result: Brush)
+
     private val transformedPaths = ArrayList<CachedTransformed>(4)
     private val strokeOutlines = ArrayList<CachedOutline>(4)
+    private val filteredBrushes = ArrayList<FilteredBrush>(4)
+
+    private fun filteredBrush(brush: Brush, filter: ColorFilter?): Brush {
+        if (filter == null) return brush
+        for (index in filteredBrushes.indices) {
+            val cached = filteredBrushes[index]
+            if (cached.source === brush && cached.filter === filter) return cached.result
+        }
+        val result = brush.colorFiltered(filter)
+        if (filteredBrushes.size >= 8) filteredBrushes.removeAt(0)
+        filteredBrushes.add(FilteredBrush(brush, filter, result))
+        return result
+    }
 
     private fun transformedPath(vectorPath: VectorPath, matrix: Matrix): Path {
         for (index in transformedPaths.indices) {
             val cached = transformedPaths[index]
-            if (cached.source === vectorPath && cached.matrix == matrix) return cached.path
+            if (cached.source === vectorPath && (cached.matrix === matrix || cached.matrix == matrix)) return cached.path
         }
         val base = VectorGeometryCache.path(vectorPath) {
             val result = Path().apply {
@@ -169,7 +204,7 @@ class VectorPainter(val image: ImageVector) : Painter() {
                 result
             }
         }
-        val transformed = base.transformed(matrix)
+        val transformed = base.transformed(matrix).freeze()
         if (transformedPaths.size >= 16) transformedPaths.removeAt(0)
         transformedPaths.add(CachedTransformed(vectorPath, matrix, transformed))
         return transformed
@@ -178,7 +213,9 @@ class VectorPainter(val image: ImageVector) : Painter() {
     private fun transformedOutline(vectorPath: VectorPath, stroke: Stroke, matrix: Matrix): Path {
         for (index in strokeOutlines.indices) {
             val cached = strokeOutlines[index]
-            if (cached.source === vectorPath && cached.stroke == stroke && cached.matrix == matrix) {
+            if (cached.source === vectorPath && cached.stroke == stroke &&
+                (cached.matrix === matrix || cached.matrix == matrix)
+            ) {
                 return cached.path
             }
         }
@@ -193,7 +230,7 @@ class VectorPainter(val image: ImageVector) : Painter() {
                 result
             }
         }
-        val outline = base.strokeOutline(stroke).transformed(matrix)
+        val outline = base.strokeOutline(stroke).transformed(matrix).freeze()
         if (strokeOutlines.size >= 16) strokeOutlines.removeAt(0)
         strokeOutlines.add(CachedOutline(vectorPath, stroke, matrix, outline))
         return outline
@@ -210,7 +247,7 @@ class VectorPainter(val image: ImageVector) : Painter() {
         vectorPath.fill?.let { brush ->
             scope.drawPath(
                 transformedPath(vectorPath, matrix),
-                brush.colorFiltered(colorFilter).transformed(matrix),
+                filteredBrush(brush, colorFilter).transformed(matrix),
                 alpha * vectorPath.fillAlpha,
                 vectorPath.pathFillType,
             )
@@ -225,7 +262,7 @@ class VectorPainter(val image: ImageVector) : Painter() {
             )
             scope.drawPath(
                 transformedOutline(vectorPath, stroke, matrix),
-                strokeBrush.colorFiltered(colorFilter).transformed(matrix),
+                filteredBrush(strokeBrush, colorFilter).transformed(matrix),
                 alpha * vectorPath.strokeAlpha,
                 PathFillType.NonZero,
             )

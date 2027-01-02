@@ -39,7 +39,7 @@ private val textMaskThreads = Runtime.getRuntime().availableProcessors().coerceI
 private val textMaskPool: ExecutorService = Executors.newFixedThreadPool(textMaskThreads) { runnable ->
     Thread({
         try {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_FOREGROUND)
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
         } catch (_: Throwable) {
         }
         runnable.run()
@@ -79,6 +79,18 @@ internal actual fun prepareTextMaskWarmup() {
             task.get()
         } catch (_: Throwable) {
         }
+    }
+}
+
+/** Starts rasterizing a text mask while the UI continues layout/drawing. */
+internal actual fun enqueueTextMaskWarmup(layouts: List<TextLayout>) {
+    for (layout in layouts) {
+        textMaskPool.execute(Runnable {
+            try {
+                layout.mask
+            } catch (_: Throwable) {
+            }
+        })
     }
 }
 

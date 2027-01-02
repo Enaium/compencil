@@ -447,6 +447,7 @@ public final class cn/enaium/compencil/graphics/DisplayList {
 }
 
 public final class cn/enaium/compencil/graphics/DisplayList$Companion {
+	public final fun fromCommands (Ljava/util/List;)Lcn/enaium/compencil/graphics/DisplayList;
 	public final fun getEmpty ()Lcn/enaium/compencil/graphics/DisplayList;
 }
 
@@ -1663,10 +1664,13 @@ public final class cn/enaium/compencil/graphics/Path {
 	public final fun cubicToRelative (FFFFFF)Lcn/enaium/compencil/graphics/Path;
 	public final fun flatten (F)Ljava/util/List;
 	public static synthetic fun flatten$default (Lcn/enaium/compencil/graphics/Path;FILjava/lang/Object;)Ljava/util/List;
+	public final fun freeze ()Lcn/enaium/compencil/graphics/Path;
 	public final fun getFillType ()Lcn/enaium/compencil/graphics/PathFillType;
+	public final fun getGeometryVersion ()I
 	public final fun horizontalLineTo (F)Lcn/enaium/compencil/graphics/Path;
 	public final fun horizontalLineToRelative (F)Lcn/enaium/compencil/graphics/Path;
 	public final fun isEmpty ()Z
+	public final fun isImmutable ()Z
 	public final fun lineTo (FF)Lcn/enaium/compencil/graphics/Path;
 	public final fun lineToRelative (FF)Lcn/enaium/compencil/graphics/Path;
 	public final fun moveTo (FF)Lcn/enaium/compencil/graphics/Path;
@@ -2893,11 +2897,12 @@ public final class cn/enaium/compencil/graphics/text/TextLayout {
 	public final fun isEmpty ()Z
 	public final fun isLineEllipsized (I)Z
 	public final fun isLineRtl (I)Z
+	public final fun isMaskReady ()Z
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLayout$Companion {
-	public final fun lazy (IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/text/TextGlyphRun;Lcn/enaium/compencil/graphics/text/TextLayoutMetadata;)Lcn/enaium/compencil/graphics/text/TextLayout;
-	public static synthetic fun lazy$default (Lcn/enaium/compencil/graphics/text/TextLayout$Companion;IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/text/TextGlyphRun;Lcn/enaium/compencil/graphics/text/TextLayoutMetadata;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/text/TextLayout;
+	public final fun lazy (IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/text/TextGlyphRun;Lcn/enaium/compencil/graphics/text/TextLayoutMetadata;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/graphics/text/TextLayout;
+	public static synthetic fun lazy$default (Lcn/enaium/compencil/graphics/text/TextLayout$Companion;IILjava/util/List;ILcn/enaium/compencil/graphics/text/TextDecoration;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcn/enaium/compencil/graphics/text/TextGlyphRun;Lcn/enaium/compencil/graphics/text/TextLayoutMetadata;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcn/enaium/compencil/graphics/text/TextLayout;
 }
 
 public final class cn/enaium/compencil/graphics/text/TextLayoutMetadata {

@@ -24,4 +24,19 @@ package cn.enaium.compencil.runtime
 
 private val context = ThreadLocal.withInitial { RuntimeThreadContext() }
 
-internal actual fun runtimeThreadContext(): RuntimeThreadContext = context.get()
+private class ThreadContextEntry(
+    val thread: Thread,
+    val context: RuntimeThreadContext,
+)
+
+private var fastContext: ThreadContextEntry? = null
+
+@PublishedApi
+internal actual fun runtimeThreadContext(): RuntimeThreadContext {
+    val thread = Thread.currentThread()
+    val entry = fastContext
+    if (entry != null && entry.thread === thread) return entry.context
+    val created = context.get()
+    fastContext = ThreadContextEntry(thread, created)
+    return created
+}

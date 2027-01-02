@@ -194,7 +194,9 @@ class WebLayerClipBrowserTest {
     }
 
     @Test
-    fun nonSourceOverBlendUsesSoftwareReferenceWithMatchingPixels() = runTest {
+    fun blendModeUsesWebGl2WhenAvailableWithMatchingPixels() = runTest {
+        val webgl2 = (document.createElement("canvas") as HTMLCanvasElement)
+            .getContext("webgl2") != null
         val container = document.createElement("div")
         val canvas = document.createElement("canvas") as HTMLCanvasElement
         container.appendChild(canvas)
@@ -208,7 +210,7 @@ class WebLayerClipBrowserTest {
                 drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Blue), blendMode = BlendMode.Multiply)
             }.build()
             renderer.render(list)
-            assertEquals("software", canvas.getAttribute("data-compencil-renderer"))
+            assertEquals(if (webgl2) "webgl2" else "software", canvas.getAttribute("data-compencil-renderer"))
             val pixels = renderPixels(renderer, canvas, container, list)
             assertEquals(listOf(0, 0, 0, 255), rgba(pixels, 32, 16, 16))
         } finally {

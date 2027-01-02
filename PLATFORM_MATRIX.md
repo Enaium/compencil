@@ -42,7 +42,7 @@ other machines.
 | --- | --- | --- |
 | `SoftwareRenderer` | All core targets | JVM screenshot tests and WASI runtime tests exercise the reference pixels. |
 | `SdlDisplayListRenderer` | SDL | Existing SDL_Renderer adapter for callers supplying their own renderer. |
-| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. Verified WebGL2 and fixed-function blend rendering in ChromeHeadless via `WebBlendBrowserTest` and `WebRendererBrowserTest`; the bouncing-squares benchmark test requests WebGPU and asserts the WebGL2/software fallback when the headless host has no working adapter, while real WebGPU timing remains host-dependent. |
+| WebGPU, WebGL2 | JS, browser Wasm | Independent production artifacts rendered pixels in Chromium with SwiftShader. Device loss fell back to WebGL2, then Canvas 2D on context loss. WebGL2 resumed after restoration. Verified WebGL2 fixed-function and non-separable GPU blend rendering in ChromeHeadless via `WebBlendBrowserTest` and `WebRendererBrowserTest` (a GPU-enabled Chrome launcher exercised both WebGL2 and WebGPU blend shaders); the bouncing-squares benchmark test requests WebGPU and asserts the WebGL2/software fallback when the headless host has no working adapter, while real WebGPU timing remains host-dependent. |
 | Vulkan and Metal command buffers | SDL JVM and Native | The Apple M5 probes verified draw, RGBA8 readback, resize and presentation through SDL_GPU. macOS Vulkan requires MoltenVK. On native Linux x64 (GNOME Wayland/Xwayland), SDL_GPU Vulkan created 384×240 X11 and 640×400 fractional-scale Wayland windows and produced matching window-frames readback on both the NVIDIA RTX 4060 and Mesa radeon ICDs. |
 | Desktop OpenGL and GLES 3 | SDL JVM and Native | The same probes ran against desktop OpenGL and ANGLE GLES on macOS; on native Linux x64 under X11, window-frames and bouncing-squares ran on OpenGL 4.6 (Mesa radeonsi on Radeon 780M) with matching readback. GLES requires an available implementation. |
 
@@ -170,15 +170,20 @@ remain unverified.
   JNI entry and `CompencilNativeActivity` forwards start/progress/cancel/commit.
   Browser history back is handled by `WebApplicationHost`'s popstate guard;
   desktop Escape and ordinary Android back use `BackDispatcher`.
-- **Rendering fallback contract**: non-source-over blend modes use the explicit
-   software reference on all GPU backends; SDL and Web tests compare the Multiply
-   result on that path. Supported GPU layers retain GPU composition and cover
-   ColorMatrix/Offset/Chain, anisotropic blur up to an
-   8px sigma including Repeat/Mirror wrapping, and two-stop Progressive blur on
-   SDL/OpenGL; larger, multi-stop/grain, and Web gradient Progressive trees use
-   isolated CPU layer rendering. Browser WebGL2 tests and the bouncing-squares
-   benchmark run in ChromeHeadless; WebGPU benchmark coverage exercises renderer
-   selection and fallback because headless Chrome exposes no `navigator.gpu`, so
-   real WebGPU timing remains open.
+- **Rendering fallback contract**: fixed-function blend modes use GPU blend
+   state; non-separable modes run through isolated source layers and a
+   premultiplied GPU blend shader on SDL GPU, OpenGL/GLES, WebGL2, and WebGPU,
+   with the software reference kept as the parity oracle and CPU fallback.
+   Supported GPU layers retain GPU composition and cover
+   ColorMatrix/Offset/Chain, anisotropic blur up to a 32px sigma including
+   Repeat/Mirror wrapping, and Progressive blur on SDL/OpenGL/WebGL2/WebGPU
+   (uniform, multi-stop gradients, and deterministic grain; >32px sigma stays
+   on the CPU fallback). Browser WebGL2 tests and the
+   bouncing-squares benchmark run in ChromeHeadless; with GPU-enabled headless
+   Chrome flags (`--enable-unsafe-webgpu --ignore-gpu-blocklist --use-angle=metal`)
+   the benchmark test exercised the WebGPU renderer (5,000 squares, 2 warmup,
+   5 samples: 16.6–16.7 ms frame intervals, 0.2–0.3 ms paint on Apple M5).
+   Standard ChromeHeadless without those flags exposes no working GPU adapter and
+   continues to report the WebGL2 fallback.
 - The desktop galleries try the same installed TrueType faces on each OS and
   fall back to the bundled bitmap engine when no face can be loaded.

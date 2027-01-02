@@ -115,6 +115,119 @@ fn paint(local: vec2f, brush: vec4f, axes: vec4f) -> vec4f {
     return vec4f(color.rgb * color.a, color.a);
 }`;
 
+const blendShader = `
+struct VSOut {
+    @builtin(position) pos: vec4f,
+    @location(0) uv: vec2f,
+};
+@vertex fn vs(@builtin(vertex_index) index: u32) -> VSOut {
+    var positions = array<vec2f, 4>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(1, 1));
+    let p = positions[index];
+    var out: VSOut;
+    out.pos = vec4f(p, 0, 1);
+    out.uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+    return out;
+}
+struct BlendParams { mode: vec4f };
+@group(0) @binding(0) var sourceTexture: texture_2d<f32>;
+@group(0) @binding(1) var destinationTexture: texture_2d<f32>;
+@group(0) @binding(2) var blendSampler: sampler;
+@group(1) @binding(0) var<uniform> params: BlendParams;
+fn hardLight(s: f32, d: f32) -> f32 {
+    if (s <= 0.5) { return 2.0 * s * d; }
+    return 1.0 - 2.0 * (1.0 - s) * (1.0 - d);
+}
+fn softLight(s: f32, d: f32) -> f32 {
+    if (s <= 0.5) { return d - (1.0 - 2.0 * s) * d * (1.0 - d); }
+    var x: f32;
+    if (d <= 0.25) { x = ((16.0 * d - 12.0) * d + 4.0) * d; }
+    else { x = sqrt(d); }
+    return d + (2.0 * s - 1.0) * (x - d);
+}
+fn blendChannel(mode: i32, s: f32, d: f32) -> f32 {
+    if (mode == 16) { return hardLight(d, s); }
+    if (mode == 17) { return min(s, d); }
+    if (mode == 18) { return max(s, d); }
+    if (mode == 19) {
+        if (d == 0.0) { return 0.0; }
+        if (s == 1.0) { return 1.0; }
+        return min(d / (1.0 - s), 1.0);
+    }
+    if (mode == 20) {
+        if (d == 1.0) { return 1.0; }
+        if (s == 0.0) { return 0.0; }
+        return 1.0 - min((1.0 - d) / s, 1.0);
+    }
+    if (mode == 21) { return hardLight(s, d); }
+    if (mode == 22) { return softLight(s, d); }
+    if (mode == 23) { return abs(s - d); }
+    if (mode == 24) { return s + d - 2.0 * s * d; }
+    return s;
+}
+fn luminance(c: vec3f) -> f32 { return 0.3 * c.x + 0.59 * c.y + 0.11 * c.z; }
+fn setSat(c: vec3f, saturation: f32) -> vec3f {
+    let mn = min(min(c.x, c.y), c.z);
+    let mx = max(max(c.x, c.y), c.z);
+    if (mx <= mn) { return vec3f(0.0); }
+    return (c - vec3f(mn)) * (saturation / (mx - mn));
+}
+fn clipColor(cIn: vec3f) -> vec3f {
+    var c = cIn;
+    let lum = luminance(c);
+    let mn = min(min(c.x, c.y), c.z);
+    let mx = max(max(c.x, c.y), c.z);
+    if (mn < 0.0) {
+        let denom = lum - mn;
+        if (denom != 0.0) { c = vec3f(lum) + (c - vec3f(lum)) * (lum / denom); }
+    }
+    if (mx > 1.0) {
+        let denom = mx - lum;
+        if (denom != 0.0) { c = vec3f(lum) + (c - vec3f(lum)) * ((1.0 - lum) / denom); }
+    }
+    return c;
+}
+fn setLum(c: vec3f, lum: f32) -> vec3f {
+    return clipColor(c + vec3f(lum - luminance(c)));
+}
+fn nonSeparable(mode: i32, s: vec3f, d: vec3f) -> vec3f {
+    if (mode == 25) {
+        return setLum(setSat(s, max(max(d.x, d.y), d.z) - min(min(d.x, d.y), d.z)), luminance(d));
+    }
+    if (mode == 26) {
+        return setLum(setSat(d, max(max(s.x, s.y), s.z) - min(min(s.x, s.y), s.z)), luminance(d));
+    }
+    if (mode == 27) { return setLum(s, luminance(d)); }
+    return setLum(d, luminance(s));
+}
+@fragment fn fs(v: VSOut) -> @location(0) vec4f {
+    let s = textureSampleLevel(sourceTexture, blendSampler, v.uv, 0.0);
+    let d = textureSampleLevel(destinationTexture, blendSampler, v.uv, 0.0);
+    let mode = i32(params.mode.x + 0.5);
+    if (mode < 0) { return s; }
+    let srcA = clamp(s.a, 0.0, 1.0);
+    let dstA = clamp(d.a, 0.0, 1.0);
+    var src = vec3f(0.0);
+    if (srcA > 0.0001) { src = s.rgb / srcA; }
+    var dst = vec3f(0.0);
+    if (dstA > 0.0001) { dst = d.rgb / dstA; }
+    let outA = srcA + dstA - srcA * dstA;
+    if (outA <= 0.0) { return vec4f(0.0); }
+    var premul: vec3f;
+    if (mode >= 25) {
+        let blended = nonSeparable(mode, src, dst);
+        premul = (1.0 - dstA) * srcA * src + (1.0 - srcA) * dstA * dst + srcA * dstA * blended;
+    } else {
+        let blended = vec3f(
+            blendChannel(mode, src.x, dst.x),
+            blendChannel(mode, src.y, dst.y),
+            blendChannel(mode, src.z, dst.z)
+        );
+        premul = (1.0 - dstA) * srcA * src + (1.0 - srcA) * dstA * dst + srcA * dstA * blended;
+    }
+    return vec4f(clamp(premul, vec3f(0.0), vec3f(1.0)), outA);
+}
+`;
+
 const backdropShader = `
 struct VSOut {
     @builtin(position) pos: vec4f,
@@ -147,6 +260,94 @@ struct Params { texel: vec2f, radius: vec2f };
 }
 @fragment fn copy(v: VSOut) -> @location(0) vec4f {
     return textureSample(source, sourceSampler, v.uv);
+}
+`;
+
+const progressiveShader = `
+struct VSOut {
+    @builtin(position) pos: vec4f,
+    @location(0) uv: vec2f,
+};
+@vertex fn vs(@builtin(vertex_index) index: u32) -> VSOut {
+    var positions = array<vec2f, 4>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(1, 1));
+    let p = positions[index];
+    var out: VSOut;
+    out.pos = vec4f(p, 0, 1);
+    out.uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+    return out;
+}
+struct ProgressiveParams {
+    size: vec2f,
+    p0: vec2f,
+    p1: vec2f,
+    falloff: f32,
+    grain: f32,
+    maxRadius: f32,
+    kind: f32,
+    stopCount: f32,
+    applyGrain: f32,
+    stops: array<vec4f, 8>,
+};
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var sourceSampler: sampler;
+@group(1) @binding(0) var<uniform> params: ProgressiveParams;
+fn stopAt(index: u32) -> vec2f {
+    let entry = params.stops[index >> 1u];
+    if ((index & 1u) == 0u) { return vec2f(entry.x, entry.y); }
+    return vec2f(entry.z, entry.w);
+}
+fn radiusAt(pixelPos: vec2f, uvTop: vec2f) -> f32 {
+    if (params.kind < 0.5) { return stopAt(0u).y; }
+    var t = 0.0;
+    if (params.kind < 1.5) {
+        let dir = params.p1 - params.p0;
+        t = dot(pixelPos - params.p0, dir) / max(dot(dir, dir), 0.000001);
+    } else if (params.kind < 2.5) {
+        t = uvTop.y;
+    } else if (params.kind < 3.5) {
+        t = uvTop.x;
+    } else {
+        t = length(pixelPos - params.p0) / max(params.falloff, 0.000001);
+    }
+    t = clamp(t, 0.0, 1.0);
+    let count = max(u32(params.stopCount), 1u);
+    if (t <= stopAt(0u).x) { return stopAt(0u).y; }
+    var i = 1u;
+    loop {
+        if (i >= 16u || i >= count) { break; }
+        let right = stopAt(i);
+        if (t <= right.x) {
+            let left = stopAt(i - 1u);
+            let span = max(right.x - left.x, 0.00001);
+            return mix(left.y, right.y, clamp((t - left.x) / span, 0.0, 1.0));
+        }
+        i = i + 1u;
+    }
+    return stopAt(count - 1u).y;
+}
+@fragment fn fs(v: VSOut) -> @location(0) vec4f {
+    let pixelPos = vec2f(v.uv.x * params.size.x, v.uv.y * params.size.y);
+    let radius = radiusAt(pixelPos, v.uv);
+    let offset = vec2f(radius / max(params.size.x, 1.0), radius / max(params.size.y, 1.0));
+    var c = textureSampleLevel(source, sourceSampler, v.uv, 0.0) * 0.25;
+    c += textureSampleLevel(source, sourceSampler, v.uv + vec2f(offset.x, 0.0), 0.0) * 0.125;
+    c += textureSampleLevel(source, sourceSampler, v.uv - vec2f(offset.x, 0.0), 0.0) * 0.125;
+    c += textureSampleLevel(source, sourceSampler, v.uv + vec2f(0.0, offset.y), 0.0) * 0.125;
+    c += textureSampleLevel(source, sourceSampler, v.uv - vec2f(0.0, offset.y), 0.0) * 0.125;
+    c += textureSampleLevel(source, sourceSampler, v.uv + offset, 0.0) * 0.0625;
+    c += textureSampleLevel(source, sourceSampler, v.uv - offset, 0.0) * 0.0625;
+    c += textureSampleLevel(source, sourceSampler, v.uv + vec2f(offset.x, -offset.y), 0.0) * 0.0625;
+    c += textureSampleLevel(source, sourceSampler, v.uv + vec2f(-offset.x, offset.y), 0.0) * 0.0625;
+    if (params.applyGrain > 0.5 && params.grain > 0.0 && radius > 0.0) {
+        let ip = vec2i(floor(pixelPos));
+        var hash = u32(ip.x) * 374761393u + u32(ip.y) * 668265263u;
+        hash = (hash ^ (hash >> 13u)) * 1274126177u;
+        hash = hash ^ (hash >> 16u);
+        let amount = params.grain * (radius / max(params.maxRadius, 0.0001)) * 64.0;
+        let noise = (f32(hash & 255u) / 255.0 - 0.5) * amount / 255.0;
+        c = vec4f(clamp(c.rgb + vec3f(noise * c.a), vec3f(0.0), vec3f(1.0)), c.a);
+    }
+    return c;
 }
 `;
 

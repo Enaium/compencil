@@ -46,6 +46,17 @@ internal external interface BrowserGpu {
     fun clipPathEdge(x1: Float, y1: Float, x2: Float, y2: Float)
     fun popClip()
     fun layerBegin(x: Float, y: Float, width: Float, height: Float, filter: Int, sigmaX: Float, sigmaY: Float, tile: Int, alpha: Float)
+    fun layerProgressive(
+        kind: Int,
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        falloff: Float,
+        grain: Float,
+        maxRadius: Float,
+        stops: Float32Array,
+    )
     fun layerMatrix(matrix: Float32Array)
     fun layerOffset(x: Float, y: Float)
     fun layerEnd()

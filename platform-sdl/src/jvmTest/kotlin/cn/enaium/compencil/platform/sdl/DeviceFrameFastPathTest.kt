@@ -103,6 +103,34 @@ class DeviceFrameFastPathTest {
     }
 
     @Test
+    fun roundedChildClipsTouchingOuterRoundedCornersStaySpecialized() {
+        val outer = Rect(20f, 20f, 180f, 180f)
+        val outerRadii = CornerRadius(24f)
+        val card = Rect(20f, 120f, 180f, 180f)
+        val cardRadii = CornerRadius(24f)
+        val avatar = Rect(44f, 120f, 100f, 180f)
+        val avatarRadii = CornerRadius(28f)
+        val frame = frame {
+            pushClip(outer, outerRadii)
+            pushClip(card, cardRadii)
+            drawRoundRect(Rect(40f, 130f, 160f, 160f), CornerRadius(8f), Brush.Solid(Color(0xFF336699UL)))
+            popClip()
+            pushClip(avatar, avatarRadii)
+            drawImage(ImageBitmap.filled(4, 4, 0xFF00FF00.toInt()), Rect(48f, 124f, 96f, 176f))
+            popClip()
+            popClip()
+        }
+
+        assertEquals(2, frame.draws.size)
+        val rounded = assertNotNull(frame.draws[0].rounded)
+        assertEquals(card, rounded.clip)
+        assertEquals(cardRadii, rounded.clipRadii)
+        val image = assertNotNull(frame.draws[1].imageFast)
+        assertEquals(avatar, image.clip)
+        assertEquals(avatarRadii, image.clipRadii)
+    }
+
+    @Test
     fun shaderBrushRasterizesOnlyTheShapeBounds() {
         val frame = frame {
             drawRect(
@@ -179,8 +207,13 @@ class DeviceFrameFastPathTest {
         }
         val anisotropicLayer = assertNotNull(anisotropic.draws.single().layer)
         assertNotNull(anisotropicLayer.filter)
+        val extended = frame {
+            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(12f, 1f))
+        }
+        val extendedLayer = assertNotNull(extended.draws.single().layer)
+        assertNotNull(extendedLayer.filter)
         val tooLarge = frame {
-            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(8.5f, 1f))
+            drawLayer(Rect(0f, 0f, 32f, 32f), content, ImageFilter.blur(33f, 1f))
         }
         assertNull(tooLarge.draws.single().layer)
         val repeating = frame {
@@ -192,7 +225,7 @@ class DeviceFrameFastPathTest {
     }
 
     @Test
-    fun progressiveBlurUsesGpuStepEncodingWithCpuFallbacksForUnsupportedSpecs() {
+    fun progressiveBlurUsesGpuStepEncodingWithLutAndFallbackAboveLimit() {
         val content = DisplayListBuilder().apply {
             drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.Red))
         }.build()
@@ -244,7 +277,12 @@ class DeviceFrameFastPathTest {
                 ),
             )
         }
-        assertNull(multiStop.draws.single().layer)
+        val multiStopLayer = assertNotNull(multiStop.draws.single().layer)
+        assertNotNull(multiStopLayer.progressive)
+        assertNotNull(multiStopLayer.blurStops)
+        assertEquals(BLUR_LUT_SIZE * 4, multiStopLayer.blurStops!!.size)
+        assertEquals(6f, multiStopLayer.blurParams!![0])
+        assertEquals(2, multiStopLayer.blurPasses)
         val grain = frame {
             drawLayer(
                 Rect(0f, 0f, 32f, 32f), content,
@@ -254,11 +292,31 @@ class DeviceFrameFastPathTest {
                 ),
             )
         }
-        assertNull(grain.draws.single().layer)
-        val tooLarge = frame {
+        val grainLayer = assertNotNull(grain.draws.single().layer)
+        assertNotNull(grainLayer.blurStops)
+        assertEquals(6f, grainLayer.blurParams!![0])
+        val uniformGrain = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(BlurRadiusSpec.uniform(Dp(2f)), grainIntensity = 0.25f),
+            )
+        }
+        val uniformGrainLayer = assertNotNull(uniformGrain.draws.single().layer)
+        assertNotNull(uniformGrainLayer.blurStops)
+        assertEquals(9f, uniformGrainLayer.blurParams!![0])
+        val nine = frame {
             drawLayer(
                 Rect(0f, 0f, 32f, 32f), content,
                 ImageFilter.ProgressiveBlur(BlurRadiusSpec.uniform(Dp(9f))),
+            )
+        }
+        val nineLayer = assertNotNull(nine.draws.single().layer)
+        assertNotNull(nineLayer.blurParams)
+        assertNull(nineLayer.blurStops)
+        val tooLarge = frame {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f), content,
+                ImageFilter.ProgressiveBlur(BlurRadiusSpec.uniform(Dp(33f))),
             )
         }
         assertNull(tooLarge.draws.single().layer)
@@ -299,6 +357,96 @@ class DeviceFrameFastPathTest {
     }
 
     @Test
+    fun nonSeparableDrawsAreIsolatedIntoGpuBlendLayersInOrder() {
+        val list = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Red))
+            drawRect(Rect(4f, 4f, 28f, 28f), Brush.Solid(Color.Blue), blendMode = BlendMode.Overlay)
+            drawRoundRect(
+                Rect(8f, 8f, 24f, 24f), CornerRadius.all(4f),
+                Brush.Solid(Color.Green), blendMode = BlendMode.Difference,
+            )
+            drawRect(Rect(0f, 0f, 16f, 16f), Brush.Solid(Color.White), blendMode = BlendMode.Multiply)
+        }.build()
+        val isolated = list.isolateSoftwareBlends()
+        assertEquals(4, isolated.commands.size)
+        assertTrue(isolated.commands[0] is cn.enaium.compencil.graphics.DrawCommand.DrawRect)
+        val overlay = assertNotNull(
+            isolated.commands[1] as? cn.enaium.compencil.graphics.DrawCommand.DrawLayer,
+        )
+        assertEquals(BlendMode.Overlay, overlay.blendMode)
+        assertEquals(Rect(4f, 4f, 28f, 28f), overlay.bounds)
+        val overlaySource = overlay.content.commands.single() as cn.enaium.compencil.graphics.DrawCommand.DrawRect
+        assertEquals(BlendMode.SrcOver, overlaySource.blendMode)
+        assertEquals(Rect(4f, 4f, 28f, 28f), overlaySource.rect)
+        val difference = assertNotNull(
+            isolated.commands[2] as? cn.enaium.compencil.graphics.DrawCommand.DrawLayer,
+        )
+        assertEquals(BlendMode.Difference, difference.blendMode)
+        assertTrue(
+            difference.content.commands.single() is cn.enaium.compencil.graphics.DrawCommand.DrawRoundRect,
+        )
+        val multiply = isolated.commands[3] as cn.enaium.compencil.graphics.DrawCommand.DrawRect
+        assertEquals(BlendMode.Multiply, multiply.blendMode)
+    }
+
+    @Test
+    fun nonSeparableLayersAndNestedContentAreIsolatedRecursively() {
+        val nested = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 16f, 16f), Brush.Solid(Color.Blue), blendMode = BlendMode.Hue)
+        }.build()
+        val list = DisplayListBuilder().apply {
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f),
+                DisplayListBuilder().apply {
+                    drawRect(Rect(2f, 2f, 30f, 30f), Brush.Solid(Color.White))
+                    drawLayer(Rect(4f, 4f, 20f, 20f), nested)
+                }.build(),
+                blendMode = BlendMode.ColorDodge,
+            )
+        }.build()
+        val isolated = list.isolateSoftwareBlends()
+        val outer = isolated.commands.single() as cn.enaium.compencil.graphics.DrawCommand.DrawLayer
+        assertEquals(BlendMode.ColorDodge, outer.blendMode)
+        val filteredLayer = outer.content.commands.single() as cn.enaium.compencil.graphics.DrawCommand.DrawLayer
+        assertEquals(BlendMode.SrcOver, filteredLayer.blendMode)
+        val innerLayer = filteredLayer.content.commands[1] as cn.enaium.compencil.graphics.DrawCommand.DrawLayer
+        val innerHue = innerLayer.content.commands.single() as cn.enaium.compencil.graphics.DrawCommand.DrawLayer
+        assertEquals(BlendMode.Hue, innerHue.blendMode)
+        val hueSource = innerHue.content.commands.single() as cn.enaium.compencil.graphics.DrawCommand.DrawRect
+        assertEquals(BlendMode.SrcOver, hueSource.blendMode)
+    }
+
+    @Test
+    fun nonSeparableCpuFilteredLayerKeepsGpuBlendLayerContract() {
+        val content = DisplayListBuilder().apply {
+            drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color.White))
+        }.build()
+        val list = DisplayListBuilder().apply {
+            drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+            drawLayer(
+                Rect(0f, 0f, 32f, 32f),
+                content,
+                ImageFilter.ProgressiveBlur(BlurRadiusSpec.uniform(Dp(33f))),
+                blendMode = BlendMode.Overlay,
+            )
+        }.build()
+        val isolated = list.isolateSoftwareBlends()
+        val frame = DeviceFrame(
+            list = isolated,
+            width = 32,
+            height = 32,
+            table = ParameterTable(),
+            enableGpuBlur = true,
+            enableGpuLayers = true,
+        )
+        assertEquals(2, frame.draws.size)
+        val draw = frame.draws.single { it.layer != null }
+        val layer = assertNotNull(draw.layer)
+        assertEquals(BlendMode.Overlay, layer.blendMode)
+        assertEquals(BlendMode.Overlay, draw.blendMode)
+    }
+
+    @Test
     fun nestedRoundedClipsWithContainedInnerUseInnerClip() {
         val inner = Rect(20f, 20f, 120f, 120f)
         val innerRadii = CornerRadius(12f)
@@ -331,7 +479,7 @@ class DeviceFrameFastPathTest {
     fun overlappingNestedRoundedClipsFallBackToGenericDraws() {
         val frame = frame {
             pushClip(Rect(0f, 0f, 180f, 180f), CornerRadius(16f))
-            pushClip(Rect(2f, 2f, 120f, 120f), CornerRadius(12f))
+            pushClip(Rect(0f, 0f, 120f, 120f), CornerRadius(12f))
             drawRoundRect(
                 Rect(30f, 30f, 80f, 80f),
                 CornerRadius(8f),

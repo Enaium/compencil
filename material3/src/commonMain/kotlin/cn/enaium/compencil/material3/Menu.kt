@@ -61,6 +61,8 @@ import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.heightIn
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.runtime.mutableStateOf
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import cn.enaium.compencil.ui.padding
 import cn.enaium.compencil.ui.rememberPopupPositionProvider
 import cn.enaium.compencil.ui.semantics
@@ -127,34 +129,43 @@ private fun DropdownMenu(
     val alphaAnimation = remember { AnimatableFloat(if (expanded) 1f else 0f) }
     val scaleAnimation = remember { AnimatableFloat(0.86f) }
     val present = remember { mutableStateOf(expanded) }
+    val animating = remember { mutableStateOf(true) }
     LaunchedEffect(expanded) {
+        animating.value = true
         if (expanded) {
             present.value = true
-            alphaAnimation.animateTo(1f, tween(120))
+            coroutineScope {
+                launch { alphaAnimation.animateTo(1f, tween(120)) }
+                launch { scaleAnimation.animateTo(1f, tween(140)) }
+            }
         } else if (present.value) {
-            alphaAnimation.animateTo(0f, tween(90))
+            coroutineScope {
+                launch { alphaAnimation.animateTo(0f, tween(90)) }
+                launch { scaleAnimation.animateTo(0.86f, tween(90)) }
+            }
             present.value = false
         }
-    }
-    LaunchedEffect(expanded) {
-        scaleAnimation.animateTo(if (expanded) 1f else 0.86f, tween(if (expanded) 140 else 90))
+        animating.value = false
     }
     if (present.value) {
         val alphaState = alphaAnimation.value
         val scaleState = scaleAnimation.value
+        val boxModifier = if (animating.value) {
+            Modifier.graphicsLayer {
+                alpha = alphaState.value.coerceIn(0f, 1f)
+                val currentScale = scaleState.value.coerceIn(0f, 1f)
+                scaleX = currentScale
+                scaleY = currentScale
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+        } else {
+            Modifier
+        }
         Popup(
             popupPositionProvider = positionProvider,
             onDismissRequest = onDismissRequest,
         ) {
-            Box(
-                Modifier.graphicsLayer {
-                    alpha = alphaState.value.coerceIn(0f, 1f)
-                    val currentScale = scaleState.value.coerceIn(0f, 1f)
-                    scaleX = currentScale
-                    scaleY = currentScale
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                },
-            ) {
+            Box(boxModifier) {
                 Surface(
                     modifier = modifier.semantics { role = SemanticsRole.Menu },
                     shape = MaterialTheme.shapes.extraSmall,

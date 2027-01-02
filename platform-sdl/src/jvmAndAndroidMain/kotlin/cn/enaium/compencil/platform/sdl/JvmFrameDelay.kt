@@ -26,7 +26,28 @@ import cn.enaium.sdl.SDLWindow
 
 internal actual fun SDLWindow.currentRefreshRate(): Float = refreshRateFromDisplays(this)
 
+// Active frames wait only a few milliseconds. Sleeping through that gap can
+// overshoot the deadline when the CPU enters a low-power state, so short
+// waits sleep until one millisecond before the deadline and spin the tail.
+// Longer waits (idle or low-refresh hosts) keep the plain precise sleep to
+// avoid burning CPU while nothing is animating.
+private const val SPIN_WAIT_LIMIT_NANOS = 7_000_000L
+private const val SPIN_TAIL_NANOS = 1_000_000L
+
 internal actual fun frameDelayFor(window: SDLWindow): SdlFrameDelay =
     SdlFrameDelay { nanos ->
-        if (!SdlJni.delayPrecise(nanos)) delayWholeMillis(nanos)
+        if (nanos <= 0L) return@SdlFrameDelay
+        if (nanos > SPIN_WAIT_LIMIT_NANOS) {
+            if (!SdlJni.delayPrecise(nanos)) delayWholeMillis(nanos)
+            return@SdlFrameDelay
+        }
+        val deadline = System.nanoTime() + nanos
+        while (true) {
+            val remaining = deadline - System.nanoTime()
+            if (remaining <= 0L) break
+            if (remaining > SPIN_TAIL_NANOS) {
+                val sleep = remaining - SPIN_TAIL_NANOS
+                if (!SdlJni.delayPrecise(sleep)) delayWholeMillis(sleep)
+            }
+        }
     }

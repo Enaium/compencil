@@ -31,3 +31,9 @@ internal actual fun warmTextMasks(layouts: List<TextLayout>) {
         layout.mask
     }
 }
+
+internal actual fun enqueueTextMaskWarmup(layouts: List<TextLayout>) {
+    for (layout in layouts) {
+        layout.mask
+    }
+}

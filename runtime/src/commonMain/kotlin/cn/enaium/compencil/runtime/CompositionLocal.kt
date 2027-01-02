@@ -56,39 +56,127 @@ class CompositionLocalMap internal constructor(
 /**
  * An immutable set of values provided to a subtree.
  */
-class CompositionLocalContext internal constructor(
-    internal val values: Map<CompositionLocal<*>, Any?>,
+internal object Absent
+
+class CompositionLocalContext private constructor(
+    @PublishedApi internal val baseValues: Map<CompositionLocal<*>, Any?>?,
+    @PublishedApi internal val parent: CompositionLocalContext?,
+    @PublishedApi internal val overrideLocal: CompositionLocal<*>?,
+    @PublishedApi internal val overrideValue: Any?,
 ) {
 
-    /** The locals represented as a map suitable for a [CompositionContext]. */
-    val compositionLocals: CompositionLocalMap get() = CompositionLocalMap(values)
+    internal constructor(values: Map<CompositionLocal<*>, Any?>) :
+        this(values, null, null, null)
 
-    internal fun toLocalMap(): CompositionLocalMap = CompositionLocalMap(values)
+    private var effectiveValues: Map<CompositionLocal<*>, Any?>? = baseValues
+
+    private var cachedLocal: CompositionLocal<*>? = null
+    private var cachedProvidedValue: Any? = null
+    private var cachedCanOverride: Boolean = false
+    private var cachedChild: CompositionLocalContext? = null
+
+    internal val values: Map<CompositionLocal<*>, Any?>
+        get() = effective()
+
+    private fun effective(): Map<CompositionLocal<*>, Any?> {
+        effectiveValues?.let { return it }
+        val next = LinkedHashMap<CompositionLocal<*>, Any?>(parent!!.effective())
+        next[overrideLocal!!] = overrideValue
+        effectiveValues = next
+        return next
+    }
+
+    internal inline fun lookup(local: CompositionLocal<*>): Any? {
+        var context: CompositionLocalContext = this
+        while (true) {
+            val key = context.overrideLocal
+            if (key != null) {
+                if (key === local) return context.overrideValue
+            } else {
+                val base = context.baseValues
+                if (base != null) {
+                    val value = base[local]
+                    if (value != null || base.containsKey(local)) return value
+                }
+            }
+            context = context.parent ?: return Absent
+        }
+    }
+
+    /** The locals represented as a map suitable for a [CompositionContext]. */
+    val compositionLocals: CompositionLocalMap get() = CompositionLocalMap(effective())
+
+    internal fun toLocalMap(): CompositionLocalMap = CompositionLocalMap(effective())
 
     internal fun <T> read(local: CompositionLocal<T>): T? {
-        val value = values[local]
-        if (value != null || values.containsKey(local)) {
+        val value = lookup(local)
+        if (value !== Absent) {
             @Suppress("UNCHECKED_CAST")
             return value as T
         }
         return null
     }
 
+    internal fun contains(local: CompositionLocal<*>): Boolean = lookup(local) !== Absent
+
+    internal fun readRaw(local: CompositionLocal<*>): Any? {
+        val value = lookup(local)
+        return if (value === Absent) null else value
+    }
+
+    internal inline fun <T> readOrDefault(local: CompositionLocal<T>, defaultFactory: () -> T): T {
+        val value = lookup(local)
+        if (value !== Absent) {
+            @Suppress("UNCHECKED_CAST")
+            return value as T
+        }
+        return defaultFactory()
+    }
+
+    internal fun withProvided(value: ProvidedValue<*>): CompositionLocalContext {
+        val existing = lookup(value.local)
+        val contained = existing !== Absent
+        if (!value.canOverride && contained) return this
+        if (contained && existing == value.value) return this
+        val cached = cachedChild
+        if (cached != null && cachedLocal === value.local &&
+            cachedProvidedValue == value.value && cachedCanOverride == value.canOverride
+        ) return cached
+        val child = CompositionLocalContext(null, this, value.local, value.value)
+        cachedLocal = value.local
+        cachedProvidedValue = value.value
+        cachedCanOverride = value.canOverride
+        cachedChild = child
+        return child
+    }
+
+    internal fun withProvided(
+        first: ProvidedValue<*>,
+        second: ProvidedValue<*>,
+    ): CompositionLocalContext {
+        var next = withProvided(first)
+        next = next.withProvided(second)
+        return next
+    }
+
     internal fun withProvided(vararg provided: ProvidedValue<*>): CompositionLocalContext {
         var changed = false
         for (i in provided.indices) {
             val value = provided[i]
-            if (!value.canOverride && values.containsKey(value.local)) continue
-            if (!values.containsKey(value.local) || values[value.local] != value.value) {
+            val existing = lookup(value.local)
+            val contained = existing !== Absent
+            if (!value.canOverride && contained) continue
+            if (!contained || existing != value.value) {
                 changed = true
                 break
             }
         }
         if (!changed) return this
-        val next = LinkedHashMap<CompositionLocal<*>, Any?>(values)
+        val next = LinkedHashMap<CompositionLocal<*>, Any?>(effective())
         for (i in provided.indices) {
             val value = provided[i]
-            if (!value.canOverride && values.containsKey(value.local)) continue
+            val existing = lookup(value.local)
+            if (!value.canOverride && existing !== Absent) continue
             next[value.local] = value.value
         }
         return CompositionLocalContext(next)
@@ -98,15 +186,22 @@ class CompositionLocalContext internal constructor(
      * Compares only dynamic bindings. Static locals do not invalidate skipped
      * child groups and are picked up the next time the child composes.
      */
-    internal fun sameDynamicBindings(other: CompositionLocalContext): Boolean {
+    internal inline fun sameDynamicBindings(other: CompositionLocalContext): Boolean {
         if (this === other) return true
-        for ((key, value) in values) {
-            if (key.isStatic) continue
-            if (!other.values.containsKey(key) || other.values[key] != value) return false
+        val parent = parent
+        val key = overrideLocal
+        if (parent != null && parent === other.parent && key != null && key === other.overrideLocal) {
+            return key.isStatic || overrideValue == other.overrideValue
         }
-        for ((key, value) in other.values) {
-            if (key.isStatic) continue
-            if (!values.containsKey(key) || values[key] != value) return false
+        val values = effective()
+        val otherValues = other.effective()
+        for ((entryKey, value) in values) {
+            if (entryKey.isStatic) continue
+            if (!otherValues.containsKey(entryKey) || otherValues[entryKey] != value) return false
+        }
+        for ((entryKey, value) in otherValues) {
+            if (entryKey.isStatic) continue
+            if (!values.containsKey(entryKey) || values[entryKey] != value) return false
         }
         return true
     }
@@ -125,23 +220,69 @@ class CompositionLocalContext internal constructor(
  * Reading [current] outside a provider returns the default value.
  */
 abstract class CompositionLocal<T> internal constructor(
-    private val defaultFactory: () -> T,
+    @PublishedApi internal val defaultFactory: () -> T,
     internal val isStatic: Boolean = false,
 ) {
+    @PublishedApi internal var readHook: (() -> Unit)? = null
 
     val defaultValue: T get() = defaultFactory()
 
     val current: T
-        get() {
-            val context = ActiveComposition.locals
-            val value = context.values[this]
-            if (value != null || context.values.containsKey(this)) {
-                @Suppress("UNCHECKED_CAST")
-                return value as T
+        inline get() {
+            readHook?.invoke()
+            var context: CompositionLocalContext? = runtimeCompositionLocals()
+            while (context != null) {
+                val key = context.overrideLocal
+                if (key != null) {
+                    if (key === this) {
+                        @Suppress("UNCHECKED_CAST")
+                        return context.overrideValue as T
+                    }
+                } else {
+                    val base = context.baseValues
+                    if (base != null) {
+                        val value = base[this]
+                        if (value != null || base.containsKey(this)) {
+                            @Suppress("UNCHECKED_CAST")
+                            return value as T
+                        }
+                    }
+                }
+                context = context.parent
             }
             return defaultFactory()
         }
+
+    /** Reads this local from an already-resolved composition local context. */
+    inline fun read(context: CompositionLocalContext): T {
+        readHook?.invoke()
+        var cursor: CompositionLocalContext? = context
+        while (cursor != null) {
+            val key = cursor.overrideLocal
+            if (key != null) {
+                if (key === this) {
+                    @Suppress("UNCHECKED_CAST")
+                    return cursor.overrideValue as T
+                }
+            } else {
+                val base = cursor.baseValues
+                if (base != null) {
+                    val value = base[this]
+                    if (value != null || base.containsKey(this)) {
+                        @Suppress("UNCHECKED_CAST")
+                        return value as T
+                    }
+                }
+            }
+            cursor = cursor.parent
+        }
+        return defaultFactory()
+    }
 }
+
+@PublishedApi
+internal inline fun runtimeCompositionLocals(): CompositionLocalContext =
+    runtimeThreadContext().locals
 
 /** A [CompositionLocal] whose value can be provided with [provides]. */
 class ProvidableCompositionLocal<T> internal constructor(
@@ -167,6 +308,14 @@ fun <T> compositionLocalOf(defaultFactory: () -> T): ProvidableCompositionLocal<
     ProvidableCompositionLocal(defaultFactory, isStatic = false)
 
 /**
+ * Creates a dynamic local that additionally invokes [onRead] whenever its value
+ * is read during composition. Primitive providers can use this to detect content
+ * that still requires composition-time color updates.
+ */
+fun <T> compositionLocalOf(defaultFactory: () -> T, onRead: () -> Unit): ProvidableCompositionLocal<T> =
+    ProvidableCompositionLocal(defaultFactory, isStatic = false).also { it.readHook = onRead }
+
+/**
  * Creates a static local. Changing a static local does not invalidate child
  * restart groups; the new value is observed when the child composes again.
  */
@@ -175,7 +324,7 @@ fun <T> staticCompositionLocalOf(defaultFactory: () -> T): ProvidableComposition
 
 /** The locals visible to the composition currently executing. */
 val currentCompositionLocalContext: CompositionLocalContext
-    get() = ActiveComposition.locals
+    inline get() = runtimeCompositionLocals()
 
 private class CompositionLocalProviderCache {
     private var base: CompositionLocalContext? = null
@@ -214,22 +363,58 @@ private class CompositionLocalProviderCache {
     }
 }
 
+
+
 /**
  * Provides values to [content] and everything composed inside it.
  */
 @NonRestartableComposable
 @Composable
 fun CompositionLocalProvider(
-    vararg values: ProvidedValue<*>,
+    value: ProvidedValue<*>,
     content: @Composable () -> Unit,
 ) {
-    val previous = ActiveComposition.locals
-    val cache = remember { CompositionLocalProviderCache() }
-    ActiveComposition.locals = cache.resolve(previous, values)
+    val threadContext = runtimeThreadContext()
+    val previous = threadContext.locals
+    threadContext.locals = previous.withProvided(value)
     try {
         content()
     } finally {
-        ActiveComposition.locals = previous
+        threadContext.locals = previous
+    }
+}
+
+@NonRestartableComposable
+@Composable
+fun CompositionLocalProvider(
+    first: ProvidedValue<*>,
+    second: ProvidedValue<*>,
+    content: @Composable () -> Unit,
+) {
+    val threadContext = runtimeThreadContext()
+    val previous = threadContext.locals
+    threadContext.locals = previous.withProvided(first, second)
+    try {
+        content()
+    } finally {
+        threadContext.locals = previous
+    }
+}
+
+@NonRestartableComposable
+@Composable
+fun CompositionLocalProvider(
+    vararg values: ProvidedValue<*>,
+    content: @Composable () -> Unit,
+) {
+    val threadContext = runtimeThreadContext()
+    val previous = threadContext.locals
+    val cache = remember { CompositionLocalProviderCache() }
+    threadContext.locals = cache.resolve(previous, values)
+    try {
+        content()
+    } finally {
+        threadContext.locals = previous
     }
 }
 
@@ -245,12 +430,13 @@ fun CompositionLocalProvider(
     context: CompositionLocalContext,
     content: @Composable () -> Unit,
 ) {
-    val previous = ActiveComposition.locals
-    ActiveComposition.locals = context
+    val threadContext = runtimeThreadContext()
+    val previous = threadContext.locals
+    threadContext.locals = context
     try {
         content()
     } finally {
-        ActiveComposition.locals = previous
+        threadContext.locals = previous
     }
 }
 

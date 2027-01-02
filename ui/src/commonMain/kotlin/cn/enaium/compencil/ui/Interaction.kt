@@ -44,23 +44,36 @@ class MutableInteractionSource {
 
     val isFocused: State<Boolean> get() = focusedState
 
+    private var pressedValue = false
+    private var hoveredValue = false
+    private var focusedValue = false
+
     internal fun setPressed(pressed: Boolean) {
-        if (pressedState.value != pressed) pressedState.value = pressed
+        if (pressedValue != pressed) {
+            pressedValue = pressed
+            pressedState.value = pressed
+        }
     }
 
     internal fun setHovered(hovered: Boolean) {
-        if (hoveredState.value != hovered) hoveredState.value = hovered
+        if (hoveredValue != hovered) {
+            hoveredValue = hovered
+            hoveredState.value = hovered
+        }
     }
 
     internal fun setFocused(focused: Boolean) {
-        if (focusedState.value != focused) focusedState.value = focused
+        if (focusedValue != focused) {
+            focusedValue = focused
+            focusedState.value = focused
+        }
     }
 
-    val pressed: Boolean get() = pressedState.value
+    val pressed: Boolean get() = pressedValue
 
-    val hovered: Boolean get() = hoveredState.value
+    val hovered: Boolean get() = hoveredValue
 
-    val focused: Boolean get() = focusedState.value
+    val focused: Boolean get() = focusedValue
 }
 
 /** Draws interaction feedback for click-like modifiers. */

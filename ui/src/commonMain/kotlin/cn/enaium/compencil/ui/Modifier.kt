@@ -898,6 +898,8 @@ class ClipToBoundsElement : ModifierElement
 
 class SemanticsElement(val properties: SemanticsProperties) : ModifierElement
 
+class DynamicSemanticsElement(val provider: () -> SemanticsProperties) : ModifierElement
+
 /** Parent data consumed by Row/Column. */
 class WeightElement(val weight: Float, val fill: Boolean) : ModifierElement {
     override fun equals(other: Any?): Boolean =
@@ -961,7 +963,34 @@ fun Modifier.padding(horizontal: Dp = Dp.Zero, vertical: Dp = Dp.Zero): Modifier
 fun Modifier.padding(start: Dp = Dp.Zero, top: Dp = Dp.Zero, end: Dp = Dp.Zero, bottom: Dp = Dp.Zero): Modifier =
     then(PaddingElement(Insets(start, top, end, bottom), startEndAware = true))
 
-fun Modifier.size(size: Dp): Modifier = then(SizeElement(size, size))
+private val Size16 = SizeElement(16.dp, 16.dp)
+private val Size18 = SizeElement(18.dp, 18.dp)
+private val Size20 = SizeElement(20.dp, 20.dp)
+private val Size24 = SizeElement(24.dp, 24.dp)
+private val Size28 = SizeElement(28.dp, 28.dp)
+private val Size32 = SizeElement(32.dp, 32.dp)
+private val Size36 = SizeElement(36.dp, 36.dp)
+private val Size40 = SizeElement(40.dp, 40.dp)
+private val Size48 = SizeElement(48.dp, 48.dp)
+private val Size56 = SizeElement(56.dp, 56.dp)
+
+fun Modifier.size(size: Dp): Modifier {
+    if (this === Modifier) {
+        when (size.value) {
+            16f -> return Size16
+            18f -> return Size18
+            20f -> return Size20
+            24f -> return Size24
+            28f -> return Size28
+            32f -> return Size32
+            36f -> return Size36
+            40f -> return Size40
+            48f -> return Size48
+            56f -> return Size56
+        }
+    }
+    return then(SizeElement(size, size))
+}
 
 fun Modifier.size(width: Dp, height: Dp): Modifier = then(SizeElement(width, height))
 
@@ -1010,13 +1039,21 @@ fun Modifier.sizeIn(
     maxHeight: Dp = Dp.Unspecified,
 ): Modifier = then(SizeConstraintElement(minWidth, maxWidth, minHeight, maxHeight))
 
-fun Modifier.fillMaxWidth(fraction: Float = 1f): Modifier = then(FillElement(fraction, horizontal = true, vertical = false))
+private val FillMaxWidthElement = FillElement(1f, horizontal = true, vertical = false)
+private val FillMaxHeightElement = FillElement(1f, horizontal = false, vertical = true)
+private val FillMaxSizeElement = FillElement(1f, horizontal = true, vertical = true)
+
+fun Modifier.fillMaxWidth(fraction: Float = 1f): Modifier =
+    if (fraction == 1f && this === Modifier) FillMaxWidthElement
+    else then(FillElement(fraction, horizontal = true, vertical = false))
 
 fun Modifier.fillMaxHeight(fraction: Float = 1f): Modifier =
-    then(FillElement(fraction, horizontal = false, vertical = true))
+    if (fraction == 1f && this === Modifier) FillMaxHeightElement
+    else then(FillElement(fraction, horizontal = false, vertical = true))
 
 fun Modifier.fillMaxSize(fraction: Float = 1f): Modifier =
-    then(FillElement(fraction, horizontal = true, vertical = true))
+    if (fraction == 1f && this === Modifier) FillMaxSizeElement
+    else then(FillElement(fraction, horizontal = true, vertical = true))
 
 fun Modifier.offset(x: Dp = Dp.Zero, y: Dp = Dp.Zero): Modifier = then(OffsetElement(x, y))
 
@@ -1189,8 +1226,14 @@ fun Modifier.semantics(properties: SemanticsProperties): Modifier = then(Semanti
 fun Modifier.semantics(builder: SemanticsConfiguration.() -> Unit): Modifier =
     then(SemanticsElement(SemanticsConfiguration().apply(builder).build()))
 
+/** Semantic properties are computed lazily when the semantics tree is queried. */
+fun Modifier.semanticsDynamic(provider: () -> SemanticsProperties): Modifier =
+    then(DynamicSemanticsElement(provider))
+
+private val WeightOne = WeightElement(1f, true)
+
 fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier =
-    then(WeightElement(weight, fill))
+    if (this === Modifier && weight == 1f && fill) WeightOne else then(WeightElement(weight, fill))
 
 fun Modifier.align(alignment: Alignment): Modifier = then(AlignElement(alignment))
 

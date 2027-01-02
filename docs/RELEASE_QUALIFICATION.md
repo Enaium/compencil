@@ -51,8 +51,15 @@ and 0.1.1 addenda remain historical evidence.
 - Components, runtime, and compiler: Material `FilterChip`, outlined text field
   border path, progress indicators, and `TooltipBox` hover/long-press behavior
   were updated; Fluent 2 draw-phase animation reads reduce recomposition;
-  Android text line-height centering and Android Auto renderer ordering
-  (`Vulkan`, `OpenGL ES`, `Software`) were updated. `LocalInlineLayoutContent`
+   Android text line-height centering and Android Auto renderer ordering
+   (`Vulkan`, `OpenGL ES`, `Software`) were updated. Non-separable per-draw
+   blend modes (`Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`,
+   `HardLight`, `SoftLight`, `Difference`, `Exclusion`, `Hue`, `Saturation`,
+   `Color`, `Luminosity`) run through isolated source layers and a GPU blend
+   shader on SDL GPU (Vulkan/Metal), OpenGL/GLES, WebGL2, and WebGPU; parity
+   against `compositeBlend`/`SoftwareRenderer` passed for all 13 modes in
+   `deviceRendererProbe`, the Web GPU browser tests (WebGL2 and WebGPU), and
+   overlapping/layer cases. `LocalInlineLayoutContent`
   defaults to scoped content, `onPlaced` dispatch skips callback-free subtrees
   and caches coordinates, and draw culling avoids clipped backgrounds, shadows,
   borders, text, and bounded images. Compiler stability inference adds
@@ -87,15 +94,19 @@ and 0.1.1 addenda remain historical evidence.
   over the new native desktop snapshot/action bridge, and verify Android Native
   TalkBack interaction on a device (JVM desktop now exposes the JDK Java
   Accessibility tree with tests).
-- Extend the bounded headless 5,000-square heap/frame soak with GPU memory/VRAM
-  measurement and full windowed hardware qualification; keep the
+- Extend the bounded 5,000-square soak with driver-specific GPU VRAM measurement
+  and long-duration hardware qualification. The headless and real-window GPU
+  soaks (`:benchmarks:compencil:soak`, `:benchmarks:compencil:soakWindow`) now
+  report heap/direct/resident memory, GC counts/time, frame and paint
+  median/p95/p99/max, and renderer recovery counts; multi-writer snapshot stress
+  runs through `:benchmarks:compencil:snapshotStress`. Keep the
   Software/OpenGL fractional-scale fallback caveats current.
 - Continue Material 3/Fluent 2 parameter and pixel conformance work, including
-  hardware fractional-scale Wayland OpenGL measurements, non-separable blend
-  GPU paths, multi-stop/grain and Web gradient ProgressiveBlur layers, >8px
-  sigma GPU layers, and Vulkan/D3D11 external-texture import (Metal native
-  readback, Web DOM media upload, OpenGL/SDL_GPU YUV/HDR shader conversion,
-  and native/OpenGL Progressive blur are implemented).
+  hardware fractional-scale Wayland OpenGL measurements and Vulkan/D3D11
+  external-texture import. Non-separable blend shaders, multi-stop/grain and Web
+  gradient ProgressiveBlur, GPU layers up to 32px sigma on
+  SDL/OpenGL/WebGL2/WebGPU, Metal native readback, Web DOM media upload, and
+  OpenGL/SDL_GPU YUV/HDR shader conversion are implemented and tested.
 
 ## 0.1.6 Developer Preview Status
 

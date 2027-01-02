@@ -124,7 +124,6 @@ private fun FlowRowOverflow.indicator(): (@Composable FlowRowOverflowScope.() ->
  * unconstrained single-line main axis and wrap the cross axis at the queried
  * dimension.
  */
-@NonRestartableComposable
 @Composable
 fun FlowRow(
     modifier: Modifier = Modifier,
@@ -166,7 +165,6 @@ fun FlowRow(
 }
 
 /** Lays out children top-to-bottom, wrapping into a new column. */
-@NonRestartableComposable
 @Composable
 fun FlowColumn(
     modifier: Modifier = Modifier,
@@ -193,45 +191,93 @@ private fun flowRowPolicy(
 ): MeasurePolicy {
     val delegate = MeasurePolicy { scope, measurables, constraints ->
         val maxWidth = constraints.maxWidth
-        val placeables = measureAll(measurables, Constraints(0, maxWidth, 0, constraints.maxHeight))
+        val count = measurables.size
+        val placeables = arrayOfNulls<Placeable>(count)
+        for (index in 0 until count) {
+            placeables[index] = measurables[index].measure(Constraints(0, maxWidth, 0, constraints.maxHeight))
+        }
         val horizontalGap = with(scope.density) { horizontalArrangement.spacing.toPx() }.roundToIntCompat()
         val verticalGap = with(scope.density) { verticalArrangement.spacing.toPx() }.roundToIntCompat()
-        val rows = ArrayList<FlowLine>(4)
-        var line = FlowLine()
-        placeables.forEachIndexed { index, placeable ->
-            val wouldExceed = line.items.isNotEmpty() &&
+        val lineStarts = IntArray(count)
+        val lineEnds = IntArray(count)
+        val lineWidths = IntArray(count)
+        val lineHeights = IntArray(count)
+        var lineCount = 0
+        var start = 0
+        var lineWidth = 0
+        var lineHeight = 0
+        var lineItems = 0
+        for (index in 0 until count) {
+            val placeable = placeables[index]!!
+            val wouldExceed = lineItems != 0 &&
                 maxWidth != Constraints.Infinity &&
-                line.width + horizontalGap + placeable.width > maxWidth
-            if (wouldExceed || line.items.size >= maxItemsInEachRow) {
-                rows.add(line)
-                line = FlowLine()
+                lineWidth + horizontalGap + placeable.width > maxWidth
+            if (wouldExceed || lineItems >= maxItemsInEachRow) {
+                lineStarts[lineCount] = start
+                lineEnds[lineCount] = index
+                lineWidths[lineCount] = lineWidth
+                lineHeights[lineCount] = lineHeight
+                lineCount++
+                start = index
+                lineWidth = placeable.width
+                lineHeight = placeable.height
+                lineItems = 1
+            } else {
+                if (lineItems != 0) lineWidth += horizontalGap
+                lineWidth += placeable.width
+                if (placeable.height > lineHeight) lineHeight = placeable.height
+                lineItems++
             }
-            if (line.items.isNotEmpty()) line.width += horizontalGap
-            line.items.add(index)
-            line.width += placeable.width
-            line.height = maxOf(line.height, placeable.height)
         }
-        if (line.items.isNotEmpty()) rows.add(line)
-        val shownRows = if (visibleOverflow) rows else rows.take(maxLines)
-        val contentWidth = shownRows.maxOfOrNull { it.width } ?: 0
-        val contentHeight = shownRows.sumOf { it.height } + verticalGap * (shownRows.size - 1).coerceAtLeast(0)
+        if (lineItems != 0) {
+            lineStarts[lineCount] = start
+            lineEnds[lineCount] = count
+            lineWidths[lineCount] = lineWidth
+            lineHeights[lineCount] = lineHeight
+            lineCount++
+        }
+        val shownRows = if (visibleOverflow) lineCount else minOf(lineCount, maxLines)
+        var contentWidth = 0
+        var contentHeight = 0
+        for (row in 0 until shownRows) {
+            if (lineWidths[row] > contentWidth) contentWidth = lineWidths[row]
+            if (row > 0) contentHeight += verticalGap
+            contentHeight += lineHeights[row]
+        }
         val width = constraints.constrainWidth(contentWidth)
         val height = constraints.constrainHeight(contentHeight)
+        val fastHorizontal = horizontalArrangement === HorizontalArrangement.Start ||
+            horizontalArrangement.spacing.value > 0f
+        val rtl = scope.layoutDirection.isRtl
         scope.layout(width, height) { originX, originY ->
             var rowTop = 0
-            for (row in shownRows) {
-                if (row.items.isNotEmpty()) {
-                    val sizes = IntArray(row.items.size) { placeables[row.items[it]].width }
+            for (row in 0 until shownRows) {
+                val rowStart = lineStarts[row]
+                val rowEnd = lineEnds[row]
+                val rowHeight = lineHeights[row]
+                if (fastHorizontal) {
+                    var cursor = 0
+                    for (itemIndex in rowStart until rowEnd) {
+                        val placeable = placeables[itemIndex]!!
+                        val x = if (rtl) width - cursor - placeable.width else cursor
+                        placeable.place(
+                            originX + x,
+                            originY + rowTop + verticalOffset(itemVerticalAlignment, placeable.height, rowHeight),
+                        )
+                        cursor += placeable.width + horizontalGap
+                    }
+                } else {
+                    val sizes = IntArray(rowEnd - rowStart) { placeables[rowStart + it]!!.width }
                     val positions = horizontalArrangement.arrange(width, sizes, scope.layoutDirection, scope.density)
-                    row.items.forEachIndexed { indexInRow, itemIndex ->
-                        val placeable = placeables[itemIndex]
-                        placeables[itemIndex].place(
+                    for (indexInRow in 0 until rowEnd - rowStart) {
+                        val placeable = placeables[rowStart + indexInRow]!!
+                        placeable.place(
                             originX + positions[indexInRow],
-                            originY + rowTop + verticalOffset(itemVerticalAlignment, placeable.height, row.height),
+                            originY + rowTop + verticalOffset(itemVerticalAlignment, placeable.height, rowHeight),
                         )
                     }
                 }
-                rowTop += row.height + verticalGap
+                rowTop += rowHeight + verticalGap
             }
         }
     }

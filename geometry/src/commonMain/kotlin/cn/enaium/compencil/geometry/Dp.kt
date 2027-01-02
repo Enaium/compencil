@@ -143,9 +143,13 @@ fun Float.roundToIntCompat(): Int {
     if (isNaN()) return 0
     if (this >= Int.MAX_VALUE) return Int.MAX_VALUE
     if (this <= Int.MIN_VALUE) return Int.MIN_VALUE
-    val floor = kotlin.math.floor(this)
-    val fraction = this - floor
-    return if (fraction >= 0.5f) (floor + 1f).toInt() else floor.toInt()
+    val truncated = toInt()
+    val fraction = this - truncated
+    return when {
+        fraction >= 0.5f -> truncated + 1
+        fraction < -0.5f -> truncated - 1
+        else -> truncated
+    }
 }
 
 /** Multiplies two [Dp] values component-wise, useful for proportional sizing. */

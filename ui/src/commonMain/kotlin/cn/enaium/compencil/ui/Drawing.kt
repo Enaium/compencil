@@ -83,16 +83,34 @@ private object StrokeOutlineCache {
     )
 
     private val entries = LinkedHashMap<Key, Path>()
+    private var lastNodes: List<PathNode>? = null
+    private var lastFillType: PathFillType? = null
+    private var lastStroke: Stroke? = null
+    private var lastOutline: Path? = null
 
     fun outline(path: Path, stroke: Stroke): Path {
-        val key = Key(path.fillType, path.toAbsoluteNodes(), stroke)
-        entries.remove(key)?.let { cached ->
+        val nodes = path.toAbsoluteNodes()
+        val last = lastOutline
+        if (last != null && lastNodes === nodes && lastFillType == path.fillType && lastStroke === stroke) {
+            return last
+        }
+        val key = Key(path.fillType, nodes, stroke)
+        val cached = entries.remove(key)
+        if (cached != null) {
             entries[key] = cached
+            lastNodes = nodes
+            lastFillType = path.fillType
+            lastStroke = stroke
+            lastOutline = cached
             return cached
         }
-        val outline = path.strokeOutline(stroke)
+        val outline = path.strokeOutline(stroke).freeze()
         entries[key] = outline
         trim()
+        lastNodes = nodes
+        lastFillType = path.fillType
+        lastStroke = stroke
+        lastOutline = outline
         return outline
     }
 
@@ -1048,6 +1066,24 @@ private fun intersectsClip(bounds: Rect, clip: Rect): Boolean =
     bounds.right > clip.left && bounds.bottom > clip.top &&
         bounds.left < clip.right && bounds.top < clip.bottom
 
+private fun intersectsClipInflated(bounds: Rect, clip: Rect, margin: Float): Boolean =
+    bounds.right + margin > clip.left && bounds.bottom + margin > clip.top &&
+        bounds.left - margin < clip.right && bounds.top - margin < clip.bottom
+
+private fun intersectsClip(node: UiNode, clip: Rect): Boolean {
+    val left = node.absoluteX.toFloat()
+    val top = node.absoluteY.toFloat()
+    return left < clip.right && top < clip.bottom &&
+        left + node.width > clip.left && top + node.height > clip.top
+}
+
+private fun intersectsClipInflated(node: UiNode, clip: Rect, margin: Float): Boolean {
+    val left = node.absoluteX.toFloat()
+    val top = node.absoluteY.toFloat()
+    return left - margin < clip.right && top - margin < clip.bottom &&
+        left + node.width + margin > clip.left && top + node.height + margin > clip.top
+}
+
 private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int, outer: Rect, clip: Rect) {
     var bounds = outer
     val elements = node.modifierElements
@@ -1063,7 +1099,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                     drawShadow(node, builder, element, bounds, index)
                 }
             }
-            is DrawBehindElement -> {
+            is DrawBehindElement -> if (!bounds.isEmpty && intersectsClip(bounds, clip)) {
                 val scope = DrawScope(bounds.size, node.density, node.layoutDirection, builder, bounds.topLeft)
                 element.onDraw.invoke(scope)
             }
@@ -1123,7 +1159,16 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 }
                 val outline = (element as? ClipElement)?.let { outlineOf(node, index, it.shape, bounds) }
                 val area = outline?.bounds?.translate(bounds.left, bounds.top) ?: bounds
-                val intersection = area.intersect(clip)
+                if (area.right <= clip.left || area.bottom <= clip.top ||
+                    area.left >= clip.right || area.top >= clip.bottom
+                ) return
+                val intersection = when {
+                    clip.left >= area.left && clip.top >= area.top &&
+                        clip.right <= area.right && clip.bottom <= area.bottom -> clip
+                    area.left >= clip.left && area.top >= clip.top &&
+                        area.right <= clip.right && area.bottom <= clip.bottom -> area
+                    else -> area.intersect(clip)
+                }
                 if (intersection.isEmpty) return
                 if (outline == null) builder.pushClip(bounds) else pushOutlineClip(builder, outline, bounds)
                 drawModifiers(node, builder, index + 1, bounds, intersection)
@@ -1341,7 +1386,7 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
                 drawModifiers(node, builder, index + 1, bounds, clip)
                 val borderWidth = with(node.density) { element.width.toPx() }
                 if (!bounds.isEmpty && borderWidth > 0f &&
-                    intersectsClip(bounds.inflate(borderWidth * 0.5f, borderWidth * 0.5f), clip)
+                    intersectsClipInflated(bounds, clip, borderWidth * 0.5f)
                 ) {
                     val outline = outlineOf(node, index, element.shape, bounds)
                     val width = borderWidth
@@ -1371,9 +1416,13 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
         }
     }
     if (node !is LayoutNode && !bounds.isEmpty) {
-        if ((node is TextNode || (node is ImageNode && node.clipToBounds)) &&
+        if ((node is TextNode || node is CanvasNode || (node is ImageNode && node.clipToBounds)) &&
             !intersectsClip(bounds, clip)
         ) {
+            drawChildren(node, builder, clip)
+            return
+        }
+        if (node is TextNode && node.drawContentFast(builder, bounds)) {
             drawChildren(node, builder, clip)
             return
         }
@@ -1384,23 +1433,46 @@ private fun drawModifiers(node: UiNode, builder: DisplayListBuilder, start: Int,
 
 private fun drawChildren(node: UiNode, builder: DisplayListBuilder, clip: Rect) {
     val children = node.children
+    val margin = node.density.density * 32f
     if (children.size <= 1) {
-        for (child in children) drawNode(child, builder, clip)
+        for (index in children.indices) {
+            val child = children[index]
+            val placed = child.placedFrame == child.composition.layoutFrame
+            val visible = !placed || child.width <= 0 || child.height <= 0 || intersectsClip(child, clip)
+            if (child.drawVisible != visible) child.drawVisible = visible
+            if (!placed) continue
+            if (!intersectsClipInflated(child, clip, margin)) continue
+            drawNode(child, builder, clip)
+        }
         return
     }
     var hasZIndex = false
-    for (child in children) {
-        if (child.zIndex != 0f) {
+    for (index in children.indices) {
+        if (children[index].zIndex != 0f) {
             hasZIndex = true
             break
         }
     }
     if (!hasZIndex) {
-        for (child in children) drawNode(child, builder, clip)
+        for (index in children.indices) {
+            val child = children[index]
+            val placed = child.placedFrame == child.composition.layoutFrame
+            val visible = !placed || child.width <= 0 || child.height <= 0 || intersectsClip(child, clip)
+            if (child.drawVisible != visible) child.drawVisible = visible
+            if (!placed) continue
+            if (!intersectsClipInflated(child, clip, margin)) continue
+            drawNode(child, builder, clip)
+        }
         return
     }
     val ordered = children.sortedBy { it.zIndex }
-    for (child in ordered) drawNode(child, builder, clip)
+    for (index in ordered.indices) {
+        val child = ordered[index]
+        val placed = child.placedFrame == child.composition.layoutFrame
+        val visible = !placed || child.width <= 0 || child.height <= 0 || intersectsClip(child, clip)
+        if (child.drawVisible != visible) child.drawVisible = visible
+        drawNode(child, builder, clip)
+    }
 }
 
 private class BlurScopeImpl(
@@ -1490,7 +1562,9 @@ private fun innerContentBounds(list: DisplayList, fallback: Rect): Rect {
         maxY = maxOf(maxY, mapped.bottom)
     }
 
-    for (command in list.commands) {
+    val commands = list.commands
+    for (index in commands.indices) {
+        val command = commands[index]
         when (command) {
             is DrawCommand.PushTransform -> {
                 transforms.add(matrix)
@@ -1715,7 +1789,7 @@ internal fun UiNode.semanticsTree(clip: Rect): SemanticsNode? {
         if (this === composition.root && composition.overlayRoot.children.isNotEmpty()) {
             composition.overlayRoot.semanticsTree(childClip)?.let(result::add)
         }
-        for (child in children) child.semanticsTree(childClip)?.let(result::add)
+        for (index in children.indices) children[index].semanticsTree(childClip)?.let(result::add)
         result
     }
     if (visible.isEmpty) {

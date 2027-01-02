@@ -153,12 +153,170 @@ void main() {
     pixel = c;
 }`;
 
+const progressiveFragment = `#version 300 es
+precision highp float;
+uniform sampler2D source;
+uniform vec2 size;
+uniform int kind;
+uniform vec2 p0;
+uniform vec2 p1;
+uniform float falloff;
+uniform float grain;
+uniform float maxRadius;
+uniform int stopCount;
+uniform vec2 stops[16];
+uniform float applyGrain;
+in vec2 uv;
+out vec4 pixel;
+float radiusAt(vec2 pixelPos, vec2 uvTop) {
+    if (kind == 0) return stops[0].y;
+    float t = 0.0;
+    if (kind == 1) {
+        vec2 dir = p1 - p0;
+        t = dot(pixelPos - p0, dir) / max(dot(dir, dir), 0.000001);
+    } else if (kind == 2) {
+        t = uvTop.y;
+    } else if (kind == 3) {
+        t = uvTop.x;
+    } else {
+        t = length(pixelPos - p0) / max(falloff, 0.000001);
+    }
+    t = clamp(t, 0.0, 1.0);
+    int count = max(stopCount, 1);
+    if (t <= stops[0].x) return stops[0].y;
+    for (int i = 1; i < 16; ++i) {
+        if (i >= count) break;
+        if (t <= stops[i].x) {
+            float span = max(stops[i].x - stops[i - 1].x, 0.00001);
+            return mix(stops[i - 1].y, stops[i].y, clamp((t - stops[i - 1].x) / span, 0.0, 1.0));
+        }
+    }
+    return stops[count - 1].y;
+}
+void main() {
+    vec2 uvTop = vec2(uv.x, 1.0 - uv.y);
+    vec2 pixelPos = vec2(uv.x * size.x, uvTop.y * size.y);
+    float radius = radiusAt(pixelPos, uvTop);
+    vec2 offset = vec2(radius / max(size.x, 1.0), radius / max(size.y, 1.0));
+    vec4 c = texture(source, uv) * 0.25;
+    c += texture(source, uv + vec2(offset.x, 0.0)) * 0.125;
+    c += texture(source, uv - vec2(offset.x, 0.0)) * 0.125;
+    c += texture(source, uv + vec2(0.0, offset.y)) * 0.125;
+    c += texture(source, uv - vec2(0.0, offset.y)) * 0.125;
+    c += texture(source, uv + offset) * 0.0625;
+    c += texture(source, uv - offset) * 0.0625;
+    c += texture(source, uv + vec2(offset.x, -offset.y)) * 0.0625;
+    c += texture(source, uv + vec2(-offset.x, offset.y)) * 0.0625;
+    if (applyGrain > 0.5 && grain > 0.0 && radius > 0.0) {
+        ivec2 ip = ivec2(floor(pixelPos));
+        uint hash = uint(ip.x) * 374761393u + uint(ip.y) * 668265263u;
+        hash = (hash ^ (hash >> 13u)) * 1274126177u;
+        hash = hash ^ (hash >> 16u);
+        float amount = grain * (radius / max(maxRadius, 0.0001)) * 64.0;
+        float noise = (float(hash & 255u) / 255.0 - 0.5) * amount / 255.0;
+        c = vec4(clamp(c.rgb + vec3(noise * c.a), 0.0, 1.0), c.a);
+    }
+    pixel = c;
+}`;
+
 const copyFragment = `#version 300 es
 precision highp float;
 uniform sampler2D source;
 in vec2 uv;
 out vec4 pixel;
 void main() { pixel = texture(source, uv); }`;
+
+const blendFragment = `#version 300 es
+precision highp float;
+uniform sampler2D sourceTexture;
+uniform sampler2D destinationTexture;
+uniform vec4 params;
+in vec2 uv;
+out vec4 pixel;
+float hardLight(float s, float d) {
+    return s <= 0.5 ? 2.0 * s * d : 1.0 - 2.0 * (1.0 - s) * (1.0 - d);
+}
+float softLight(float s, float d) {
+    if (s <= 0.5) return d - (1.0 - 2.0 * s) * d * (1.0 - d);
+    float x = d <= 0.25 ? ((16.0 * d - 12.0) * d + 4.0) * d : sqrt(d);
+    return d + (2.0 * s - 1.0) * (x - d);
+}
+float blendChannel(int mode, float s, float d) {
+    if (mode == 16) return hardLight(d, s);
+    if (mode == 17) return min(s, d);
+    if (mode == 18) return max(s, d);
+    if (mode == 19) {
+        if (d == 0.0) return 0.0;
+        if (s == 1.0) return 1.0;
+        return min(d / (1.0 - s), 1.0);
+    }
+    if (mode == 20) {
+        if (d == 1.0) return 1.0;
+        if (s == 0.0) return 0.0;
+        return 1.0 - min((1.0 - d) / s, 1.0);
+    }
+    if (mode == 21) return hardLight(s, d);
+    if (mode == 22) return softLight(s, d);
+    if (mode == 23) return abs(s - d);
+    if (mode == 24) return s + d - 2.0 * s * d;
+    return s;
+}
+float luminance(vec3 c) { return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; }
+vec3 setSat(vec3 c, float saturation) {
+    float mn = min(min(c.r, c.g), c.b);
+    float mx = max(max(c.r, c.g), c.b);
+    if (mx <= mn) return vec3(0.0);
+    return (c - vec3(mn)) * (saturation / (mx - mn));
+}
+void clipColor(inout vec3 c) {
+    float lum = luminance(c);
+    float mn = min(min(c.r, c.g), c.b);
+    float mx = max(max(c.r, c.g), c.b);
+    if (mn < 0.0) {
+        float denom = lum - mn;
+        if (denom != 0.0) c = vec3(lum) + (c - vec3(lum)) * (lum / denom);
+    }
+    if (mx > 1.0) {
+        float denom = mx - lum;
+        if (denom != 0.0) c = vec3(lum) + (c - vec3(lum)) * ((1.0 - lum) / denom);
+    }
+}
+vec3 setLum(vec3 c, float lum) {
+    vec3 outColor = c + vec3(lum - luminance(c));
+    clipColor(outColor);
+    return outColor;
+}
+vec3 nonSeparable(int mode, vec3 s, vec3 d) {
+    if (mode == 25) return setLum(setSat(s, max(max(d.r, d.g), d.b) - min(min(d.r, d.g), d.b)), luminance(d));
+    if (mode == 26) return setLum(setSat(d, max(max(s.r, s.g), s.b) - min(min(s.r, s.g), s.b)), luminance(d));
+    if (mode == 27) return setLum(s, luminance(d));
+    return setLum(d, luminance(s));
+}
+void main() {
+    vec4 s = texture(sourceTexture, uv);
+    vec4 d = texture(destinationTexture, uv);
+    int mode = int(params.x + 0.5);
+    if (mode < 0) { pixel = s; return; }
+    float srcA = clamp(s.a, 0.0, 1.0);
+    float dstA = clamp(d.a, 0.0, 1.0);
+    vec3 src = srcA > 0.0001 ? s.rgb / srcA : vec3(0.0);
+    vec3 dst = dstA > 0.0001 ? d.rgb / dstA : vec3(0.0);
+    float outA = srcA + dstA - srcA * dstA;
+    vec3 premul;
+    if (mode >= 25) {
+        vec3 blended = nonSeparable(mode, src, dst);
+        premul = (1.0 - dstA) * srcA * src + (1.0 - srcA) * dstA * dst + srcA * dstA * blended;
+    } else {
+        vec3 blended = vec3(
+            blendChannel(mode, src.r, dst.r),
+            blendChannel(mode, src.g, dst.g),
+            blendChannel(mode, src.b, dst.b)
+        );
+        premul = (1.0 - dstA) * srcA * src + (1.0 - srcA) * dstA * dst + srcA * dstA * blended;
+    }
+    if (outA <= 0.0) { pixel = vec4(0.0); return; }
+    pixel = vec4(clamp(premul, 0.0, 1.0), outA);
+}`;
 
 const filterFragment = `#version 300 es
 precision highp float;

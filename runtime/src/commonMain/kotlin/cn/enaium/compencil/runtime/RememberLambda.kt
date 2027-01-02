@@ -28,7 +28,35 @@ package cn.enaium.compencil.runtime
  * slot, so the same function instance is reused while every captured value is
  * equal. This keeps restart groups skippable without disabling lambda bodies.
  */
-@Composable
+fun <T> rememberComposableLambda0(calculation: () -> T): T =
+    currentComposer.remember(calculation)
+
+fun <T> rememberComposableLambda1(key1: Any?, calculation: () -> T): T =
+    currentComposer.remember(key1, calculation)
+
+fun <T> rememberComposableLambda2(key1: Any?, key2: Any?, calculation: () -> T): T =
+    currentComposer.remember(key1, key2, calculation)
+
+fun <T> rememberComposableLambda3(key1: Any?, key2: Any?, key3: Any?, calculation: () -> T): T =
+    currentComposer.remember(key1, key2, key3, calculation)
+
+fun <T> rememberComposableLambda4(
+    key1: Any?,
+    key2: Any?,
+    key3: Any?,
+    key4: Any?,
+    calculation: () -> T,
+): T = currentComposer.remember(key1, key2, key3, key4, calculation)
+
+fun <T> rememberComposableLambda5(
+    key1: Any?,
+    key2: Any?,
+    key3: Any?,
+    key4: Any?,
+    key5: Any?,
+    calculation: () -> T,
+): T = currentComposer.remember(key1, key2, key3, key4, key5, calculation)
+
 fun <T> rememberComposableLambda(vararg keys: Any?, calculation: () -> T): T = when (keys.size) {
     0 -> currentComposer.remember(calculation)
     1 -> currentComposer.remember(keys[0], calculation)

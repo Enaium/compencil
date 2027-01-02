@@ -436,21 +436,27 @@ and Windows UIA adapters and hardware screen-reader validation; Windows/Linux
 input injection and iOS-device/tvOS/watchOS hardware verification; full GPU
 memory/VRAM soaks and fractional-scale Wayland OpenGL performance; release
 provenance. Fixed-function per-draw blend modes run on SDL GPU, OpenGL, WebGL2,
-and WebGPU; non-separable blend modes and multi-stop/grain Progressive,
->8px-sigma, or Web gradient Progressive layers use software/CPU fallbacks,
-while SDL/OpenGL run anisotropic blur up to 8px per axis with Repeat/Mirror
-wrapping and two-stop separable Progressive blur. COLR paint groups render as isolated layers
+and WebGPU; non-separable blend modes run through isolated source layers and
+premultiplied GPU blend shaders on all four backends (software reference as
+parity oracle/fallback); SDL/OpenGL/WebGL2/WebGPU run progressive blur with
+multi-stop gradients and grain (anisotropic blur up to 32px per axis with
+Repeat/Mirror wrapping; >32px stays on the CPU fallback). COLR paint groups
+render as isolated layers
 in the color-glyph rasterizer. Offscreen external frames use OpenGL
 texture/FBO slots with per-slot fences on the GPU path; macOS Native decodes
 Metal textures through a blit readback (`MetalExternalFrameTest`), while
 Vulkan/D3D11 handles remain descriptors because SDL_GPU has no public
 external-texture import. OpenGL and SDL_GPU (Vulkan/Metal) convert YUV/HDR external frames in-shader;
 Web uses the CPU conversion path and `ExternalImageProvider`. Browser
-DOM media uploads directly to WebGL2/WebGPU textures when a GPU backend is active. The bounded 5,000-square software soak reports
-heap/frame stability (`:benchmarks:compencil:soak`); browser WebGPU benchmark
-execution depends on the headless host's adapter availability and otherwise
-falls back to WebGL2/software. Software/OpenGL fallback paths remain slower than
-SDL_GPU Vulkan on high-overdraw workloads.
+DOM media uploads directly to WebGL2/WebGPU textures when a GPU backend is active. The bounded 5,000-square soak reports
+heap/direct/resident memory, GC, and frame/paint jitter (`:benchmarks:compencil:soak`),
+the real-window GPU soak adds renderer recovery and presentation stats
+(`:benchmarks:compencil:soakWindow`), and `:benchmarks:compencil:snapshotStress`
+exercises concurrent collection merges. Browser WebGPU benchmark execution
+depends on the headless host's adapter availability and otherwise falls back to
+WebGL2/software; a GPU-enabled Chrome launcher exercised 5,000 WebGPU squares at
+16.6–16.7 ms intervals on Apple M5. Software/OpenGL fallback paths remain slower
+than SDL_GPU Vulkan on high-overdraw workloads.
 
 ## Benchmarks
 

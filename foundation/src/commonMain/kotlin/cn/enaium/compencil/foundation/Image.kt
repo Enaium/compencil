@@ -29,6 +29,8 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageSource
 import cn.enaium.compencil.graphics.ImageVector
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.ui.ContentScale
 import cn.enaium.compencil.ui.Modifier
 import cn.enaium.compencil.ui.Painter
@@ -39,6 +41,8 @@ import cn.enaium.compencil.ui.AnimatedImage as UiAnimatedImage
 import cn.enaium.compencil.ui.Image as UiImage
 
 /** Foundation image for a [Painter]. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Image(
     painter: Painter,
@@ -65,6 +69,8 @@ fun Image(
 }
 
 /** Foundation image for an [ImageBitmap]. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Image(
     bitmap: ImageBitmap,

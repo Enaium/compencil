@@ -62,24 +62,66 @@ internal class PathMaskCache(
      * by the device shader, so they do not invalidate the cached mask and the
      * expensive bounds/flatten pass is skipped entirely on a hit.
      */
-    private data class IdentityKey(val path: Path, val fillType: PathFillType, val scale: Float)
+    private data class IdentityKey(val path: Path, val fillType: PathFillType, val scale: Float, val version: Int)
 
     private data class LineKey(val dx: Float, val dy: Float, val width: Float)
 
     private data class LineMaskKey(val dx: Float, val dy: Float, val width: Float, val scale: Float)
 
-    private data class GeometryKey(
+    private class GeometryKey(
         val fillType: PathFillType,
         val width: Int,
         val height: Int,
         val scale: Float,
         val nodes: List<PathNode>,
-    )
+    ) {
+        private val hash = ((fillType.hashCode() * 31 + width) * 31 + height) * 31 +
+            scale.hashCode()
+        private val fullHash = hash * 31 + nodes.hashCode()
+        override fun hashCode(): Int = fullHash
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is GeometryKey) return false
+            return hash == other.hash && fillType == other.fillType && width == other.width &&
+                height == other.height && scale == other.scale && nodes == other.nodes
+        }
+    }
 
     private val identityEntries = LinkedHashMap<IdentityKey, PathMask?>()
-    private val geometryEntries = LinkedHashMap<GeometryKey, PathMask?>()
+    private val geometryEntries = LinkedHashMap<GeometryKey, PathMask>()
+    private val pendingGeometry = LinkedHashMap<GeometryKey, Int>()
+    private val pathScales = LinkedHashMap<Path, Float>()
+    private val pathVersions = LinkedHashMap<Path, Int>()
+    private val pathSeen = LinkedHashMap<Path, Int>()
+    private class FastIdentity(
+        val path: Path,
+        val fillType: PathFillType,
+        val scale: Float,
+        val version: Int,
+        val mask: PathMask?,
+    )
+
+    private val fastIdentities = arrayOfNulls<FastIdentity>(1024)
     private val linePaths = LinkedHashMap<LineKey, Path>()
     private val lineMasks = LinkedHashMap<LineMaskKey, PathMask>()
+    private var frame = -1
+
+    private fun fastIdentity(path: Path, fillType: PathFillType, scale: Float, version: Int): FastIdentity? {
+        val entry = fastIdentities[path.hashCode() and 1023] ?: return null
+        if (entry.path !== path || entry.fillType != fillType || entry.scale != scale ||
+            entry.version != version
+        ) return null
+        return entry
+    }
+
+    private fun cacheIdentity(path: Path, fillType: PathFillType, scale: Float, version: Int, mask: PathMask?) {
+        fastIdentities[path.hashCode() and 1023] = FastIdentity(path, fillType, scale, version, mask)
+    }
+
+    /** Starts a new device frame so duplicate animated paths in one frame cannot rasterize. */
+    fun beginFrame() {
+        frame++
+    }
 
     /**
      * Returns a cached stroke quad path in line-local coordinates. Diagonal
@@ -169,23 +211,70 @@ internal class PathMaskCache(
     }
 
     fun get(path: Path, fillType: PathFillType, transform: Matrix): PathMask? {
+        val immutable = path.isImmutable
         if (path.isEmpty) return null
         val determinant = abs(transform.a * transform.d - transform.b * transform.c)
         if (determinant <= 0.00001f) return null
         // Never under-sample zoomed paths: keep the mask at the actual transform
         // scale and let the maxDimension check send truly large paths to the GPU
         // vector shader instead of upscaling a low-resolution mask.
-        val initialScale = sqrt(determinant).coerceAtLeast(0.5f)
-        val identity = IdentityKey(path, fillType, initialScale)
-        val cachedIdentity = identityEntries.remove(identity)
-        if (cachedIdentity != null) {
+        val initialScale = ceil(sqrt(determinant).coerceAtLeast(0.5f) * 2f) * 0.5f
+        val version = path.geometryVersion
+        fastIdentity(path, fillType, initialScale, version)?.let { return it.mask }
+        if (frame >= 0 && !immutable) {
+            val knownScale = pathScales[path]
+            if (knownScale != null) {
+                if (knownScale < 0f) return null
+                if (abs(knownScale - initialScale) > 0.001f) {
+                    pathScales[path] = initialScale
+                    pathVersions[path] = version
+                    return null
+                }
+                val knownVersion = pathVersions[path]
+                if (knownVersion != null && knownVersion != version) {
+                    pathScales[path] = -1f
+                    return null
+                }
+            }
+            val seen = pathSeen[path]
+            if (seen == null || seen == frame) {
+                if (seen == null) {
+                    if (pathSeen.size >= maxEntries * 2) {
+                        val iterator = pathSeen.keys.iterator()
+                        iterator.next()
+                        iterator.remove()
+                    }
+                    pathSeen[path] = frame
+                }
+                return null
+            }
+            if (knownScale == null) {
+                if (pathScales.size >= maxEntries * 2) {
+                    val iterator = pathScales.keys.iterator()
+                    val evicted = iterator.next()
+                    iterator.remove()
+                    pathVersions.remove(evicted)
+                }
+                pathScales[path] = initialScale
+                pathVersions[path] = version
+            }
+        }
+        val identity = IdentityKey(path, fillType, initialScale, version)
+        if (identityEntries.containsKey(identity)) {
+            val cachedIdentity = identityEntries.remove(identity)
             identityEntries[identity] = cachedIdentity
+            cacheIdentity(path, fillType, initialScale, version, cachedIdentity)
             return cachedIdentity
         }
 
         val bounds = path.bounds()
         if (bounds.isEmpty) return null
         val scale = initialScale
+        if (frame >= 0) {
+            val maskWidth = (ceil(bounds.right * scale).toInt() - floor(bounds.left * scale).toInt() + 2)
+            val maskHeight = (ceil(bounds.bottom * scale).toInt() - floor(bounds.top * scale).toInt() + 2)
+            if (maskWidth * maskHeight < 16) return null
+        }
         // Snap the mask to whole mask pixels on the render target grid. Snapping
         // keeps every texel aligned with a device pixel, avoiding half-texel
         // bilinear blur when the mask is sampled. Add a one-pixel transparent
@@ -201,69 +290,102 @@ internal class PathMaskCache(
         // vector path; dense outlines (such as cut-corner borders) are cheaper as one
         // cached coverage mask than as thousands of per-pixel vector edges.
         val large = width > maxDimension || height > maxDimension
-        if (large && (width > maxDimension * 3 || height > maxDimension * 3)) return null
+        if (large && (width > maxDimension * 3 || height > maxDimension * 3)) {
+            identityEntries[identity] = null
+            cacheIdentity(path, fillType, initialScale, version, null)
+            trim(identityEntries)
+            return null
+        }
         val rect = Rect(left / scale, top / scale, right / scale, bottom / scale)
 
         val nodes = path.toAbsoluteNodes()
         val complex = isComplex(nodes, width, height)
-        if (large && !complex) return null
+        if (large && !complex) {
+            identityEntries[identity] = null
+            cacheIdentity(path, fillType, initialScale, version, null)
+            trim(identityEntries)
+            return null
+        }
         val geometry = GeometryKey(fillType, width, height, scale, nodes)
-        if (geometryEntries.containsKey(geometry)) {
-            val cached = geometryEntries.remove(geometry)
-            if (cached != null) {
-                geometryEntries[geometry] = cached
-                identityEntries[identity] = cached
-                trim(identityEntries)
-                trim(geometryEntries)
-                return cached
-            }
+        geometryEntries[geometry]?.let { cached ->
+            identityEntries[identity] = cached
+            cacheIdentity(path, fillType, initialScale, version, cached)
+            trim(identityEntries)
+            return cached
+        }
+        if (immutable && frame >= 0) {
             val mask = rasterize(path, fillType, rect, width, height, scale)
             if (mask != null) {
                 geometryEntries[geometry] = mask
                 identityEntries[identity] = mask
+                cacheIdentity(path, fillType, initialScale, version, mask)
                 trim(identityEntries)
-                trim(geometryEntries)
+                trimGeometry()
                 return mask
             }
-            geometryEntries.remove(geometry)
+            return null
+        }
+        val pending = pendingGeometry[geometry]
+        if (pending != null) {
+            if (frame >= 0 && pending < 8) {
+                pendingGeometry[geometry] = pending + 1
+                return null
+            }
+            pendingGeometry.remove(geometry)
+            val mask = rasterize(path, fillType, rect, width, height, scale)
+            if (mask != null) {
+                geometryEntries[geometry] = mask
+                identityEntries[identity] = mask
+                cacheIdentity(path, fillType, initialScale, version, mask)
+                trim(identityEntries)
+                trimGeometry()
+                return mask
+            }
             return null
         }
 
-        // Complex and small first-frame paths are far more expensive in the
-        // general shader (which also has a large startup compile cost) than a
-        // one-off CPU mask rasterization, so do not wait for a second sighting.
-        if (complex || (firstSightingMaxArea > 0 && width * height <= firstSightingMaxArea)) {
+        // Small simple paths are cheap to rasterize once for the general shader's
+        // first frame. Complex paths wait for a second identical sighting so
+        // animated geometry (progress arcs, scaling marks) stays on the GPU
+        // vector path instead of rasterizing a fresh mask every frame.
+        if (frame < 0 && !complex && firstSightingMaxArea > 0 && width * height <= firstSightingMaxArea) {
             val mask = rasterize(path, fillType, rect, width, height, scale)
             if (mask != null) {
                 identityEntries[identity] = mask
                 geometryEntries[geometry] = mask
+                cacheIdentity(path, fillType, initialScale, version, mask)
                 trim(identityEntries)
-                trim(geometryEntries)
+                trimGeometry()
                 return mask
             }
         }
 
-        identityEntries[identity] = null
-        geometryEntries[geometry] = null
-        trim(identityEntries)
-        trim(geometryEntries)
+        pendingGeometry[geometry] = 1
+        trimPending()
         return null
     }
 
     private fun isComplex(nodes: List<PathNode>, width: Int, height: Int): Boolean {
         var edges = 0
+        var curved = false
         for (node in nodes) {
             edges += when (node) {
                 is PathNode.MoveTo, PathNode.Close -> 0
                 is PathNode.CubicTo, is PathNode.ReflectiveCurveTo,
                 is PathNode.ArcTo, is PathNode.RelativeArcTo,
-                is PathNode.RelativeCubicTo, is PathNode.RelativeReflectiveCurveTo -> 8
+                is PathNode.RelativeCubicTo, is PathNode.RelativeReflectiveCurveTo -> {
+                    curved = true
+                    8
+                }
                 is PathNode.QuadTo, is PathNode.ReflectiveQuadTo,
-                is PathNode.RelativeQuadTo, is PathNode.RelativeReflectiveQuadTo -> 4
+                is PathNode.RelativeQuadTo, is PathNode.RelativeReflectiveQuadTo -> {
+                    curved = true
+                    4
+                }
                 else -> 1
             }
         }
-        return edges >= 6 && width.toLong() * height.toLong() * edges >= 6000L
+        return curved || edges >= 5 || nodes.size > 8
     }
 
     private fun rasterize(
@@ -289,6 +411,22 @@ internal class PathMaskCache(
     private fun trim(entries: LinkedHashMap<*, PathMask?>) {
         while (entries.size > maxEntries) {
             val iterator = entries.keys.iterator()
+            iterator.next()
+            iterator.remove()
+        }
+    }
+
+    private fun trimGeometry() {
+        while (geometryEntries.size > maxEntries) {
+            val iterator = geometryEntries.keys.iterator()
+            iterator.next()
+            iterator.remove()
+        }
+    }
+
+    private fun trimPending() {
+        while (pendingGeometry.size > maxEntries * 2) {
+            val iterator = pendingGeometry.keys.iterator()
             iterator.next()
             iterator.remove()
         }

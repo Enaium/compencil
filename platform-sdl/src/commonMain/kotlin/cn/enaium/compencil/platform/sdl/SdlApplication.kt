@@ -214,6 +214,11 @@ class SdlApplication(
     var activeRendererName: String = ""
         private set
 
+    /** Number of renderer device-loss recoveries performed by the last [run]. */
+    @Volatile
+    var rendererRecoveryCount: Int = 0
+        private set
+
     /** Invoked on the SDL thread once the concrete renderer has been created or recovered. */
     var onRendererReady: ((String) -> Unit)? = null
 
@@ -371,7 +376,11 @@ class SdlApplication(
             SdlDeviceWindow.open(config, preference, deferPresentation = true).use { surface ->
                 activeRendererName = surface.rendererName
                 onRendererReady?.invoke(activeRendererName)
-                runLoop(surface, content)
+                try {
+                    runLoop(surface, content)
+                } finally {
+                    rendererRecoveryCount = surface.recoveryCount
+                }
             }
         } finally {
             try {
@@ -420,6 +429,7 @@ class SdlApplication(
                 initialSavedState = restoredState,
                 clipboardManager = SdlClipboardManager(),
             )
+            ui.recomposer.recompositionBudgetNanos = 1_000_000L
             activeComposition = ui
             running = true
             resources.releaseWith(ui::close)

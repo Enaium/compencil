@@ -74,6 +74,15 @@ annotation class ReadOnlyComposable
 @Retention(AnnotationRetention.BINARY)
 annotation class NonRestartableComposable
 
+/**
+ * Declares a stateless composable wrapper that writes no positional slots
+ * itself, so call sites do not need a compiler call group around it. Nested
+ * slot-owning composables or lambdas must still isolate their own slots.
+ */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER)
+@Retention(AnnotationRetention.BINARY)
+annotation class GroupFreeComposable
+
 /** Marks an annotation as declaring a composable content target. */
 @Target(AnnotationTarget.ANNOTATION_CLASS)
 @Retention(AnnotationRetention.BINARY)

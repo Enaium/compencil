@@ -34,6 +34,7 @@ import cn.enaium.compencil.graphics.text.TextLayout
 internal expect fun prepareTextMaskWarmup()
 
 internal expect fun warmTextMasks(layouts: List<TextLayout>)
+internal expect fun enqueueTextMaskWarmup(layouts: List<TextLayout>)
 
 /** Collects the distinct text layouts drawn at the top level of a display list. */
 internal fun DisplayList.textLayouts(requireMaskForGlyphs: Boolean = true): List<TextLayout> {

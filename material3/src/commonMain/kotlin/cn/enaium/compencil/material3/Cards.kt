@@ -30,6 +30,7 @@ import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.ReadOnlyComposable
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
@@ -42,6 +43,26 @@ data class CardColors(
     val containerColor: Color,
     val contentColor: Color,
 )
+
+internal val ColorScheme.resolvedCardColors: CardColors
+    get() = cachedCardColors ?: CardColors(surfaceVariant, onSurface).also { cachedCardColors = it }
+
+internal val ColorScheme.resolvedElevatedCardColors: CardColors
+    get() = cachedElevatedCardColors ?: CardColors(surfaceContainerHigh, onSurface).also {
+        cachedElevatedCardColors = it
+    }
+
+internal val ColorScheme.resolvedOutlinedCardColors: CardColors
+    get() = cachedOutlinedCardColors ?: CardColors(surface, onSurface).also { cachedOutlinedCardColors = it }
+
+internal val defaultCardColors: CardColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedCardColors
+
+internal val defaultElevatedCardColors: CardColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedElevatedCardColors
+
+internal val defaultOutlinedCardColors: CardColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedOutlinedCardColors
 
 object CardDefaults {
 
@@ -72,7 +93,7 @@ object CardDefaults {
 fun Card(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
-    colors: CardColors = CardDefaults.cardColors(),
+    colors: CardColors = defaultCardColors,
     elevation: Dp = CardDefaults.defaultElevation,
     content: @Composable () -> Unit,
 ) {
@@ -95,7 +116,7 @@ fun Card(
 fun ElevatedCard(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
-    colors: CardColors = CardDefaults.elevatedCardColors(),
+    colors: CardColors = defaultElevatedCardColors,
     content: @Composable () -> Unit,
 ) {
     Card(
@@ -111,7 +132,7 @@ fun ElevatedCard(
 fun OutlinedCard(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
-    colors: CardColors = CardDefaults.outlinedCardColors(),
+    colors: CardColors = defaultOutlinedCardColors,
     content: @Composable () -> Unit,
 ) {
     val container = animateColorAsState(colors.containerColor, ControlMotion).value

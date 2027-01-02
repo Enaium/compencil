@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.atomicfu.locks.reentrantLock
 import kotlinx.atomicfu.locks.withLock
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -55,6 +56,17 @@ suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
 /** Suspends until the next frame and returns the frame time in milliseconds. */
 suspend fun <R> withFrameMillis(onFrame: (Long) -> R): R = withFrameNanos { onFrame(it / 1_000_000L) }
 
+/** Returns the frame clock of the active composition, when called while composing. */
+fun currentBroadcastFrameClock(): BroadcastFrameClock? {
+    val composer = ActiveComposition.composer ?: return null
+    return composer.scope.recomposer.frameClock
+}
+
+/** A non-suspending callback executed once per frame. Returning false unregisters it. */
+fun interface FrameCallback {
+    fun onFrame(frameTimeNanos: Long): Boolean
+}
+
 /**
  * A frame clock that broadcasts a single time value to every waiter.
  *
@@ -62,32 +74,98 @@ suspend fun <R> withFrameMillis(onFrame: (Long) -> R): R = withFrameNanos { onFr
  */
 class BroadcastFrameClock : MonotonicFrameClock {
 
-    private val awaiters = ArrayList<CancellableContinuation<Any?>>()
+    private var awaiters = ArrayList<CancellableContinuation<Any?>>(8)
+    private var dispatchingAwaiters = ArrayList<CancellableContinuation<Any?>>(8)
+    private val callbacks = ArrayList<CallbackEntry>(8)
+    private val dispatchingCallbacks = ArrayList<CallbackEntry>(8)
+
+    private class CallbackEntry(val callback: FrameCallback) {
+        @Volatile
+        var active = true
+    }
 
     private val lock = reentrantLock()
 
+    @Volatile
+    private var active = false
+
+    private fun updateActiveLocked() {
+        active = awaiters.isNotEmpty() || callbacks.isNotEmpty()
+    }
+
     override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R =
         suspendCancellableCoroutine { continuation ->
-            lock.withLock { awaiters.add(continuation) }
+            lock.withLock {
+                awaiters.add(continuation)
+                active = true
+            }
             continuation.invokeOnCancellation {
-                lock.withLock { awaiters.remove(continuation) }
+                lock.withLock {
+                    awaiters.remove(continuation)
+                    updateActiveLocked()
+                }
             }
         }.let { time ->
             @Suppress("UNCHECKED_CAST")
             onFrame(time as Long)
         }
 
-    fun sendFrame(timeNanos: Long) {
-        val current = lock.withLock {
-            if (awaiters.isEmpty()) return
-            awaiters.toList().also { awaiters.clear() }
+    /**
+     * Registers a callback invoked synchronously on every frame. These avoid a
+     * coroutine continuation allocation per frame for continuous animations.
+     */
+    fun addFrameCallback(callback: FrameCallback): AutoCloseable {
+        val entry = CallbackEntry(callback)
+        lock.withLock {
+            callbacks.add(entry)
+            active = true
         }
-        for (awaiter in current) {
-            if (awaiter.isActive) {
-                awaiter.resumeWith(Result.success(timeNanos))
+        return AutoCloseable {
+            if (entry.active) {
+                entry.active = false
+                lock.withLock {
+                    callbacks.remove(entry)
+                    updateActiveLocked()
+                }
             }
         }
     }
 
-    fun hasAwaiters(): Boolean = lock.withLock { awaiters.isNotEmpty() }
+    fun sendFrame(timeNanos: Long) {
+        lock.withLock {
+            if (awaiters.isEmpty() && callbacks.isEmpty()) {
+                active = false
+                return
+            }
+            val swap = awaiters
+            awaiters = dispatchingAwaiters
+            dispatchingAwaiters = swap
+            dispatchingCallbacks.clear()
+            dispatchingCallbacks.addAll(callbacks)
+        }
+        val currentAwaiters = dispatchingAwaiters
+        for (i in currentAwaiters.indices) {
+            val awaiter = currentAwaiters[i]
+            if (awaiter.isActive) {
+                awaiter.resumeWith(Result.success(timeNanos))
+            }
+        }
+        currentAwaiters.clear()
+        val currentCallbacks = dispatchingCallbacks
+        var finished = false
+        for (i in currentCallbacks.indices) {
+            val entry = currentCallbacks[i]
+            if (entry.active && !entry.callback.onFrame(timeNanos)) {
+                entry.active = false
+                finished = true
+            }
+        }
+        currentCallbacks.clear()
+        lock.withLock {
+            if (finished) callbacks.removeAll { !it.active }
+            updateActiveLocked()
+        }
+    }
+
+    fun hasAwaiters(): Boolean = active
 }

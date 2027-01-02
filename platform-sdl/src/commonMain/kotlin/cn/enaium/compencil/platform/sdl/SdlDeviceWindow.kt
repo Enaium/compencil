@@ -51,6 +51,11 @@ internal class SdlDeviceWindow private constructor(
     @Volatile
     private var currentRendererName = ""
 
+    /** Number of device-loss recoveries performed for this window. */
+    @Volatile
+    var recoveryCount = 0
+        private set
+
     /** The active backend name, safe to read while the render thread recovers. */
     val rendererName: String get() = currentRendererName
 
@@ -99,6 +104,7 @@ internal class SdlDeviceWindow private constructor(
 
     /** Recreates each lost backend once. A repeated loss retires it for the life of this window. */
     fun recover(loss: SdlDeviceLost) {
+        recoveryCount++
         detach()
         if (!recreated.add(backend)) retired.add(backend)
         val candidates = if (backend == SdlRendererPreference.Software) listOf(backend)

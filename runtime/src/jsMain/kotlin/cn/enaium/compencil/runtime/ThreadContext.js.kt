@@ -24,4 +24,5 @@ package cn.enaium.compencil.runtime
 
 private val context = RuntimeThreadContext()
 
+@PublishedApi
 internal actual fun runtimeThreadContext(): RuntimeThreadContext = context

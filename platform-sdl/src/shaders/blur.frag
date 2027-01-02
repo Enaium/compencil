@@ -22,6 +22,7 @@
 
 #ifdef VULKAN
 layout(set=2, binding=0) uniform sampler2D image;
+layout(set=2, binding=1) uniform sampler2D stops;
 layout(location=0) in vec2 pixel;
 layout(location=1) flat in vec4 rectOut;
 layout(location=2) flat in vec4 uvOut;
@@ -31,6 +32,7 @@ layout(location=5) flat in vec4 clipRadiiOut;
 layout(location=0) out vec4 result;
 #else
 uniform sampler2D image;
+uniform sampler2D stops;
 in vec2 pixel;
 flat in vec4 rectOut;
 flat in vec4 uvOut;
@@ -60,6 +62,8 @@ void main() {
     // nibble selects repeat/mirror wrapping, and the remaining floats hold
     // the per-pass step or gradient endpoints/stop radii.
     float program = clipOut.x;
+    bool finalGrain = program >= 128.0;
+    if (finalGrain) program -= 128.0;
     bool verticalAxis = program >= 64.0;
     if (verticalAxis) program -= 64.0;
     int tile = int(floor(program / 16.0 + 0.001));
@@ -67,7 +71,34 @@ void main() {
     vec3 c = clipOut.yzw;
     vec4 r = clipRadiiOut;
     vec2 stepScale;
-    if (kind == 1) {
+    float grainAmount = 0.0;
+    bool lutKind = kind == 5 || kind == 6 || kind == 7 || kind == 8 || kind == 9;
+    if (lutKind) {
+        float fraction = 0.0;
+        if (kind == 5) {
+            vec2 start = c.xy;
+            vec2 end = vec2(c.z, r.x);
+            vec2 dir = end - start;
+            float density = max(r.y, 0.0001);
+            fraction = clamp(dot(pixel / density - start, dir) / max(dot(dir, dir), 0.0001), 0.0, 1.0);
+        } else if (kind == 6) {
+            fraction = clamp((pixel.y - rectOut.y) / max(rectOut.w - rectOut.y, 0.0001), 0.0, 1.0);
+        } else if (kind == 7) {
+            fraction = clamp((pixel.x - rectOut.x) / max(rectOut.z - rectOut.x, 0.0001), 0.0, 1.0);
+        } else if (kind == 8) {
+            fraction = clamp(length(pixel - c.xy) / max(c.z, 0.0001), 0.0, 1.0);
+        }
+        float position = fraction * 1023.0;
+        int index0 = int(floor(position));
+        int index1 = min(index0 + 1, 1023);
+        float weight = position - float(index0);
+        vec4 lut0 = texelFetch(stops, ivec2(index0, 0), 0);
+        vec4 lut1 = texelFetch(stops, ivec2(index1, 0), 0);
+        vec4 lut = mix(lut0, lut1, weight);
+        float stepValue = (floor(lut.r * 255.0 + 0.5) * 256.0 + floor(lut.g * 255.0 + 0.5)) / 65535.0 * 64.0;
+        grainAmount = (floor(lut.b * 255.0 + 0.5) * 256.0 + floor(lut.a * 255.0 + 0.5)) / 65535.0 * 64.0;
+        stepScale = vec2(stepValue);
+    } else if (kind == 1) {
         vec2 start = c.xy;
         vec2 end = vec2(c.z, r.x);
         vec2 dir = end - start;
@@ -90,7 +121,7 @@ void main() {
     stepScale = clamp(stepScale, vec2(0.0001), vec2(64.0));
     vec2 texelSize = 1.0 / vec2(textureSize(image, 0));
     vec4 texel;
-    if (kind == 0) {
+    if (kind == 0 || kind == 9) {
         vec2 offset = texelSize * stepScale;
         texel = sampleBlurSource(uv, tile) * 0.25;
         texel += sampleBlurSource(uv + vec2(offset.x, 0.0), tile) * 0.125;
@@ -117,4 +148,12 @@ void main() {
         texel += (sampleBlurSource(uv + axis * 8.0, tile) + sampleBlurSource(uv - axis * 8.0, tile)) * 0.0139601889;
     }
     result = vec4(colorOut.rgb * texel.rgb, colorOut.a * texel.a);
+    if (finalGrain && lutKind && grainAmount > 0.0) {
+        ivec2 grainPixel = ivec2(floor(pixel));
+        uint hash = uint(grainPixel.x) * 374761393u + uint(grainPixel.y) * 668265263u;
+        hash = (hash ^ (hash >> 13u)) * 1274126177u;
+        hash = hash ^ (hash >> 16u);
+        float noise = (float(hash & 255u) / 255.0 - 0.5) * grainAmount / 255.0;
+        result = vec4(clamp(result.rgb + vec3(noise * result.a), 0.0, 1.0), result.a);
+    }
 }

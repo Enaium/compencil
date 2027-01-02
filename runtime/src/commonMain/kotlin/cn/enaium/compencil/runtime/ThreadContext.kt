@@ -29,6 +29,7 @@ package cn.enaium.compencil.runtime
  * The platform actual is a [ThreadLocal] on the JVM/Android, a `@ThreadLocal`
  * holder on Kotlin/Native, and a plain cell on single-threaded JS/Wasm.
  */
+@PublishedApi
 internal class RuntimeThreadContext {
 
     var snapshot: Snapshot = GlobalSnapshot
@@ -37,9 +38,12 @@ internal class RuntimeThreadContext {
 
     var writeObserver: ((Any) -> Unit)? = null
 
-    var composer: Composer? = null
+    @PublishedApi
+    internal var composer: Composer? = null
 
-    var locals: CompositionLocalContext = CompositionLocalContext.Empty
+    @PublishedApi
+    internal var locals: CompositionLocalContext = CompositionLocalContext.Empty
 }
 
+@PublishedApi
 internal expect fun runtimeThreadContext(): RuntimeThreadContext

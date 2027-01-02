@@ -406,12 +406,30 @@ class MaterialMotionTest {
                 }
             }
             fun shapes(): List<DrawCommand> = ui.render(80, 80).commands
-            fun thumbX(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawRect>()
-                .single { it.rect.width == 24f }.rect.left
-            fun dotWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawRect>()
-                .singleOrNull { it.rect.top >= 52f }?.rect?.width ?: 0f
-            fun markWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawPath>()
-                .maxOfOrNull { it.path.bounds().width } ?: 0f
+            fun thumbX(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawCircle>()
+                .maxBy { it.radius }.let { it.center.x - it.radius }
+            fun dotWidth(shapes: List<DrawCommand>) = shapes.filterIsInstance<DrawCommand.DrawCircle>()
+                .filter { it.center.y >= 52f }
+                .maxOfOrNull { it.radius * 2f } ?: 0f
+            fun markWidth(shapes: List<DrawCommand>): Float {
+                val scales = ArrayList<Float>()
+                var scale = 1f
+                var width = 0f
+                for (command in shapes) {
+                    when (command) {
+                        is DrawCommand.PushTransform -> {
+                            scales.add(scale)
+                            scale *= kotlin.math.abs(command.matrix.a)
+                        }
+                        DrawCommand.PopTransform -> {
+                            if (scales.isNotEmpty()) scale = scales.removeAt(scales.lastIndex)
+                        }
+                        is DrawCommand.DrawPath -> width = maxOf(width, command.path.bounds().width * scale)
+                        else -> Unit
+                    }
+                }
+                return width
+            }
             fun click() {
                 val point = Offset(10f, 10f)
                 ui.pointerEvent(PointerEvent(PointerEventType.Press, point))

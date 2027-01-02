@@ -29,6 +29,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -250,6 +251,158 @@ T* intArray(JNIEnv* env, jintArray array) {
 
 void releaseIntArray(JNIEnv* env, jintArray array, jint* values) {
     if (array != nullptr && values != nullptr) env->ReleaseIntArrayElements(array, values, 0);
+}
+
+} // namespace
+
+
+namespace {
+
+struct GpuTransferBufferCreateInfo {
+    std::uint32_t usage;
+    std::uint32_t size;
+    std::uint32_t props;
+};
+
+struct GpuTransferBufferLocation {
+    void* transfer_buffer;
+    std::uint32_t offset;
+};
+
+struct GpuBufferRegion {
+    void* buffer;
+    std::uint32_t offset;
+    std::uint32_t size;
+};
+
+struct GpuTextureTransferInfo {
+    void* transfer_buffer;
+    std::uint32_t offset;
+    std::uint32_t pixels_per_row;
+    std::uint32_t rows_per_layer;
+};
+
+struct GpuTextureRegion {
+    void* texture;
+    std::uint32_t mip_level;
+    std::uint32_t layer;
+    std::uint32_t x;
+    std::uint32_t y;
+    std::uint32_t z;
+    std::uint32_t w;
+    std::uint32_t h;
+    std::uint32_t d;
+};
+
+struct GpuUploadApi {
+    using CreateTransfer = void* (*)(void*, const GpuTransferBufferCreateInfo*);
+    using ReleaseTransfer = void (*)(void*, void*);
+    using MapTransfer = void* (*)(void*, void*, bool);
+    using UnmapTransfer = void (*)(void*, void*);
+    using BeginCopyPass = void* (*)(void*);
+    using EndCopyPass = void (*)(void*);
+    using UploadBuffer = void (*)(void*, const GpuTransferBufferLocation*, const GpuBufferRegion*, bool);
+    using UploadTexture = void (*)(void*, const GpuTextureTransferInfo*, const GpuTextureRegion*, bool);
+    using WaitIdle = bool (*)(void*);
+
+    CreateTransfer createTransfer = nullptr;
+    ReleaseTransfer releaseTransfer = nullptr;
+    MapTransfer mapTransfer = nullptr;
+    UnmapTransfer unmapTransfer = nullptr;
+    BeginCopyPass beginCopyPass = nullptr;
+    EndCopyPass endCopyPass = nullptr;
+    UploadBuffer uploadBuffer = nullptr;
+    UploadTexture uploadTexture = nullptr;
+    WaitIdle waitIdle = nullptr;
+    bool available = false;
+};
+
+const GpuUploadApi& gpuUploadApi() {
+    static const GpuUploadApi api = [] {
+        GpuUploadApi value;
+        value.createTransfer = sdlFunction<GpuUploadApi::CreateTransfer>("SDL_CreateGPUTransferBuffer");
+        value.releaseTransfer = sdlFunction<GpuUploadApi::ReleaseTransfer>("SDL_ReleaseGPUTransferBuffer");
+        value.mapTransfer = sdlFunction<GpuUploadApi::MapTransfer>("SDL_MapGPUTransferBuffer");
+        value.unmapTransfer = sdlFunction<GpuUploadApi::UnmapTransfer>("SDL_UnmapGPUTransferBuffer");
+        value.beginCopyPass = sdlFunction<GpuUploadApi::BeginCopyPass>("SDL_BeginGPUCopyPass");
+        value.endCopyPass = sdlFunction<GpuUploadApi::EndCopyPass>("SDL_EndGPUCopyPass");
+        value.uploadBuffer = sdlFunction<GpuUploadApi::UploadBuffer>("SDL_UploadToGPUBuffer");
+        value.uploadTexture = sdlFunction<GpuUploadApi::UploadTexture>("SDL_UploadToGPUTexture");
+        value.waitIdle = sdlFunction<GpuUploadApi::WaitIdle>("SDL_WaitForGPUIdle");
+        value.available = value.createTransfer != nullptr && value.releaseTransfer != nullptr &&
+            value.mapTransfer != nullptr && value.unmapTransfer != nullptr &&
+            value.beginCopyPass != nullptr && value.endCopyPass != nullptr &&
+            value.uploadBuffer != nullptr && value.uploadTexture != nullptr;
+        return value;
+    }();
+    return api;
+}
+
+struct GpuUploadSlot {
+    void* transfer = nullptr;
+    std::uint32_t capacity = 0;
+    std::uint32_t cursor = 0;
+    std::vector<void*> retired;
+
+    void releaseRetired(const GpuUploadApi& api, void* device) {
+        for (void* handle : retired) {
+            if (handle != nullptr) api.releaseTransfer(device, handle);
+        }
+        retired.clear();
+    }
+
+    void releaseAll(const GpuUploadApi& api, void* device) {
+        releaseRetired(api, device);
+        if (transfer != nullptr) {
+            api.releaseTransfer(device, transfer);
+            transfer = nullptr;
+        }
+        capacity = 0;
+        cursor = 0;
+    }
+};
+
+struct GpuUploadDeviceState {
+    GpuUploadSlot slots[4];
+};
+
+std::mutex gpuUploadMutex;
+std::unordered_map<void*, GpuUploadDeviceState> gpuUploadStates;
+
+bool gpuUploadPrepare(
+    const GpuUploadApi& api,
+    void* device,
+    int slotIndex,
+    std::uint32_t length,
+    std::uint32_t& outOffset,
+    void*& outTransfer
+) {
+    if (!api.available || device == nullptr || length == 0) return false;
+    if (slotIndex < 0 || slotIndex >= 4) slotIndex = 0;
+    auto& slot = gpuUploadStates[device].slots[slotIndex];
+    std::uint32_t offset = (slot.cursor + 255u) & ~255u;
+    if (slot.transfer == nullptr || offset > slot.capacity || length > slot.capacity - offset) {
+        std::uint32_t nextCapacity = 262144;
+        while (nextCapacity < length) {
+            if (nextCapacity >= (1u << 30)) return false;
+            nextCapacity <<= 1;
+        }
+        GpuTransferBufferCreateInfo info{};
+        info.usage = 0; // SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD
+        info.size = nextCapacity;
+        info.props = 0;
+        void* next = api.createTransfer(device, &info);
+        if (next == nullptr) return false;
+        if (slot.transfer != nullptr) slot.retired.push_back(slot.transfer);
+        slot.transfer = next;
+        slot.capacity = nextCapacity;
+        slot.cursor = 0;
+        offset = 0;
+    }
+    slot.cursor = offset + length;
+    outOffset = offset;
+    outTransfer = slot.transfer;
+    return true;
 }
 
 } // namespace
@@ -849,6 +1002,125 @@ JNIEXPORT jlong JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_eventSetTex
 JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_freeNative(
     JNIEnv*, jclass, jlong pointer) {
     std::free(reinterpret_cast<void*>(pointer));
+}
+
+
+JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_gpuUploadFrameBegin(
+    JNIEnv*, jclass, jlong device, jint slot) {
+    const GpuUploadApi& api = gpuUploadApi();
+    if (!api.available || device == 0) return;
+    std::lock_guard<std::mutex> guard(gpuUploadMutex);
+    auto found = gpuUploadStates.find(reinterpret_cast<void*>(device));
+    if (found == gpuUploadStates.end()) return;
+    const int index = (slot < 0 || slot >= 4) ? 0 : static_cast<int>(slot);
+    auto& entry = found->second.slots[index];
+    entry.releaseRetired(api, reinterpret_cast<void*>(device));
+    entry.cursor = 0;
+}
+
+JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_gpuUploadBufferInCmd(
+    JNIEnv* env, jclass, jlong device, jlong commandBuffer, jlong buffer,
+    jbyteArray data, jint offset, jint slot) {
+    if (data == nullptr) return JNI_TRUE;
+    const jsize length = env->GetArrayLength(data);
+    if (length <= 0) return JNI_TRUE;
+    const GpuUploadApi& api = gpuUploadApi();
+    if (!api.available || device == 0 || commandBuffer == 0 || buffer == 0) return JNI_FALSE;
+    void* transfer = nullptr;
+    std::uint32_t transferOffset = 0;
+    {
+        std::lock_guard<std::mutex> guard(gpuUploadMutex);
+        if (!gpuUploadPrepare(
+                api, reinterpret_cast<void*>(device), static_cast<int>(slot),
+                static_cast<std::uint32_t>(length), transferOffset, transfer)) {
+            return JNI_FALSE;
+        }
+        void* mapped = api.mapTransfer(
+            reinterpret_cast<void*>(device), transfer, false);
+        if (mapped == nullptr) return JNI_FALSE;
+        env->GetByteArrayRegion(
+            data, 0, length,
+            reinterpret_cast<jbyte*>(static_cast<std::uint8_t*>(mapped) + transferOffset));
+        api.unmapTransfer(reinterpret_cast<void*>(device), transfer);
+        if (env->ExceptionCheck()) return JNI_FALSE;
+    }
+    void* pass = api.beginCopyPass(reinterpret_cast<void*>(commandBuffer));
+    if (pass == nullptr) return JNI_FALSE;
+    GpuTransferBufferLocation source{};
+    source.transfer_buffer = transfer;
+    source.offset = transferOffset;
+    GpuBufferRegion destination{};
+    destination.buffer = reinterpret_cast<void*>(buffer);
+    destination.offset = static_cast<std::uint32_t>(offset);
+    destination.size = static_cast<std::uint32_t>(length);
+    api.uploadBuffer(pass, &source, &destination, false);
+    api.endCopyPass(pass);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_gpuUploadTextureInCmd(
+    JNIEnv* env, jclass, jlong device, jlong commandBuffer, jlong texture,
+    jbyteArray data, jint bytesPerRow, jint pixelsPerRow, jint x, jint y,
+    jint width, jint height, jint slot) {
+    (void) bytesPerRow;
+    if (data == nullptr) return JNI_TRUE;
+    const jsize length = env->GetArrayLength(data);
+    if (length <= 0) return JNI_TRUE;
+    const GpuUploadApi& api = gpuUploadApi();
+    if (!api.available || device == 0 || commandBuffer == 0 || texture == 0) return JNI_FALSE;
+    if (pixelsPerRow <= 0 || width <= 0 || height <= 0 || x < 0 || y < 0) return JNI_FALSE;
+    void* transfer = nullptr;
+    std::uint32_t transferOffset = 0;
+    {
+        std::lock_guard<std::mutex> guard(gpuUploadMutex);
+        if (!gpuUploadPrepare(
+                api, reinterpret_cast<void*>(device), static_cast<int>(slot),
+                static_cast<std::uint32_t>(length), transferOffset, transfer)) {
+            return JNI_FALSE;
+        }
+        void* mapped = api.mapTransfer(
+            reinterpret_cast<void*>(device), transfer, false);
+        if (mapped == nullptr) return JNI_FALSE;
+        env->GetByteArrayRegion(
+            data, 0, length,
+            reinterpret_cast<jbyte*>(static_cast<std::uint8_t*>(mapped) + transferOffset));
+        api.unmapTransfer(reinterpret_cast<void*>(device), transfer);
+        if (env->ExceptionCheck()) return JNI_FALSE;
+    }
+    void* pass = api.beginCopyPass(reinterpret_cast<void*>(commandBuffer));
+    if (pass == nullptr) return JNI_FALSE;
+    GpuTextureTransferInfo source{};
+    source.transfer_buffer = transfer;
+    source.offset = transferOffset;
+    source.pixels_per_row = static_cast<std::uint32_t>(pixelsPerRow);
+    source.rows_per_layer = 0;
+    GpuTextureRegion destination{};
+    destination.texture = reinterpret_cast<void*>(texture);
+    destination.mip_level = 0;
+    destination.layer = 0;
+    destination.x = static_cast<std::uint32_t>(x);
+    destination.y = static_cast<std::uint32_t>(y);
+    destination.z = 0;
+    destination.w = static_cast<std::uint32_t>(width);
+    destination.h = static_cast<std::uint32_t>(height);
+    destination.d = 1;
+    api.uploadTexture(pass, &source, &destination, false);
+    api.endCopyPass(pass);
+    return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL Java_cn_enaium_compencil_platform_sdl_SdlJni_gpuUploadReleaseDevice(
+    JNIEnv*, jclass, jlong device) {
+    const GpuUploadApi& api = gpuUploadApi();
+    if (!api.available || device == 0) return;
+    std::lock_guard<std::mutex> guard(gpuUploadMutex);
+    auto found = gpuUploadStates.find(reinterpret_cast<void*>(device));
+    if (found == gpuUploadStates.end()) return;
+    auto& state = found->second;
+    for (auto& slot : state.slots) {
+        slot.releaseAll(api, reinterpret_cast<void*>(device));
+    }
+    gpuUploadStates.erase(found);
 }
 
 } // extern "C"

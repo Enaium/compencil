@@ -100,10 +100,6 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             nextId = 1
             generation = gpu.generation
         }
-        if (list.requiresSoftwareBlend()) {
-            renderSoftware(list)
-            return
-        }
         if (gpu.begin(canvas.width, canvas.height) && renderGpu(list)) {
             software = null
             imageData = null
@@ -465,15 +461,18 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         check(width <= gpu.limit && height <= gpu.limit) { "WebGPU layer target exceeds texture limits" }
         val plan = webLayerPlan(filter)
         if (plan != null) {
-            val blur = plan.blur
+            val progressive = plan.progressive
+            val blur = if (progressive == null) plan.blur else null
             val sigmaX = blur?.sigmaX ?: 0f
             val sigmaY = blur?.sigmaY ?: 0f
             val blurring = blur != null && (sigmaX > 0f || sigmaY > 0f)
-            val tile = blur?.tileMode ?: TileMode.Clamp
+            val tile = blur?.tileMode ?: progressive?.tileMode ?: TileMode.Clamp
             gpu.layerBegin(
                 left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat(),
-                if (blurring) 1 else 0, sigmaX, sigmaY, tileIndex(tile), alpha,
+                if (progressive != null) 0 else if (blurring) 1 else 0,
+                sigmaX, sigmaY, tileIndex(tile), alpha,
             )
+            if (progressive != null) encodeWebProgressive(gpu, progressive, width, height)
             val matrixValues = plan.matrix
             if (matrixValues != null) {
                 val array = Float32Array(matrixValues.size)
@@ -587,7 +586,78 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         val matrix: FloatArray?,
         val offsetX: Float,
         val offsetY: Float,
+        val progressive: ImageFilter.ProgressiveBlur? = null,
     )
+
+    private fun encodeWebProgressive(
+        gpu: BrowserGpu,
+        filter: ImageFilter.ProgressiveBlur,
+        width: Int,
+        height: Int,
+    ) {
+        val density = filter.density
+        val spec = filter.radiusSpec
+        val stops = when (spec) {
+            is BlurRadiusSpec.LinearGradient -> spec.stops
+            is BlurRadiusSpec.VerticalGradient -> spec.stops
+            is BlurRadiusSpec.HorizontalGradient -> spec.stops
+            is BlurRadiusSpec.RadialGradient -> spec.stops
+            is BlurRadiusSpec.Uniform -> emptyList()
+        }.sortedBy { it.fraction }
+        val radius = when (spec) {
+            is BlurRadiusSpec.Uniform -> spec.radius.value
+            else -> stops.maxOfOrNull { it.radius.value } ?: 0f
+        } * density
+        val encodedStops = Float32Array(32)
+        var count = 0
+        if (spec is BlurRadiusSpec.Uniform) {
+            encodedStops[0] = 0f
+            encodedStops[1] = radius
+            count = 1
+        } else {
+            for (stop in stops) {
+                encodedStops[count * 2] = stop.fraction
+                encodedStops[count * 2 + 1] = stop.radius.value * density
+                count++
+            }
+        }
+        val kind = when (spec) {
+            is BlurRadiusSpec.Uniform -> 0
+            is BlurRadiusSpec.LinearGradient -> 1
+            is BlurRadiusSpec.VerticalGradient -> 2
+            is BlurRadiusSpec.HorizontalGradient -> 3
+            is BlurRadiusSpec.RadialGradient -> 4
+        }
+        var startX = 0f
+        var startY = 0f
+        var endX = 0f
+        var endY = 0f
+        var falloff = 0f
+        when (spec) {
+            is BlurRadiusSpec.LinearGradient -> {
+                startX = spec.start.x.value * density
+                startY = spec.start.y.value * density
+                endX = spec.end.x.value * density
+                endY = spec.end.y.value * density
+            }
+            is BlurRadiusSpec.RadialGradient -> {
+                val centerX = if (spec.center.x.value.isNaN()) width / 2f else spec.center.x.value * density
+                val centerY = if (spec.center.y.value.isNaN()) height / 2f else spec.center.y.value * density
+                falloff = if (spec.fallOffRadius.value.isNaN()) {
+                    minOf(width, height) / 2f
+                } else {
+                    spec.fallOffRadius.value * density
+                }
+                startX = centerX
+                startY = centerY
+            }
+            else -> Unit
+        }
+        gpu.layerProgressive(
+            kind, startX, startY, endX, endY, falloff,
+            filter.grainIntensity, radius, encodedStops,
+        )
+    }
 
     private fun colorMatrixOf(filter: ColorFilter?): FloatArray? = when (filter) {
         null -> null
@@ -632,14 +702,41 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
         return when (filter) {
             is ImageFilter.Blur -> WebLayerPlan(filter, null, 0f, 0f)
             is ImageFilter.ProgressiveBlur -> {
+                if (!filter.density.isFinite() || filter.density <= 0f) return null
+                if (!filter.grainIntensity.isFinite()) return null
                 val spec = filter.radiusSpec
-                if (spec !is BlurRadiusSpec.Uniform || filter.grainIntensity > 0f ||
-                    !filter.density.isFinite() || filter.density <= 0f
-                ) {
-                    return null
+                val stops = when (spec) {
+                    is BlurRadiusSpec.Uniform -> emptyList()
+                    is BlurRadiusSpec.LinearGradient -> spec.stops
+                    is BlurRadiusSpec.VerticalGradient -> spec.stops
+                    is BlurRadiusSpec.HorizontalGradient -> spec.stops
+                    is BlurRadiusSpec.RadialGradient -> spec.stops
                 }
-                val sigma = spec.radius.value * filter.density
-                WebLayerPlan(ImageFilter.Blur(sigma, sigma, filter.tileMode), null, 0f, 0f)
+                if (spec !is BlurRadiusSpec.Uniform) {
+                    if (stops.size !in 2..16) return null
+                    if (stops.any {
+                            !it.fraction.isFinite() || !it.radius.value.isFinite() || it.radius.value < 0f
+                        }
+                    ) return null
+                    val sorted = stops.sortedBy { it.fraction }
+                    if (sorted.zipWithNext().any { (left, right) ->
+                            right.fraction - left.fraction <= 0.0001f
+                        }
+                    ) return null
+                }
+                val maxSigma = when (spec) {
+                    is BlurRadiusSpec.Uniform -> spec.radius.value
+                    is BlurRadiusSpec.LinearGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.VerticalGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.HorizontalGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                    is BlurRadiusSpec.RadialGradient -> spec.stops.maxOfOrNull { it.radius.value } ?: 0f
+                } * filter.density
+                if (!maxSigma.isFinite() || maxSigma < 0f || maxSigma > 64f) return null
+                if (spec is BlurRadiusSpec.Uniform && filter.grainIntensity <= 0f) {
+                    WebLayerPlan(ImageFilter.Blur(maxSigma, maxSigma, filter.tileMode), null, 0f, 0f)
+                } else {
+                    WebLayerPlan(null, null, 0f, 0f, progressive = filter)
+                }
             }
             is ImageFilter.Color -> {
                 val matrix = colorMatrixOf(filter.colorFilter) ?: return null
@@ -649,8 +746,10 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
             is ImageFilter.Chain -> {
                 val outer = webLayerPlan(filter.outer) ?: return null
                 val inner = webLayerPlan(filter.inner) ?: return null
-                if (inner.blur != null && outer.blur != null) return null
-                if (outer.blur != null &&
+                val outerBlur = outer.blur != null || outer.progressive != null
+                val innerBlur = inner.blur != null || inner.progressive != null
+                if (innerBlur && outerBlur) return null
+                if (outerBlur &&
                     (inner.matrix != null || inner.offsetX != 0f || inner.offsetY != 0f)
                 ) return null
                 WebLayerPlan(
@@ -658,6 +757,7 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
                     matrix = composeMatrices(outer.matrix, inner.matrix),
                     offsetX = inner.offsetX + outer.offsetX,
                     offsetY = inner.offsetY + outer.offsetY,
+                    progressive = outer.progressive ?: inner.progressive,
                 )
             }
             is BlurEffect -> {
@@ -784,29 +884,10 @@ internal class WebDisplayListRenderer(private val canvas: HTMLCanvasElement, bac
 }
 
 /**
- * Blend modes that fixed-function WebGL2/WebGPU blend state cannot express
- * are composited by the CPU reference renderer.
+ * Numeric blend codes shared with `platform-web/gpu/{scene,webgl,webgpu}.js`.
+ * Codes 0..15 are fixed-function blend states; 16..28 use the GPU blend shader.
  */
-private fun DisplayList.requiresSoftwareBlend(): Boolean = commands.any { command ->
-    when (command) {
-        is DrawCommand.DrawRect -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawRoundRect -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawCircle -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawPath -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawLine -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawBorder -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawText -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawImage -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawExternalFrame -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawShadow -> command.blendMode.webBlendCodeOrNull() == null
-        is DrawCommand.DrawLayer -> command.blendMode.webBlendCodeOrNull() == null ||
-            command.content.requiresSoftwareBlend()
-        else -> false
-    }
-}
-
-/** Numeric blend codes shared with `platform-web/gpu/{scene,webgl,webgpu}.js`. */
-private fun BlendMode.webBlendCodeOrNull(): Int? = when (this) {
+private fun BlendMode.webBlendCode(): Int = when (this) {
     BlendMode.SrcOver -> 0
     BlendMode.Clear -> 1
     BlendMode.Src -> 2
@@ -823,10 +904,20 @@ private fun BlendMode.webBlendCodeOrNull(): Int? = when (this) {
     BlendMode.Modulate -> 13
     BlendMode.Multiply -> 14
     BlendMode.Screen -> 15
-    else -> null
+    BlendMode.Overlay -> 16
+    BlendMode.Darken -> 17
+    BlendMode.Lighten -> 18
+    BlendMode.ColorDodge -> 19
+    BlendMode.ColorBurn -> 20
+    BlendMode.HardLight -> 21
+    BlendMode.SoftLight -> 22
+    BlendMode.Difference -> 23
+    BlendMode.Exclusion -> 24
+    BlendMode.Hue -> 25
+    BlendMode.Saturation -> 26
+    BlendMode.Color -> 27
+    BlendMode.Luminosity -> 28
 }
-
-private fun BlendMode.webBlendCode(): Int = webBlendCodeOrNull() ?: 0
 
 private fun writeRgba(pixels: IntArray, bytes: Uint8Array) {
     // A Uint8Array preserves channel values above 127 from signed Kotlin bytes.

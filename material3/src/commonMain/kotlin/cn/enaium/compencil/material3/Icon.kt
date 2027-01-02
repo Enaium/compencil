@@ -30,10 +30,14 @@ import cn.enaium.compencil.graphics.ImageBitmap
 import cn.enaium.compencil.graphics.ImageVector
 import cn.enaium.compencil.ui.Painter
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.Modifier
 
 /** Material 3 vector icon using the current content color by default. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Icon(
     image: ImageVector,
@@ -45,6 +49,8 @@ fun Icon(
 }
 
 /** Material 3 painter icon using the current content color by default. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Icon(
     painter: Painter,
@@ -58,6 +64,8 @@ fun Icon(
 }
 
 /** Material 3 bitmap icon using the current content color by default. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Icon(
     image: ImageBitmap,

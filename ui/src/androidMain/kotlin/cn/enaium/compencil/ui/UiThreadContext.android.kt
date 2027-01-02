@@ -22,6 +22,17 @@
 
 package cn.enaium.compencil.ui
 
-private val context = ThreadLocal.withInitial { UiThreadContext() }
+private class UiThreadEntry(val thread: Thread, val context: UiThreadContext)
 
-internal actual fun uiThreadContext(): UiThreadContext = context.get()
+private val context = ThreadLocal.withInitial { UiThreadContext() }
+private var fastContext: UiThreadEntry? = null
+
+@PublishedApi
+internal actual fun uiThreadContext(): UiThreadContext {
+    val thread = Thread.currentThread()
+    val entry = fastContext
+    if (entry != null && entry.thread === thread) return entry.context
+    val created = context.get()
+    fastContext = UiThreadEntry(thread, created)
+    return created
+}

@@ -98,12 +98,15 @@ was limited by a locked test session. `SoftwareRenderer` is a deterministic CPU
 reference and fallback; high-overdraw windowed workloads such as the
 5,000-square benchmark are slow there by design, and OpenGL on fractional-scale
 Wayland is slower than SDL_GPU Vulkan. Fixed-function per-draw blend modes now
-run on SDL GPU, OpenGL, WebGL2, and WebGPU, while non-separable modes still use
-the software reference; SDL/OpenGL GPU blur uses step-scaled passes and covers
-anisotropic sigmas up to 8px on each axis with Repeat/Mirror wrapping, and
-two-stop ProgressiveBlur gradients (linear/vertical/horizontal/radial) run as
-separable GPU passes; multi-stop/grain Progressive, >8px sigma, and Web gradient
-Progressive layers use isolated CPU layer fallbacks. OpenGL and SDL_GPU (Vulkan/Metal) convert YUV/HDR
+run on SDL GPU, OpenGL, WebGL2, and WebGPU, and non-separable modes
+(`Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`,
+`SoftLight`, `Difference`, `Exclusion`, `Hue`, `Saturation`, `Color`,
+`Luminosity`) run through isolated source layers plus premultiplied GPU blend
+shaders on all four backends; the CPU reference remains the parity oracle and
+fallback. SDL/OpenGL/WebGL2/WebGPU GPU blur covers anisotropic sigmas up to
+32px on each axis with Repeat/Mirror wrapping and progressive blur with
+uniform, multi-stop gradients, and deterministic grain; >32px sigma stays on
+the CPU fallback. OpenGL and SDL_GPU (Vulkan/Metal) convert YUV/HDR
 external frames in-shader (parity-checked against CPU in `deviceRendererProbe`),
 while Web uses the CPU conversion path. Vulkan/D3D11 external handles remain descriptors pending backend import;
 macOS Native reads Metal textures through a blit command buffer into the
@@ -111,9 +114,15 @@ portable bitmap path (`MetalExternalFrameTest`). Browser DOM media payloads are
 uploaded directly to WebGL2/WebGPU textures when available, with CPU conversion
 fallback; WebGPU texture handles without a DOM source still require an
 application provider.
-The bounded headless 5,000-square soak covers software heap/frame stability;
-GPU-memory/VRAM qualification and signed Maven Central publication from a
-separate consuming build remain release gates. Native Linux/Windows dynamic
+The bounded headless 5,000-square soak covers software heap/frame stability,
+and the windowed `soakWindow` task adds real GPU presentation, retention,
+direct/resident memory, GC, jitter, and renderer recovery metrics;
+`:benchmarks:compencil:snapshotStress` covers multi-writer collection merges.
+Driver-specific GPU-memory/VRAM qualification and signed Maven Central
+publication from a separate consuming build remain release gates. Browser
+benchmark output includes frame/update/paint summary percentiles; with a
+GPU-enabled Chrome launcher the WebGPU path ran 5,000 squares at 16.6–16.7 ms
+frame intervals on Apple M5. Native Linux/Windows dynamic
 feature support is a portable resolver rather than Play Feature Delivery, and
 Koin/resource code generation are explicit tools rather than automatic Gradle
 plugins. OpenGL now batches generic instance draws up to 96 instances per call

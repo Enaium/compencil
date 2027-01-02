@@ -450,9 +450,9 @@ private fun StaggeredGrid(
         for (index in policy.windowIndices(items)) {
             val interval = items.at(index)
             val local = index - interval.start
-            val itemKeyValue = interval.key?.invoke(local)
+            val itemKeyValue = interval.keyAt(index)
             val itemKey = listOf(itemKeyValue != null, itemKeyValue ?: index)
-            key(itemKey, interval.contentType?.invoke(local)) {
+            key(itemKey, interval.contentTypeAt(index)) {
                 Column {
                     holder.SaveableStateProvider(itemKey) {
                         LazyItemContent(interval, itemScope, local)
@@ -658,8 +658,8 @@ private class StaggeredPolicy(
                             lane = lane,
                             offset = viewportOffset,
                             size = size,
-                            key = interval.key?.invoke(index - interval.start),
-                            contentType = interval.contentType?.invoke(index - interval.start),
+                            key = interval.keyAt(index),
+                            contentType = interval.contentTypeAt(index),
                             mainAxisSize = size,
                             crossAxisSize = laneSize(lane),
                         ),

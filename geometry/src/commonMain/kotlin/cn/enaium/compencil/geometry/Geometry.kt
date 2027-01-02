@@ -412,12 +412,28 @@ class Alignment private constructor(
     @Suppress("UNUSED_PARAMETER") marker: Unit,
 ) {
 
-    fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+    fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset = IntOffset(
+        alignX(size.width, space.width, layoutDirection),
+        alignY(size.height, space.height),
+    )
+
+    /** Computes only the horizontal alignment offset without allocating an [IntOffset]. */
+    fun alignX(sizeWidth: Int, spaceWidth: Int, layoutDirection: LayoutDirection): Int {
+        val delta = spaceWidth - sizeWidth
+        if (delta == 0) return 0
         val xBias = if (layoutDirection == LayoutDirection.Rtl) -horizontalBias else horizontalBias
-        return IntOffset(
-            ((space.width - size.width) * (xBias + 1f) * 0.5f).roundToIntCompat(),
-            ((space.height - size.height) * (verticalBias + 1f) * 0.5f).roundToIntCompat(),
-        )
+        if (xBias == -1f) return 0
+        if (xBias == 1f) return delta
+        return (delta * (xBias + 1f) * 0.5f).roundToIntCompat()
+    }
+
+    /** Computes only the vertical alignment offset without allocating an [IntOffset]. */
+    fun alignY(sizeHeight: Int, spaceHeight: Int): Int {
+        val delta = spaceHeight - sizeHeight
+        if (delta == 0) return 0
+        if (verticalBias == -1f) return 0
+        if (verticalBias == 1f) return delta
+        return (delta * (verticalBias + 1f) * 0.5f).roundToIntCompat()
     }
 
     fun align(size: Size, space: Size, layoutDirection: LayoutDirection): Offset {

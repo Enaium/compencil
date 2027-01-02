@@ -311,6 +311,7 @@ class SaveableStateHolder internal constructor(restored: Map<Any, SavedState> = 
         }
     }
 
+    @NonRestartableComposable
     @Composable
     fun SaveableStateProvider(key: Any, content: @Composable () -> Unit) {
         val session = remember(this, key) {

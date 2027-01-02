@@ -113,6 +113,14 @@ val embedDeviceShaders by tasks.registering {
                 appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
                 appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
             }
+            for ((suffix, label) in listOf("vert" to "blendVertex", "frag" to "blendFragment")) {
+                val source = shaderDirectory.file("blend.$suffix").asFile.readText()
+                val binary = shaderDirectory.file("blend.$suffix.spv").asFile.readBytes()
+                appendLine("    val ${label}Source = \"\"\"$source\"\"\"")
+                val metal = shaderDirectory.file("blend.$suffix.metal").asFile.readText()
+                appendLine("    val ${label}Metal = \"\"\"$metal\"\"\"")
+                appendLine("    val ${label}Spirv = \"${Base64.getEncoder().encodeToString(binary)}\"")
+            }
             val yuvBinary = shaderDirectory.file("draw.yuv.frag.spv").asFile.readBytes()
             val yuvMetal = shaderDirectory.file("draw.yuv.frag.metal").asFile.readText()
             appendLine("    val yuvFragmentMetal = \"\"\"$yuvMetal\"\"\"")

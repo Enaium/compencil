@@ -26,14 +26,18 @@ import cn.enaium.compencil.animation.animateFloatAsState
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.Dp
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.lerp
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.MutableState
+import cn.enaium.compencil.runtime.Stable
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Column
+import cn.enaium.compencil.ui.DynamicColorText
 import cn.enaium.compencil.ui.HorizontalArrangement
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
@@ -45,6 +49,7 @@ import cn.enaium.compencil.ui.Text
 import cn.enaium.compencil.ui.VerticalArrangement
 import cn.enaium.compencil.ui.background
 import cn.enaium.compencil.ui.clickable
+import cn.enaium.compencil.ui.drawBehind
 import cn.enaium.compencil.ui.fillMaxSize
 import cn.enaium.compencil.ui.fillMaxWidth
 import cn.enaium.compencil.ui.focusable
@@ -370,20 +375,13 @@ private fun DestinationItem(
     interactionSource: MutableInteractionSource?,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val selection = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
+    val selectionState = animateFloatAsState(if (selected) 1f else 0f, ControlMotion)
+    val layerState = animatedStateLayerAlpha(source, enabled)
     val inactiveIcon = if (enabled) colors.unselectedIconColor else colors.disabledIconColor
     val activeIcon = if (enabled) colors.selectedIconColor else colors.disabledIconColor
-    val iconColor = lerp(inactiveIcon, activeIcon, selection)
     val inactiveLabel = if (enabled) colors.unselectedTextColor else colors.disabledTextColor
     val activeLabel = if (enabled) colors.selectedTextColor else colors.disabledTextColor
-    val labelColor = lerp(inactiveLabel, activeLabel, selection)
-    val layer = stateLayerAlpha(source, enabled)
-    val fill = lerp(
-        Color.Transparent,
-        if (enabled) colors.selectedIndicatorColor else colors.disabledIndicatorColor,
-        selection,
-    )
-    val indicator = iconColor.withAlpha(layer).compositeOver(fill)
+    val labelColor = if (selected) activeLabel else inactiveLabel
     Column(
         modifier
             .then(if (rail) RailItemHeight else BarItemHeight)
@@ -394,19 +392,55 @@ private fun DestinationItem(
         verticalArrangement = VerticalArrangement.Center,
         horizontalAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.background(indicator, DestinationShape).padding(
-                horizontal = if (rail) 16.dp else 20.dp,
-                vertical = if (rail && label == null) 16.dp else 4.dp,
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(LocalContentColor provides iconColor, content = icon)
-        }
+        DestinationIcon(
+            selectionState = selectionState,
+            layerState = layerState,
+            inactiveIcon = inactiveIcon,
+            activeIcon = activeIcon,
+            selectedIndicatorColor = colors.selectedIndicatorColor,
+            disabledIndicatorColor = colors.disabledIndicatorColor,
+            enabled = enabled,
+            rail = rail,
+            label = label,
+            icon = icon,
+        )
         if (label != null && (alwaysShowLabel || selected)) {
             Spacer(Modifier.height(4.dp))
             Text(label, color = labelColor, style = MaterialTheme.typography.labelMedium)
         }
+    }
+}
+
+@Composable
+private fun DestinationIcon(
+    selectionState: State<Float>,
+    layerState: State<Float>,
+    inactiveIcon: Color,
+    activeIcon: Color,
+    selectedIndicatorColor: Color,
+    disabledIndicatorColor: Color,
+    enabled: Boolean,
+    rail: Boolean,
+    label: String?,
+    icon: @Composable () -> Unit,
+) {
+    val selection = selectionState.value.coerceIn(0f, 1f)
+    val iconColor = lerp(inactiveIcon, activeIcon, selection)
+    val layer = layerState.value.coerceIn(0f, 1f)
+    val fill = lerp(
+        Color.Transparent,
+        if (enabled) selectedIndicatorColor else disabledIndicatorColor,
+        selection,
+    )
+    val indicator = iconColor.withAlpha(layer).compositeOver(fill)
+    Box(
+        Modifier.background(indicator, DestinationShape).padding(
+            horizontal = if (rail) 16.dp else 20.dp,
+            vertical = if (rail && label == null) 16.dp else 4.dp,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides iconColor, content = icon)
     }
 }
 
@@ -416,12 +450,42 @@ fun TabRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+    TabRowFrame(modifier, content)
+}
+
+@Composable
+private fun TabRowFrame(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().background(scheme.surface)) {
         Row(Modifier.fillMaxWidth()) {
             content()
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant)) {}
+        Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant)) {}
     }
+}
+
+@Stable
+private class TabHolder(text: String?, icon: (@Composable () -> Unit)?) {
+    val source = MutableInteractionSource()
+    val selectedState = mutableStateOf(false)
+    val textState = mutableStateOf(text)
+    val iconState = mutableStateOf(icon)
+    var textValue: String? = text
+    var iconValue: (@Composable () -> Unit)? = icon
+    var onClick: () -> Unit = {}
+    var enabled: Boolean = true
+}
+
+private class TabLabelColor(
+    private val selectedState: State<Boolean>,
+    private val activeColor: Color,
+    private val inactiveColor: Color,
+) : State<Color> {
+    override val value: Color
+        get() = if (selectedState.value) activeColor else inactiveColor
 }
 
 @Composable
@@ -433,36 +497,106 @@ fun Tab(
     icon: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
 ) {
+    val holder = remember { TabHolder(text, icon) }
+    val selectedState = holder.selectedState
+    selectedState.value = selected
+    if (holder.textValue != text) {
+        holder.textValue = text
+        holder.textState.value = text
+    }
+    if (holder.iconValue !== icon) {
+        holder.iconValue = icon
+        holder.iconState.value = icon
+    }
+    holder.onClick = onClick
+    holder.enabled = enabled
+    TabContent(selectedState, holder, modifier, enabled)
+}
+
+private val TabGapModifier = Modifier.height(8.dp)
+
+@Composable
+private fun TabContent(
+    selectedState: MutableState<Boolean>,
+    holder: TabHolder,
+    modifier: Modifier,
+    enabled: Boolean,
+) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val position = animateFloatAsState(if (selected) 1f else 0f, ControlMotion).value
-    val color = if (enabled) {
-        lerp(scheme.onSurfaceVariant, scheme.primary, position)
-    } else scheme.onSurface.withAlpha(0.38f)
-    val layer = stateLayerAlpha(source, enabled)
-    Column(
-        modifier
-            .weight(1f)
-            .let { if (layer > 0f) it.background(color.withAlpha(layer)) else it }
-            .clickable(enabled, source, onClick = onClick)
+    val source = holder.source
+    val interaction = remember(enabled, source, holder) {
+        Modifier
+            .clickable(enabled, source) { holder.onClick() }
             .hoverable(enabled, source)
             .focusable(enabled, source)
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides color) {
-            icon?.invoke()
-            if (text != null) {
-                if (icon != null) Spacer(Modifier.height(4.dp))
-                Text(text, color = color, style = MaterialTheme.typography.titleSmall)
+    }
+    val weighted = remember(modifier) { modifier.weight(1f) }
+    val colored = remember(weighted, scheme) {
+        weighted.drawBehind {
+            val selected = selectedState.value
+            val color = when {
+                !holder.enabled -> scheme.onSurface.withAlpha(0.38f)
+                selected -> scheme.primary
+                else -> scheme.onSurfaceVariant
+            }
+            val layer = directStateLayerAlpha(source, holder.enabled)
+            if (layer > 0f) {
+                drawRect(Rect(0f, 0f, size.width, size.height), color.withAlpha(layer))
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Box(
-            Modifier
-                .width(24.dp * position)
-                .height(2.dp)
-                .background(scheme.primary),
-        ) {}
+    }
+    val tabModifier = remember(colored, interaction) {
+        colored.then(interaction).padding(vertical = 10.dp)
+    }
+    val indicatorModifier = remember(selectedState, scheme.primary) {
+        Modifier.width(24.dp).height(2.dp).drawBehind {
+            if (selectedState.value) {
+                drawRect(Rect(0f, 0f, size.width, size.height), scheme.primary)
+            }
+        }
+    }
+    Column(
+        tabModifier,
+        horizontalAlignment = Alignment.Center,
+    ) {
+        TabLabel(selectedState, holder, enabled, scheme)
+        Spacer(TabGapModifier)
+        Spacer(indicatorModifier)
+    }
+}
+
+@Composable
+private fun TabLabel(
+    selectedState: State<Boolean>,
+    holder: TabHolder,
+    enabled: Boolean,
+    scheme: cn.enaium.compencil.material3.ColorScheme,
+) {
+    val text = holder.textState.value
+    val icon = holder.iconState.value
+    val active = enabled && holder.enabled
+    if (icon == null) {
+        if (text != null) {
+            val activeColor = if (active) scheme.primary else scheme.onSurface.withAlpha(0.38f)
+            val inactiveColor = if (active) scheme.onSurfaceVariant else scheme.onSurface.withAlpha(0.38f)
+            val colorState = remember(selectedState, activeColor, inactiveColor) {
+                TabLabelColor(selectedState, activeColor, inactiveColor)
+            }
+            DynamicColorText(text, colorState, style = MaterialTheme.typography.titleSmall)
+        }
+        return
+    }
+    val selected = selectedState.value
+    val color = when {
+        !active -> scheme.onSurface.withAlpha(0.38f)
+        selected -> scheme.primary
+        else -> scheme.onSurfaceVariant
+    }
+    CompositionLocalProvider(LocalContentColor provides color) {
+        icon.invoke()
+        if (text != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(text, color = color, style = MaterialTheme.typography.titleSmall)
+        }
     }
 }

@@ -29,6 +29,29 @@ internal object SdlJni {
     }
 
     @JvmStatic external fun glGetError(): Int
+    @JvmStatic external fun gpuUploadFrameBegin(device: Long, slot: Int)
+    @JvmStatic external fun gpuUploadBufferInCmd(
+        device: Long,
+        commandBuffer: Long,
+        buffer: Long,
+        data: ByteArray,
+        offset: Int,
+        slot: Int,
+    ): Boolean
+    @JvmStatic external fun gpuUploadTextureInCmd(
+        device: Long,
+        commandBuffer: Long,
+        texture: Long,
+        data: ByteArray,
+        bytesPerRow: Int,
+        pixelsPerRow: Int,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+        slot: Int,
+    ): Boolean
+    @JvmStatic external fun gpuUploadReleaseDevice(device: Long)
     @JvmStatic external fun glGetString(parameter: Int): String?
     @JvmStatic external fun glCreateShader(type: Int): Int
     @JvmStatic external fun glShaderSource(shader: Int, source: String)

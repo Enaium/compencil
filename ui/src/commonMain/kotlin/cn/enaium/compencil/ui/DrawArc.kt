@@ -23,41 +23,113 @@
 package cn.enaium.compencil.ui
 
 import cn.enaium.compencil.geometry.Color
+import cn.enaium.compencil.geometry.CornerRadius
+import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.graphics.Path
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.tan
 
 /** Draws a circular stroke inside the bounds. Angles are in degrees, clockwise from the right. */
 fun DrawScope.drawArc(startAngle: Float, sweepAngle: Float, color: Color, strokeWidth: Float) {
+    drawArc(startAngle, sweepAngle, color, strokeWidth, Path())
+}
+
+/** Draws an arc reusing [path] as scratch geometry to avoid per-frame path allocation. */
+fun DrawScope.drawArc(startAngle: Float, sweepAngle: Float, color: Color, strokeWidth: Float, path: Path) {
     val outer = minOf(size.width, size.height) / 2f
     if (outer <= 0f || strokeWidth <= 0f || sweepAngle == 0f || color.isTransparent) return
     val inner = (outer - strokeWidth).coerceAtLeast(0f)
     val centerX = size.width / 2f
     val centerY = size.height / 2f
-    val start = startAngle * PI / 180.0
-    val sweep = sweepAngle.coerceIn(-360f, 360f) * PI / 180.0
-    // A chord deviates from the circle by at most radius * angle² / 8.
-    // Keep the error below a quarter pixel, even on high-density surfaces.
-    val segments = ceil(abs(sweep) * sqrt(outer / 2.0)).toInt().coerceAtLeast(1)
-    val path = Path()
-    var previousX = cos(start).toFloat()
-    var previousY = sin(start).toFloat()
-    for (i in 1..segments) {
-        val angle = start + sweep * i / segments
-        val x = cos(angle).toFloat()
-        val y = sin(angle).toFloat()
-        // Convex contours also work with renderer backends that use triangle fans.
-        path.moveTo(centerX + outer * previousX, centerY + outer * previousY)
-        path.lineTo(centerX + outer * x, centerY + outer * y)
-        path.lineTo(centerX + inner * x, centerY + inner * y)
-        path.lineTo(centerX + inner * previousX, centerY + inner * previousY)
-        path.close()
-        previousX = x
-        previousY = y
+    val sweep = sweepAngle.coerceIn(-360f, 360f)
+    if (abs(sweep) >= 359.999f) {
+        drawBorder(
+            Rect(centerX - outer, centerY - outer, centerX + outer, centerY + outer),
+            CornerRadius(outer),
+            color,
+            minOf(strokeWidth, outer),
+        )
+        return
     }
+    path.reset()
+    appendArc(path, centerX, centerY, outer, startAngle, sweep, move = true)
+    val endAngle = startAngle + sweep
+    if (inner > 0f) {
+        val endRadians = endAngle * PI.toFloat() / 180f
+        path.lineTo(centerX + inner * cos(endRadians), centerY + inner * sin(endRadians))
+        appendArc(path, centerX, centerY, inner, endAngle, -sweep, move = false)
+    } else {
+        path.lineTo(centerX, centerY)
+    }
+    path.close()
     drawPath(path, color)
+}
+
+/** Builds an immutable ring segment path for the full arc; useful for cached quantization buckets. */
+fun ringArcPath(
+    width: Float,
+    height: Float,
+    startAngle: Float,
+    sweepAngle: Float,
+    strokeWidth: Float,
+): Path {
+    val outer = minOf(width, height) / 2f
+    val inner = (outer - strokeWidth).coerceAtLeast(0f)
+    val centerX = width / 2f
+    val centerY = height / 2f
+    val path = Path()
+    appendArc(path, centerX, centerY, outer, startAngle, sweepAngle, move = true)
+    val endAngle = startAngle + sweepAngle
+    if (inner > 0f) {
+        val endRadians = endAngle * PI.toFloat() / 180f
+        path.lineTo(centerX + inner * cos(endRadians), centerY + inner * sin(endRadians))
+        appendArc(path, centerX, centerY, inner, endAngle, -sweepAngle, move = false)
+    } else {
+        path.lineTo(centerX, centerY)
+    }
+    return path.close().freeze()
+}
+
+private fun appendArc(
+    path: Path,
+    centerX: Float,
+    centerY: Float,
+    radius: Float,
+    startAngle: Float,
+    sweepAngle: Float,
+    move: Boolean,
+) {
+    val startRadians = startAngle * PI.toFloat() / 180f
+    val sweepRadians = sweepAngle * PI.toFloat() / 180f
+    val segments = ceil(abs(sweepAngle) / 90f).toInt().coerceAtLeast(1)
+    val step = sweepRadians / segments
+    val k = 4f / 3f * tan(step / 4f)
+    val startX = centerX + radius * cos(startRadians)
+    val startY = centerY + radius * sin(startRadians)
+    if (move) path.moveTo(startX, startY) else path.lineTo(startX, startY)
+    var angle = startRadians
+    repeat(segments) {
+        val next = angle + step
+        val sin0 = sin(angle)
+        val cos0 = cos(angle)
+        val sin1 = sin(next)
+        val cos1 = cos(next)
+        val fromX = centerX + radius * cos0
+        val fromY = centerY + radius * sin0
+        val toX = centerX + radius * cos1
+        val toY = centerY + radius * sin1
+        path.cubicTo(
+            fromX - k * radius * sin0,
+            fromY + k * radius * cos0,
+            toX + k * radius * sin1,
+            toY - k * radius * cos1,
+            toX,
+            toY,
+        )
+        angle = next
+    }
 }

@@ -682,6 +682,8 @@ public abstract interface class cn/enaium/compencil/ui/DraggableState {
 
 public final class cn/enaium/compencil/ui/DrawArcKt {
 	public static final fun drawArc-k7p4DZ4 (Lcn/enaium/compencil/ui/DrawScope;FFJF)V
+	public static final fun drawArc-tEraCqQ (Lcn/enaium/compencil/ui/DrawScope;FFJFLcn/enaium/compencil/graphics/Path;)V
+	public static final fun ringArcPath (FFFFF)Lcn/enaium/compencil/graphics/Path;
 }
 
 public final class cn/enaium/compencil/ui/DrawBehindElement : cn/enaium/compencil/ui/ModifierElement {
@@ -819,6 +821,13 @@ public final class cn/enaium/compencil/ui/DrawingKt {
 	public static final fun graphicsLayer (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/BlendMode;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun graphicsLayer (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/BlendMode;)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun graphicsLayer$default (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/ImageFilter;Lcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/BlendMode;ILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
+}
+
+public final class cn/enaium/compencil/ui/DynamicSemanticsElement : cn/enaium/compencil/ui/ModifierElement {
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public final fun getProvider ()Lkotlin/jvm/functions/Function0;
+	public fun isInteractive ()Z
+	public fun then (Lcn/enaium/compencil/ui/Modifier;)Lcn/enaium/compencil/ui/Modifier;
 }
 
 public final class cn/enaium/compencil/ui/ExternalSurfaceKt {
@@ -2034,6 +2043,7 @@ public final class cn/enaium/compencil/ui/ModifierKt {
 	public static final fun scale (Lcn/enaium/compencil/ui/Modifier;FF)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun semantics (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/SemanticsProperties;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun semantics (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/ui/Modifier;
+	public static final fun semanticsDynamic (Lcn/enaium/compencil/ui/Modifier;Lkotlin/jvm/functions/Function0;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun shadow-aENgEjI (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/Shape;JJJZ)Lcn/enaium/compencil/ui/Modifier;
 	public static synthetic fun shadow-aENgEjI$default (Lcn/enaium/compencil/ui/Modifier;FLcn/enaium/compencil/graphics/Shape;JJJZILjava/lang/Object;)Lcn/enaium/compencil/ui/Modifier;
 	public static final fun size (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/IntrinsicSize;)Lcn/enaium/compencil/ui/Modifier;
@@ -2504,6 +2514,10 @@ public final class cn/enaium/compencil/ui/PrimitivesKt {
 	public static synthetic fun Column$default (Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/ui/VerticalArrangement;Lcn/enaium/compencil/geometry/Alignment;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun Divider-XORwWwE (Lcn/enaium/compencil/ui/Modifier;JF)V
 	public static synthetic fun Divider-XORwWwE$default (Lcn/enaium/compencil/ui/Modifier;JFILjava/lang/Object;)V
+	public static final fun DynamicColorText (Ljava/lang/String;Lcn/enaium/compencil/runtime/State;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;)V
+	public static synthetic fun DynamicColorText$default (Ljava/lang/String;Lcn/enaium/compencil/runtime/State;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/graphics/text/TextStyle;ILjava/lang/Object;)V
+	public static final fun DynamicContentColor-OG7knC8 (Lcn/enaium/compencil/runtime/State;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun DynamicContentColor-OG7knC8$default (Lcn/enaium/compencil/runtime/State;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public static final fun Image (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
 	public static final fun Image (Lcn/enaium/compencil/ui/Painter;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;Z)V
 	public static synthetic fun Image$default (Lcn/enaium/compencil/graphics/ImageBitmap;Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Alignment;Lcn/enaium/compencil/ui/ContentScale;FLcn/enaium/compencil/graphics/ColorFilter;Lcn/enaium/compencil/graphics/FilterQuality;ZILjava/lang/Object;)V
@@ -2518,6 +2532,7 @@ public final class cn/enaium/compencil/ui/PrimitivesKt {
 	public static final fun Text-aLvtlg4 (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/graphics/text/TextStyle;ILcn/enaium/compencil/graphics/text/TextOverflow;ZILkotlin/jvm/functions/Function1;FLcn/enaium/compencil/graphics/text/FontStyle;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontFamily;FLcn/enaium/compencil/graphics/text/TextDecoration;Lcn/enaium/compencil/graphics/text/TextAlign;F)V
 	public static synthetic fun Text-aLvtlg4$default (Ljava/lang/String;Lcn/enaium/compencil/ui/Modifier;Lcn/enaium/compencil/geometry/Color;Lcn/enaium/compencil/graphics/text/TextStyle;ILcn/enaium/compencil/graphics/text/TextOverflow;ZILkotlin/jvm/functions/Function1;FLcn/enaium/compencil/graphics/text/FontStyle;Lcn/enaium/compencil/graphics/text/FontWeight;Lcn/enaium/compencil/graphics/text/FontFamily;FLcn/enaium/compencil/graphics/text/TextDecoration;Lcn/enaium/compencil/graphics/text/TextAlign;FILjava/lang/Object;)V
 	public static final fun getLocalContentColor ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalContentColorState ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalTextStyle ()Lcn/enaium/compencil/runtime/ProvidableCompositionLocal;
 }
 
@@ -3174,11 +3189,15 @@ public final class cn/enaium/compencil/ui/SubcomposeLayoutState {
 }
 
 public abstract interface class cn/enaium/compencil/ui/SubcomposeMeasureScope : cn/enaium/compencil/ui/MeasureScope {
+	public fun cachedMeasurables (Ljava/lang/Object;)Ljava/util/List;
+	public fun requestRemeasure ()V
 	public abstract fun subcompose (Ljava/lang/Object;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
 }
 
 public final class cn/enaium/compencil/ui/SubcomposeMeasureScope$DefaultImpls {
+	public static fun cachedMeasurables (Lcn/enaium/compencil/ui/SubcomposeMeasureScope;Ljava/lang/Object;)Ljava/util/List;
 	public static fun layout (Lcn/enaium/compencil/ui/SubcomposeMeasureScope;II)Lcn/enaium/compencil/ui/MeasureResult;
+	public static fun requestRemeasure (Lcn/enaium/compencil/ui/SubcomposeMeasureScope;)V
 }
 
 public class cn/enaium/compencil/ui/SuspendPointerInputElement : cn/enaium/compencil/ui/ModifierElement {
@@ -3541,6 +3560,16 @@ public final class cn/enaium/compencil/ui/UiScope {
 	public final fun obtainLayout (Ljava/lang/String;Lcn/enaium/compencil/ui/MeasurePolicy;)Lcn/enaium/compencil/ui/LayoutNode;
 	public final fun obtainText ()Lcn/enaium/compencil/ui/TextNode;
 	public final fun setNextKey (Ljava/lang/Object;)V
+}
+
+public final class cn/enaium/compencil/ui/UiThreadContext {
+	public fun <init> ()V
+	public final fun getScope ()Lcn/enaium/compencil/ui/UiScope;
+	public final fun setScope (Lcn/enaium/compencil/ui/UiScope;)V
+}
+
+public final class cn/enaium/compencil/ui/UiThreadContext_jvmKt {
+	public static final fun uiThreadContext ()Lcn/enaium/compencil/ui/UiThreadContext;
 }
 
 public final class cn/enaium/compencil/ui/UndoState {

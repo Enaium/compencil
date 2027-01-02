@@ -26,6 +26,7 @@ import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Density
 import cn.enaium.compencil.geometry.Dp
 import cn.enaium.compencil.geometry.LayoutDirection
+import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.geometry.roundToIntCompat
 
 /**
@@ -76,7 +77,16 @@ fun interface VerticalArrangement {
             offsets(total, sizes, free, free)
         }
 
-        fun spacedBy(space: Dp): VerticalArrangement = SpacedVerticalArrangement(space)
+        fun spacedBy(space: Dp): VerticalArrangement = when (space.value) {
+            2f -> SpacedVertical2
+            4f -> SpacedVertical4
+            6f -> SpacedVertical6
+            8f -> SpacedVertical8
+            10f -> SpacedVertical10
+            12f -> SpacedVertical12
+            16f -> SpacedVertical16
+            else -> SpacedVerticalArrangement(space)
+        }
     }
 }
 
@@ -128,7 +138,16 @@ fun interface HorizontalArrangement {
             offsets(total, sizes, start = gap, gap = gap, rtl = direction.isRtl)
         }
 
-        fun spacedBy(space: Dp): HorizontalArrangement = SpacedHorizontalArrangement(space)
+        fun spacedBy(space: Dp): HorizontalArrangement = when (space.value) {
+            2f -> SpacedHorizontal2
+            4f -> SpacedHorizontal4
+            6f -> SpacedHorizontal6
+            8f -> SpacedHorizontal8
+            10f -> SpacedHorizontal10
+            12f -> SpacedHorizontal12
+            16f -> SpacedHorizontal16
+            else -> SpacedHorizontalArrangement(space)
+        }
     }
 }
 
@@ -147,6 +166,21 @@ private data class SpacedVerticalArrangement(val space: Dp) : VerticalArrangemen
     )
 }
 
+private val SpacedVertical2 = SpacedVerticalArrangement(2.dp)
+private val SpacedVertical4 = SpacedVerticalArrangement(4.dp)
+private val SpacedVertical6 = SpacedVerticalArrangement(6.dp)
+private val SpacedVertical8 = SpacedVerticalArrangement(8.dp)
+private val SpacedVertical10 = SpacedVerticalArrangement(10.dp)
+private val SpacedVertical12 = SpacedVerticalArrangement(12.dp)
+private val SpacedVertical16 = SpacedVerticalArrangement(16.dp)
+private val SpacedHorizontal2 = SpacedHorizontalArrangement(2.dp)
+private val SpacedHorizontal4 = SpacedHorizontalArrangement(4.dp)
+private val SpacedHorizontal6 = SpacedHorizontalArrangement(6.dp)
+private val SpacedHorizontal8 = SpacedHorizontalArrangement(8.dp)
+private val SpacedHorizontal10 = SpacedHorizontalArrangement(10.dp)
+private val SpacedHorizontal12 = SpacedHorizontalArrangement(12.dp)
+private val SpacedHorizontal16 = SpacedHorizontalArrangement(16.dp)
+
 private data class SpacedHorizontalArrangement(val space: Dp) : HorizontalArrangement {
     override val spacing: Dp get() = space
 
@@ -159,6 +193,18 @@ private data class SpacedHorizontalArrangement(val space: Dp) : HorizontalArrang
         val gap = with(density) { space.roundToPx() }.toFloat()
         return offsets(totalWidth, sizes, gap = gap, rtl = layoutDirection.isRtl)
     }
+}
+
+internal fun VerticalArrangement.fastSpacing(): Dp? = when {
+    this === VerticalArrangement.Top -> Dp.Zero
+    this is SpacedVerticalArrangement -> space
+    else -> null
+}
+
+internal fun HorizontalArrangement.fastSpacing(): Dp? = when {
+    this === HorizontalArrangement.Start -> Dp.Zero
+    this is SpacedHorizontalArrangement -> space
+    else -> null
 }
 
 private fun free(total: Int, sizes: IntArray, gapCount: Int): Float =

@@ -341,6 +341,113 @@ fun main(args: Array<String>) {
             check(largeRgb(16, 32) shr 16 in 1..150) {
                 "large blur did not spread to a 6px sigma tail: ${largeRgb(16, 32).toString(16)}"
             }
+            val large10List = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 64f, 64f), Brush.Solid(Color.Black))
+                drawLayer(Rect(0f, 0f, 64f, 64f), DisplayListBuilder().apply {
+                    drawRect(Rect(26f, 26f, 38f, 38f), Brush.Solid(Color.Red))
+                }.build(), ImageFilter.blur(10f, 10f))
+            }.build()
+            surface.drawFrame(large10List, 64, 64)
+            val large10Rgba = surface.renderer.readPixels().rgba
+            fun large10Rgb(x: Int, y: Int): Int {
+                val at = (y * 64 + x) * 4
+                return ((large10Rgba[at].toInt() and 255) shl 16) or
+                    ((large10Rgba[at + 1].toInt() and 255) shl 8) or
+                    (large10Rgba[at + 2].toInt() and 255)
+            }
+            check((large10Rgb(32, 32) shr 16) in 50..254) {
+                "large 10px blur center: ${large10Rgb(32, 32).toString(16)}"
+            }
+            check(large10Rgb(16, 32) shr 16 in 1..180) {
+                "large 10px blur did not spread to a 10px sigma tail: ${large10Rgb(16, 32).toString(16)}"
+            }
+            val multiStopList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color.Black))
+                drawLayer(
+                    Rect(0f, 0f, 32f, 32f), splitContent,
+                    ImageFilter.ProgressiveBlur(
+                        BlurRadiusSpec.verticalGradient(
+                            listOf(
+                                BlurStop(0f, Dp(0f)),
+                                BlurStop(0.4f, Dp(1.5f)),
+                                BlurStop(0.75f, Dp(4f)),
+                                BlurStop(1f, Dp(6f)),
+                            ),
+                        ),
+                    ),
+                )
+            }.build()
+            surface.drawFrame(multiStopList, 32, 32)
+            val multiStopRgba = surface.renderer.readPixels().rgba
+            fun multiStopRgb(x: Int, y: Int): Int {
+                val at = (y * 32 + x) * 4
+                return ((multiStopRgba[at].toInt() and 255) shl 16) or
+                    ((multiStopRgba[at + 1].toInt() and 255) shl 8) or
+                    (multiStopRgba[at + 2].toInt() and 255)
+            }
+            val multiStopReference = cn.enaium.compencil.renderer.SoftwareRenderer(32, 32, Color.Black)
+            multiStopReference.render(multiStopList)
+            fun multiStopRefRgb(x: Int, y: Int): Int {
+                val pixel = multiStopReference.pixels[y * 32 + x]
+                return ((pixel ushr 16) and 255) shl 16 or (((pixel ushr 8) and 255) shl 8) or (pixel and 255)
+            }
+            check((multiStopRgb(15, 1) shr 16) > 180 && (multiStopRgb(15, 1) and 255) < 80) {
+                "multi-stop progressive blur top should stay mostly red: ${multiStopRgb(15, 1).toString(16)}"
+            }
+            check((multiStopRgb(15, 30) shr 16) in 30..230 && (multiStopRgb(15, 30) and 255) in 30..230) {
+                "multi-stop progressive blur bottom should mix: ${multiStopRgb(15, 30).toString(16)}"
+            }
+            for (y in listOf(1, 9, 17, 30)) {
+                channelTolerance(multiStopRgb(15, y), multiStopRefRgb(15, y), "multi-stop left y=$y", tolerance = 48)
+                channelTolerance(multiStopRgb(16, y), multiStopRefRgb(16, y), "multi-stop right y=$y", tolerance = 48)
+            }
+            val grainList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color(0xFF202020UL)))
+                drawLayer(
+                    Rect(0f, 0f, 32f, 32f), DisplayListBuilder().apply {
+                        drawRect(Rect(4f, 4f, 28f, 28f), Brush.Solid(Color(0xFFC04020UL)))
+                    }.build(),
+                    ImageFilter.ProgressiveBlur(
+                        BlurRadiusSpec.uniform(2f.dp),
+                        grainIntensity = 0.5f,
+                    ),
+                )
+            }.build()
+            surface.drawFrame(grainList, 32, 32)
+            val grainRgba = surface.renderer.readPixels().rgba
+            fun grainChannel(x: Int, y: Int, channel: Int): Int {
+                val at = (y * 32 + x) * 4 + channel
+                return grainRgba[at].toInt() and 255
+            }
+            val grainReference = cn.enaium.compencil.renderer.SoftwareRenderer(32, 32, Color(0xFF202020UL))
+            grainReference.render(grainList)
+            fun grainRefChannel(x: Int, y: Int, channel: Int): Int {
+                val pixel = grainReference.pixels[y * 32 + x]
+                return when (channel) {
+                    0 -> (pixel ushr 16) and 255
+                    1 -> (pixel ushr 8) and 255
+                    else -> pixel and 255
+                }
+            }
+            var grainDelta = 0
+            var grainSamples = 0
+            for (y in 8..24 step 4) for (x in 8..24 step 4) {
+                for (channel in 0..2) {
+                    val actual = grainChannel(x, y, channel)
+                    val expected = grainRefChannel(x, y, channel)
+                    grainDelta += kotlin.math.abs(actual - expected)
+                    grainSamples++
+                }
+            }
+            val grainMeanError = grainDelta.toDouble() / grainSamples
+            check(grainMeanError <= 40.0) {
+                "grain progressive blur diverged from CPU reference: mean=$grainMeanError"
+            }
+            var grainVariation = 0
+            for (x in 8 until 24) {
+                grainVariation += kotlin.math.abs(grainChannel(x, 16, 0) - grainChannel(x + 1, 16, 0))
+            }
+            check(grainVariation > 0) { "grain progressive blur produced no visible grain variation" }
             val wrapContent = DisplayListBuilder().apply {
                 drawRect(Rect(0f, 8f, 4f, 24f), Brush.Solid(Color.Red))
             }.build()
@@ -589,6 +696,121 @@ fun main(args: Array<String>) {
             }
             check(layeredRgb(1, 1) == 0x00ff00) { "first content after backdrop: ${layeredRgb(1, 1)}" }
             check(layeredRgb(7, 11) == 0xffff00) { "second content after backdrop: ${layeredRgb(7, 11)}" }
+            val nonSeparableModes = listOf(
+                BlendMode.Overlay, BlendMode.Darken, BlendMode.Lighten, BlendMode.ColorDodge,
+                BlendMode.ColorBurn, BlendMode.HardLight, BlendMode.SoftLight, BlendMode.Difference,
+                BlendMode.Exclusion, BlendMode.Hue, BlendMode.Saturation, BlendMode.Color,
+                BlendMode.Luminosity,
+            )
+            val backdropColor = Color(0xFF305070UL)
+            val sourceColor = Color(0xFFC08040UL)
+            for (mode in nonSeparableModes) {
+                val list = DisplayListBuilder().apply {
+                    drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(backdropColor))
+                    drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(sourceColor), blendMode = mode)
+                }.build()
+                surface.drawFrame(list, 32, 32)
+                val pixels = surface.renderer.readPixels().rgba
+                val at = (16 * 32 + 16) * 4
+                val actual = ((pixels[at].toInt() and 255) shl 16) or
+                    ((pixels[at + 1].toInt() and 255) shl 8) or
+                    (pixels[at + 2].toInt() and 255)
+                val expectedColor = compositeBlend(sourceColor, backdropColor, mode)
+                val expected = (expectedColor.red shl 16) or (expectedColor.green shl 8) or expectedColor.blue
+                val dr = kotlin.math.abs(((actual shr 16) and 255) - ((expected shr 16) and 255))
+                val dg = kotlin.math.abs(((actual shr 8) and 255) - ((expected shr 8) and 255))
+                val db = kotlin.math.abs((actual and 255) - (expected and 255))
+                check(dr <= 3 && dg <= 3 && db <= 3) {
+                    "$mode GPU blend mismatch: actual=${actual.toString(16)} expected=${expected.toString(16)}"
+                }
+                val untouched = (8 * 32 + 4) * 4
+                val corner = ((pixels[untouched].toInt() and 255) shl 16) or
+                    ((pixels[untouched + 1].toInt() and 255) shl 8) or
+                    (pixels[untouched + 2].toInt() and 255)
+                check(corner == 0x305070) { "$mode altered backdrop outside source: ${corner.toString(16)}" }
+            }
+            val coverageList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(backdropColor))
+                pushTransform(Matrix.translation(2f, 1f))
+                pushClip(Rect(0f, 0f, 28f, 28f), CornerRadius.all(4f))
+                drawRoundRect(
+                    Rect(4f, 4f, 26f, 26f), CornerRadius.all(6f),
+                    Brush.Solid(Color(0xFFE0A050UL)), alpha = 0.8f,
+                    blendMode = BlendMode.Overlay,
+                )
+                popClip()
+                popTransform()
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color(0x40FFFFFFUL)), blendMode = BlendMode.Exclusion)
+                drawImage(
+                    ImageBitmap.filled(4, 4, 0xFFFF0000.toInt()),
+                    Rect(0f, 28f, 4f, 32f),
+                )
+            }.build()
+            surface.drawFrame(coverageList, 32, 32)
+            val coveragePixels = surface.renderer.readPixels().rgba
+            val reference = cn.enaium.compencil.renderer.SoftwareRenderer(32, 32, Color.Black)
+            reference.render(coverageList)
+            var totalError = 0
+            var maxError = 0
+            var samples = 0
+            var worst = "none"
+            for (y in 0 until 32) for (x in 0 until 32) {
+                val at = (y * 32 + x) * 4
+                val actual = ((coveragePixels[at].toInt() and 255) shl 16) or
+                    ((coveragePixels[at + 1].toInt() and 255) shl 8) or
+                    (coveragePixels[at + 2].toInt() and 255)
+                val expected = reference.pixels[y * 32 + x]
+                for (shift in listOf(16, 8, 0)) {
+                    val delta = kotlin.math.abs(((actual shr shift) and 255) - ((expected shr shift) and 255))
+                    totalError += delta
+                    if (delta > maxError) {
+                        maxError = delta
+                        worst = "($x,$y) actual=${actual.toString(16)} expected=${expected.toString(16)}"
+                    }
+                    samples++
+                }
+            }
+            val meanError = totalError.toDouble() / samples
+            check(meanError <= 4.0 && maxError <= 40) {
+                "non-separable coverage parity failed: mean=$meanError max=$maxError worst=$worst"
+            }
+            println("${surface.renderer.name}: non-separable blend parity mean=$meanError max=$maxError")
+            val blurredBlendContent = DisplayListBuilder().apply {
+                drawRect(Rect(8f, 8f, 24f, 24f), Brush.Solid(Color(0xFFE0C080UL)))
+            }.build()
+            val blurredBlendList = DisplayListBuilder().apply {
+                drawRect(Rect(0f, 0f, 32f, 32f), Brush.Solid(Color(0xFF204060UL)))
+                drawLayer(
+                    Rect(0f, 0f, 32f, 32f), blurredBlendContent,
+                    ImageFilter.blur(2f, 2f, TileMode.Decal),
+                    blendMode = BlendMode.Difference,
+                )
+            }.build()
+            surface.drawFrame(blurredBlendList, 32, 32, direct = true)
+            val blurredBlendPixels = surface.renderer.readPixels().rgba
+            val blurredBlendReference = cn.enaium.compencil.renderer.SoftwareRenderer(32, 32, Color.Black)
+            blurredBlendReference.render(blurredBlendList)
+            var blurredError = 0
+            var blurredSamples = 0
+            var blurredMax = 0
+            for (y in 0 until 32) for (x in 0 until 32) {
+                val at = (y * 32 + x) * 4
+                val actual = ((blurredBlendPixels[at].toInt() and 255) shl 16) or
+                    ((blurredBlendPixels[at + 1].toInt() and 255) shl 8) or
+                    (blurredBlendPixels[at + 2].toInt() and 255)
+                val expected = blurredBlendReference.pixels[y * 32 + x]
+                for (shift in listOf(16, 8, 0)) {
+                    val delta = kotlin.math.abs(((actual shr shift) and 255) - ((expected shr shift) and 255))
+                    blurredError += delta
+                    if (delta > blurredMax) blurredMax = delta
+                    blurredSamples++
+                }
+            }
+            val blurredMean = blurredError.toDouble() / blurredSamples
+            check(blurredMean <= 5.0 && blurredMax <= 48) {
+                "blurred non-separable layer parity failed: mean=$blurredMean max=$blurredMax"
+            }
+            println("${surface.renderer.name}: blurred non-separable layer parity mean=$blurredMean max=$blurredMax")
             val previous = surface.renderer.name
             surface.recover(SdlDeviceLost("Injected repeated device loss"))
             check(surface.renderer.name != previous) { "A repeatedly lost driver should be retired" }

@@ -67,7 +67,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
-
 private const val COMPOSITION_HOST_STATE_KEY = "cn.enaium.compencil.ui.hostState"
 private const val COMPOSITION_SAVEABLE_STATE_KEY = "cn.enaium.compencil.ui.saveableState"
 
@@ -273,6 +272,7 @@ class UiComposition(
     /** Display refresh interval supplied by the host, used for the first animation step. */
     var frameIntervalNanos: Long = 16_666_667L
     private var layoutDirty = true
+    private var layoutInvalidatedAfterFrame = false
     /** Whether the host window currently owns input focus. */
     var windowFocused by mutableStateOf(true)
     private var laidOutWidth = -1
@@ -294,6 +294,10 @@ class UiComposition(
     internal var lastRowArrangement: HorizontalArrangement? = null
     internal var lastRowAlignment: Alignment? = null
     internal var lastRowPolicy: MeasurePolicy? = null
+    internal val recentRowArrangements = arrayOfNulls<HorizontalArrangement>(4)
+    internal val recentRowAlignments = arrayOfNulls<Alignment>(4)
+    internal val recentRowPolicies = arrayOfNulls<MeasurePolicy>(4)
+    internal var recentRowNext = 0
     internal var lastColumnArrangement: VerticalArrangement? = null
     internal var lastColumnAlignment: Alignment? = null
     internal var lastColumnPolicy: MeasurePolicy? = null
@@ -303,6 +307,10 @@ class UiComposition(
     }
     private var layoutReadSet: HashSet<Any>? = null
     private var layoutObservedStates: Set<Any> = emptySet()
+    private var placementReadSet: HashSet<Any>? = null
+    private var placementObservedStates: Set<Any> = emptySet()
+    private val placementStateOwners = HashMap<Any, ArrayList<UiNode>>()
+    internal var activePlacingNode: UiNode? = null
     internal var layoutReadSuppression: Int = 0
     internal var subcomposeSlotComposing: Int = 0
     private val frameObserver = Snapshot.observe(writeObserver = { state ->
@@ -320,6 +328,21 @@ class UiComposition(
             layoutDirty = true
             rootNode.invalidateMeasure()
             overlayRoot.invalidateMeasure()
+        } else if (!owned && state in placementObservedStates) {
+            layoutDirty = true
+        }
+        val placementOwners = placementStateOwners[state]
+        if (placementOwners != null && placementOwners.isNotEmpty()) {
+            layoutDirty = true
+            for (index in placementOwners.indices) {
+                val owner = placementOwners[index]
+                owner.placementInvalidated = true
+                var ancestor: UiNode? = owner
+                while (ancestor != null && !ancestor.placementSubtreeInvalidated) {
+                    ancestor.placementSubtreeInvalidated = true
+                    ancestor = ancestor.parent
+                }
+            }
         }
     })
     private var closed = false
@@ -333,6 +356,25 @@ class UiComposition(
         val owners = layoutStateOwners[state] ?: return
         owners.remove(node)
         if (owners.isEmpty()) layoutStateOwners.remove(state)
+    }
+
+    internal fun registerPlacementDependency(state: Any, node: UiNode) {
+        val dependencies = node.placementDependencies ?: ArrayList<Any>(2).also { node.placementDependencies = it }
+        if (dependencies.contains(state)) return
+        dependencies.add(state)
+        val owners = placementStateOwners[state] ?: ArrayList<UiNode>(2).also { placementStateOwners[state] = it }
+        owners.add(node)
+    }
+
+    internal fun clearPlacementDependencies(node: UiNode) {
+        val dependencies = node.placementDependencies ?: return
+        node.placementDependencies = null
+        for (index in dependencies.indices) {
+            val state = dependencies[index]
+            val owners = placementStateOwners[state] ?: continue
+            owners.remove(node)
+            if (owners.isEmpty()) placementStateOwners.remove(state)
+        }
     }
 
     init {
@@ -376,6 +418,10 @@ class UiComposition(
     /** Requests a frame without changing the composition. */
     fun requestFrame() {
         frameInvalidated = true
+    }
+
+    internal fun requestLayoutAfterFrame() {
+        layoutInvalidatedAfterFrame = true
     }
 
     private fun invalidateLayout() {
@@ -459,7 +505,7 @@ class UiComposition(
             windowSizeState.value = size
             invalidateLayout()
         }
-        if (recomposer.performRecompose()) frameInvalidated = true
+        if (recomposer.hasPendingRecomposition() && recomposer.performRecompose()) frameInvalidated = true
         val imeBottom = windowInsets.ime.bottom
         val revealEditor = focusedNode is BasicTextFieldNode &&
             (imeBottom > 0f || height < rootNode.height || width < rootNode.width)
@@ -467,11 +513,19 @@ class UiComposition(
         val layoutRan = layoutDirty || laidOutWidth != width || laidOutHeight != height
         if (layoutRan) {
             layoutReadSet = null
+            placementReadSet = null
             val layoutReadHandle = Snapshot.observe(readObserver = { state ->
                 if (layoutReadSuppression == 0) {
-                    val reads = layoutReadSet ?: HashSet<Any>(8).also { layoutReadSet = it }
-                    reads.add(state)
-                    activeMeasuringNode?.recordLayoutDependency(state)
+                    val active = activeMeasuringNode
+                    if (active != null) {
+                        val reads = layoutReadSet ?: HashSet<Any>(8).also { layoutReadSet = it }
+                        reads.add(state)
+                        active.recordLayoutDependency(state)
+                    } else {
+                        val reads = placementReadSet ?: HashSet<Any>(4).also { placementReadSet = it }
+                        reads.add(state)
+                        activePlacingNode?.let { registerPlacementDependency(state, it) }
+                    }
                 }
             })
             try {
@@ -495,7 +549,10 @@ class UiComposition(
                 layoutReadHandle.close()
                 val measuredReads = layoutReadSet
                 layoutObservedStates = measuredReads ?: emptySet()
+                val placedReads = placementReadSet
+                placementObservedStates = placedReads ?: emptySet()
                 layoutReadSet = null
+                placementReadSet = null
             }
         } else {
             inputDispatcher.finishLayout()
@@ -505,11 +562,31 @@ class UiComposition(
         }
         displayListBuilder.clear()
         val viewport = rootNode.bounds
-        rootNode.children.forEach { child -> drawNode(child, displayListBuilder, viewport) }
-        if (overlayRoot.children.isNotEmpty()) drawNode(overlayRoot, displayListBuilder, viewport)
+        val rootChildren = rootNode.children
+        for (rootIndex in rootChildren.indices) {
+            val child = rootChildren[rootIndex]
+            val placed = child.placedFrame == child.composition.layoutFrame
+            val visible = !placed || child.width <= 0 || child.height <= 0 ||
+                (child.bounds.right > viewport.left && child.bounds.bottom > viewport.top &&
+                    child.bounds.left < viewport.right && child.bounds.top < viewport.bottom)
+            child.drawVisible = visible
+            drawNode(child, displayListBuilder, viewport)
+        }
+        if (overlayRoot.children.isNotEmpty()) {
+            overlayRoot.drawVisible = true
+            drawNode(overlayRoot, displayListBuilder, viewport)
+        }
         val list = displayListBuilder.build()
+        if (recomposer.scheduleGatedScopes()) {
+            frameInvalidated = true
+            requestFrame()
+        }
         cachedDisplayList = list
         frameInvalidated = false
+        if (layoutInvalidatedAfterFrame) {
+            layoutInvalidatedAfterFrame = false
+            invalidateLayout()
+        }
         if (pendingBringIntoViews.isNotEmpty()) {
             val pending = pendingBringIntoViews.toList()
             pendingBringIntoViews.clear()
@@ -712,6 +789,7 @@ class UiComposition(
         recomposer.close()
         ownedLifecycleOwner?.setCurrentState(LifecycleState.DESTROYED)
         ownedViewModelStoreOwner?.clear()
+        clearDigitCellCache()
     }
 }
 
@@ -748,7 +826,7 @@ private class RootMeasurePolicy : MeasurePolicy {
         val childConstraints = Constraints(0, width, 0, height)
         val placeables = measurables.map { it.measure(childConstraints) }
         return scope.layout(width, height) { originX, originY ->
-            placeables.forEach { it.place(originX, originY) }
+            for (index in placeables.indices) placeables[index].place(originX, originY)
         }
     }
 }
@@ -765,7 +843,7 @@ private class OverlayRootMeasurePolicy : MeasurePolicy {
         val childConstraints = Constraints(0, width, 0, height)
         val placeables = measurables.map { it.measure(childConstraints) }
         return scope.layout(width, height) { originX, originY ->
-            placeables.forEach { it.place(originX, originY) }
+            for (index in placeables.indices) placeables[index].place(originX, originY)
         }
     }
 }

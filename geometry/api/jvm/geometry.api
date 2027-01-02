@@ -3,6 +3,8 @@ public final class cn/enaium/compencil/geometry/Alignment {
 	public synthetic fun <init> (FFLkotlin/Unit;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun align (Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/IntSize;Lcn/enaium/compencil/geometry/LayoutDirection;)Lcn/enaium/compencil/geometry/IntOffset;
 	public final fun align (Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/Size;Lcn/enaium/compencil/geometry/LayoutDirection;)Lcn/enaium/compencil/geometry/Offset;
+	public final fun alignX (IILcn/enaium/compencil/geometry/LayoutDirection;)I
+	public final fun alignY (II)I
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHorizontalBias ()F
 	public final fun getVerticalBias ()F

@@ -215,6 +215,41 @@ tasks.register<JavaExec>("soak") {
     jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseSerialGC")
 }
 
+tasks.register<JavaExec>("snapshotStress") {
+    group = "verification"
+    description = "Runs a multi-writer snapshot collection-merge stress benchmark."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.SnapshotStressJvmKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("threads").orNull?.let { "--threads=$it" },
+            providers.gradleProperty("iterations").orNull?.let { "--iterations=$it" },
+            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
+        ),
+    )
+    jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseSerialGC")
+}
+
+tasks.register<JavaExec>("soakWindow") {
+    group = "verification"
+    description = "Runs a bounded 5,000-square real-window GPU soak with jitter, GC, memory, and recovery metrics."
+    dependsOn(jvmMainCompilation.compileTaskProvider)
+    classpath = jvmMainClasspath
+    mainClass.set("cn.enaium.compencil.benchmarks.WindowSoakJvmKt")
+    args(
+        listOfNotNull(
+            providers.gradleProperty("warmup").orNull?.let { "--warmup=$it" },
+            providers.gradleProperty("frames").orNull?.let { "--frames=$it" },
+            providers.gradleProperty("count").orNull?.let { "--count=$it" },
+            providers.gradleProperty("maxRetainedGrowthMb").orNull?.let { "--max-retained-growth-mb=$it" },
+            providers.gradleProperty("backend").orNull?.let { "--backend=$it" },
+        ),
+    )
+    jvmArgs("-Xms512m", "-Xmx768m", "-XX:+UseSerialGC")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
 tasks.register<JavaExec>("offscreen") {
     group = "application"
     description = "Benchmarks external offscreen frame pooling, UI display lists, CPU fallback, and OpenGL zero-copy drawing."

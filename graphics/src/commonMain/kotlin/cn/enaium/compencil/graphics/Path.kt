@@ -141,39 +141,65 @@ sealed interface PathNode {
 class Path {
 
     private val nodes = ArrayList<PathNode>()
+    private var cachedAbsoluteNodes: List<PathNode>? = null
+    private var cachedFlattenTolerance: Float = Float.NaN
+    private var cachedFlattenContours: List<FloatArray>? = null
+    private var cachedBounds: Rect? = null
 
     var fillType: PathFillType = PathFillType.NonZero
 
     val isEmpty: Boolean get() = nodes.isEmpty()
 
-    fun moveTo(x: Float, y: Float): Path = apply { nodes.add(PathNode.MoveTo(x, y)) }
+    /** Increments whenever path geometry is mutated. */
+    var geometryVersion: Int = 0
+        private set
 
-    fun moveToRelative(dx: Float, dy: Float): Path = apply { nodes.add(PathNode.RelativeMoveTo(dx, dy)) }
+    private var immutable = false
 
-    fun lineTo(x: Float, y: Float): Path = apply { nodes.add(PathNode.LineTo(x, y)) }
+    /** Marks this path as never mutated again so mask caches can rasterize it immediately. */
+    fun freeze(): Path = apply { immutable = true }
 
-    fun lineToRelative(dx: Float, dy: Float): Path = apply { nodes.add(PathNode.RelativeLineTo(dx, dy)) }
+    val isImmutable: Boolean get() = immutable
 
-    fun horizontalLineTo(x: Float): Path = apply { nodes.add(PathNode.HorizontalTo(x)) }
-
-    fun horizontalLineToRelative(dx: Float): Path = apply { nodes.add(PathNode.RelativeHorizontalTo(dx)) }
-
-    fun verticalLineTo(y: Float): Path = apply { nodes.add(PathNode.VerticalTo(y)) }
-
-    fun verticalLineToRelative(dy: Float): Path = apply { nodes.add(PathNode.RelativeVerticalTo(dy)) }
-
-    fun quadTo(controlX: Float, controlY: Float, x: Float, y: Float): Path = apply {
-        nodes.add(PathNode.QuadTo(controlX, controlY, x, y))
+    private fun invalidateGeometry() {
+        geometryVersion++
+        cachedAbsoluteNodes = null
+        cachedFlattenTolerance = Float.NaN
+        cachedFlattenContours = null
+        cachedBounds = null
     }
 
-    fun quadToRelative(controlDx: Float, controlDy: Float, dx: Float, dy: Float): Path = apply {
-        nodes.add(PathNode.RelativeQuadTo(controlDx, controlDy, dx, dy))
+    private fun add(node: PathNode): Path = apply {
+        nodes.add(node)
+        invalidateGeometry()
     }
 
-    fun reflectiveQuadTo(x: Float, y: Float): Path = apply { nodes.add(PathNode.ReflectiveQuadTo(x, y)) }
+    fun moveTo(x: Float, y: Float): Path = add(PathNode.MoveTo(x, y))
+
+    fun moveToRelative(dx: Float, dy: Float): Path = add(PathNode.RelativeMoveTo(dx, dy))
+
+    fun lineTo(x: Float, y: Float): Path = add(PathNode.LineTo(x, y))
+
+    fun lineToRelative(dx: Float, dy: Float): Path = add(PathNode.RelativeLineTo(dx, dy))
+
+    fun horizontalLineTo(x: Float): Path = add(PathNode.HorizontalTo(x))
+
+    fun horizontalLineToRelative(dx: Float): Path = add(PathNode.RelativeHorizontalTo(dx))
+
+    fun verticalLineTo(y: Float): Path = add(PathNode.VerticalTo(y))
+
+    fun verticalLineToRelative(dy: Float): Path = add(PathNode.RelativeVerticalTo(dy))
+
+    fun quadTo(controlX: Float, controlY: Float, x: Float, y: Float): Path =
+        add(PathNode.QuadTo(controlX, controlY, x, y))
+
+    fun quadToRelative(controlDx: Float, controlDy: Float, dx: Float, dy: Float): Path =
+        add(PathNode.RelativeQuadTo(controlDx, controlDy, dx, dy))
+
+    fun reflectiveQuadTo(x: Float, y: Float): Path = add(PathNode.ReflectiveQuadTo(x, y))
 
     fun reflectiveQuadToRelative(dx: Float, dy: Float): Path =
-        apply { nodes.add(PathNode.RelativeReflectiveQuadTo(dx, dy)) }
+        add(PathNode.RelativeReflectiveQuadTo(dx, dy))
 
     fun cubicTo(
         control1X: Float,
@@ -182,9 +208,7 @@ class Path {
         control2Y: Float,
         x: Float,
         y: Float,
-    ): Path = apply {
-        nodes.add(PathNode.CubicTo(control1X, control1Y, control2X, control2Y, x, y))
-    }
+    ): Path = add(PathNode.CubicTo(control1X, control1Y, control2X, control2Y, x, y))
 
     fun cubicToRelative(
         control1Dx: Float,
@@ -193,17 +217,13 @@ class Path {
         control2Dy: Float,
         dx: Float,
         dy: Float,
-    ): Path = apply {
-        nodes.add(PathNode.RelativeCubicTo(control1Dx, control1Dy, control2Dx, control2Dy, dx, dy))
-    }
+    ): Path = add(PathNode.RelativeCubicTo(control1Dx, control1Dy, control2Dx, control2Dy, dx, dy))
 
-    fun reflectiveCurveTo(control2X: Float, control2Y: Float, x: Float, y: Float): Path = apply {
-        nodes.add(PathNode.ReflectiveCurveTo(control2X, control2Y, x, y))
-    }
+    fun reflectiveCurveTo(control2X: Float, control2Y: Float, x: Float, y: Float): Path =
+        add(PathNode.ReflectiveCurveTo(control2X, control2Y, x, y))
 
-    fun reflectiveCurveToRelative(control2Dx: Float, control2Dy: Float, dx: Float, dy: Float): Path = apply {
-        nodes.add(PathNode.RelativeReflectiveCurveTo(control2Dx, control2Dy, dx, dy))
-    }
+    fun reflectiveCurveToRelative(control2Dx: Float, control2Dy: Float, dx: Float, dy: Float): Path =
+        add(PathNode.RelativeReflectiveCurveTo(control2Dx, control2Dy, dx, dy))
 
     /** Adds an SVG-style elliptical arc. */
     fun arcTo(
@@ -214,19 +234,17 @@ class Path {
         isPositiveArc: Boolean,
         x: Float,
         y: Float,
-    ): Path = apply {
-        nodes.add(
-            PathNode.ArcTo(
-                horizontalEllipseRadius,
-                verticalEllipseRadius,
-                rotationDegrees,
-                isMoreThanHalf,
-                isPositiveArc,
-                x,
-                y,
-            ),
-        )
-    }
+    ): Path = add(
+        PathNode.ArcTo(
+            horizontalEllipseRadius,
+            verticalEllipseRadius,
+            rotationDegrees,
+            isMoreThanHalf,
+            isPositiveArc,
+            x,
+            y,
+        ),
+    )
 
     fun arcToRelative(
         horizontalEllipseRadius: Float,
@@ -236,31 +254,38 @@ class Path {
         isPositiveArc: Boolean,
         dx: Float,
         dy: Float,
-    ): Path = apply {
-        nodes.add(
-            PathNode.RelativeArcTo(
-                horizontalEllipseRadius,
-                verticalEllipseRadius,
-                rotationDegrees,
-                isMoreThanHalf,
-                isPositiveArc,
-                dx,
-                dy,
-            ),
-        )
+    ): Path = add(
+        PathNode.RelativeArcTo(
+            horizontalEllipseRadius,
+            verticalEllipseRadius,
+            rotationDegrees,
+            isMoreThanHalf,
+            isPositiveArc,
+            dx,
+            dy,
+        ),
+    )
+
+    fun close(): Path = add(PathNode.Close)
+
+    fun reset(): Path = apply {
+        nodes.clear()
+        invalidateGeometry()
     }
-
-    fun close(): Path = apply { nodes.add(PathNode.Close) }
-
-    fun reset(): Path = apply { nodes.clear() }
 
     /** Returns a copy of the recorded commands. */
     fun pathNodes(): List<PathNode> = nodes.toList()
 
     /** Appends commands from another immutable node list. */
-    fun addPathNodes(pathNodes: List<PathNode>): Path = apply { nodes.addAll(pathNodes) }
+    fun addPathNodes(pathNodes: List<PathNode>): Path = apply {
+        nodes.addAll(pathNodes)
+        invalidateGeometry()
+    }
 
-    fun addPath(path: Path): Path = apply { nodes.addAll(path.nodes) }
+    fun addPath(path: Path): Path = apply {
+        nodes.addAll(path.nodes)
+        invalidateGeometry()
+    }
 
     fun copy(): Path = Path().also {
         it.nodes.addAll(nodes)
@@ -277,6 +302,7 @@ class Path {
         val result = PathBoolean.combine(first, second, operation)
         nodes.clear()
         fillType = PathFillType.NonZero
+        invalidateGeometry()
         if (result.isEmpty) return false
         nodes.addAll(result.nodes)
         return true
@@ -408,8 +434,9 @@ class Path {
 
     /** Returns the geometric bounds of the flattened path. */
     fun bounds(): Rect {
+        cachedBounds?.let { return it }
         val contours = flatten()
-        if (contours.isEmpty()) return Rect.Zero
+        if (contours.isEmpty()) return Rect.Zero.also { cachedBounds = it }
         var minX = Float.MAX_VALUE
         var minY = Float.MAX_VALUE
         var maxX = -Float.MAX_VALUE
@@ -426,11 +453,12 @@ class Path {
                 index += 2
             }
         }
-        return Rect(minX, minY, maxX, maxY)
+        return Rect(minX, minY, maxX, maxY).also { cachedBounds = it }
     }
 
     /** Converts every command to absolute coordinates, resolving reflections. */
     fun toAbsoluteNodes(): List<PathNode> {
+        cachedAbsoluteNodes?.let { return it }
         val result = ArrayList<PathNode>(nodes.size)
         var currentX = 0f
         var currentY = 0f
@@ -624,6 +652,7 @@ class Path {
                 }
             }
         }
+        cachedAbsoluteNodes = result
         return result
     }
 
@@ -700,6 +729,7 @@ class Path {
      * closed by repeating the first point when the source subpath was closed.
      */
     fun flatten(tolerance: Float = 0.25f): List<FloatArray> {
+        cachedFlattenContours?.let { if (tolerance == cachedFlattenTolerance) return it }
         val result = ArrayList<FloatArray>()
         var current = PolylineBuilder()
         var startX = 0f
@@ -978,6 +1008,8 @@ class Path {
             }
         }
         flush()
+        cachedFlattenTolerance = tolerance
+        cachedFlattenContours = result
         return result
     }
 

@@ -20,6 +20,14 @@ function openGl(canvas) {
         layerCache.clear();
         deleteBackdropTargets(); if (backdropProgram) gl.deleteProgram(backdropProgram);
         if (copyProgram) gl.deleteProgram(copyProgram); if (filterProgram) gl.deleteProgram(filterProgram);
+        if (progressiveProgram) gl.deleteProgram(progressiveProgram);
+        if (blendProgram) gl.deleteProgram(blendProgram);
+        for (const entry of blendTargets.values()) {
+            for (const target of [entry.source, entry.a, entry.b]) {
+                gl.deleteFramebuffer(target.framebuffer); gl.deleteTexture(target.texture);
+            }
+        }
+        blendTargets.clear();
         if (fullscreen) gl.deleteBuffer(fullscreen);
     }
     function textureParameters(filter, wrap) {
@@ -66,9 +74,31 @@ function openGl(canvas) {
         }
         return result;
     }
-    let backdropProgram, copyProgram, filterProgram, fullscreen, backdropProgramSource, backdropProgramTexel, backdropProgramRadius, copyProgramSource;
+    let backdropProgram, copyProgram, filterProgram, progressiveProgram, blendProgram, fullscreen, backdropProgramSource, backdropProgramTexel, backdropProgramRadius, copyProgramSource;
     let filterProgramSource, filterProgramTexel, filterProgramOffset, filterProgramKind, filterProgramRows, filterProgramBias;
+    let progressiveProgramSource, progressiveProgramSize, progressiveProgramKind, progressiveProgramP0, progressiveProgramP1;
+    let progressiveProgramFalloff, progressiveProgramGrain, progressiveProgramMaxRadius, progressiveProgramStopCount, progressiveProgramStops, progressiveProgramApplyGrain;
+    let blendProgramSource, blendProgramDestination, blendProgramParams;
     let backdropFramebuffer = 0, backdropTexture = null, captureTexture = null, backdropWidth = 0, backdropHeight = 0;
+    const blendTargets = new Map();
+    let usedBlendTargets = new Set();
+    function deleteBlendTargets(entry) {
+        for (const target of [entry.source, entry.a, entry.b]) {
+            gl.deleteFramebuffer(target.framebuffer);
+            gl.deleteTexture(target.texture);
+        }
+    }
+    function borrowBlendTargets(width, height) {
+        const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
+        const key = w + 'x' + h;
+        usedBlendTargets.add(key);
+        let entry = blendTargets.get(key);
+        if (!entry) {
+            entry = {width: w, height: h, source: createRenderTarget(w, h), a: createRenderTarget(w, h), b: createRenderTarget(w, h)};
+            blendTargets.set(key, entry);
+        }
+        return entry;
+    }
     function deleteBackdropTargets() {
         if (backdropFramebuffer) gl.deleteFramebuffer(backdropFramebuffer);
         if (backdropTexture) gl.deleteTexture(backdropTexture);
@@ -174,12 +204,28 @@ function openGl(canvas) {
         backdropProgram = compileProgram(backdropVertex, backdropFragment);
         copyProgram = compileProgram(backdropVertex, copyFragment);
         filterProgram = compileProgram(backdropVertex, filterFragment);
+        progressiveProgram = compileProgram(backdropVertex, progressiveFragment);
+        blendProgram = compileProgram(backdropVertex, blendFragment);
         filterProgramSource = gl.getUniformLocation(filterProgram, 'source');
         filterProgramTexel = gl.getUniformLocation(filterProgram, 'texel');
         filterProgramOffset = gl.getUniformLocation(filterProgram, 'offset');
         filterProgramKind = gl.getUniformLocation(filterProgram, 'kind');
         filterProgramRows = [0, 1, 2, 3].map(i => gl.getUniformLocation(filterProgram, 'rows[' + i + ']'));
         filterProgramBias = gl.getUniformLocation(filterProgram, 'bias');
+        progressiveProgramSource = gl.getUniformLocation(progressiveProgram, 'source');
+        progressiveProgramSize = gl.getUniformLocation(progressiveProgram, 'size');
+        progressiveProgramKind = gl.getUniformLocation(progressiveProgram, 'kind');
+        progressiveProgramP0 = gl.getUniformLocation(progressiveProgram, 'p0');
+        progressiveProgramP1 = gl.getUniformLocation(progressiveProgram, 'p1');
+        progressiveProgramFalloff = gl.getUniformLocation(progressiveProgram, 'falloff');
+        progressiveProgramGrain = gl.getUniformLocation(progressiveProgram, 'grain');
+        progressiveProgramMaxRadius = gl.getUniformLocation(progressiveProgram, 'maxRadius');
+        progressiveProgramStopCount = gl.getUniformLocation(progressiveProgram, 'stopCount');
+        progressiveProgramStops = gl.getUniformLocation(progressiveProgram, 'stops[0]');
+        progressiveProgramApplyGrain = gl.getUniformLocation(progressiveProgram, 'applyGrain');
+        blendProgramSource = gl.getUniformLocation(blendProgram, 'sourceTexture');
+        blendProgramDestination = gl.getUniformLocation(blendProgram, 'destinationTexture');
+        blendProgramParams = gl.getUniformLocation(blendProgram, 'params');
         backdropProgramSource = gl.getUniformLocation(backdropProgram, 'source');
         backdropProgramTexel = gl.getUniformLocation(backdropProgram, 'texel');
         backdropProgramRadius = gl.getUniformLocation(backdropProgram, 'radius');
@@ -259,6 +305,31 @@ function openGl(canvas) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
+    function progressivePass(source, destination, width, height, layer, grainPass) {
+        const spec = layer.progressive;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
+        gl.viewport(0, 0, width, height);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, source.texture);
+        textureParameters(gl.LINEAR, wrapForTile(layer.tile));
+        gl.useProgram(progressiveProgram);
+        gl.uniform1i(progressiveProgramSource, 0);
+        gl.uniform2f(progressiveProgramSize, width, height);
+        gl.uniform1i(progressiveProgramKind, spec.kind);
+        gl.uniform2f(progressiveProgramP0, spec.startX, spec.startY);
+        gl.uniform2f(progressiveProgramP1, spec.endX, spec.endY);
+        gl.uniform1f(progressiveProgramFalloff, spec.falloff);
+        gl.uniform1f(progressiveProgramGrain, spec.grain);
+        gl.uniform1f(progressiveProgramMaxRadius, spec.maxRadius);
+        gl.uniform1i(progressiveProgramStopCount, spec.stopCount);
+        gl.uniform2fv(progressiveProgramStops, spec.stops);
+        gl.uniform1f(progressiveProgramApplyGrain, grainPass ? 1 : 0);
+        drawFullscreen(progressiveProgram);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
     function filterPass(source, destination, width, height, layer) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
         gl.viewport(0, 0, width, height);
@@ -288,7 +359,11 @@ function openGl(canvas) {
         const entry = ensureLayerTargets(layer);
         usedLayers.add(layer.id);
         renderInto(layer.child, entry.base, usedLayers);
-        if (layer.filter === 1 && (layer.sigmaX > 0 || layer.sigmaY > 0)) {
+        if (layer.progressive) {
+            if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
+            progressivePass(entry.base, entry.scratch, entry.width, entry.height, layer, false);
+            progressivePass(entry.scratch, entry.base, entry.width, entry.height, layer, true);
+        } else if (layer.filter === 1 && (layer.sigmaX > 0 || layer.sigmaY > 0)) {
             if (!entry.scratch) entry.scratch = createRenderTarget(entry.width, entry.height);
             blurPass(entry.base, entry.scratch, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
             blurPass(entry.scratch, entry.base, entry.width, entry.height, layer.sigmaX, layer.sigmaY, layer.tile);
@@ -301,7 +376,136 @@ function openGl(canvas) {
             entry.output = entry.base;
         }
     }
+    function bindSceneTexture(batch) {
+        gl.activeTexture(gl.TEXTURE0);
+        if (batch.layer) {
+            const entry = layerCache.get(batch.layer.id);
+            if (!entry || !entry.output) return false;
+            gl.bindTexture(gl.TEXTURE_2D, entry.output.texture);
+        } else {
+            gl.bindTexture(gl.TEXTURE_2D, images.get(batch.id));
+        }
+        textureParameters(batch.linear ? gl.LINEAR : gl.NEAREST);
+        return true;
+    }
+    function bindSceneData(scene) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+        bindSceneVertices();
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, records);
+        textureParameters(gl.NEAREST);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+    function copyTargetToDestination(source, target, width, height) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.framebuffer : null);
+        gl.viewport(0, 0, width, height);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.BLEND);
+        gl.bindBuffer(gl.ARRAY_BUFFER, fullscreen);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.useProgram(copyProgram);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, source.texture);
+        textureParameters(gl.NEAREST);
+        gl.uniform1i(copyProgramSource, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    function renderIntoBlended(scene, target, usedLayers) {
+        for (const layer of scene.layers) renderLayer(layer, usedLayers);
+        const work = borrowBlendTargets(scene.width, scene.height);
+        let current = work.a;
+        let other = work.b;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, current.framebuffer);
+        gl.viewport(0, 0, scene.width, scene.height);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        const count = scene.records.length / 4;
+        const width = Math.min(limit, Math.max(1, count)), height = Math.ceil(count / width);
+        if (height > limit || gl.isContextLost()) throw Error('WebGL scene records exceed the texture limit');
+        if (scene.batches.length) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+            gl.bufferData(gl.ARRAY_BUFFER, scene.vertices.view, gl.STREAM_DRAW);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, records);
+            textureParameters(gl.NEAREST);
+            let data = scene.records.view;
+            if (width * height !== count) {
+                if (padding.length < width * height * 4) padding = new Float32Array(width * height * 4);
+                padding.set(data); data = padding;
+            }
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, data);
+            gl.activeTexture(gl.TEXTURE0);
+            bindSceneData(scene);
+        }
+        for (const batch of scene.batches) {
+            if (batch.backdrop) {
+                applyBackdrop(current.framebuffer, scene.width, scene.height, batch.backdrop);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, current.framebuffer);
+                gl.viewport(0, 0, scene.width, scene.height);
+                bindSceneData(scene);
+                continue;
+            }
+            const mode = batch.blend || 0;
+            if (mode > 15) {
+                gl.bindFramebuffer(gl.FRAMEBUFFER, work.source.framebuffer);
+                gl.viewport(0, 0, scene.width, scene.height);
+                gl.disable(gl.SCISSOR_TEST);
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                gl.enable(gl.BLEND);
+                gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                bindSceneData(scene);
+                if (!bindSceneTexture(batch)) continue;
+                gl.drawArrays(gl.TRIANGLES, batch.first, batch.count);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, other.framebuffer);
+                gl.viewport(0, 0, scene.width, scene.height);
+                gl.disable(gl.BLEND);
+                gl.disable(gl.SCISSOR_TEST);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, work.source.texture);
+                textureParameters(gl.NEAREST);
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, current.texture);
+                textureParameters(gl.NEAREST);
+                gl.bindBuffer(gl.ARRAY_BUFFER, fullscreen);
+                gl.enableVertexAttribArray(0);
+                gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+                gl.useProgram(blendProgram);
+                gl.uniform1i(blendProgramSource, 0);
+                gl.uniform1i(blendProgramDestination, 1);
+                gl.uniform4f(blendProgramParams, mode, 0, 0, 0);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                gl.enable(gl.BLEND);
+                gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                const previous = current;
+                current = other;
+                other = previous;
+                gl.bindFramebuffer(gl.FRAMEBUFFER, current.framebuffer);
+                bindSceneData(scene);
+                continue;
+            }
+            gl.bindFramebuffer(gl.FRAMEBUFFER, current.framebuffer);
+            gl.viewport(0, 0, scene.width, scene.height);
+            gl.enable(gl.BLEND);
+            applyBlend(mode);
+            if (!bindSceneTexture(batch)) continue;
+            gl.drawArrays(gl.TRIANGLES, batch.first, batch.count);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, records);
+        }
+        copyTargetToDestination(current, target, scene.width, scene.height);
+    }
     function renderInto(scene, target, usedLayers) {
+        if (scene.batches.some(batch => (batch.blend || 0) > 15)) {
+            renderIntoBlended(scene, target, usedLayers);
+            return;
+        }
         for (const layer of scene.layers) renderLayer(layer, usedLayers);
         gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.framebuffer : null);
         gl.viewport(0, 0, scene.width, scene.height);
@@ -348,6 +552,9 @@ function openGl(canvas) {
             }
             textureParameters(batch.linear ? gl.LINEAR : gl.NEAREST);
             gl.drawArrays(gl.TRIANGLES, batch.first, batch.count);
+            // A non-fixed batch is isolated in renderIntoBlended; fixed batches leave
+            // texture unit 0 bound for the next batch.
+            gl.activeTexture(gl.TEXTURE0);
         }
     }
     return {
@@ -357,11 +564,15 @@ function openGl(canvas) {
             if (gl.isContextLost()) return false;
             if (gl.drawingBufferWidth !== scene.width || gl.drawingBufferHeight !== scene.height) return false;
             const usedLayers = new Set();
+            usedBlendTargets = new Set();
             try {
                 renderInto(scene, null, usedLayers);
             } finally {
                 for (const [id, entry] of layerCache) {
                     if (!usedLayers.has(id)) { deleteLayerTargets(entry); layerCache.delete(id); }
+                }
+                for (const [key, entry] of blendTargets) {
+                    if (!usedBlendTargets.has(key)) { deleteBlendTargets(entry); blendTargets.delete(key); }
                 }
             }
             const error = gl.getError();

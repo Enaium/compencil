@@ -28,6 +28,8 @@ import cn.enaium.compencil.foundation.Icon
 import cn.enaium.compencil.foundation.Icons
 import cn.enaium.compencil.animation.rememberRepeatingPhase
 import cn.enaium.compencil.animation.tween
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.geometry.Alignment
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.CornerRadius
@@ -44,7 +46,10 @@ import cn.enaium.compencil.graphics.Stroke
 import cn.enaium.compencil.graphics.text.TextLayoutResult
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.Stable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.State
+import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.Box
 import cn.enaium.compencil.ui.Canvas
@@ -74,13 +79,17 @@ import cn.enaium.compencil.ui.height
 import cn.enaium.compencil.ui.width
 import cn.enaium.compencil.ui.hoverable
 import cn.enaium.compencil.ui.padding
+import cn.enaium.compencil.ui.ringArcPath
 import cn.enaium.compencil.ui.size
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 
 private val ChipMinHeight = MaterialSizeLimits(minHeight = 32.dp)
 private val BadgeMinSize = MaterialSizeLimits(minHeight = 16.dp, minWidth = 16.dp)
+private val ChipShape = RoundedCornerShape(8.dp)
 
+@NonRestartableComposable
 @Composable
 fun Badge(
     modifier: Modifier = Modifier,
@@ -100,9 +109,11 @@ fun Badge(
                 .padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            CompositionLocalProvider(LocalContentColor provides contentColor, LocalTextStyle provides MaterialTheme.typography.labelSmall) {
-                content()
-            }
+            CompositionLocalProvider(
+                LocalContentColor provides contentColor,
+                LocalTextStyle provides MaterialTheme.typography.labelSmall,
+                content = content,
+            )
         }
     }
 }
@@ -115,7 +126,7 @@ fun AssistChip(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
-    shape: Shape = RoundedCornerShape(8.dp),
+    shape: Shape = ChipShape,
 ) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
@@ -156,26 +167,25 @@ fun FilterChip(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
-    shape: Shape = RoundedCornerShape(8.dp),
+    shape: Shape = ChipShape,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val positionState = animateFloatAsState(if (selected) 1f else 0f, ControlMotion)
+    val selectedState = remember { mutableStateOf(selected) }
+    selectedState.value = selected
     if (leadingIcon == null && trailingIcon == null && shape is RoundedCornerShape) {
         FastFilterChip(
             label = label,
+            selectedState = selectedState,
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
             shape = shape,
-            scheme = scheme,
-            source = source,
-            positionState = positionState,
         )
         return
     }
-    val position = positionState.value
-    val layer = stateLayerAlpha(source, enabled)
+    val scheme = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val position = if (selected) 1f else 0f
+    val layer = directStateLayerAlpha(source, enabled)
     val contentColor = if (enabled) lerp(scheme.onSurfaceVariant, scheme.onSecondaryContainer, position)
         else scheme.onSurface.withAlpha(0.38f)
     val selectedFill = if (enabled) scheme.secondaryContainer else scheme.onSurface.withAlpha(0.12f)
@@ -225,32 +235,35 @@ private class ChipLabelLayout {
 @Composable
 private fun FastFilterChip(
     label: String,
+    selectedState: State<Boolean>,
     onClick: () -> Unit,
     modifier: Modifier,
     enabled: Boolean,
-    shape: RoundedCornerShape,
-    scheme: ColorScheme,
-    source: MutableInteractionSource,
-    positionState: cn.enaium.compencil.runtime.State<Float>,
+    shape: Shape,
 ) {
-    val layer = stateLayerAlpha(source, enabled)
+    val scheme = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val layer = directStateLayerAlpha(source, enabled)
     val labelStyle = MaterialTheme.typography.labelLarge
     val labelHolder = remember { ChipLabelLayout() }
     val checkPath = remember {
-        Path().moveTo(5f, 13f).lineTo(10f, 18f).lineTo(19f, 6f)
+        Path().moveTo(5f, 13f).lineTo(10f, 18f).lineTo(19f, 6f).freeze()
     }
+    val checkStroke = remember { Stroke(width = 2f) }
     val selectedFill = if (enabled) scheme.secondaryContainer else scheme.onSurface.withAlpha(0.12f)
     val outlineBase = if (enabled) scheme.outline else scheme.onSurface.withAlpha(0.12f)
-    val contentColorAt: (Float) -> Color = { position ->
-        if (enabled) lerp(scheme.onSurfaceVariant, scheme.onSecondaryContainer, position)
-        else scheme.onSurface.withAlpha(0.38f)
+    val contentColorAt: (Boolean) -> Color = { selected ->
+        if (!enabled) scheme.onSurface.withAlpha(0.38f)
+        else if (selected) scheme.onSecondaryContainer
+        else scheme.onSurfaceVariant
     }
     val chipModifier = modifier
         .then(ChipMinHeight)
         .clip(shape)
         .drawBehind {
-            val position = positionState.value.coerceIn(0f, 1f)
-            val contentColor = contentColorAt(position)
+            val selected = selectedState.value
+            val position = if (selected) 1f else 0f
+            val contentColor = contentColorAt(selected)
             val fill = selectedFill.withAlpha(selectedFill.alphaFloat * position)
             val container = contentColor.withAlpha(layer).compositeOver(fill)
             val borderColor = outlineBase.withAlpha(outlineBase.alphaFloat * (1f - position))
@@ -277,72 +290,57 @@ private fun FastFilterChip(
     Layout(
         modifier = chipModifier,
         measurePolicy = MeasurePolicy { scope, measurables, constraints ->
-            val position = positionState.value.coerceIn(0f, 1f)
-            val arrangement = HorizontalArrangement.spacedBy(8.dp * position)
-            val gap = with(scope.density) { arrangement.spacing.roundToPx() }
-            val checkSize = with(scope.density) { (18.dp * position).roundToPx() }.coerceAtLeast(0)
-            val boundedWidth = constraints.hasBoundedWidth
-            var used = gap
+            val fullGap = with(scope.density) { 8.dp.roundToPx() }
+            val fullCheck = with(scope.density) { 18.dp.roundToPx() }
             val check = measurables[0].measure(
                 Constraints(
-                    minWidth = checkSize,
-                    maxWidth = checkSize,
-                    minHeight = 0,
-                    maxHeight = constraints.maxHeight,
+                    minWidth = fullCheck,
+                    maxWidth = fullCheck,
+                    minHeight = fullCheck,
+                    maxHeight = fullCheck,
                 ),
             )
-            used += check.width
-            val labelMax = if (boundedWidth) (constraints.maxWidth - used).coerceAtLeast(0) else constraints.maxWidth
+            // Reserve the full check slot so selection changes stay draw-only.
+            val labelMax = if (constraints.hasBoundedWidth) {
+                (constraints.maxWidth - fullCheck - fullGap).coerceAtLeast(0)
+            } else {
+                constraints.maxWidth
+            }
             val label = measurables[1].measure(
                 Constraints(minWidth = 0, maxWidth = labelMax, minHeight = 0, maxHeight = constraints.maxHeight),
             )
-            used += label.width
-            val width = constraints.constrainWidth(used)
-            var maxHeight = constraints.minHeight
-            if (check.height > maxHeight) maxHeight = check.height
-            if (label.height > maxHeight) maxHeight = label.height
-            val height = constraints.constrainHeight(maxHeight)
-            val positions = arrangement.arrange(
-                width,
-                intArrayOf(check.width, label.width),
-                scope.layoutDirection,
-                scope.density,
+            val width = constraints.constrainWidth(fullCheck + fullGap + label.width)
+            val height = constraints.constrainHeight(
+                maxOf(constraints.minHeight, check.height, label.height),
             )
-            val contentSize = IntSize(width, height)
-            val checkY = Alignment.Center.align(
-                IntSize(check.width, check.height),
-                contentSize,
-                scope.layoutDirection,
-            ).y
-            val labelY = Alignment.Center.align(
-                IntSize(label.width, label.height),
-                contentSize,
-                scope.layoutDirection,
-            ).y
+            val rtl = scope.layoutDirection.isRtl
+            val checkX = if (rtl) width - check.width else 0
+            val labelX = if (rtl) 0 else check.width + fullGap
+            val checkY = (height - check.height) / 2
+            val labelY = (height - label.height) / 2
             scope.layout(width, height) { originX, originY ->
-                check.place(originX + positions[0], originY + checkY)
-                label.place(originX + positions[1], originY + labelY)
+                check.place(originX + checkX, originY + checkY)
+                label.place(originX + labelX, originY + labelY)
             }
         },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val position = positionState.value.coerceIn(0f, 1f)
-            if (position <= 0f || size.width <= 0f) return@Canvas
-            val color = contentColorAt(position)
+            val selected = selectedState.value
+            if (!selected || size.width <= 0f) return@Canvas
+            val color = contentColorAt(true)
             val scale = size.width / 24f
             scale(scale, scale, Offset.Zero) {
                 drawPath(
                     checkPath,
                     color,
-                    stroke = Stroke(width = 2f),
-                    alpha = position,
+                    stroke = checkStroke,
                 )
             }
         }
         Text(
             text = label,
             modifier = Modifier.drawWithContent {
-                labelHolder.layout?.let { layout -> drawText(layout, contentColorAt(positionState.value.coerceIn(0f, 1f))) }
+                labelHolder.layout?.let { layout -> drawText(layout, contentColorAt(selectedState.value)) }
             },
             color = Color.Transparent,
             style = labelStyle,
@@ -358,12 +356,24 @@ fun LinearProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val animated = animateFloatAsState(progress?.coerceIn(0f, 1f) ?: 0f, tween(350))
+    val progressState = remember { mutableStateOf(progress) }
+    progressState.value = progress
     val repeating = if (progress == null) rememberRepeatingPhase(1600) else null
+    LinearProgressContent(progressState, repeating, modifier, color, trackColor)
+}
+
+@Composable
+private fun LinearProgressContent(
+    progressState: State<Float?>,
+    repeating: State<Float>?,
+    modifier: Modifier,
+    color: Color,
+    trackColor: Color,
+) {
     Canvas(modifier.fillMaxWidth().height(4.dp)) {
         val radius = size.height * 0.5f
         drawRoundRect(Rect(0f, 0f, size.width, size.height), radius, trackColor)
-        val current = progress?.let { animated.value }
+        val current = progressState.value?.coerceIn(0f, 1f)
         val start: Float
         val end: Float
         if (current == null) {
@@ -389,21 +399,99 @@ fun CircularProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val animated = animateFloatAsState(progress?.coerceIn(0f, 1f) ?: 0f, tween(350))
+    val progressState = remember { mutableStateOf(progress) }
+    progressState.value = progress
     val repeating = if (progress == null) rememberRepeatingPhase(1400) else null
+    CircularProgressContent(progressState, repeating, modifier, color, trackColor)
+}
+
+private const val PROGRESS_ARC_BUCKETS = 32
+
+private data class ProgressArcKey(
+    val width: Float,
+    val height: Float,
+    val stroke: Float,
+    val step: Int,
+    val indeterminate: Boolean,
+)
+
+private val progressArcCache = LinkedHashMap<ProgressArcKey, Path>()
+
+private fun cachedProgressArc(
+    key: ProgressArcKey,
+    start: Float,
+    sweep: Float,
+): Path {
+    progressArcCache.remove(key)?.let {
+        progressArcCache[key] = it
+        return it
+    }
+    val path = ringArcPath(key.width, key.height, start, sweep, key.stroke)
+    progressArcCache[key] = path
+    while (progressArcCache.size > 128) {
+        val iterator = progressArcCache.keys.iterator()
+        iterator.next()
+        iterator.remove()
+    }
+    return path
+}
+
+@Composable
+private fun CircularProgressContent(
+    progressState: State<Float?>,
+    repeating: State<Float>?,
+    modifier: Modifier,
+    color: Color,
+    trackColor: Color,
+) {
     Canvas(modifier) {
         val width = with(density) { 3.dp.toPx() }
-        val current = progress?.let { animated.value }
+        val outer = minOf(size.width, size.height) * 0.5f
+        val centerX = size.width * 0.5f
+        val centerY = size.height * 0.5f
+        if (outer > 0f && width > 0f && trackColor.alphaFloat > 0f) {
+            drawBorder(
+                Rect(centerX - outer, centerY - outer, centerX + outer, centerY + outer),
+                CornerRadius(outer),
+                trackColor,
+                minOf(width, outer),
+            )
+        }
+        val current = progressState.value?.coerceIn(0f, 1f)
         val phase = if (current == null) repeating?.value ?: 0f else 0f
-        val start = phase * 360f - 90f
+        val start = if (current == null) phase * 360f - 90f else -90f
         val sweep = if (current == null) {
             145f - 100f * cos(phase * 2f * PI.toFloat())
         } else current * 360f
-        drawArc(start + sweep, 360f - sweep, trackColor, width)
-        drawArc(start, sweep, color, width)
+        if (sweep <= 0f) return@Canvas
+        if (sweep >= 359.999f) {
+            drawBorder(
+                Rect(centerX - outer, centerY - outer, centerX + outer, centerY + outer),
+                CornerRadius(outer),
+                color,
+                minOf(width, outer),
+            )
+            return@Canvas
+        }
+        if (current == null) {
+            val step = (phase.coerceIn(0f, 1f) * PROGRESS_ARC_BUCKETS).toInt()
+                .coerceIn(0, PROGRESS_ARC_BUCKETS - 1)
+            val quantized = step.toFloat() / PROGRESS_ARC_BUCKETS
+            val bucketStart = quantized * 360f - 90f
+            val bucketSweep = 145f - 100f * cos(quantized * 2f * PI.toFloat())
+            val key = ProgressArcKey(size.width, size.height, width, step, true)
+            drawPath(cachedProgressArc(key, bucketStart, bucketSweep), color)
+        } else {
+            val step = (current * PROGRESS_ARC_BUCKETS).roundToInt().coerceIn(0, PROGRESS_ARC_BUCKETS)
+            if (step == 0) return@Canvas
+            val key = ProgressArcKey(size.width, size.height, width, step, false)
+            drawPath(cachedProgressArc(key, -90f, step * 360f / PROGRESS_ARC_BUCKETS), color)
+        }
     }
 }
 
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun HorizontalDivider(
     modifier: Modifier = Modifier,

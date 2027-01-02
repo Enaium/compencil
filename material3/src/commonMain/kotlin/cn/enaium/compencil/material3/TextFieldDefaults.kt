@@ -25,6 +25,7 @@ package cn.enaium.compencil.material3
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.remember
 
 /**
  * All color roles used by filled and outlined Material text fields.
@@ -77,6 +78,69 @@ data class TextFieldColors(
     val disabledSupportingTextColor: Color,
     val errorSupportingTextColor: Color,
 )
+
+internal val ColorScheme.resolvedTextFieldColors: TextFieldColors
+    get() = cachedTextFieldColors ?: buildTextFieldColors(this).also { cachedTextFieldColors = it }
+
+internal val ColorScheme.resolvedOutlinedTextFieldColors: TextFieldColors
+    get() = cachedOutlinedTextFieldColors ?: buildOutlinedTextFieldColors(this).also {
+        cachedOutlinedTextFieldColors = it
+    }
+
+internal fun buildTextFieldColors(scheme: ColorScheme): TextFieldColors = TextFieldColors(
+    focusedTextColor = scheme.onSurface,
+    unfocusedTextColor = scheme.onSurface,
+    disabledTextColor = scheme.onSurface.withAlpha(0.38f),
+    errorTextColor = scheme.onSurface,
+    focusedContainerColor = scheme.surfaceContainerHighest,
+    unfocusedContainerColor = scheme.surfaceContainerHighest,
+    disabledContainerColor = scheme.onSurface.withAlpha(0.04f),
+    errorContainerColor = scheme.surfaceContainerHighest,
+    cursorColor = scheme.primary,
+    errorCursorColor = scheme.error,
+    focusedIndicatorColor = scheme.primary,
+    unfocusedIndicatorColor = scheme.onSurfaceVariant,
+    disabledIndicatorColor = scheme.onSurface.withAlpha(0.38f),
+    errorIndicatorColor = scheme.error,
+    focusedLabelColor = scheme.primary,
+    unfocusedLabelColor = scheme.onSurfaceVariant,
+    disabledLabelColor = scheme.onSurface.withAlpha(0.38f),
+    errorLabelColor = scheme.error,
+    focusedPlaceholderColor = scheme.onSurfaceVariant,
+    unfocusedPlaceholderColor = scheme.onSurfaceVariant,
+    disabledPlaceholderColor = scheme.onSurface.withAlpha(0.38f),
+    errorPlaceholderColor = scheme.onSurfaceVariant,
+    focusedPrefixColor = scheme.onSurfaceVariant,
+    unfocusedPrefixColor = scheme.onSurfaceVariant,
+    disabledPrefixColor = scheme.onSurface.withAlpha(0.38f),
+    errorPrefixColor = scheme.onSurfaceVariant,
+    focusedSuffixColor = scheme.onSurfaceVariant,
+    unfocusedSuffixColor = scheme.onSurfaceVariant,
+    disabledSuffixColor = scheme.onSurface.withAlpha(0.38f),
+    errorSuffixColor = scheme.onSurfaceVariant,
+    focusedLeadingIconColor = scheme.onSurfaceVariant,
+    unfocusedLeadingIconColor = scheme.onSurfaceVariant,
+    disabledLeadingIconColor = scheme.onSurface.withAlpha(0.38f),
+    errorLeadingIconColor = scheme.onSurfaceVariant,
+    focusedTrailingIconColor = scheme.onSurfaceVariant,
+    unfocusedTrailingIconColor = scheme.onSurfaceVariant,
+    disabledTrailingIconColor = scheme.onSurface.withAlpha(0.38f),
+    errorTrailingIconColor = scheme.error,
+    focusedSupportingTextColor = scheme.onSurfaceVariant,
+    unfocusedSupportingTextColor = scheme.onSurfaceVariant,
+    disabledSupportingTextColor = scheme.onSurface.withAlpha(0.38f),
+    errorSupportingTextColor = scheme.error,
+)
+
+internal fun buildOutlinedTextFieldColors(scheme: ColorScheme): TextFieldColors =
+    buildTextFieldColors(scheme).copy(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        errorContainerColor = Color.Transparent,
+        unfocusedIndicatorColor = scheme.outline,
+        disabledIndicatorColor = scheme.onSurface.withAlpha(0.12f),
+    )
 
 /** Defaults for filled Material 3 text fields. */
 object TextFieldDefaults {

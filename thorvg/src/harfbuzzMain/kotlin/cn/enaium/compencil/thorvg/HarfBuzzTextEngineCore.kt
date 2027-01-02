@@ -147,6 +147,16 @@ class HarfBuzzTextEngine private constructor(
 
     internal val primaryFamilyName: String? get() = fontSources.firstOrNull()?.family?.ifEmpty { null }
 
+    private data class FaceConfigKey(
+        val scale: Int,
+        val ppem: Int,
+        val weight: Int,
+        val opticalSize: Float,
+        val settings: FontVariation.Settings?,
+        val bold: Float,
+        val slant: Float,
+    )
+
     private class Face(
         val blob: HbBlob,
         val face: HbFace,
@@ -162,31 +172,29 @@ class HarfBuzzTextEngine private constructor(
         val scriptTags: Set<String> = emptySet(),
         val order: Int = 0,
         sourceWeightAxisValues: Map<Int, Float> = emptyMap(),
+        parent: Face? = null,
+        val isVariant: Boolean = false,
     ) : AutoCloseable {
         private val variationAxes: List<HbOtVarAxis> =
-            runCatching { face.otVarAxes() }.getOrDefault(emptyList())
-        val weightAxis: HbOtVarAxis? = variationAxes.firstOrNull { it.tagString == "wght" }
-        val opticalSizeAxis: HbOtVarAxis? = variationAxes.firstOrNull { it.tagString == "opsz" }
+            parent?.variationAxes ?: runCatching { face.otVarAxes() }.getOrDefault(emptyList())
+        val weightAxis: HbOtVarAxis? = parent?.weightAxis ?: variationAxes.firstOrNull { it.tagString == "wght" }
+        val opticalSizeAxis: HbOtVarAxis? = parent?.opticalSizeAxis ?: variationAxes.firstOrNull { it.tagString == "opsz" }
         val weightAxisValues: Map<Int, Float> = sourceWeightAxisValues
+        val variants = if (isVariant) null else HashMap<FaceConfigKey, Face>(4)
 
         fun weightAxisValue(weight: Int): Float {
             if (weightAxisValues.isEmpty()) return weight.toFloat()
             weightAxisValues[weight]?.let { return it }
             return weightAxisValues.minByOrNull { abs(it.key - weight) }?.value ?: weight.toFloat()
         }
-        var configuredScale: Int = -1
-        var configuredPpem: Int = -1
-        var configuredBold: Float = Float.NaN
-        var configuredSlant: Float = Float.NaN
-        var configuredWeight: Int = -1
-        var configuredOpticalSize: Float = Float.NaN
-        var configuredSettings: FontVariation.Settings? = null
-        var configuredVariations: List<HbVariation> = emptyList()
         var ascent: Float = 0f
         var descent: Float = 0f
         var lineGap: Float = 0f
         private val asciiCoverage = ByteArray(128)
         private val otherCoverage = HashMap<Int, Boolean>()
+        private var lastCoveredText: String? = null
+        private var lastCoveredResult = false
+        private var lastCoveredSimple = false
 
         fun hasGlyph(cp: Int): Boolean {
             if (cp < 128) {
@@ -206,9 +214,29 @@ class HarfBuzzTextEngine private constructor(
         fun covers(codepoints: IntArray): Boolean = codepoints.all(::hasGlyph)
 
         fun covers(text: String): Boolean {
+            if (text === lastCoveredText) return lastCoveredResult
             var index = 0
+            var simple = true
             while (index < text.length) {
                 val first = text[index].code
+                if (first < 128 && (index + 1 >= text.length || text[index + 1].code !in 0xDC00..0xDFFF)) {
+                    if (first < 0x20 || first > 0x7E) simple = false
+                    var state = asciiCoverage[first].toInt()
+                    if (state == 0) {
+                        val covered = font.glyph(first)?.let { it != 0 } == true
+                        state = if (covered) 1 else 2
+                        asciiCoverage[first] = state.toByte()
+                    }
+                    if (state == 2) {
+                        lastCoveredText = text
+                        lastCoveredResult = false
+                        lastCoveredSimple = false
+                        return false
+                    }
+                    index++
+                    continue
+                }
+                simple = false
                 val cp = if (first in 0xD800..0xDBFF && index + 1 < text.length) {
                     val second = text[index + 1].code
                     if (second in 0xDC00..0xDFFF) {
@@ -219,13 +247,44 @@ class HarfBuzzTextEngine private constructor(
                 } else {
                     first
                 }
-                if (!hasGlyph(cp)) return false
+                if (!hasGlyph(cp)) {
+                    lastCoveredText = text
+                    lastCoveredResult = false
+                    lastCoveredSimple = false
+                    return false
+                }
                 index += if (cp > 0xFFFF) 2 else 1
+            }
+            lastCoveredText = text
+            lastCoveredResult = true
+            lastCoveredSimple = simple
+            return true
+        }
+
+        fun supportsSimpleAscii(text: String): Boolean {
+            if (text === lastCoveredText) return lastCoveredResult && lastCoveredSimple
+            for (index in text.indices) {
+                val code = text[index].code
+                if (code < 0x20 || code > 0x7E) return false
+                var state = asciiCoverage[code].toInt()
+                if (state == 0) {
+                    val covered = font.glyph(code)?.let { it != 0 } == true
+                    state = if (covered) 1 else 2
+                    asciiCoverage[code] = state.toByte()
+                }
+                if (state == 2) return false
             }
             return true
         }
 
         override fun close() {
+            if (isVariant) {
+                outlineFont.close()
+                font.close()
+                return
+            }
+            variants?.values?.forEach { it.close() }
+            variants?.clear()
             outlineFont.close()
             font.close()
             face.close()
@@ -712,7 +771,10 @@ class HarfBuzzTextEngine private constructor(
 
     override fun layout(request: TextMeasureRequest): TextLayout {
         syncRegistry()
-        cache[request]?.let { return it }
+        cache.remove(request)?.let {
+            cache[request] = it
+            return it
+        }
         val result = layoutRequest(request)
         val pixels = result.width.toLong() * result.height
         cache[request] = result
@@ -773,10 +835,8 @@ class HarfBuzzTextEngine private constructor(
         var y = 0f
         val opticalSize = style.fontSize.value * request.density.fontScale
         val ordered = orderedFaces(style)
-        val layout = selectFace(request.text, ordered, style) ?: return emptyLayout(request)
-        ordered.forEach { configure(it, size, opticalSize, style) }
-        configure(layout, size, opticalSize, style)
-        colorFace()?.let { configure(it, size, opticalSize, style) }
+        val baseLayout = selectFace(request.text, ordered, style) ?: return emptyLayout(request)
+        val layout = configured(baseLayout, size, opticalSize, style)
         val ascent = layout.ascent.coerceAtLeast(1f)
         val descent = layout.descent.coerceAtLeast(0f)
         val gap = layout.lineGap
@@ -790,8 +850,19 @@ class HarfBuzzTextEngine private constructor(
         var truncatedLines = false
         val visibleLines: List<SourceLine>
         if (sourceText.indexOf('\n') < 0) {
-            val wrapped = if (sourceText.isEmpty()) emptyList()
-                else wrap(sourceText, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style)
+            val wrapLimit = if (maxLines == Int.MAX_VALUE) Int.MAX_VALUE else maxLines + 1
+            val wrapped = if (sourceText.isEmpty()) {
+                emptyList()
+            } else if (!rtl && wrapLimit > 1 && maxWidth != Float.MAX_VALUE &&
+                ordered.firstOrNull()?.supportsSimpleAscii(sourceText) == true
+            ) {
+                wrapBoundedSimpleAscii(
+                    sourceText, maxWidth, opticalSize, size, ordered, letterSpacing, style,
+                    maxLines, wrapLimit,
+                )
+            } else {
+                wrap(sourceText, maxWidth, opticalSize, size, ordered, rtl, letterSpacing, style, wrapLimit)
+            }
             val initial = if (wrapped.isEmpty()) listOf(SourceLine("", 0, 0)) else wrapped
             truncatedLines = initial.size > maxLines
             visibleLines = if (truncatedLines) {
@@ -833,11 +904,14 @@ class HarfBuzzTextEngine private constructor(
             emptySet()
         }
         val lineLefts = FloatArray(visibleLines.size)
+        val lineBaselines = FloatArray(visibleLines.size)
         val lineShapes = arrayOfNulls<ShapedLine>(visibleLines.size)
         var lineIndex = 0
+        var hasColorFace = false
 
         for (line in visibleLines) {
             val shaped = line.shaped ?: shapeLineCached(line.text, opticalSize, size, ordered, rtl, letterSpacing, style)
+            if (shaped.hasColorGlyph) hasColorFace = true
             val alignWidth = if (maxWidth == Float.MAX_VALUE) shaped.advance else maxWidth
             val left = when (style.textAlign) {
                 TextAlign.Center -> ((alignWidth - shaped.advance) / 2f).coerceAtLeast(0f)
@@ -851,6 +925,7 @@ class HarfBuzzTextEngine private constructor(
             }
             val glyphBaseline = baseline.roundToInt().toFloat()
             lineLefts[lineIndex] = left
+            lineBaselines[lineIndex] = glyphBaseline
             lineShapes[lineIndex] = shaped
             lineIndex++
             lines.add(
@@ -864,56 +939,102 @@ class HarfBuzzTextEngine private constructor(
                     sourceEnd = line.end,
                 ),
             )
-            var pen = left
-            for ((index, glyph) in shaped.glyphs.withIndex()) {
-                val x = pen + glyph.xOffset
-                val glyphY = glyphBaseline - glyph.yOffset
-                val scale = size / glyph.face.outline.upem
-                val color = if (glyph.face.isColor) glyph.face.outline.color(glyph.glyphId, size) else null
-                if (color != null) {
-                    colorGlyphSeen = true
-                    val extents = color.extents
-                    if (extents != null) {
-                        val leftX = x + extents.xBearing * scale
-                        val topY = glyphY - extents.yBearing * scale
-                        val rightX = leftX + extents.width * scale
-                        val bottomY = topY - extents.height * scale
-                        val destination = Rect(
-                            minOf(leftX, rightX),
-                            minOf(topY, bottomY),
-                            maxOf(leftX, rightX),
-                            maxOf(topY, bottomY),
-                        )
-                        if (!destination.isEmpty) {
-                            val images = colorBuilder ?: DisplayListBuilder().also { colorBuilder = it }
-                            images.drawImage(color.bitmap, destination)
-                            maxInkBottom = maxOf(maxInkBottom, destination.bottom)
-                        }
-                    }
-                } else {
-                    val mask = glyph.face.outline.glyphMask(glyph.glyphId, size, x, glyphY, glyphPlacement)
-                    if (mask != null && mask.width > 0 && mask.height > 0) {
-                        if (glyphCount == glyphImages.size) {
-                            val nextSize = glyphImages.size * 2
-                            @Suppress("UNCHECKED_CAST")
-                            glyphImages = glyphImages.copyOf(nextSize) as Array<ImageBitmap>
-                            glyphLefts = glyphLefts.copyOf(nextSize)
-                            glyphTops = glyphTops.copyOf(nextSize)
-                        }
-                        val left = glyphPlacement[0]
-                        val top = glyphPlacement[1]
-                        glyphImages[glyphCount] = mask.image()
-                        glyphLefts[glyphCount] = left
-                        glyphTops[glyphCount] = top
-                        glyphCount++
-                        maxInkBottom = maxOf(maxInkBottom, (top + mask.height).toFloat())
-                    }
-                }
-                pen += glyph.xAdvance
-                if (index != shaped.glyphs.lastIndex) pen += letterSpacing
-            }
             maxAdvance = maxOf(maxAdvance, shaped.advance)
             y += lineHeight
+        }
+
+        fun buildGlyphsNow(): TextGlyphRun {
+            for (lineIdx in visibleLines.indices) {
+                val shaped = lineShapes[lineIdx] ?: continue
+                val glyphs = shaped.glyphs
+                if (glyphs.isEmpty()) continue
+                val glyphBaseline = lineBaselines[lineIdx]
+                var pen = lineLefts[lineIdx]
+                var configuredGlyphFace: Face? = null
+                var glyphOutline: GlyphPaths? = null
+                var faceIsColor = false
+                var faceUpem = 1f
+                val lastGlyph = glyphs.lastIndex
+                for (glyphIndex in glyphs.indices) {
+                    val glyph = glyphs[glyphIndex]
+                    if (glyph.face !== configuredGlyphFace) {
+                        val face = configured(glyph.face, size, opticalSize, style)
+                        configuredGlyphFace = face
+                        glyphOutline = face.outline
+                        faceIsColor = face.isColor
+                        faceUpem = face.outline.upem
+                    }
+                    val outline = glyphOutline!!
+                    val x = pen + glyph.xOffset
+                    val glyphY = glyphBaseline - glyph.yOffset
+                    val color = if (faceIsColor) outline.color(glyph.glyphId, size) else null
+                    if (color != null) {
+                        colorGlyphSeen = true
+                        val extents = color.extents
+                        if (extents != null) {
+                            val scale = size / faceUpem
+                            val leftX = x + extents.xBearing * scale
+                            val topY = glyphY - extents.yBearing * scale
+                            val rightX = leftX + extents.width * scale
+                            val bottomY = topY - extents.height * scale
+                            val destination = Rect(
+                                minOf(leftX, rightX),
+                                minOf(topY, bottomY),
+                                maxOf(leftX, rightX),
+                                maxOf(topY, bottomY),
+                            )
+                            if (!destination.isEmpty) {
+                                val images = colorBuilder ?: DisplayListBuilder().also { colorBuilder = it }
+                                images.drawImage(color.bitmap, destination)
+                                maxInkBottom = maxOf(maxInkBottom, destination.bottom)
+                            }
+                        }
+                    } else {
+                        val mask = outline.glyphMask(glyph.glyphId, size, x, glyphY, glyphPlacement)
+                        if (mask != null && mask.width > 0 && mask.height > 0) {
+                            if (glyphCount == glyphImages.size) {
+                                val nextSize = glyphImages.size * 2
+                                @Suppress("UNCHECKED_CAST")
+                                glyphImages = glyphImages.copyOf(nextSize) as Array<ImageBitmap>
+                                glyphLefts = glyphLefts.copyOf(nextSize)
+                                glyphTops = glyphTops.copyOf(nextSize)
+                            }
+                            val left = glyphPlacement[0]
+                            val top = glyphPlacement[1]
+                            glyphImages[glyphCount] = mask.image()
+                            glyphLefts[glyphCount] = left
+                            glyphTops[glyphCount] = top
+                            glyphCount++
+                            maxInkBottom = maxOf(maxInkBottom, (top + mask.height).toFloat())
+                        }
+                    }
+                    pen += glyph.xAdvance
+                    if (glyphIndex != lastGlyph) pen += letterSpacing
+                }
+            }
+            return TextGlyphRun(glyphImages, glyphLefts, glyphTops, glyphCount)
+        }
+
+        fun glyphRunFits(run: TextGlyphRun, frameWidth: Int, frameHeight: Int): Boolean {
+            for (index in 0 until run.size) {
+                val image = run.imageAt(index)
+                val left = run.leftAt(index)
+                val top = run.topAt(index)
+                if (left < 0 || top < 0 ||
+                    left + image.width > frameWidth ||
+                    top + image.height > frameHeight
+                ) return false
+            }
+            return true
+        }
+
+        var glyphRun: TextGlyphRun? = null
+        var builtGlyphRun: TextGlyphRun? = null
+        var glyphLoader: (() -> TextGlyphRun?)? = null
+        if (hasColorFace) {
+            val built = buildGlyphsNow()
+            builtGlyphRun = built
+            glyphRun = built
         }
         val alignmentBox = rtl || style.textAlign != TextAlign.Start
         val width = if (request.maxWidth == Int.MAX_VALUE || !alignmentBox) {
@@ -924,20 +1045,15 @@ class HarfBuzzTextEngine private constructor(
         val contentHeight = ceil(maxOf(y, maxInkBottom)).toInt().coerceAtLeast(1)
         val height = if (request.maxHeight == Int.MAX_VALUE) contentHeight
         else minOf(request.maxHeight, contentHeight).coerceAtLeast(1)
-        val glyphRun = TextGlyphRun(glyphImages, glyphLefts, glyphTops, glyphCount)
         var useGlyphRun = !colorGlyphSeen
-        if (useGlyphRun) {
-            for (index in 0 until glyphCount) {
-                val image = glyphRun.imageAt(index)
-                val left = glyphRun.leftAt(index)
-                val top = glyphRun.topAt(index)
-                if (left < 0 || top < 0 ||
-                    left + image.width > width ||
-                    top + image.height > height
-                ) {
-                    useGlyphRun = false
-                    break
-                }
+        if (glyphRun != null && useGlyphRun) {
+            useGlyphRun = glyphRunFits(glyphRun, width, height)
+        }
+        if (!hasColorFace) {
+            glyphRun = null
+            glyphLoader = {
+                val run = builtGlyphRun ?: buildGlyphsNow().also { builtGlyphRun = it }
+                if (glyphRunFits(run, width, height)) run else null
             }
         }
         val colorCommands = colorBuilder?.build()
@@ -950,8 +1066,9 @@ class HarfBuzzTextEngine private constructor(
             decoration = style.decoration,
             maxLineWidth = ceil(maxAdvance).toInt(),
             mask = {
+                val run = builtGlyphRun ?: glyphRun ?: buildGlyphsNow().also { builtGlyphRun = it }
                 val maskPixels = IntArray(width * height)
-                for (index in 0 until glyphCount) blitGlyphMask(glyphRun, index, maskPixels, width, height)
+                for (index in 0 until run.size) blitGlyphMask(run, index, maskPixels, width, height)
                 ImageBitmap(width, height, maskPixels)
             },
             colorMask = colorCommands?.let { commands ->
@@ -962,6 +1079,7 @@ class HarfBuzzTextEngine private constructor(
                 }
             },
             glyphs = if (useGlyphRun) glyphRun else null,
+            glyphLoader = glyphLoader,
             metadata = TextLayoutMetadata(
                 sourceText = request.text,
                 style = style,
@@ -989,20 +1107,22 @@ class HarfBuzzTextEngine private constructor(
             val line = sourceLines[lineIndex]
             val shaped = checkNotNull(shapedLines[lineIndex]) { "Missing shaped line for cluster query" }
             val keptLength = minOf(line.text.length, (line.end - line.start).coerceAtLeast(0))
-            val clusterStarts = shaped.glyphs.map { it.cluster }
+            val clusterOffset = shaped.clusterOffset
+            val clusterStarts = shaped.glyphs.map { it.cluster - clusterOffset }
                 .filter { it in 0 until keptLength }
                 .distinct()
                 .sorted()
             val clusterMap = LinkedHashMap<Int, FloatArray>()
             var pen = lineLefts[lineIndex]
             for ((index, glyph) in shaped.glyphs.withIndex()) {
-                if (glyph.cluster in 0 until keptLength) {
+                val cluster = glyph.cluster - clusterOffset
+                if (cluster in 0 until keptLength) {
                     val advanceEnd = pen + glyph.xAdvance + if (index != shaped.glyphs.lastIndex) letterSpacing else 0f
                     val visualLeft = minOf(pen, advanceEnd)
                     val visualRight = maxOf(pen, advanceEnd)
-                    val existing = clusterMap[glyph.cluster]
+                    val existing = clusterMap[cluster]
                     if (existing == null) {
-                        clusterMap[glyph.cluster] = floatArrayOf(visualLeft, visualRight, if (glyph.rtl) 1f else 0f)
+                        clusterMap[cluster] = floatArrayOf(visualLeft, visualRight, if (glyph.rtl) 1f else 0f)
                     } else {
                         existing[0] = minOf(existing[0], visualLeft)
                         existing[1] = maxOf(existing[1], visualRight)
@@ -1050,7 +1170,12 @@ class HarfBuzzTextEngine private constructor(
         val rtl: Boolean = false,
     )
 
-    private data class ShapedLine(val glyphs: List<ShapedGlyph>, val advance: Float)
+    private data class ShapedLine(
+        val glyphs: List<ShapedGlyph>,
+        val advance: Float,
+        val clusterOffset: Int = 0,
+        val hasColorGlyph: Boolean = false,
+    )
 
     private data class ShapeCacheKey(
         val text: String,
@@ -1087,7 +1212,10 @@ class HarfBuzzTextEngine private constructor(
             letterSpacing = letterSpacing,
             registryGeneration = registryGeneration,
         )
-        shapeCache[key]?.let { return it }
+        shapeCache.remove(key)?.let {
+            shapeCache[key] = it
+            return it
+        }
         val result = shapeLine(text, size, opticalSize, availableFaces, rtl, letterSpacing, style)
         if (shapeCache.size >= 1024) {
             shapeCache.keys.firstOrNull()?.let(shapeCache::remove)
@@ -1102,10 +1230,7 @@ class HarfBuzzTextEngine private constructor(
         val size = with(request.density) { request.style.fontSize.toPx() }.coerceAtLeast(1f)
         val opticalSize = request.style.fontSize.value * request.density.fontScale
         val ordered = orderedFaces(request.style)
-        val face = selectFace(request.text, ordered, request.style) ?: return 0f to Unit
-        ordered.forEach { configure(it, size, opticalSize, request.style) }
-        configure(face, size, opticalSize, request.style)
-        colorFace()?.let { configure(it, size, opticalSize, request.style) }
+        selectFace(request.text, ordered, request.style) ?: return 0f to Unit
         val letterSpacing = with(request.density) { request.style.letterSpacing.toPx() }
         val line = shapeLineCached(
             request.text.substringBefore('\n').substringBefore('\r'),
@@ -1150,10 +1275,10 @@ class HarfBuzzTextEngine private constructor(
         return result
     }
 
-    private fun configure(face: Face, size: Float, opticalSize: Float, style: TextStyle) {
+    private fun configured(face: Face, size: Float, opticalSize: Float, style: TextStyle): Face {
+        if (face.isVariant) return face
         val scale = (size * 64f).roundToInt().coerceAtLeast(1)
         val ppem = size.roundToInt().coerceAtLeast(1)
-        val settings = style.fontVariationSettings
         val weight = style.fontWeight.value
         val bold = if (face.weightAxis == null && style.fontSynthesis.allowsWeight && weight != face.weight.value) {
             syntheticBold(weight)
@@ -1167,35 +1292,58 @@ class HarfBuzzTextEngine private constructor(
         } else {
             0f
         }
-        if (face.configuredScale == scale && face.configuredPpem == ppem &&
-            face.configuredBold == bold && face.configuredSlant == slant &&
-            face.configuredWeight == weight && face.configuredOpticalSize == opticalSize &&
-            face.configuredSettings == settings
-        ) return
+        val settings = style.fontVariationSettings
+        val key = FaceConfigKey(scale, ppem, weight, opticalSize, settings, bold, slant)
+        face.variants?.get(key)?.let { return it }
         val variations = buildVariations(face, opticalSize, style)
-        face.configuredScale = scale
-        face.configuredPpem = ppem
-        face.configuredBold = bold
-        face.configuredSlant = slant
-        face.configuredWeight = weight
-        face.configuredOpticalSize = opticalSize
-        face.configuredSettings = settings
-        face.configuredVariations = variations
-        face.font.setScale(scale, scale)
-        face.font.setPpem(ppem, ppem)
-        face.font.setVariations(variations)
-        face.font.setSyntheticBold(bold)
-        face.font.setSyntheticSlant(slant)
-        // Outlines are drawn from a separate upem-scaled font. Apply the same
-        // style state there and invalidate cached paths when it changes.
-        face.outlineFont.setVariations(variations)
-        face.outlineFont.setSyntheticBold(bold)
-        face.outlineFont.setSyntheticSlant(slant)
-        face.outline.prepare(bold, slant, variations)
-        val extents = face.font.extents
-        face.ascent = extents.ascender / 64f
-        face.descent = -extents.descender / 64f
-        face.lineGap = extents.lineGap / 64f
+        val font = try {
+            HbFont.create(face.face)
+        } catch (error: Throwable) {
+            return face
+        }
+        val outlineFont = try {
+            HbFont.create(face.face).apply {
+                setScale(face.face.upem, face.face.upem)
+                setPpem(face.face.upem, face.face.upem)
+            }
+        } catch (error: Throwable) {
+            font.close()
+            return face
+        }
+        font.setScale(scale, scale)
+        font.setPpem(ppem, ppem)
+        if (variations.isNotEmpty()) font.setVariations(variations)
+        if (bold != 0f) font.setSyntheticBold(bold)
+        if (slant != 0f) font.setSyntheticSlant(slant)
+        if (variations.isNotEmpty()) outlineFont.setVariations(variations)
+        if (bold != 0f) outlineFont.setSyntheticBold(bold)
+        if (slant != 0f) outlineFont.setSyntheticSlant(slant)
+        val outline = GlyphPaths(outlineFont, face.isColor)
+        outline.prepare(bold, slant, variations)
+        val extents = font.extents
+        val variant = Face(
+            blob = face.blob,
+            face = face.face,
+            font = font,
+            outlineFont = outlineFont,
+            outline = outline,
+            isColor = face.isColor,
+            name = face.name,
+            family = face.family,
+            weight = face.weight,
+            style = face.style,
+            category = face.category,
+            scriptTags = face.scriptTags,
+            order = face.order,
+            sourceWeightAxisValues = face.weightAxisValues,
+            parent = face,
+            isVariant = true,
+        )
+        variant.ascent = extents.ascender / 64f
+        variant.descent = -extents.descender / 64f
+        variant.lineGap = extents.lineGap / 64f
+        face.variants?.put(key, variant)
+        return variant
     }
 
     private fun syntheticBold(weight: Int): Float = when {
@@ -1245,6 +1393,42 @@ class HarfBuzzTextEngine private constructor(
         return availableFaces.firstOrNull() ?: faces.firstOrNull()
     }
 
+    private fun wrapBoundedSimpleAscii(
+        paragraph: String,
+        maxWidth: Float,
+        opticalSize: Float,
+        size: Float,
+        availableFaces: List<Face>,
+        letterSpacing: Float,
+        style: TextStyle,
+        maxLines: Int,
+        wrapLimit: Int,
+    ): List<SourceLine> {
+        val length = paragraph.length
+        val estimatedPerLine = (maxWidth / (size * 0.65f)).toInt().coerceAtLeast(8)
+        var prefixLength = (estimatedPerLine.toLong() * wrapLimit + 16L)
+            .coerceAtMost(length.toLong()).toInt()
+        var wrapped = wrap(
+            paragraph.substring(0, prefixLength), maxWidth, opticalSize, size,
+            availableFaces, false, letterSpacing, style, wrapLimit,
+        )
+        while (prefixLength < length && wrapped.size < wrapLimit) {
+            val produced = wrapped.size.coerceAtLeast(1)
+            val scaled = (prefixLength.toLong() * wrapLimit / produced + 16L)
+                .coerceAtLeast(prefixLength.toLong() + 16L)
+            prefixLength = scaled.coerceAtMost(length.toLong()).toInt()
+            wrapped = wrap(
+                paragraph.substring(0, prefixLength), maxWidth, opticalSize, size,
+                availableFaces, false, letterSpacing, style, wrapLimit,
+            )
+        }
+        if (prefixLength < length && wrapped.size >= wrapLimit) {
+            // Keep the visible lines and one marker line so truncation is detected.
+            if (wrapped.size > wrapLimit) return wrapped.subList(0, wrapLimit)
+        }
+        return wrapped
+    }
+
     private fun wrap(
         paragraph: String,
         maxWidth: Float,
@@ -1254,29 +1438,26 @@ class HarfBuzzTextEngine private constructor(
         rtl: Boolean,
         letterSpacing: Float,
         style: TextStyle,
+        shapeLimit: Int = Int.MAX_VALUE,
     ): List<SourceLine> {
         if (paragraph.isEmpty()) return emptyList()
         if (maxWidth <= 0f) return listOf(SourceLine("", 0, 0))
         if (maxWidth == Float.MAX_VALUE) return listOf(SourceLine(paragraph, 0, paragraph.length))
-        val trimmed = paragraph.trimEnd()
+        val trimmed = if (paragraph.isNotEmpty() && paragraph[paragraph.length - 1].isWhitespace()) {
+            paragraph.trimEnd()
+        } else {
+            paragraph
+        }
         if (trimmed.isEmpty()) return emptyList()
         val shaped = shapeLineCached(trimmed, opticalSize, size, availableFaces, rtl, letterSpacing, style)
         if (shaped.advance <= maxWidth) {
             return listOf(SourceLine(trimmed, 0, paragraph.length, shaped))
         }
-        if (rtl || !hasMonotonicClusters(shaped.glyphs)) {
-            return wrapBinarySearch(paragraph, maxWidth, opticalSize, size, availableFaces, rtl, letterSpacing, style)
+        if (!rtl) {
+            wrapFromShaped(paragraph, trimmed, shaped, maxWidth, opticalSize, size, availableFaces, rtl, letterSpacing, style, shapeLimit)
+                ?.let { return it }
         }
-        return wrapFromShaped(paragraph, trimmed, shaped, maxWidth, opticalSize, size, availableFaces, rtl, letterSpacing, style)
-    }
-
-    private fun hasMonotonicClusters(glyphs: List<ShapedGlyph>): Boolean {
-        var previous = -1
-        for (glyph in glyphs) {
-            if (glyph.cluster < previous) return false
-            previous = glyph.cluster
-        }
-        return true
+        return wrapBinarySearch(paragraph, maxWidth, opticalSize, size, availableFaces, rtl, letterSpacing, style)
     }
 
     /**
@@ -1295,7 +1476,8 @@ class HarfBuzzTextEngine private constructor(
         rtl: Boolean,
         letterSpacing: Float,
         style: TextStyle,
-    ): List<SourceLine> {
+        shapeLimit: Int,
+    ): List<SourceLine>? {
         val glyphs = shaped.glyphs
         // Group glyphs that share a cluster so ligatures and combining marks
         // never split across a candidate line boundary.
@@ -1303,8 +1485,11 @@ class HarfBuzzTextEngine private constructor(
         val widths = FloatArray(glyphs.size)
         var clusterCount = 0
         var index = 0
+        var previousCluster = -1
         while (index < glyphs.size) {
             val cluster = glyphs[index].cluster
+            if (cluster < previousCluster) return null
+            previousCluster = cluster
             var advance = 0f
             while (index < glyphs.size && glyphs[index].cluster == cluster) {
                 advance += kotlin.math.abs(glyphs[index].xAdvance)
@@ -1316,18 +1501,19 @@ class HarfBuzzTextEngine private constructor(
         }
         val result = ArrayList<SourceLine>()
         var start = 0
+        var groupStart = 0
         while (start < paragraph.length) {
             while (start < paragraph.length && paragraph[start] == ' ') start++
             if (start >= trimmed.length) break
+            while (groupStart < clusterCount && clusters[groupStart] < start) groupStart++
             // Find the furthest cluster that fits within maxWidth. The whole
             // paragraph is shaped once, so remaining lines reuse those advances.
             var width = 0f
             var glyphCount = 0
             var bestEnd = start
             var fitsAll = false
-            for (group in 0 until clusterCount) {
+            for (group in groupStart until clusterCount) {
                 val cluster = clusters[group]
-                if (cluster < start) continue
                 val next = if (group + 1 < clusterCount) clusters[group + 1] else trimmed.length
                 val step = widths[group] + if (glyphCount > 0) letterSpacing else 0f
                 if (width + step > maxWidth) break
@@ -1337,7 +1523,13 @@ class HarfBuzzTextEngine private constructor(
                 if (group == clusterCount - 1) fitsAll = true
             }
             if (fitsAll && bestEnd >= trimmed.length) {
-                result.add(SourceLine(paragraph.substring(start).trimEnd(), start, paragraph.length))
+                val candidate = paragraph.substring(start).trimEnd()
+                val lineShape = if (result.size < shapeLimit) {
+                    sliceShapedLine(shaped, start, start + candidate.length, letterSpacing)
+                } else {
+                    null
+                }
+                result.add(SourceLine(candidate, start, paragraph.length, lineShape))
                 break
             }
             if (bestEnd <= start) {
@@ -1353,34 +1545,59 @@ class HarfBuzzTextEngine private constructor(
                 scan = previousScalar(paragraph, scan)
             }
             if (breakAt <= start) breakAt = bestEnd
-            // Verify against the exact shaping of the candidate line. Advance
-            // differences between whole-paragraph and per-line shaping are
-            // normally zero; shrink only when kerning crosses the boundary.
             var candidate = paragraph.substring(start, breakAt.coerceAtMost(paragraph.length)).trimEnd()
-            var attempts = 0
-            while (candidate.isNotEmpty() &&
-                shapeLineCached(candidate, opticalSize, size, availableFaces, rtl, letterSpacing, style).advance > maxWidth &&
-                attempts < 8
-            ) {
-                val previous = previousScalar(paragraph, breakAt)
-                if (previous <= start) break
-                var nextBreak = previous
-                while (nextBreak > start && !isBreakOpportunity(paragraph, nextBreak)) {
-                    nextBreak = previousScalar(paragraph, nextBreak)
-                }
-                breakAt = if (nextBreak > start) nextBreak else previous
-                candidate = paragraph.substring(start, breakAt).trimEnd()
-                attempts++
+            while (candidate.isEmpty() && breakAt < trimmed.length) {
+                breakAt = nextScalar(paragraph, breakAt)
+                candidate = paragraph.substring(start, breakAt.coerceAtMost(paragraph.length)).trimEnd()
             }
             if (candidate.isEmpty()) {
                 breakAt = nextScalar(paragraph, start).coerceAtMost(paragraph.length)
                 candidate = paragraph.substring(start, breakAt).trimEnd()
             }
             val sourceEnd = if (breakAt >= trimmed.length) paragraph.length else breakAt
-            result.add(SourceLine(candidate, start, sourceEnd))
+            val lineShape = if (result.size < shapeLimit) {
+                sliceShapedLine(shaped, start, start + candidate.length, letterSpacing)
+            } else {
+                null
+            }
+            result.add(SourceLine(candidate, start, sourceEnd, lineShape))
+            if (result.size >= shapeLimit) break
             start = breakAt
         }
         return result
+    }
+
+    private fun sliceShapedLine(
+        shaped: ShapedLine,
+        start: Int,
+        end: Int,
+        letterSpacing: Float,
+    ): ShapedLine {
+        val source = shaped.glyphs
+        var lo = 0
+        var hi = source.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (source[mid].cluster < start) lo = mid + 1 else hi = mid
+        }
+        val from = lo
+        hi = source.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (source[mid].cluster < end) lo = mid + 1 else hi = mid
+        }
+        val to = lo
+        if (from >= to) return ShapedLine(emptyList(), 0f, start, shaped.hasColorGlyph)
+        var advance = 0f
+        for (index in from until to) {
+            advance += kotlin.math.abs(source[index].xAdvance)
+        }
+        val count = to - from
+        if (letterSpacing != 0f && count > 1) {
+            advance += letterSpacing * (count - 1)
+        }
+        val glyphs = if (from == 0 && to == source.size) source else source.subList(from, to)
+        return ShapedLine(glyphs, advance, start, shaped.hasColorGlyph)
     }
 
     private fun wrapBinarySearch(
@@ -1512,20 +1729,22 @@ class HarfBuzzTextEngine private constructor(
     ): ShapedLine {
         if (text.isEmpty()) return ShapedLine(emptyList(), 0f)
         val primary = availableFaces.firstOrNull()
-        if (!rtl && primary != null && isSimpleAscii(text) && primary.covers(text)) {
-            configure(primary, size, opticalSize, style)
-            val shaped = shapeRun(text, size, primary, false, "Latn")
+        if (!rtl && primary != null && primary.supportsSimpleAscii(text)) {
+            val configuredPrimary = configured(primary, size, opticalSize, style)
+            val shaped = shapeRun(text, size, configuredPrimary, false, "Latn")
             var advance = shaped.advance
             if (letterSpacing != 0f && shaped.glyphs.size > 1) {
                 advance += letterSpacing * (shaped.glyphs.size - 1)
             }
-            return ShapedLine(shaped.glyphs, advance)
+            return ShapedLine(shaped.glyphs, advance, hasColorGlyph = shaped.hasColorGlyph)
         }
         val glyphs = ArrayList<ShapedGlyph>()
         var advance = 0f
+        var hasColor = false
         for (run in splitRuns(text, rtl, availableFaces, style)) {
-            configure(run.face, size, opticalSize, style)
-            val shaped = shapeRun(run.text, size, run.face, run.rtl, run.script)
+            val configuredRunFace = configured(run.face, size, opticalSize, style)
+            val shaped = shapeRun(run.text, size, configuredRunFace, run.rtl, run.script)
+            if (shaped.hasColorGlyph) hasColor = true
             for (glyph in shaped.glyphs) {
                 glyphs.add(glyph.copy(cluster = run.start + glyph.cluster))
             }
@@ -1534,15 +1753,7 @@ class HarfBuzzTextEngine private constructor(
         if (letterSpacing != 0f && glyphs.size > 1) {
             advance += letterSpacing * (glyphs.size - 1)
         }
-        return ShapedLine(glyphs, advance)
-    }
-
-    private fun isSimpleAscii(text: String): Boolean {
-        for (index in text.indices) {
-            val code = text[index].code
-            if (code < 0x20 || code > 0x7E) return false
-        }
-        return true
+        return ShapedLine(glyphs, advance, hasColorGlyph = hasColor)
     }
 
     private data class TextRun(
@@ -1779,6 +1990,8 @@ class HarfBuzzTextEngine private constructor(
         return builder.toString()
     }
 
+    private var reusableShapeBuffer: HbBuffer? = null
+
     private fun shapeRun(
         text: String,
         size: Float,
@@ -1786,7 +1999,8 @@ class HarfBuzzTextEngine private constructor(
         rtl: Boolean,
         script: String = "",
     ): ShapedLine {
-        val buffer = HbBuffer.create()
+        val buffer = reusableShapeBuffer ?: HbBuffer.create().also { reusableShapeBuffer = it }
+        buffer.reset()
         try {
             val shapedText = if (rtl) mirrorRtlText(text) else text
             buffer.addUtf16(shapedText)
@@ -1797,6 +2011,30 @@ class HarfBuzzTextEngine private constructor(
             }
             language?.let { buffer.language = it }
             HarfBuzz.shape(face.font, buffer)
+            val raw = readRawGlyphData(buffer)
+            if (raw != null) {
+                val infos = raw.infos
+                val positions = raw.positions
+                var advance = 0f
+                val glyphs = ArrayList<ShapedGlyph>(raw.count)
+                for (index in 0 until raw.count) {
+                    val info = index * 6
+                    val position = index * 5
+                    val xAdvance = positions[position] / 64f
+                    glyphs.add(ShapedGlyph(
+                        face = face,
+                        glyphId = infos[info],
+                        xAdvance = xAdvance,
+                        yAdvance = positions[position + 1] / 64f,
+                        xOffset = positions[position + 2] / 64f,
+                        yOffset = positions[position + 3] / 64f,
+                        cluster = infos[info + 1],
+                        rtl = rtl,
+                    ))
+                    advance += abs(xAdvance)
+                }
+                return ShapedLine(glyphs, advance, hasColorGlyph = face.isColor)
+            }
             val infos = buffer.glyphInfos()
             val positions = buffer.glyphPositions()
             var advance = 0f
@@ -1818,9 +2056,9 @@ class HarfBuzzTextEngine private constructor(
                 ))
                 advance += abs(xAdvance)
             }
-            return ShapedLine(glyphs, advance)
+            return ShapedLine(glyphs, advance, hasColorGlyph = face.isColor)
         } finally {
-            buffer.close()
+            buffer.clearContents()
         }
     }
 
@@ -1850,6 +2088,8 @@ class HarfBuzzTextEngine private constructor(
         closed = true
         cache.clear()
         shapeCache.clear()
+        reusableShapeBuffer?.close()
+        reusableShapeBuffer = null
         faces.forEach { it.close() }
         registryFaces.values.forEach { it.close() }
         registryFaces.clear()
@@ -1934,7 +2174,7 @@ private class CachedGlyphMask(
         for (index in alpha.indices) {
             pixels[index] = ((alpha[index].toInt() and 0xFF) shl 24) or 0x00FFFFFF
         }
-        return ImageBitmap(width, height, pixels).also { bitmap = it }
+        return ImageBitmap(width, height, pixels).seal().also { bitmap = it }
     }
 }
 
@@ -2008,6 +2248,10 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
     private var cachedMaskPixels = 0L
     private var styleKey = GlyphStyleKey(0f, 0f, emptyList())
     private val maskProbe = GlyphMaskKey(styleKey, 0f, -1, 0, 0)
+    private val fastMaskSlot = IntArray(1024) { -1 }
+    private val fastMaskSize = FloatArray(1024)
+    private val fastMaskKnown = BooleanArray(1024)
+    private val fastMaskValues = arrayOfNulls<CachedGlyphMask>(1024)
     private var scratchCrossX = Array(GLYPH_SUBSAMPLES) { FloatArray(0) }
     private var scratchCrossDir = Array(GLYPH_SUBSAMPLES) { IntArray(0) }
     private var scratchCoverage = FloatArray(0)
@@ -2019,7 +2263,10 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
      */
     fun prepare(bold: Float, slant: Float, variations: List<HbVariation>) {
         val key = GlyphStyleKey(bold, slant, variations)
-        if (styleKey != key) styleKey = key
+        if (styleKey != key) {
+            styleKey = key
+            fastMaskKnown.fill(false)
+        }
     }
 
     fun color(glyph: Int, size: Float): ColorGlyphImage? {
@@ -2357,17 +2604,18 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
 
     fun glyphMask(glyph: Int, size: Float, x: Float, y: Float, placement: IntArray): CachedGlyphMask? {
         if (glyph < 0) return null
-        var originX = floor(x).toInt()
-        var originY = floor(y).toInt()
-        var fractionX = ((x - originX) * GLYPH_SUBPIXEL_STEPS).roundToInt()
-        var fractionY = ((y - originY) * GLYPH_SUBPIXEL_STEPS).roundToInt()
-        if (fractionX >= GLYPH_SUBPIXEL_STEPS) {
-            originX++
-            fractionX = 0
-        }
-        if (fractionY >= GLYPH_SUBPIXEL_STEPS) {
-            originY++
-            fractionY = 0
+        val originX = floor(x + 0.5f).toInt()
+        val originY = floor(y + 0.5f).toInt()
+        val fractionX = 0
+        val fractionY = 0
+        val slot = glyph and 1023
+        val mask: CachedGlyphMask
+        if (fastMaskSlot[slot] == glyph && fastMaskSize[slot] == size && fastMaskKnown[slot]) {
+            val cached = fastMaskValues[slot]
+            if (cached == null) return null
+            placement[0] = originX + cached.left
+            placement[1] = originY + cached.top
+            return cached
         }
         val probe = maskProbe
         probe.style = styleKey
@@ -2375,20 +2623,27 @@ private class GlyphPaths(private val font: HbFont, private val isColor: Boolean)
         probe.glyph = glyph
         probe.fractionX = fractionX
         probe.fractionY = fractionY
-        var mask = maskCache[probe]
-        if (mask == null) {
-            mask = rasterizeGlyph(
+        var resolved = maskCache[probe]
+        if (resolved == null) {
+            resolved = rasterizeGlyph(
                 glyph = glyph,
                 size = size,
-                fractionX = fractionX.toFloat() / GLYPH_SUBPIXEL_STEPS,
-                fractionY = fractionY.toFloat() / GLYPH_SUBPIXEL_STEPS,
+                fractionX = 0f,
+                fractionY = 0f,
             )
-            cacheMask(GlyphMaskKey(styleKey, size, glyph, fractionX, fractionY), mask)
+            cacheMask(GlyphMaskKey(styleKey, size, glyph, fractionX, fractionY), resolved)
         }
-        if (mask.width == 0 || mask.height == 0) return null
-        placement[0] = originX + mask.left
-        placement[1] = originY + mask.top
-        return mask
+        fastMaskSlot[slot] = glyph
+        fastMaskSize[slot] = size
+        fastMaskKnown[slot] = true
+        if (resolved.width == 0 || resolved.height == 0) {
+            fastMaskValues[slot] = null
+            return null
+        }
+        fastMaskValues[slot] = resolved
+        placement[0] = originX + resolved.left
+        placement[1] = originY + resolved.top
+        return resolved
     }
 
     private fun cacheMask(key: GlyphMaskKey, mask: CachedGlyphMask) {

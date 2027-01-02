@@ -29,13 +29,23 @@ import cn.enaium.compencil.geometry.IntSize
 import cn.enaium.compencil.geometry.Offset
 import cn.enaium.compencil.geometry.Rect
 import cn.enaium.compencil.geometry.Size
+import cn.enaium.compencil.runtime.BroadcastFrameClock
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.FrameCallback
 import cn.enaium.compencil.runtime.LaunchedEffect
+import cn.enaium.compencil.runtime.MutableState
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.RememberObserver
+import cn.enaium.compencil.runtime.Stable
+import cn.enaium.compencil.runtime.SideEffect
 import cn.enaium.compencil.runtime.State
+import cn.enaium.compencil.runtime.currentBroadcastFrameClock
 import cn.enaium.compencil.runtime.mutableStateOf
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.runtime.rememberUpdatedState
+import cn.enaium.compencil.runtime.snapshotFlow
 import cn.enaium.compencil.runtime.withFrameNanos
+import kotlinx.coroutines.flow.collect
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -64,16 +74,18 @@ class CubicBezierEasing(
         if (x >= 1f) return 1f
         var t = x
         var solved = false
-        repeat(8) {
+        var iteration = 0
+        while (iteration < 8) {
             val estimate = bezier(t, a, c)
             val error = estimate - x
             if (abs(error) < 1e-5f) {
                 solved = true
-                return@repeat
+                break
             }
             val derivative = bezierDerivative(t, a, c)
-            if (abs(derivative) < 1e-6f) return@repeat
+            if (abs(derivative) < 1e-6f) break
             t = (t - error / derivative).coerceIn(0f, 1f)
+            iteration++
         }
         if (!solved && abs(bezier(t, a, c) - x) > 1e-3f) {
             var low = 0f
@@ -325,53 +337,394 @@ private fun <T, V : AnimationVector> animateConvertedValueAsState(
     // skip static targets. Animation frames update the snapshot state without
     // reading it here, so layout and draw consumers redraw without recomposing.
     val state = remember { mutableStateOf(targetValue) }
-    val displayed = remember { DisplayedValue(targetValue) }
-    if (displayed.value != targetValue) {
-        val latestFinished = rememberUpdatedState(finishedListener)
-        LaunchedEffect(targetValue, animationSpec, visibilityThreshold) {
-            val start = displayed.value
-            if (start != targetValue) {
-                val threshold = visibilityThreshold
-                    ?.let { converter.convertToVector(it).maxAbs() }
-                    ?: DefaultVisibilityThreshold
-                val animation = createVectorAnimation(
-                    animationSpec,
-                    converter.convertToVector(start),
-                    converter.convertToVector(targetValue),
-                    null,
-                    threshold,
-                    keyframeConverter = { value -> converter.convertToVector(value as T) },
-                )
-                val output = converter.convertToVector(start).copyToMutable()
-                @Suppress("UNCHECKED_CAST")
-                val typedOutput = output as V
-                if (animation.durationNanos > 0L) {
-                    val startTime = withFrameNanos { it }
-                    while (true) {
-                        val elapsed = (withFrameNanos { it } - startTime).coerceAtLeast(0L)
-                        if (animation.isFinished(elapsed)) break
-                        animation.valueAt(elapsed, output)
-                        val next = converter.convertFromVector(typedOutput)
-                        displayed.value = next
-                        state.value = next
-                    }
-                }
-                val finalValue = if (animation.finalValueIsEnd) {
-                    targetValue
-                } else {
-                    animation.finalValue(output)
-                    converter.convertFromVector(typedOutput)
-                }
-                displayed.value = finalValue
-                state.value = finalValue
-                latestFinished.value?.invoke(finalValue)
+    val runner = remember {
+        AnimatedValueRunner(
+            target = targetValue,
+            converter = converter,
+            spec = animationSpec,
+            visibilityThreshold = visibilityThreshold,
+            state = state,
+            displayed = targetValue,
+            clock = currentBroadcastFrameClock(),
+        )
+    }
+    runner.converter = converter
+    runner.spec = animationSpec
+    runner.visibilityThreshold = visibilityThreshold
+    runner.finished = finishedListener
+    runner.changeTarget(targetValue)
+    return state
+}
+
+internal class AnimatedValueRunner<T, V : AnimationVector>(
+    var target: T,
+    var converter: TwoWayConverter<T, V>,
+    var spec: AnimationSpec,
+    var visibilityThreshold: T?,
+    val state: MutableState<T>,
+    var displayed: T,
+    private val clock: BroadcastFrameClock?,
+) : FrameCallback, RememberObserver {
+
+    var finished: ((T) -> Unit)? = null
+    private var handle: AutoCloseable? = null
+    private var animation: VectorAnimation? = null
+    private var output: MutableAnimationVector? = null
+    private var started = false
+    private var startTime = 0L
+    private var currentTarget: T = target
+
+    fun changeTarget(newTarget: T) {
+        if (newTarget == target) return
+        target = newTarget
+        if (displayed == target) {
+            stop()
+        } else {
+            ensureScheduled()
+        }
+    }
+
+    private fun ensureScheduled() {
+        if (handle != null) return
+        val frameClock = clock ?: return
+        handle = frameClock.addFrameCallback(this)
+    }
+
+    private fun startAnimation(frameTimeNanos: Long) {
+        val threshold = visibilityThreshold
+            ?.let { converter.convertToVector(it).maxAbs() }
+            ?: DefaultVisibilityThreshold
+        val startVector = converter.convertToVector(displayed)
+        animation = createVectorAnimation(
+            spec,
+            startVector,
+            converter.convertToVector(currentTarget),
+            null,
+            threshold,
+            keyframeConverter = { value -> converter.convertToVector(value as T) },
+        )
+        output = startVector.copyToMutable() as MutableAnimationVector
+        started = true
+        startTime = frameTimeNanos
+    }
+
+    override fun onFrame(frameTimeNanos: Long): Boolean {
+        val latest = target
+        if (latest != currentTarget) {
+            currentTarget = latest
+            if (displayed == currentTarget) {
+                stop()
+                return false
             }
+            startAnimation(frameTimeNanos)
+            return true
+        }
+        if (animation == null) {
+            if (displayed == currentTarget) {
+                stop()
+                return false
+            }
+            startAnimation(frameTimeNanos)
+            return true
+        }
+        if (!started) {
+            started = true
+            startTime = frameTimeNanos
+            return true
+        }
+        val elapsed = (frameTimeNanos - startTime).coerceAtLeast(0L)
+        val active = animation ?: return false
+        val out = output ?: return false
+        if (active.isFinished(elapsed)) {
+            val finalValue = if (active.finalValueIsEnd) {
+                currentTarget
+            } else {
+                active.finalValue(out)
+                converter.convertFromVector(out as V)
+            }
+            displayed = finalValue
+            state.value = finalValue
+            stop()
+            finished?.invoke(finalValue)
+            return false
+        }
+        active.valueAt(elapsed, out)
+        val next = converter.convertFromVector(out as V)
+        displayed = next
+        state.value = next
+        return true
+    }
+
+    internal fun cancel() = stop()
+
+    private fun stop() {
+        handle?.close()
+        handle = null
+        animation = null
+        output = null
+        started = false
+    }
+
+    override fun onRemembered() = Unit
+
+    override fun onForgotten() = stop()
+
+    override fun onAbandoned() = stop()
+}
+
+private suspend fun <T, V : AnimationVector> animateTargetStream(
+    initialTarget: T,
+    targetState: State<T>,
+    converter: TwoWayConverter<T, V>,
+    animationSpec: AnimationSpec,
+    visibilityThreshold: T?,
+    displayed: DisplayedValue<T>,
+    state: MutableState<T>,
+    latestFinished: State<((T) -> Unit)?>,
+) {
+    var currentTarget = initialTarget
+    if (displayed.value == currentTarget) return
+    val threshold = visibilityThreshold
+        ?.let { converter.convertToVector(it).maxAbs() }
+        ?: DefaultVisibilityThreshold
+    var animation = createVectorAnimation(
+        animationSpec,
+        converter.convertToVector(displayed.value),
+        converter.convertToVector(currentTarget),
+        null,
+        threshold,
+        keyframeConverter = { value -> converter.convertToVector(value as T) },
+    )
+    val output = converter.convertToVector(displayed.value).copyToMutable()
+    @Suppress("UNCHECKED_CAST")
+    val typedOutput = output as V
+    var started = false
+    var startTime = 0L
+    while (true) {
+        val frameTime = withFrameNanos { it }
+        val latest = targetState.value
+        if (latest != currentTarget) {
+            currentTarget = latest
+            if (displayed.value == currentTarget) break
+            animation = createVectorAnimation(
+                animationSpec,
+                converter.convertToVector(displayed.value),
+                converter.convertToVector(currentTarget),
+                null,
+                threshold,
+                keyframeConverter = { value -> converter.convertToVector(value as T) },
+            )
+            started = true
+            startTime = frameTime
+            continue
+        }
+        if (!started) {
+            started = true
+            startTime = frameTime
+            continue
+        }
+        val elapsed = (frameTime - startTime).coerceAtLeast(0L)
+        if (animation.isFinished(elapsed)) {
+            val finalValue = if (animation.finalValueIsEnd) {
+                currentTarget
+            } else {
+                animation.finalValue(output)
+                converter.convertFromVector(typedOutput)
+            }
+            displayed.value = finalValue
+            state.value = finalValue
+            latestFinished.value?.invoke(finalValue)
+            break
+        }
+        animation.valueAt(elapsed, output)
+        val next = converter.convertFromVector(typedOutput)
+        displayed.value = next
+        state.value = next
+    }
+}
+
+/**
+ * Animates a [targetState] without reading it during composition, so the
+ * caller's scope is not invalidated by target updates.
+ */
+@Composable
+fun animateFloatAsState(
+    targetState: State<Float>,
+    initialValue: Float,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "FloatAnimation",
+    finishedListener: ((Float) -> Unit)? = null,
+): State<Float> {
+    val state = remember { mutableStateOf(initialValue) }
+    val displayed = remember { DisplayedValue(initialValue) }
+    val latestFinished = rememberUpdatedState(finishedListener)
+    LaunchedEffect(Unit) {
+        snapshotFlow { targetState.value }.collect { initialTarget ->
+            animateTargetStream(
+                initialTarget, targetState, FloatConverter, animationSpec, null,
+                displayed, state, latestFinished,
+            )
         }
     }
     return state
 }
 
 private class DisplayedValue<T>(var value: T)
+
+private class FloatTweenRunner(
+    initial: Float,
+    private val state: MutableState<Float>,
+    private val clock: BroadcastFrameClock?,
+) : FrameCallback, RememberObserver {
+    private var target = initial
+    private var currentTarget = initial
+    private var displayed = initial
+    private var from = initial
+    private var startTime = 0L
+    private var durationNanos = 0L
+    private var easing: Easing = FastOutSlowInEasing
+    private var started = false
+    private var handle: AutoCloseable? = null
+    var finished: ((Float) -> Unit)? = null
+
+    fun updateTarget(newTarget: Float, spec: TweenSpec, listener: ((Float) -> Unit)?) {
+        easing = spec.easing
+        durationNanos = spec.durationMillis * 1_000_000L
+        finished = listener
+        if (newTarget == target) return
+        target = newTarget
+        if (displayed == target) stop() else ensureScheduled()
+    }
+
+    private fun ensureScheduled() {
+        if (handle == null) handle = clock?.addFrameCallback(this)
+    }
+
+    private fun startAt(frameTimeNanos: Long) {
+        from = displayed
+        startTime = frameTimeNanos
+        started = true
+    }
+
+    override fun onFrame(frameTimeNanos: Long): Boolean {
+        val latest = target
+        if (latest != currentTarget) {
+            currentTarget = latest
+            if (displayed == currentTarget) {
+                stop()
+                return false
+            }
+            startAt(frameTimeNanos)
+            return true
+        }
+        if (!started) {
+            started = true
+            startTime = frameTimeNanos
+            return true
+        }
+        val elapsed = (frameTimeNanos - startTime).coerceAtLeast(0L)
+        if (elapsed >= durationNanos) {
+            val finalValue = currentTarget
+            displayed = finalValue
+            state.value = finalValue
+            stop()
+            finished?.invoke(finalValue)
+            return false
+        }
+        val fraction = elapsed.toFloat() / durationNanos
+        val next = from + (currentTarget - from) * easing.transform(fraction.coerceIn(0f, 1f))
+        displayed = next
+        state.value = next
+        return true
+    }
+
+    fun cancel() = stop()
+
+    private fun stop() {
+        handle?.close()
+        handle = null
+        started = false
+    }
+
+    override fun onRemembered() = Unit
+
+    override fun onForgotten() = stop()
+
+    override fun onAbandoned() = stop()
+}
+
+@Stable
+class FloatAnimationState internal constructor(
+    initial: Float,
+    private val clock: BroadcastFrameClock?,
+) : RememberObserver {
+    private val state = mutableStateOf(initial)
+    private var tweenRunner: FloatTweenRunner? = null
+    private var genericRunner: AnimatedValueRunner<Float, AnimationVector1D>? = null
+
+    val value: State<Float> get() = state
+
+    fun updateTarget(
+        targetValue: Float,
+        animationSpec: AnimationSpec = tween(),
+        finishedListener: ((Float) -> Unit)? = null,
+    ) {
+        if (animationSpec is TweenSpec && animationSpec.delayMillis == 0) {
+            val runner = tweenRunner ?: FloatTweenRunner(state.value, state, clock).also {
+                tweenRunner = it
+            }
+            if (genericRunner != null) {
+                genericRunner?.cancel()
+                genericRunner = null
+            }
+            runner.updateTarget(targetValue, animationSpec, finishedListener)
+        } else {
+            if (tweenRunner != null) {
+                tweenRunner?.cancel()
+                tweenRunner = null
+            }
+            val runner = genericRunner ?: AnimatedValueRunner(
+                target = state.value,
+                converter = FloatConverter,
+                spec = animationSpec,
+                visibilityThreshold = null,
+                state = state,
+                displayed = state.value,
+                clock = clock,
+            ).also { genericRunner = it }
+            runner.spec = animationSpec
+            runner.finished = finishedListener
+            runner.changeTarget(targetValue)
+        }
+    }
+
+    override fun onRemembered() = Unit
+
+    override fun onForgotten() {
+        tweenRunner?.cancel()
+        genericRunner?.cancel()
+    }
+
+    override fun onAbandoned() {
+        tweenRunner?.cancel()
+        genericRunner?.cancel()
+    }
+}
+
+@NonRestartableComposable
+@Composable
+fun rememberAnimatedFloat(
+    targetValue: Float,
+    animationSpec: AnimationSpec = tween(),
+    label: String = "FloatAnimation",
+    finishedListener: ((Float) -> Unit)? = null,
+): FloatAnimationState {
+    val handle = remember {
+        FloatAnimationState(targetValue, currentBroadcastFrameClock())
+    }
+    handle.updateTarget(targetValue, animationSpec, finishedListener)
+    return handle
+}
 
 @Composable
 fun animateFloatAsState(

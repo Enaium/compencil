@@ -229,7 +229,9 @@ public final class cn/enaium/compencil/animation/AnimationKt {
 	public static final fun animateDpAsState-FCb5S8Y (FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/State;
 	public static synthetic fun animateDpAsState-FCb5S8Y$default (FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
 	public static final fun animateFloatAsState (FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/State;
+	public static final fun animateFloatAsState (Lcn/enaium/compencil/runtime/State;FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/State;
 	public static synthetic fun animateFloatAsState$default (FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
+	public static synthetic fun animateFloatAsState$default (Lcn/enaium/compencil/runtime/State;FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
 	public static final fun animateIntAsState (ILcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/State;
 	public static synthetic fun animateIntAsState$default (ILcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/runtime/State;
 	public static final fun animateIntOffsetAsState (Lcn/enaium/compencil/geometry/IntOffset;Lcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/runtime/State;
@@ -251,6 +253,8 @@ public final class cn/enaium/compencil/animation/AnimationKt {
 	public static final fun getFastOutSlowInEasing ()Lcn/enaium/compencil/animation/Easing;
 	public static final fun getLinearEasing ()Lcn/enaium/compencil/animation/Easing;
 	public static final fun getLinearOutSlowInEasing ()Lcn/enaium/compencil/animation/Easing;
+	public static final fun rememberAnimatedFloat (FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcn/enaium/compencil/animation/FloatAnimationState;
+	public static synthetic fun rememberAnimatedFloat$default (FLcn/enaium/compencil/animation/AnimationSpec;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcn/enaium/compencil/animation/FloatAnimationState;
 	public static final fun spring (FFLjava/lang/Float;)Lcn/enaium/compencil/animation/AnimationSpec;
 	public static final fun spring (I)Lcn/enaium/compencil/animation/AnimationSpec;
 	public static synthetic fun spring$default (FFLjava/lang/Float;ILjava/lang/Object;)Lcn/enaium/compencil/animation/AnimationSpec;
@@ -606,6 +610,15 @@ public final class cn/enaium/compencil/animation/ExponentialDecaySpec : cn/enaiu
 	public fun getFrictionMultiplier ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class cn/enaium/compencil/animation/FloatAnimationState : cn/enaium/compencil/runtime/RememberObserver {
+	public final fun getValue ()Lcn/enaium/compencil/runtime/State;
+	public fun onAbandoned ()V
+	public fun onForgotten ()V
+	public fun onRemembered ()V
+	public final fun updateTarget (FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun updateTarget$default (Lcn/enaium/compencil/animation/FloatAnimationState;FLcn/enaium/compencil/animation/AnimationSpec;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class cn/enaium/compencil/animation/ImmutableAnimationVector1D : cn/enaium/compencil/animation/AnimationVector {

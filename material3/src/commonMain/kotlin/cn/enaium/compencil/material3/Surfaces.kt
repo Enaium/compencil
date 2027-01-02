@@ -539,10 +539,13 @@ fun Dialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     val appear = remember { AnimatableFloat(0f) }
+    val settled = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         appear.animateTo(1f, tween(160, FastOutSlowInEasing))
+        settled.value = true
     }
     val progress = appear.value
+    val boxModifier = if (settled.value) modifier else modifier.dialogEnter(progress)
     Popup(
         popupPositionProvider = CenteredPopupPositionProvider,
         onDismissRequest = onDismissRequest,
@@ -553,9 +556,7 @@ fun Dialog(
             scrimColor = scheme.scrim,
         ),
     ) {
-        Box(
-            modifier.dialogEnter(progress),
-        ) {
+        Box(boxModifier) {
             content()
         }
     }
@@ -675,10 +676,14 @@ fun Dialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     val appear = remember { AnimatableFloat(0f) }
+    val settled = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         appear.animateTo(1f, tween(160, FastOutSlowInEasing))
+        settled.value = true
     }
     val progress = appear.value
+    val boxModifier = (if (settled.value) modifier else modifier.dialogEnter(progress))
+        .clip(properties.windowShape)
     Popup(
         popupPositionProvider = CenteredPopupPositionProvider,
         onDismissRequest = onDismissRequest,
@@ -692,11 +697,7 @@ fun Dialog(
             scrimColor = scheme.scrim,
         ),
     ) {
-        Box(
-            modifier
-                .dialogEnter(progress)
-                .clip(properties.windowShape),
-        ) {
+        Box(boxModifier) {
             content()
         }
     }

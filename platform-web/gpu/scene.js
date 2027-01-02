@@ -139,7 +139,8 @@ class Scene {
         vertex(0, h, u, vEnd); vertex(w, 0, uEnd, v); vertex(w, h, uEnd, vEnd);
         const previous = this.batches[this.batches.length - 1];
         if (previous && !previous.backdrop && !previous.layer && previous.id === id &&
-            previous.linear === linear && previous.blend === this.blendMode) previous.count += 6;
+            previous.linear === linear && previous.blend === this.blendMode &&
+            this.blendMode <= 15) previous.count += 6;
         else this.batches.push({ first, count: 6, id, linear, blend: this.blendMode });
     }
     beginPath() {

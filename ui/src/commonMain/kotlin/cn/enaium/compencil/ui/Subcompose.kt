@@ -43,6 +43,17 @@ fun rememberSubcomposeLayoutState(): SubcomposeLayoutState = remember { Subcompo
 interface SubcomposeMeasureScope : MeasureScope {
 
     fun subcompose(slotId: Any?, content: @Composable () -> Unit): List<Measurable>
+
+    /**
+     * Returns the cached measurables for [slotId] when its composition and
+     * constraints are already valid for this pass, without creating a new
+     * content lambda. Callers must only use this for content that is stable
+     * for the same slot id; otherwise fall back to [subcompose].
+     */
+    fun cachedMeasurables(slotId: Any?): List<Measurable>? = null
+
+    /** Schedules another layout pass on the next frame without invalidating this one. */
+    fun requestRemeasure() {}
 }
 
 /** Layout that composes slot content on demand while measuring its constraints. */
@@ -78,6 +89,7 @@ internal class SubcomposeNode internal constructor(
     private var policyVersion: Long = 0L
     private val slots = LinkedHashMap<Any?, Slot>()
     private var passCounter: Long = 0L
+    private var orderCounter: Long = 0L
     private var activeScope: SubcomposeMeasureScopeImpl? = null
 
     internal fun updateLayoutState(
@@ -99,14 +111,33 @@ internal class SubcomposeNode internal constructor(
         }
     }
 
+    internal fun requestRemeasure() {
+        composition.requestLayoutAfterFrame()
+    }
+
+    internal fun cachedMeasurables(slotId: Any?): List<Measurable>? {
+        val measureScope = activeScope ?: return null
+        val existing = slots[slotId] ?: return null
+        if (existing.lastPass == measureScope.pass) return existing.measurables
+        val constraints = measureScope.constraints
+        if (existing.constraints != constraints || existing.policyVersion != policyVersion) return null
+        existing.holder.order = orderCounter++
+        existing.lastPass = measureScope.pass
+        if (existing.childVersion != existing.holder.childVersion) {
+            existing.measurables = existing.holder.children.map { child ->
+                SubcomposedChildMeasurable(child, existing.holder)
+            }
+            existing.childVersion = existing.holder.childVersion
+        }
+        return existing.measurables
+    }
+
     internal fun subcompose(slotId: Any?, content: @Composable () -> Unit): List<Measurable> {
         val measureScope = activeScope ?: error("subcompose can only be called while measuring SubcomposeLayout")
         val currentPass = measureScope.pass
         val existing = slots[slotId]
         if (existing != null && existing.lastPass == currentPass) return existing.measurables
-        if (existing != null && children.remove(existing.holder)) {
-            children.add(existing.holder)
-        }
+        existing?.holder?.order = orderCounter++
         val slot = existing ?: Slot(SubcomposeSlotNode(composition)).also { created ->
             created.holder.parent = this
             children.add(created.holder)
@@ -189,6 +220,18 @@ internal class SubcomposeNode internal constructor(
                     }
                 }
             }
+            // Restore subclassing/z-order to the order in which slots were
+            // requested in this pass without per-lookup list churn.
+            for (i in 1 until children.size) {
+                val moved = children[i]
+                val order = (moved as SubcomposeSlotNode).order
+                var j = i - 1
+                while (j >= 0 && (children[j] as SubcomposeSlotNode).order > order) {
+                    children[j + 1] = children[j]
+                    j--
+                }
+                children[j + 1] = moved
+            }
             return result
         } finally {
             activeScope = null
@@ -227,6 +270,8 @@ internal class SubcomposeSlotNode internal constructor(
     composition: UiComposition,
 ) : UiNode("SubcomposeSlot", composition) {
 
+    internal var order: Long = -1L
+
     internal fun markPlaced(child: UiNode) {
         val frame = composition.layoutFrame
         val left = child.absoluteX
@@ -260,17 +305,43 @@ private class SubcomposedChildMeasurable(
     override val node: UiNode,
     private val holder: SubcomposeSlotNode,
 ) : NodeMeasurable {
+    private var delegate: Placeable? = null
+    private var cachedSerial: Long = -1L
+    private var cachedEpoch: Long = -1L
+    private var cachedMinWidth: Int = 0
+    private var cachedMaxWidth: Int = 0
+    private var cachedMinHeight: Int = 0
+    private var cachedMaxHeight: Int = 0
+    private val wrapper = object : Placeable {
+        override val width: Int get() = delegate?.width ?: 0
+        override val height: Int get() = delegate?.height ?: 0
+        override fun place(x: Int, y: Int) {
+            val placeable = delegate ?: return
+            placeable.place(x, y)
+            if (node.placedFrame == node.composition.layoutFrame) holder.markPlaced(node)
+        }
+    }
 
     override fun measure(constraints: Constraints): Placeable {
-        val placeable = node.measureNode(constraints)
-        return object : Placeable {
-            override val width: Int get() = placeable.width
-            override val height: Int get() = placeable.height
-            override fun place(x: Int, y: Int) {
-                placeable.place(x, y)
-                if (node.placedFrame == node.composition.layoutFrame) holder.markPlaced(node)
-            }
+        val current = delegate
+        if (current != null &&
+            node.measureInvalidationSerial == cachedSerial &&
+            node.composition.measureEpoch == cachedEpoch &&
+            constraints.minWidth == cachedMinWidth && constraints.maxWidth == cachedMaxWidth &&
+            constraints.minHeight == cachedMinHeight && constraints.maxHeight == cachedMaxHeight
+        ) {
+            return wrapper
         }
+        val serial = node.measureInvalidationSerial
+        val epoch = node.composition.measureEpoch
+        delegate = node.measureNode(constraints)
+        cachedSerial = serial
+        cachedEpoch = epoch
+        cachedMinWidth = constraints.minWidth
+        cachedMaxWidth = constraints.maxWidth
+        cachedMinHeight = constraints.minHeight
+        cachedMaxHeight = constraints.maxHeight
+        return wrapper
     }
 
     override fun minIntrinsicWidth(height: Int): Int = node.minIntrinsicWidth(height)
@@ -295,4 +366,11 @@ private class SubcomposeMeasureScopeImpl(
 
     override fun subcompose(slotId: Any?, content: @Composable () -> Unit): List<Measurable> =
         node.subcompose(slotId, content)
+
+    override fun cachedMeasurables(slotId: Any?): List<Measurable>? =
+        node.cachedMeasurables(slotId)
+
+    override fun requestRemeasure() {
+        node.requestRemeasure()
+    }
 }

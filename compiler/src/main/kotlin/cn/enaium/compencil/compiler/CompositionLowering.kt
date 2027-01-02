@@ -41,6 +41,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
+import org.jetbrains.kotlin.ir.builders.declarations.buildVariable
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.expressions.impl.IrFunctionExpressionImpl
@@ -67,6 +68,7 @@ private val immutableAnnotation = runtime.child(Name.identifier("Immutable"))
 private val stableMarkerAnnotation = runtime.child(Name.identifier("StableMarker"))
 private val readOnlyComposable = runtime.child(Name.identifier("ReadOnlyComposable"))
 private val nonRestartableComposable = runtime.child(Name.identifier("NonRestartableComposable"))
+private val groupFreeComposable = runtime.child(Name.identifier("GroupFreeComposable"))
 private val scalarTypes = setOf("Boolean", "Byte", "Short", "Char", "Int", "Long", "Float", "Double", "String", "UInt", "ULong", "UShort", "UByte")
     .mapTo(HashSet()) { FqName("kotlin.$it") }
 private val stableBuiltins = scalarTypes + setOf(FqName("kotlin.Unit"), FqName("kotlin.Nothing"))
@@ -100,6 +102,8 @@ private val stableFrameworkTypes = setOf(
     FqName("cn.enaium.compencil.foundation.FlowColumnOverflow"),
     FqName("cn.enaium.compencil.ui.Alignment"),
     FqName("cn.enaium.compencil.ui.ContentScale"),
+    FqName("cn.enaium.compencil.ui.MutableInteractionSource"),
+    FqName("cn.enaium.compencil.ui.VisualTransformation"),
     FqName("cn.enaium.compencil.runtime.State"),
     FqName("cn.enaium.compencil.runtime.MutableState"),
 )
@@ -109,6 +113,7 @@ private val stableCollectionTypes = setOf(
     FqName("kotlin.collections.Map"),
     FqName("kotlin.Pair"),
     FqName("kotlin.Triple"),
+    FqName("kotlin.ranges.ClosedFloatingPointRange"),
 )
 
 private object Diagnostics : BaseDiagnosticRendererFactory() {
@@ -125,14 +130,23 @@ internal class CompositionLowering : IrGenerationExtension {
         val rememberLambda = pluginContext.referenceFunctions(
             CallableId(runtime, Name.identifier("rememberComposableLambda")),
         ).firstOrNull { it.owner.typeParameters.size == 1 }
+        val fixedLambdaHelpers = (0..5).associateWith { count ->
+            pluginContext.referenceFunctions(
+                CallableId(runtime, Name.identifier("rememberComposableLambda$count")),
+            ).firstOrNull { it.owner.typeParameters.size == 1 }
+        }
         val sealedSubclasses = collectSealedSubclasses(moduleFragment.files)
+        val slotFreeFunctions = collectSlotFreeFunctions(moduleFragment.files, pluginContext)
         for (file in moduleFragment.files) {
             val finder = pluginContext.finderForSource(file)
             val composer = finder.findClass(ClassId(runtime, Name.identifier("Composer"))) ?: continue
             val current = finder.findProperties(CallableId(runtime, Name.identifier("currentComposer")))
                 .single().owner.getter!!.symbol
             file.transform(
-                GroupCalls(pluginContext, composer.owner, current, rememberLambda, sealedSubclasses),
+                GroupCalls(
+                    pluginContext, composer.owner, current, rememberLambda, fixedLambdaHelpers,
+                    sealedSubclasses, slotFreeFunctions,
+                ),
                 null,
             )
         }
@@ -153,15 +167,192 @@ private fun collectSealedSubclasses(files: List<IrFile>): Map<IrClassSymbol, Lis
     return result
 }
 
+private fun IrType.hasSimpleStabilityAnnotation(): Boolean {
+    if (hasAnnotation(stableAnnotation) || hasAnnotation(immutableAnnotation)) return true
+    val annotations = (this as? IrSimpleType)?.annotations ?: return false
+    for (annotation in annotations) {
+        val marker = annotation.symbol.owner
+        if (marker.hasAnnotation(stableMarkerAnnotation)) return true
+    }
+    return false
+}
+
+private fun isSimpleStableType(type: IrType): Boolean {
+    if (type.hasSimpleStabilityAnnotation()) return true
+    if (type.isFunctionOrKFunction()) return true
+    val simple = type as? IrSimpleType ?: return false
+    val owner = (simple.classifier as? IrClassSymbol)?.owner ?: return false
+    val fqName = owner.fqNameWhenAvailable
+    if (fqName != null && (fqName in stableBuiltins || fqName in stableFrameworkTypes)) return true
+    if (owner.isEnumClass) return true
+    if (owner.hasAnnotation(stableAnnotation) || owner.hasAnnotation(immutableAnnotation)) return true
+    return false
+}
+
+/**
+ * A default argument is invariant when it is a compile-time constant or a
+ * singleton object reference. Omitting such an argument can participate in
+ * stateless skipping without re-evaluating its expression on skipped calls.
+ */
+private fun isInvariantDefaultArgument(expression: IrExpression?): Boolean = when (expression) {
+    is IrConst -> true
+    is IrGetObjectValue -> true
+    is IrGetEnumValue -> true
+    is IrBlock -> expression.statements.size == 1 &&
+        isInvariantDefaultArgument(expression.statements[0] as? IrExpression)
+    is IrTypeOperatorCall -> isInvariantDefaultArgument(expression.argument)
+    else -> false
+}
+
+private fun collectSlotFreeFunctions(files: List<IrFile>, context: IrPluginContext): Set<IrSimpleFunctionSymbol> {
+    val candidates = LinkedHashMap<IrSimpleFunctionSymbol, IrSimpleFunction>()
+    val helpers = HashMap<IrSimpleFunctionSymbol, IrSimpleFunction>()
+    fun visitDeclarations(declarations: List<IrDeclaration>) {
+        for (declaration in declarations) {
+            if (declaration is IrSimpleFunction && declaration.body != null &&
+                (declaration.parent is IrFile || declaration.parent is IrClass)
+            ) {
+                if (declaration.hasAnnotation(composable) && !declaration.isInline && !declaration.isSuspend) {
+                    val parameters = declaration.parameters
+                    val eligible = declaration.returnType == context.irBuiltIns.unitType &&
+                        parameters.size in 1..8 &&
+                        !declaration.hasAnnotation(readOnlyComposable) &&
+                        !declaration.hasAnnotation(nonRestartableComposable) &&
+                        !declaration.hasAnnotation(groupFreeComposable) &&
+                        parameters.all { parameter ->
+                            parameter.kind == org.jetbrains.kotlin.ir.declarations.IrParameterKind.Regular &&
+                                parameter.varargElementType == null &&
+                                isSimpleStableType(parameter.type)
+                        }
+                    if (eligible) candidates[declaration.symbol] = declaration
+                } else if (!declaration.hasAnnotation(composable) && !declaration.isSuspend) {
+                    helpers[declaration.symbol] = declaration
+                }
+            }
+            if (declaration is IrClass) visitDeclarations(declaration.declarations)
+        }
+    }
+    for (file in files) visitDeclarations(file.declarations)
+    val slotFree = candidates.keys.toMutableSet()
+    val helperSafe = HashMap<IrSimpleFunctionSymbol, Boolean>()
+    var changed = true
+    while (changed) {
+        changed = false
+        for ((symbol, function) in candidates) {
+            if (symbol !in slotFree) continue
+            if (bodyNeedsComposer(function.body, slotFree, helpers, helperSafe, HashSet())) {
+                slotFree.remove(symbol)
+                changed = true
+            }
+        }
+    }
+    return slotFree
+}
+
+private fun helperNeedsComposer(
+    function: IrSimpleFunction,
+    slotFree: Set<IrSimpleFunctionSymbol>,
+    helpers: Map<IrSimpleFunctionSymbol, IrSimpleFunction>,
+    helperSafe: MutableMap<IrSimpleFunctionSymbol, Boolean>,
+    visiting: MutableSet<IrSimpleFunctionSymbol>,
+): Boolean {
+    helperSafe[function.symbol]?.let { return !it }
+    if (!visiting.add(function.symbol)) return false
+    val needed = bodyNeedsComposer(function.body, slotFree, helpers, helperSafe, visiting)
+    visiting.remove(function.symbol)
+    helperSafe[function.symbol] = !needed
+    return needed
+}
+
+private fun bodyNeedsComposer(
+    body: IrBody?,
+    slotFree: Set<IrSimpleFunctionSymbol>,
+    helpers: Map<IrSimpleFunctionSymbol, IrSimpleFunction>,
+    helperSafe: MutableMap<IrSimpleFunctionSymbol, Boolean>,
+    visiting: MutableSet<IrSimpleFunctionSymbol>,
+): Boolean {
+    if (body == null) return false
+    var needed = false
+    body.acceptVoid(object : IrVisitorVoid() {
+        override fun visitElement(element: IrElement) {
+            element.acceptChildrenVoid(this)
+        }
+
+        override fun visitCall(expression: IrCall) {
+            val target = expression.symbol.owner
+            val targetName = target.fqNameWhenAvailable?.asString()
+            val targetComposable = target.hasAnnotation(composable)
+            val runtimeCall = targetName?.startsWith("cn.enaium.compencil.runtime.") == true
+            if (!targetComposable && target.name.asString() == "invoke") {
+                needed = true
+            }
+            if (targetComposable) {
+                if (target.hasAnnotation(readOnlyComposable)) {
+                    // Read-only calls emit no groups.
+                } else if (target.hasAnnotation(groupFreeComposable) ||
+                    target is IrSimpleFunction && target.symbol in slotFree
+                ) {
+                    // Direct calls; lambda candidates still need checking below.
+                } else if (target.isInline) {
+                    // Inline composables run in the caller but still own slot writes.
+                    needed = true
+                } else {
+                    needed = true
+                }
+            } else if (runtimeCall) {
+                // State reads, composition-local reads and currentComposer all
+                // cross the runtime and must stay inside a restart scope.
+                needed = true
+            } else if (target is IrSimpleFunction) {
+                val helper = helpers[target.symbol]
+                if (helper != null && helperNeedsComposer(helper, slotFree, helpers, helperSafe, visiting)) {
+                    needed = true
+                }
+            }
+            if (targetComposable && !target.isInline && !runtimeCall) {
+                for (parameter in target.parameters) {
+                    if (parameter.kind != org.jetbrains.kotlin.ir.declarations.IrParameterKind.Regular &&
+                        parameter.kind != org.jetbrains.kotlin.ir.declarations.IrParameterKind.ExtensionReceiver
+                    ) continue
+                    val argument = expression.arguments.getOrNull(parameter.indexInParameters) ?: continue
+                    val composableParameter = parameter.type.hasAnnotation(composable)
+                    val functionParameter = parameter.type.isFunctionOrKFunction()
+                    if (!composableParameter && !functionParameter) continue
+                    val memoized = composableParameter || (!runtimeCall && functionParameter)
+                    if (memoized && unwrapLambdaForAnalysis(argument) != null) needed = true
+                }
+            }
+            super.visitCall(expression)
+        }
+
+        override fun visitFunctionExpression(expression: IrFunctionExpression) {
+            if (expression.type.hasAnnotation(composable)) {
+                needed = true
+                return
+            }
+            super.visitFunctionExpression(expression)
+        }
+    })
+    return needed
+}
+
+private fun unwrapLambdaForAnalysis(expression: IrExpression?): IrFunctionExpression? = when (expression) {
+    is IrFunctionExpression -> expression
+    is IrTypeOperatorCall -> unwrapLambdaForAnalysis(expression.argument)
+    is IrBlock -> (expression.statements.lastOrNull() as? IrExpression)?.let(::unwrapLambdaForAnalysis)
+    else -> null
+}
+
 private class GroupCalls(
     private val context: IrPluginContext,
     composer: IrClass,
     private val current: IrSimpleFunctionSymbol,
     private val rememberLambda: IrSimpleFunctionSymbol?,
+    private val fixedLambdaHelpers: Map<Int, IrSimpleFunctionSymbol?>,
     private val sealedSubclasses: Map<IrClassSymbol, List<IrClass>>,
+    private val slotFreeFunctions: Set<IrSimpleFunctionSymbol>,
 ) : IrElementTransformerVoidWithContext() {
     private val composerType = composer.defaultType
-    private val canRestart = composer.properties.single { it.name.asString() == "canRestartCalls" }.getter!!.symbol
     private val inputMatchingRestart = composer.functions.firstOrNull {
         it.name.asString() == "restartCallWithInputMatching" &&
             it.parameters.count { parameter -> parameter.kind == IrParameterKind.Regular } == 4
@@ -172,6 +363,17 @@ private class GroupCalls(
                 it.parameters.count { parameter -> parameter.kind == IrParameterKind.Regular } == 3
         }
         ?: error("Compencil runtime exposes no compatible restartCall compiler entry point")
+    private val fixedRestart = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 23).associateWith { count ->
+        composer.functions.firstOrNull { it.name.asString() == "restartCallWithInputMatching$count" }
+    }
+    private val skipRestart = (1..23).associateWith { count ->
+        composer.functions.firstOrNull { it.name.asString() == "trySkipCall$count" }?.symbol
+            ?: composer.functions.firstOrNull { it.name.asString() == "trySkipRestart$count" }?.symbol
+    }
+    private val beginStateless = (1..8).associateWith { count ->
+        composer.functions.firstOrNull { it.name.asString() == "beginStateless$count" }?.symbol
+    }
+    private val endStateless = composer.functions.single { it.name.asString() == "endStateless" }.symbol
     private val start = composer.functions.single { it.name.asString() == "startCallGroup" }.symbol
     private val movableStart = composer.functions.single { it.name.asString() == "startMovableCallGroup" }.symbol
     private val end = composer.functions.single { it.name.asString() == "endCallGroup" }.symbol
@@ -183,6 +385,8 @@ private class GroupCalls(
     private val readOnlyFunctions = ArrayList<Boolean>(4)
     private var allowed = false
     private var composerParameter: IrValueParameter? = null
+    private var composerVariable: IrVariable? = null
+    private var composerVariableUsed = false
 
     private val currentReadOnly: Boolean get() = readOnlyFunctions.lastOrNull() ?: false
 
@@ -288,6 +492,7 @@ private class GroupCalls(
         if (simple.arguments.any { it is IrStarProjection }) return false
         val declaration = classSymbol.owner
         if (declaration.hasStabilityAnnotation()) return true
+        if (declaration.isEnumClass) return true
         if (declaration.modality == Modality.SEALED) {
             if (simple.arguments.isNotEmpty()) return false
             val subclasses = sealedSubclasses[classSymbol].orEmpty()
@@ -345,10 +550,14 @@ private class GroupCalls(
     }
 
     private fun isRestartable(declaration: IrFunction): Boolean {
+        if (declaration is IrSimpleFunction && declaration.symbol in slotFreeFunctions) return false
         if (declaration.returnType != context.irBuiltIns.unitType) return false
         if (declaration.isSuspend || declaration.isInline || declaration.body == null) return false
         if (declaration !is IrSimpleFunction || declaration.origin == IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA) return false
-        if (declaration.hasAnnotation(readOnlyComposable) || declaration.hasAnnotation(nonRestartableComposable)) return false
+        if (declaration.hasAnnotation(readOnlyComposable) ||
+            declaration.hasAnnotation(nonRestartableComposable) ||
+            declaration.hasAnnotation(groupFreeComposable)
+        ) return false
         if (declaration.parent !is IrFile && declaration.parent !is IrClass) return false
         return inputMatchingRestart != null || declaration.parameters.all { it.type.isStable() }
     }
@@ -397,9 +606,15 @@ private class GroupCalls(
     override fun visitValueParameterNew(declaration: IrValueParameter): IrStatement {
         if (declaration.type.hasAnnotation(composable)) markLambda(declaration.defaultValue?.expression, composableLambdas)
         val previous = composerParameter
+        val previousVariable = composerVariable
+        val previousVariableUsed = composerVariableUsed
         composerParameter = null // Defaults execute before the implementation receives its Composer.
+        composerVariable = null
+        composerVariableUsed = false
         val result = super.visitValueParameterNew(declaration)
         composerParameter = previous
+        composerVariable = previousVariable
+        composerVariableUsed = previousVariableUsed
         return result
     }
 
@@ -426,6 +641,8 @@ private class GroupCalls(
     override fun visitFunctionNew(declaration: IrFunction): IrStatement {
         val previousAllowed = allowed
         val previousComposer = composerParameter
+        val previousVariable = composerVariable
+        val previousVariableUsed = composerVariableUsed
         val inline = inlineLambdas.remove(declaration)
         val readOnly = isReadOnly(declaration) || (inline && currentReadOnly)
         allowed = inline || composableLambdas.remove(declaration) || declaration.isComposable()
@@ -433,12 +650,15 @@ private class GroupCalls(
         if (allowed && declaration is IrSimpleFunction && declaration.isSuspend) {
             diagnose(declaration, "A @Composable body cannot suspend during a composition pass")
         }
+        val simpleComposable = declaration is IrSimpleFunction && !declaration.isInline &&
+            !declaration.isSuspend && declaration.body != null &&
+            declaration.origin != IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
+        val defaultStub = declaration.origin == IrDeclarationOrigin.FUNCTION_FOR_DEFAULT_PARAMETER
+        val eligible = simpleComposable && isRestartable(declaration)
         // Keep exported signatures, virtual dispatch, default arguments and function
-        // references intact. The local implementation captures the source parameters
-        // and takes a real hidden Composer. Inline bodies keep their return targets.
-        val implementation = if (allowed && !inline && declaration is IrSimpleFunction &&
-            !declaration.isInline && !declaration.isSuspend && declaration.body != null &&
-            declaration.origin != IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA) {
+        // references intact. Restartable bodies take a hidden Composer through a local
+        // implementation; non-restartable and value-returning bodies lower directly.
+        val implementation = if (allowed && !inline && simpleComposable && (eligible || defaultStub)) {
             context.irFactory.buildFun {
                 name = Name.identifier("composedBody")
                 visibility = DescriptorVisibilities.LOCAL
@@ -448,6 +668,29 @@ private class GroupCalls(
             }.apply { parent = declaration }
         } else null
         composerParameter = implementation?.addValueParameter("composer", composerType) ?: previousComposer.takeIf { inline }
+        composerVariable = null
+        composerVariableUsed = false
+        if (implementation == null && allowed && !inline && simpleComposable && !eligible && !defaultStub) {
+            val direct = buildVariable(
+                parent = declaration,
+                startOffset = declaration.startOffset,
+                endOffset = declaration.endOffset,
+                origin = IrDeclarationOrigin.IR_TEMPORARY_VARIABLE,
+                name = Name.identifier("composer"),
+                type = composerType,
+                isVar = false,
+                isConst = false,
+                isLateinit = false,
+            )
+            val directBuilder = DeclarationIrBuilder(
+                context,
+                declaration.symbol,
+                declaration.startOffset,
+                declaration.endOffset,
+            )
+            direct.initializer = directBuilder.irCall(current)
+            composerVariable = direct
+        }
         if (implementation != null) returnTargets[declaration.symbol] = implementation.symbol
         super.visitFunctionNew(declaration)
         readOnlyFunctions.removeAt(readOnlyFunctions.lastIndex)
@@ -460,24 +703,53 @@ private class GroupCalls(
                 +implementation
                 val active = irTemporary(irCall(current), "composer")
                 val direct = irCall(implementation.symbol).apply { arguments[0] = irGet(active) }
-                val eligible = declaration is IrSimpleFunction && isRestartable(declaration)
                 +irReturn(if (eligible) {
-                    val call = irCall(restart.symbol).apply {
+                    val parameters = declaration.parameters
+                    val fixed = if (inputMatchingRestart != null) fixedRestart[parameters.size] else null
+                    val call = irCall(fixed?.symbol ?: restart.symbol).apply {
                         arguments[0] = irGet(active)
                         arguments[1] = irString("${declaration.fqNameWhenAvailable}@${declaration.startOffset}")
-                        arguments[2] = irVararg(context.irBuiltIns.anyNType, declaration.parameters.map { irGet(it) })
-                        if (inputMatchingRestart != null) {
-                            arguments[3] = irBoolean(declaration.parameters.all { it.type.isStable() })
-                            arguments[4] = restartLambda(declaration, implementation)
+                        if (fixed != null) {
+                            var argumentIndex = 2
+                            for (parameter in parameters) {
+                                arguments[argumentIndex++] = irGet(parameter)
+                            }
+                            arguments[argumentIndex++] = irBoolean(parameters.all { it.type.isStable() })
+                            arguments[argumentIndex] = restartLambda(declaration, implementation)
                         } else {
-                            arguments[3] = restartLambda(declaration, implementation)
+                            arguments[2] = irVararg(context.irBuiltIns.anyNType, parameters.map { irGet(it) })
+                            if (inputMatchingRestart != null) {
+                                arguments[3] = irBoolean(parameters.all { it.type.isStable() })
+                                arguments[4] = restartLambda(declaration, implementation)
+                            } else {
+                                arguments[3] = restartLambda(declaration, implementation)
+                            }
                         }
                     }
-                    irIfThenElse(declaration.returnType, irCall(canRestart).apply { arguments[0] = irGet(active) }, call, direct)
+                    call
                 } else direct)
+            }
+        } else if (composerVariable != null && composerVariableUsed) {
+            val variable = composerVariable!!
+            val body = declaration.body
+            declaration.body = if (body is IrBlockBody) {
+                body.statements.add(0, variable)
+                body
+            } else {
+                DeclarationIrBuilder(
+                    context,
+                    declaration.symbol,
+                    declaration.startOffset,
+                    declaration.endOffset,
+                ).irBlockBody {
+                    +variable
+                    if (body is IrExpressionBody) +irReturn(body.expression)
+                }
             }
         }
         composerParameter = previousComposer
+        composerVariable = previousVariable
+        composerVariableUsed = previousVariableUsed
         allowed = previousAllowed
         return declaration
     }
@@ -553,13 +825,59 @@ private class GroupCalls(
         val creationType = context.irBuiltIns.functionN(0).typeWith(lambdaType)
         val creationLambda = IrFunctionExpressionImpl(offset, endOffset, creationType, creationFunction, IrStatementOrigin.LAMBDA)
         val builder = DeclarationIrBuilder(context, currentScope!!.scope.scopeOwnerSymbol, offset, endOffset)
+        val mutableCaptures = captureResult.mutableCaptures
+        val allCaptures = captures + mutableCaptures
+        val fixedHelper = if (allCaptures.size <= 5) fixedLambdaHelpers[allCaptures.size] else null
         return builder.irBlock(resultType = lambdaType) {
-            val call = irCall(helper.owner)
+            val replacements = HashMap<IrValueSymbol, IrVariable>()
+            for (capture in mutableCaptures) {
+                val temporary = irTemporary(irGet(capture.owner.type, capture), "capture")
+                replacements[capture] = temporary
+            }
+            if (replacements.isNotEmpty()) rewriteCaptureReads(lambda.function, replacements)
+            val call = irCall((fixedHelper ?: helper).owner)
             call.typeArguments[0] = lambdaType
-            call.arguments[0] = irVararg(context.irBuiltIns.anyNType, captures.map { irGet(it.owner.type, it) })
-            call.arguments[1] = creationLambda
+            if (fixedHelper != null) {
+                for (index in allCaptures.indices) {
+                    val capture = allCaptures[index]
+                    val temporary = replacements[capture]
+                    call.arguments[index] = if (temporary != null) {
+                        irGet(temporary.type, temporary.symbol)
+                    } else {
+                        irGet(capture.owner.type, capture)
+                    }
+                }
+                call.arguments[allCaptures.size] = creationLambda
+            } else {
+                call.arguments[0] = irVararg(context.irBuiltIns.anyNType, allCaptures.map { capture ->
+                    val temporary = replacements[capture]
+                    if (temporary != null) {
+                        irGet(temporary.type, temporary.symbol)
+                    } else {
+                        irGet(capture.owner.type, capture)
+                    }
+                })
+                call.arguments[1] = creationLambda
+            }
             +call
         }
+    }
+
+    private fun rewriteCaptureReads(
+        lambda: IrFunction,
+        replacements: Map<IrValueSymbol, IrVariable>,
+    ) {
+        lambda.body?.acceptVoid(object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) {
+                element.acceptChildrenVoid(this)
+            }
+
+            override fun visitGetValue(expression: IrGetValue) {
+                val replacement = replacements[expression.symbol]
+                if (replacement != null) expression.symbol = replacement.symbol
+                super.visitGetValue(expression)
+            }
+        })
     }
 
     private fun collectLocalSymbols(lambda: IrFunction): Set<IrValueSymbol> {
@@ -595,6 +913,7 @@ private class GroupCalls(
 
     private class CaptureResult(
         val captures: List<IrValueSymbol>,
+        val mutableCaptures: List<IrValueSymbol>,
         val opaque: Boolean,
     )
 
@@ -611,6 +930,7 @@ private class GroupCalls(
 
     private fun collectCaptures(lambda: IrFunction, locals: Set<IrValueSymbol>): CaptureResult {
         val captures = LinkedHashSet<IrValueSymbol>()
+        val mutableCaptures = LinkedHashSet<IrValueSymbol>()
         var opaque = false
         lambda.body?.acceptVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) {
@@ -621,9 +941,9 @@ private class GroupCalls(
                 val symbol = expression.symbol
                 val owner = symbol.owner
                 if (symbol !in locals && owner is IrVariable && owner.isVar) {
-                    // A mutable local is captured by reference through a box whose cell
-                    // changes between recompositions. Reusing the lambda would mutate stale state.
-                    opaque = true
+                    // Snapshot the current value into an immutable temporary and key the
+                    // memoized lambda on it. Assignments inside the lambda stay opaque.
+                    if (symbol !in mutableCaptures) mutableCaptures.add(symbol)
                 } else if (symbol !in locals && (owner is IrValueParameter || owner is IrVariable)) {
                     captures.add(symbol)
                 }
@@ -660,7 +980,30 @@ private class GroupCalls(
                 expression.function.body?.acceptVoid(this)
             }
         })
-        return CaptureResult(captures.toList(), opaque)
+        return CaptureResult(captures.toList(), mutableCaptures.toList(), opaque)
+    }
+
+    private fun callerSkipHelper(expression: IrCall, target: IrFunction): IrSimpleFunctionSymbol? {
+        if (expression.dispatchReceiver != null) return null
+        if (target !is IrSimpleFunction) return null
+        if (target.isSuspend || target.isInline) return null
+        if (target.returnType != context.irBuiltIns.unitType) return null
+        if (target.parent is IrFunction || target.parent is IrProperty) return null
+        if (target.isFakeOverride || target.modality == Modality.ABSTRACT) return null
+        if (target.hasAnnotation(nonRestartableComposable) || target.hasAnnotation(readOnlyComposable) ||
+            target.hasAnnotation(groupFreeComposable)
+        ) return null
+        val fqName = target.fqNameWhenAvailable?.asString() ?: return null
+        if (fqName.startsWith("cn.enaium.compencil.runtime.")) return null
+        if (target.name.asString().contains('$')) return null
+        val parameters = target.parameters
+        if (parameters.size !in 1..23) return null
+        for (parameter in parameters) {
+            if (parameter.kind != IrParameterKind.Regular || parameter.varargElementType != null) return null
+            if (expression.arguments.getOrNull(parameter.indexInParameters) == null) return null
+            if (!parameter.type.isStable()) return null
+        }
+        return skipRestart[parameters.size]
     }
 
     override fun visitCall(expression: IrCall): IrExpression {
@@ -682,8 +1025,14 @@ private class GroupCalls(
                 readOnly = true,
             )
         }
+        val targetFqName = target.fqNameWithoutFileClassesWhenAvailable?.asString()
+        if (target.hasAnnotation(readOnlyComposable) ||
+            target.hasAnnotation(groupFreeComposable)
+        ) {
+            return expression
+        }
         // An explicit movable key owns its identity across loop reordering.
-        val fqName = target.fqNameWithoutFileClassesWhenAvailable?.asString()
+        val fqName = targetFqName
         val groupStart = when (fqName) {
             "cn.enaium.compencil.runtime.key", "cn.enaium.compencil.ui.key" -> movableStart
             else -> start
@@ -691,13 +1040,99 @@ private class GroupCalls(
         val fileName = entry.name.substringAfterLast('/').substringAfterLast('\\')
         val site = "${currentFile.module.name}/${currentFile.packageFqName}/$fileName@${expression.startOffset}:${expression.endOffset}"
         val builder = DeclarationIrBuilder(context, currentScope!!.scope.scopeOwnerSymbol, expression.startOffset, expression.endOffset)
-        return builder.irBlock(resultType = expression.type) {
-            val active = composerParameter ?: irTemporary(irCall(current), "composer")
+        if (target.symbol in slotFreeFunctions) {
+            val parameters = target.parameters
+            val statelessHelper = parameters.size.let { beginStateless[it] }
+            if (statelessHelper != null) {
+                var supported = true
+                for (index in parameters.indices) {
+                    val parameter = parameters[index]
+                    val argument = expression.arguments[parameter.indexInParameters]
+                    if (argument == null && !isInvariantDefaultArgument(parameter.defaultValue?.expression)) {
+                        supported = false
+                        break
+                    }
+                }
+                if (supported) {
+                    return builder.irBlock(resultType = expression.type) {
+                        val directComposer = composerVariable?.also { composerVariableUsed = true }
+                        val active = composerParameter ?: directComposer ?: irTemporary(irCall(current), "composer")
+                        val temps = arrayOfNulls<IrVariable>(parameters.size)
+                        for (index in parameters.indices) {
+                            val parameter = parameters[index]
+                            val argument = expression.arguments[parameter.indexInParameters]
+                            if (argument != null) {
+                                val temp = irTemporary(argument, "arg$index")
+                                temps[index] = temp
+                                expression.arguments[parameter.indexInParameters] = irGet(temp)
+                            }
+                        }
+                        val skipCall = irCall(statelessHelper).apply {
+                            arguments[0] = irGet(active)
+                            arguments[1] = irString(site)
+                            for (index in parameters.indices) {
+                                val temp = temps[index]
+                                arguments[index + 2] = if (temp != null) irGet(temp) else irNull()
+                            }
+                        }
+                        val skipped = irTemporary(skipCall, "skipped")
+                        +irIfThenElse(
+                            expression.type,
+                            irGet(skipped),
+                            irUnit(),
+                            irTry(
+                                expression.type,
+                                expression,
+                                emptyList(),
+                                irCall(endStateless).apply { arguments[0] = irGet(active) },
+                            ),
+                        )
+                    }
+                }
+            }
+            return expression
+        }
+        val builder2 = builder
+        return builder2.irBlock(resultType = expression.type) {
+        val directComposer = composerVariable?.also { composerVariableUsed = true }
+        val active = composerParameter ?: directComposer ?: irTemporary(irCall(current), "composer")
+        val skipHelper = callerSkipHelper(expression, target)
+        if (skipHelper != null) {
+            val parameters = target.parameters
+            val temps = arrayOfNulls<IrVariable>(parameters.size)
+            for (index in parameters.indices) {
+                val parameter = parameters[index]
+                val argument = expression.arguments[parameter.indexInParameters]!!
+                val temp = irTemporary(argument, "arg$index")
+                temps[index] = temp
+                expression.arguments[parameter.indexInParameters] = irGet(temp)
+            }
+            val skipCall = irCall(skipHelper).apply {
+                arguments[0] = irGet(active)
+                arguments[1] = irString(site)
+                for (index in parameters.indices) {
+                    arguments[index + 2] = irGet(temps[index]!!)
+                }
+            }
+            val skipped = irTemporary(skipCall, "skipped")
+            +irTry(
+                expression.type,
+                irIfThenElse(expression.type, irGet(skipped), irUnit(), expression),
+                emptyList(),
+                irIfThenElse(
+                    context.irBuiltIns.unitType,
+                    irGet(skipped),
+                    irUnit(),
+                    irCall(end).apply { arguments[0] = irGet(active) },
+                ),
+            )
+        } else {
             +irCall(groupStart).apply {
                 arguments[0] = irGet(active)
                 arguments[1] = irString(site)
             }
             +irTry(expression.type, expression, emptyList(), irCall(end).apply { arguments[0] = irGet(active) })
+        }
         }
     }
 }

@@ -30,6 +30,8 @@ import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.graphics.text.TextMeasurer
 import cn.enaium.compencil.graphics.text.sp
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BoxWithConstraints
@@ -133,6 +135,8 @@ private data class StepBasedTextAutoSize(
 }
 
 /** Foundation basic text component with optional auto-sizing. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun BasicText(
     text: String,

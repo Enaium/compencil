@@ -92,11 +92,14 @@ open class UiNode internal constructor(
     internal val isRoot: Boolean = false,
 ) {
 
-    internal var parent: UiNode? = null
+        internal var parent: UiNode? = null
     internal val semanticsId = composition.allocateNodeId()
-    internal var placedFrame = -1L
-    internal var emissionVersion = 0L
-    internal var childVersion = 0L
+        internal var placedFrame = -1L
+        internal var placementInvalidated = false
+        internal var placementSubtreeInvalidated = false
+    internal var placementDependencies: ArrayList<Any>? = null
+        internal var emissionVersion = 0L
+        internal var childVersion = 0L
     internal var hasDrawModifiers = false
         private set
     internal var hasOnPlaced = false
@@ -115,13 +118,13 @@ open class UiNode internal constructor(
     internal var hoverableElements: List<HoverableElement>? = null
         private set
 
-    internal val children = ArrayList<UiNode>()
+        internal val children = ArrayList<UiNode>()
 
     private var measureValid = false
     private var measuredConstraints: Constraints? = null
     private var measuredPlaceable: Placeable? = null
     private var measuredEpoch = -1L
-    private var measureInvalidationSerial = 0L
+    internal var measureInvalidationSerial = 0L
     private var layoutDependencies: ArrayList<Any>? = null
 
     var modifier: Modifier = Modifier
@@ -170,6 +173,8 @@ open class UiNode internal constructor(
             var nextOnSizeChanged = false
             var nextWeight: WeightElement? = null
             var nextAlignment: Alignment? = null
+            var nextAlignBy: AlignByElement? = null
+            var nextMatchParent = false
             var pointerList: ArrayList<SuspendPointerInputElement>? = null
             var focusList: ArrayList<OnFocusChangedElement>? = null
             var hoverList: ArrayList<HoverableElement>? = null
@@ -189,6 +194,8 @@ open class UiNode internal constructor(
                     }
                     is WeightElement -> nextWeight = element
                     is AlignElement -> nextAlignment = element.alignment
+                    is AlignByElement -> nextAlignBy = element
+                    is MatchParentSizeElement -> nextMatchParent = true
                     is SuspendPointerInputElement -> {
                         val list = pointerList ?: ArrayList<SuspendPointerInputElement>(2).also { pointerList = it }
                         list.add(element)
@@ -221,6 +228,8 @@ open class UiNode internal constructor(
             isModal = modal
             weightElement = nextWeight
             alignmentValue = nextAlignment
+            alignByElement = nextAlignBy
+            matchParentSize = nextMatchParent
             if (wasModal != modal) layoutChanged = true
             hasDrawModifiers = draws
             pointerInputElements = pointerList
@@ -268,21 +277,18 @@ open class UiNode internal constructor(
     internal fun shiftSubtree(dx: Int, dy: Int, frame: Long, previousFrame: Long) {
         absoluteX += dx
         absoluteY += dy
-        contentX += dx
-        contentY += dy
+        if (this is SelectableTextNode) {
+            contentX += dx
+            contentY += dy
+        }
         placedFrame = frame
         if (isModal) composition.inputDispatcher.placeModal(this)
         if (layers.isNotEmpty()) {
             for (index in layers.indices) {
                 val layer = layers[index] ?: continue
                 layer.frame = frame
-                val rect = layer.rect
-                layer.rect = Rect(
-                    rect.left + dx,
-                    rect.top + dy,
-                    rect.right + dx,
-                    rect.bottom + dy,
-                )
+                layer.shiftX += dx
+                layer.shiftY += dy
             }
         }
         for (index in children.indices) {
@@ -372,12 +378,29 @@ open class UiNode internal constructor(
         private set
 
     // The inner rectangle of a layout modifier can move or resize independently of its node.
-    private class LayerBounds(var frame: Long, var rect: Rect)
+    private class LayerBounds(var frame: Long, var rect: Rect) {
+        var shiftX: Int = 0
+        var shiftY: Int = 0
+    }
     private var layers: Array<LayerBounds?> = emptyArray()
 
     internal fun innerBounds(index: Int): Rect? {
         val layer = layers.getOrNull(index) ?: return null
-        return if (layer.frame == composition.layoutFrame) layer.rect else null
+        if (layer.frame != composition.layoutFrame) return null
+        val shiftX = layer.shiftX
+        val shiftY = layer.shiftY
+        if (shiftX != 0 || shiftY != 0) {
+            val rect = layer.rect
+            layer.rect = Rect(
+                rect.left + shiftX,
+                rect.top + shiftY,
+                rect.right + shiftX,
+                rect.bottom + shiftY,
+            )
+            layer.shiftX = 0
+            layer.shiftY = 0
+        }
+        return layer.rect
     }
 
     internal fun placeInner(index: Int, x: Int, y: Int, width: Int, height: Int) {
@@ -391,6 +414,8 @@ open class UiNode internal constructor(
             layers[index] = LayerBounds(composition.layoutFrame, Rect(left, top, right, bottom))
         } else {
             layer.frame = composition.layoutFrame
+            layer.shiftX = 0
+            layer.shiftY = 0
             val rect = layer.rect
             if (rect.left != left || rect.top != top || rect.right != right || rect.bottom != bottom) {
                 layer.rect = Rect(left, top, right, bottom)
@@ -403,10 +428,10 @@ open class UiNode internal constructor(
     internal var x: Int = 0
     internal var y: Int = 0
 
-    internal var absoluteX: Int = 0
-    internal var absoluteY: Int = 0
+        internal var absoluteX: Int = 0
+        internal var absoluteY: Int = 0
 
-    internal var contentX: Int = 0
+        internal var contentX: Int = 0
     internal var contentY: Int = 0
 
     var width: Int = 0
@@ -416,6 +441,18 @@ open class UiNode internal constructor(
         internal set
 
     internal var contentScope: RecomposeScope? = null
+
+    /** Whether this node bounded inside its parent's current clip and was drawn. */
+        internal var drawVisible: Boolean = true
+
+    internal fun recomposeVisible(): Boolean {
+        var node: UiNode? = this
+        while (node != null) {
+            if (!node.drawVisible) return false
+            node = node.parent
+        }
+        return true
+    }
 
     internal var measurePolicy: MeasurePolicy? = null
         set(value) {
@@ -432,6 +469,10 @@ open class UiNode internal constructor(
     internal var weightElement: WeightElement? = null
         private set
     internal var alignmentValue: Alignment? = null
+        private set
+    internal var alignByElement: AlignByElement? = null
+        private set
+    internal var matchParentSize: Boolean = false
         private set
 
     val bounds: Rect
@@ -493,6 +534,9 @@ open class UiNode internal constructor(
         }
         measureValid = false
         measuredPlaceable = null
+        placementInvalidated = false
+        placementSubtreeInvalidated = false
+        composition.clearPlacementDependencies(this)
         clearLayoutDependencies()
         val serial = measureInvalidationSerial
         val epoch = composition.measureEpoch
@@ -870,6 +914,13 @@ open class UiNode internal constructor(
     private var scopedContent: (@Composable () -> Unit)? = null
     private var scopedLocals: CompositionLocalContext? = null
     private var scopedWrapper: (@Composable () -> Unit)? = null
+    private var cachedUiScope: UiScope? = null
+
+    private fun resetUiScope(): UiScope {
+        val scope = cachedUiScope ?: UiScope(this).also { cachedUiScope = it }
+        scope.reset()
+        return scope
+    }
 
     internal fun composeChildrenWithLocals(
         content: @Composable () -> Unit,
@@ -881,14 +932,16 @@ open class UiNode internal constructor(
             // content runs in the caller's recomposition scope. State reads in
             // the content invalidate that caller, just like Compose's inline
             // Row/Column/Box. This avoids one scope and composer per node.
-            val uiScope = UiScope(this)
-            val previous = ActiveUiScope.current
-            ActiveUiScope.current = uiScope
+            val uiScope = resetUiScope()
+            val context = uiThreadContext()
+            val previous = context.scope
+            context.scope = uiScope
             try {
                 composeInlineWithLocals(locals, content)
             } finally {
                 uiScope.finish()
-                ActiveUiScope.current = previous
+                uiScope.reset()
+                context.scope = previous
             }
             return
         }
@@ -900,22 +953,25 @@ open class UiNode internal constructor(
         if (existing != null && scopedContent === content && scopedLocals === locals) {
             return
         }
-        val scope = existing ?: composition.recomposer.createScope().also { scope ->
+        val scope = existing ?: composition.recomposer.createChildScope().also { scope ->
             scope.emissionTracker = UiScope.Emissions
+            scope.recomposeGate = { recomposeVisible() }
             scope.onDisposed = { contentScope = null }
             contentScope = scope
         }
         scopedContent = content
         scopedLocals = locals
         val wrapper: @Composable () -> Unit = scopedWrapper ?: (@Composable {
-            val uiScope = UiScope(this)
-            val previous = ActiveUiScope.current
-            ActiveUiScope.current = uiScope
+            val uiScope = resetUiScope()
+            val context = uiThreadContext()
+            val previous = context.scope
+            context.scope = uiScope
             try {
                 scopedContent?.invoke()
             } finally {
                 uiScope.finish()
-                ActiveUiScope.current = previous
+                uiScope.reset()
+                context.scope = previous
             }
             Unit
         }).also { scopedWrapper = it }
@@ -926,6 +982,12 @@ open class UiNode internal constructor(
     /** Releases this node, its content scope, and all descendants. */
     fun dispose() {
         if (isRoot) return
+        if (this is SelectableTextNode) {
+            val registrar = selectionRegistrar
+            selectionRegistrar = null
+            (registrar as? SelectionRegistry)?.unregister(this)
+        }
+        composition.clearPlacementDependencies(this)
         attachedFocusRequester?.let { requester -> if (requester.node === this) requester.node = null }
         attachedFocusRequester = null
         for (requester in attachedBringIntoViewRequesters) {
@@ -1039,7 +1101,7 @@ private class LayerPlaceable(
 
     override fun place(x: Int, y: Int) {
         val frame = node.composition.layoutFrame
-        if (afterModifier < 0 && placed) {
+        if (afterModifier < 0 && placed && !node.placementInvalidated && !node.placementSubtreeInvalidated) {
             val previousFrame = frame - 1
             // Ancestor shifts update node.absoluteX/Y in place, so stale
             // placeable-local coordinates must never drive the delta: doing
@@ -1054,6 +1116,8 @@ private class LayerPlaceable(
             }
             return
         }
+        node.placementInvalidated = false
+        node.placementSubtreeInvalidated = false
         if (afterModifier < 0) {
             node.placedFrame = frame
             node.absoluteX = x
@@ -1068,7 +1132,15 @@ private class LayerPlaceable(
             node.contentX = x
             node.contentY = y
         }
-        result.placement.place(x, y)
+        val composition = node.composition
+        val previousPlacing = composition.activePlacingNode
+        composition.activePlacingNode = node
+        try {
+            result.placement.place(x, y)
+        } finally {
+            node.placementSubtreeInvalidated = false
+            composition.activePlacingNode = previousPlacing
+        }
         if (afterModifier < 0) placed = true
     }
 }
@@ -1076,7 +1148,7 @@ private class LayerPlaceable(
 internal object ActiveUiScope {
 
     var current: UiScope?
-        get() = uiThreadContext().scope
+        inline get() = uiThreadContext().scope
         set(value) {
             uiThreadContext().scope = value
         }
@@ -1084,7 +1156,7 @@ internal object ActiveUiScope {
 
 /** The composition scope currently emitting nodes. */
 val currentUiScope: UiScope
-    get() = ActiveUiScope.current ?: error("UI components can only be called while composing")
+    inline get() = uiThreadContext().scope ?: error("UI components can only be called while composing")
 
 /**
  * Collects the children emitted by one content lambda.
@@ -1104,32 +1176,53 @@ class UiScope internal constructor(
 
     private var hasNextKey = false
 
-    private class Span(val parent: UiNode, val versions: LongArray)
+    private class Span(
+        val parent: UiNode,
+        var count: Int,
+        var versions: LongArray,
+    )
 
     internal companion object Emissions : CompositionEmissionTracker {
         override fun begin(): Int {
-            val scope = ActiveUiScope.current ?: return -1
+            val scope = uiThreadContext().scope ?: return -1
             return if (scope.hasNextKey) -1 else scope.index
         }
 
-        override fun finish(start: Int): Any {
-            val scope = ActiveUiScope.current ?: return Unit
+        override fun finish(start: Int): Any = finish(start, null)
+
+        override fun finish(start: Int, previous: Any?): Any {
+            val scope = uiThreadContext().scope ?: return Unit
             if (start < 0 || scope.hasNextKey) return Unit
-            return Span(scope.node, LongArray(scope.index - start) { offset ->
-                scope.node.children[start + offset].emissionVersion
-            })
+            val count = scope.index - start
+            if (count == 0) return scope.node
+            val parent = scope.node
+            val children = parent.children
+            val reusable = previous as? Span
+            val span = if (reusable != null && reusable.parent === parent && reusable.versions.size >= count) {
+                reusable.also { it.count = count }
+            } else {
+                Span(parent, count, LongArray(count))
+            }
+            for (offset in 0 until count) {
+                span.versions[offset] = children[start + offset].emissionVersion
+            }
+            return span
         }
 
         override fun replay(token: Any): Boolean {
+            val scope = uiThreadContext().scope ?: return false
+            if (scope.hasNextKey) return false
+            val parent = scope.node
+            if (token === parent) return true
             val span = token as? Span ?: return false
-            val scope = ActiveUiScope.current ?: return false
-            val children = scope.node.children
-            if (scope.hasNextKey || span.parent !== scope.node || span.versions.size > children.size - scope.index) return false
+            if (span.parent !== parent) return false
+            val children = parent.children
+            if (span.count > children.size - scope.index) return false
             // A preceding conditional may have reused a same-tag node for different content.
-            for (offset in span.versions.indices) {
+            for (offset in 0 until span.count) {
                 if (children[scope.index + offset].emissionVersion != span.versions[offset]) return false
             }
-            scope.index += span.versions.size
+            scope.index += span.count
             return true
         }
     }
@@ -1244,6 +1337,12 @@ class UiScope internal constructor(
     fun obtainBasicTextField(): BasicTextFieldNode =
         existingUnkeyed<BasicTextFieldNode>("BasicTextField")
             ?: obtain("BasicTextField") { BasicTextFieldNode(composition) }
+
+    internal fun reset() {
+        index = 0
+        nextKey = null
+        hasNextKey = false
+    }
 
     internal fun finish() {
         var removedAny = false

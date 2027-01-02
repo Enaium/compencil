@@ -35,11 +35,16 @@ import cn.enaium.compencil.graphics.text.TextLayoutResult
 import cn.enaium.compencil.graphics.text.TextOverflow
 import cn.enaium.compencil.graphics.text.TextStyle
 import cn.enaium.compencil.runtime.Composable
+import cn.enaium.compencil.runtime.NonRestartableComposable
+import cn.enaium.compencil.runtime.GroupFreeComposable
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
 import cn.enaium.compencil.ui.Modifier
+import cn.enaium.compencil.ui.Text as UiText
 
 /** Material 3 text primitive applying theme typography and content color. */
+@GroupFreeComposable
+@NonRestartableComposable
 @Composable
 fun Text(
     text: String,
@@ -60,6 +65,22 @@ fun Text(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
 ) {
+    if (!fontSize.isSpecified && fontStyle == null && fontWeight == null && fontFamily == null &&
+        !letterSpacing.isSpecified && decoration == null && textAlign == null && !lineHeight.isSpecified
+    ) {
+        UiText(
+            text = text,
+            modifier = modifier,
+            color = color ?: if (style.color != null) LocalContentColor.current else null,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            softWrap = softWrap,
+            minLines = minLines,
+            onTextLayout = onTextLayout,
+        )
+        return
+    }
     val resolvedStyle = style.merge(
         color = color ?: LocalContentColor.current,
         fontSize = fontSize,
@@ -73,7 +94,7 @@ fun Text(
         overflow = overflow,
         maxLines = maxLines,
     )
-    BasicText(
+    UiText(
         text = text,
         modifier = modifier,
         style = resolvedStyle,

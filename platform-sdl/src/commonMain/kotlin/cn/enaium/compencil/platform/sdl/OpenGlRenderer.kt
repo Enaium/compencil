@@ -81,6 +81,9 @@ internal class OpenGlRenderer private constructor(
     private val imageSamplerLocation: Int,
     private val blurDataLocation: Int,
     private val blurSamplerLocation: Int,
+    private val blurStopsLocation: Int,
+    private val blendProgram: Int,
+    private val blendParamsLocation: Int,
     private val yuvProgram: Int,
     private val yuvDataLocation: Int,
     private val yuvParametersLocation: Int,
@@ -113,6 +116,14 @@ internal class OpenGlRenderer private constructor(
     private val instances = FloatArray(GENERIC_BATCH_DRAWS * 8)
     private val fastData = FloatArray(4 + MAX_BATCH_DRAWS * 24)
     private val parameters = createTexture(resources, NEAREST)
+    private val blurStops = createTexture(resources, NEAREST)
+    init {
+        gl.activeTexture(TEXTURE0 + 2)
+        gl.bindTexture(TEXTURE_2D, blurStops.name)
+        upload(1, 1, byteArrayOf(-1, -1, -1, -1))
+        gl.activeTexture(TEXTURE0)
+    }
+    private var blurStopsWidth = 1
     private var parameterWidth = 0
     private var parameterHeight = 0
     private var parameterBytes: ByteArray? = null
@@ -127,6 +138,15 @@ internal class OpenGlRenderer private constructor(
     private var backdropHeight = 0
     private val backdropData = FloatArray(4 + 24)
     private val layerData = FloatArray(4 + 24)
+    private val blendParams = FloatArray(4)
+    private var blendTextureA: Texture? = null
+    private var blendTextureB: Texture? = null
+    private var blendTextureSource: Texture? = null
+    private var blendFramebufferA = 0
+    private var blendFramebufferB = 0
+    private var blendFramebufferSource = 0
+    private var blendTargetWidth = 0
+    private var blendTargetHeight = 0
     private var yuvYTexture = 0
     private var yuvChromaTexture = 0
     private var yuvFrame: ExternalFrame? = null
@@ -349,6 +369,53 @@ internal class OpenGlRenderer private constructor(
         layerTargets.clear()
     }
 
+    private fun releaseBlendTargets() {
+        blendTextureA?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        blendTextureB?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        blendTextureSource?.let { gl.deleteTextures(1, intArrayOf(it.name)) }
+        if (blendFramebufferA != 0) gl.deleteFramebuffers(1, intArrayOf(blendFramebufferA))
+        if (blendFramebufferB != 0) gl.deleteFramebuffers(1, intArrayOf(blendFramebufferB))
+        if (blendFramebufferSource != 0) gl.deleteFramebuffers(1, intArrayOf(blendFramebufferSource))
+        blendTextureA = null
+        blendTextureB = null
+        blendTextureSource = null
+        blendFramebufferA = 0
+        blendFramebufferB = 0
+        blendFramebufferSource = 0
+        blendTargetWidth = 0
+        blendTargetHeight = 0
+    }
+
+    private fun ensureBlendTargets(targetWidth: Int, targetHeight: Int) {
+        if (blendTargetWidth == targetWidth && blendTargetHeight == targetHeight &&
+            blendTextureA != null && blendTextureB != null && blendTextureSource != null
+        ) return
+        releaseBlendTargets()
+        val a = createFramebufferTexture(targetWidth, targetHeight, "blend destination")
+        val b = try {
+            createFramebufferTexture(targetWidth, targetHeight, "blend result")
+        } catch (error: Throwable) {
+            gl.deleteTextures(1, intArrayOf(a.first.name))
+            gl.deleteFramebuffers(1, intArrayOf(a.second))
+            throw error
+        }
+        val source = try {
+            createFramebufferTexture(targetWidth, targetHeight, "blend source")
+        } catch (error: Throwable) {
+            gl.deleteTextures(1, intArrayOf(a.first.name, b.first.name))
+            gl.deleteFramebuffers(1, intArrayOf(a.second, b.second))
+            throw error
+        }
+        blendTextureA = a.first
+        blendFramebufferA = a.second
+        blendTextureB = b.first
+        blendFramebufferB = b.second
+        blendTextureSource = source.first
+        blendFramebufferSource = source.second
+        blendTargetWidth = targetWidth
+        blendTargetHeight = targetHeight
+    }
+
     private fun ensureLayerTarget(index: Int, width: Int, height: Int, blur: Boolean): LayerTarget {
         while (layerTargets.size <= index) layerTargets.add(LayerTarget())
         val target = layerTargets[index]
@@ -412,10 +479,16 @@ internal class OpenGlRenderer private constructor(
         height: Int,
         params: FloatArray,
         separable: Boolean,
+        stops: ByteArray?,
     ): Texture {
         val a = checkNotNull(target.texture) { "Missing OpenGL layer texture" }
         if (passes <= 0) return a
         val b = checkNotNull(target.scratch) { "Missing OpenGL layer blur texture" }
+        if (stops != null) {
+            gl.activeTexture(TEXTURE0 + 2)
+            gl.bindTexture(TEXTURE_2D, blurStops.name)
+            upload(BLUR_LUT_SIZE, 1, stops)
+        }
         var source = a
         var destination = b
         var destinationFramebuffer = target.scratchFramebuffer
@@ -429,7 +502,13 @@ internal class OpenGlRenderer private constructor(
             source.filter = LINEAR
             gl.useProgram(blurProgram)
             gl.uniform1i(blurSamplerLocation, 1)
-            writeLayerQuad(width, height, params, vertical = separable && pass % 2 == 1)
+            gl.uniform1i(blurStopsLocation, 2)
+            val passParams = if (stops != null && pass == passes - 1) {
+                params.copyOf().also { it[0] += BLUR_GRAIN_FINAL }
+            } else {
+                params
+            }
+            writeLayerQuad(width, height, passParams, vertical = separable && pass % 2 == 1)
             gl.uniform4fv(blurDataLocation, 1 + 6, layerData)
             gl.drawArraysInstanced(0x0005, 0, 4, 1)
             val previous = source
@@ -446,11 +525,7 @@ internal class OpenGlRenderer private constructor(
 
     override fun render(displayList: DisplayList) {
         if (width<=0 || height<=0) return
-        val effective = if (displayList.requiresSoftwareBlend()) {
-            displayList.rasterizedFallback(width, height, Color.White)
-        } else {
-            displayList
-        }
+        val effective = displayList.isolateSoftwareBlends()
         sourceTextures.beginFrame()
         try {
             renderFrame(effective, framebuffer, width, height, Color.White, FrameContext())
@@ -490,6 +565,7 @@ internal class OpenGlRenderer private constructor(
                     layer.textureHeight,
                     checkNotNull(layer.blurParams) { "Missing OpenGL layer blur encoding" },
                     layer.blurSeparable,
+                    layer.blurStops,
                 )
             } else source
             renderedLayers[layer] = result
@@ -620,9 +696,75 @@ internal class OpenGlRenderer private constructor(
             if (mode != BlendMode.SrcOver) applyBlend(BlendMode.SrcOver)
         }
 
+        fun drawBlendedLayer(index: Int, layer: DeviceLayer, texture: Texture) {
+            ensureBlendTargets(frameWidth, frameHeight)
+            val dest = checkNotNull(blendTextureA) { "Missing OpenGL blend destination" }
+            val result = checkNotNull(blendTextureB) { "Missing OpenGL blend result" }
+            val source = checkNotNull(blendTextureSource) { "Missing OpenGL blend source" }
+            val destFramebuffer = blendFramebufferA
+            val resultFramebuffer = blendFramebufferB
+            val sourceFramebuffer = blendFramebufferSource
+            // Capture the current target before switching render targets.
+            gl.bindFramebuffer(0x8CA8, targetFramebuffer) // GL_READ_FRAMEBUFFER
+            gl.bindFramebuffer(0x8CA9, destFramebuffer) // GL_DRAW_FRAMEBUFFER
+            gl.blitFramebuffer(
+                0, 0, frameWidth, frameHeight,
+                0, 0, frameWidth, frameHeight,
+                COLOR_BUFFER_BIT, NEAREST,
+            )
+            // Render only this layer composite over transparent as premultiplied source.
+            gl.bindFramebuffer(FRAMEBUFFER, sourceFramebuffer)
+            gl.viewport(0, 0, frameWidth, frameHeight)
+            gl.clearColor(0f, 0f, 0f, 0f)
+            gl.clear(COLOR_BUFFER_BIT)
+            gl.useProgram(program)
+            gl.activeTexture(TEXTURE0 + 1)
+            gl.bindTexture(TEXTURE_2D, texture.name)
+            if (texture.filter != NEAREST) {
+                filter(NEAREST)
+                texture.filter = NEAREST
+            }
+            frame.writeInstances(index, 1) { offset, value -> instances[offset] = value }
+            gl.uniform4fv(instancesLocation, 2, instances)
+            gl.blendFuncSeparate(ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)
+            gl.drawArraysInstanced(0x0005, 0, 4, 1)
+            // Blend premultiplied source and destination into a separate texture.
+            gl.bindFramebuffer(FRAMEBUFFER, resultFramebuffer)
+            gl.viewport(0, 0, frameWidth, frameHeight)
+            gl.blendFuncSeparate(ONE, ZERO, ONE, ZERO)
+            gl.useProgram(blendProgram)
+            gl.activeTexture(TEXTURE0 + 1)
+            gl.bindTexture(TEXTURE_2D, source.name)
+            gl.activeTexture(TEXTURE0 + 2)
+            gl.bindTexture(TEXTURE_2D, dest.name)
+            blendParams[0] = layer.blendMode.ordinal.toFloat()
+            gl.uniform4fv(blendParamsLocation, 1, blendParams)
+            gl.drawArraysInstanced(0x0005, 0, 4, 1)
+            // Copy the result back into the active target.
+            gl.bindFramebuffer(0x8CA8, resultFramebuffer)
+            gl.bindFramebuffer(0x8CA9, targetFramebuffer)
+            gl.blitFramebuffer(
+                0, 0, frameWidth, frameHeight,
+                0, 0, frameWidth, frameHeight,
+                COLOR_BUFFER_BIT, NEAREST,
+            )
+            gl.bindFramebuffer(FRAMEBUFFER, targetFramebuffer)
+            gl.viewport(0, 0, frameWidth, frameHeight)
+            gl.activeTexture(TEXTURE0)
+            gl.bindTexture(TEXTURE_2D, parameters.name)
+            // Generic draws assume texture unit 1 is active for their image sampler.
+            gl.activeTexture(TEXTURE0 + 1)
+            bound = 0
+            applyBlend(BlendMode.SrcOver)
+        }
+
         fun drawLayer(index: Int) {
             val layer = frame.draws[index].layer ?: return
             val texture = renderedLayers[layer] ?: return
+            if (layer.blendMode.requiresSoftwareBlend()) {
+                drawBlendedLayer(index, layer, texture)
+                return
+            }
             gl.useProgram(program)
             gl.activeTexture(TEXTURE0 + 1)
             if (texture.name != bound) {
@@ -844,6 +986,7 @@ internal class OpenGlRenderer private constructor(
         OpenGlContextTracker.invalidate(contextId)
         releaseLayerTargets()
         releaseBackdropTargets()
+        releaseBlendTargets()
         releaseYuvTextures()
         resources.close()
     }
@@ -927,6 +1070,13 @@ internal class OpenGlRenderer private constructor(
                 val imageSamplerLocation = uniform(imageProgram,"image")
                 val blurDataLocation = uniform(blurProgram,"data[0]")
                 val blurSamplerLocation = uniform(blurProgram,"image")
+                val blurStopsLocation = uniform(blurProgram,"stops")
+                val blendProgram = compile(
+                    DeviceShaders.blendVertexSource,
+                    DeviceShaders.blendFragmentSource,
+                    "blend",
+                )
+                val blendParamsLocation = uniform(blendProgram, "params")
                 val yuvDataLocation = uniform(yuvProgram, "instances[0]")
                 val yuvParametersLocation = uniform(yuvProgram, "parameters")
                 val yuvSamplerLocation = uniform(yuvProgram, "image")
@@ -940,6 +1090,12 @@ internal class OpenGlRenderer private constructor(
                 gl.uniform1i(uniform(program,"image"),1)
                 gl.useProgram(imageProgram)
                 gl.uniform1i(imageSamplerLocation,1)
+                gl.useProgram(blurProgram)
+                gl.uniform1i(blurSamplerLocation, 1)
+                gl.uniform1i(blurStopsLocation, 2)
+                gl.useProgram(blendProgram)
+                gl.uniform1i(uniform(blendProgram, "sourceTexture"), 1)
+                gl.uniform1i(uniform(blendProgram, "destinationTexture"), 2)
                 gl.useProgram(program)
                 val vao = IntArray(1)
                 gl.genVertexArrays(1,vao)
@@ -965,6 +1121,7 @@ internal class OpenGlRenderer private constructor(
                 return OpenGlRenderer(window, gl, resources, name,
                     program, instancesLocation, roundProgram, imageProgram, blurProgram, roundDataLocation,
                     imageDataLocation, imageSamplerLocation, blurDataLocation, blurSamplerLocation,
+                    blurStopsLocation, blendProgram, blendParamsLocation,
                     yuvProgram, yuvDataLocation, yuvParametersLocation, yuvSamplerLocation,
                     yuvChromaLocation, framebuffer[0], colorBuffer[0], drawable[0], contextId)
             } catch (error: Throwable) {

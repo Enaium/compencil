@@ -27,7 +27,7 @@ class BrowserGpu extends Scene {
         const parent = this.current;
         const layer = {
             id: this.nextLayerId++, x, y, width, height, filter, sigmaX, sigmaY, tile, alpha,
-            matrix: null, offsetX: 0, offsetY: 0, blendMode: 0, child: null,
+            matrix: null, offsetX: 0, offsetY: 0, blendMode: 0, child: null, progressive: null,
         };
         const child = new Scene();
         layer.child = child;
@@ -35,6 +35,15 @@ class BrowserGpu extends Scene {
         child.reset(width, height, parent.device, parent.root);
         this.current = child;
         this.layerStack.push({ parent, layer });
+    }
+    layerProgressive(kind, startX, startY, endX, endY, falloff, grain, maxRadius, stops) {
+        const entry = this.layerStack[this.layerStack.length - 1];
+        if (entry) {
+            entry.layer.progressive = {
+                kind, startX, startY, endX, endY, falloff, grain, maxRadius, stops,
+                stopCount: Math.floor(stops.length / 2),
+            };
+        }
     }
     layerMatrix(matrix) {
         const entry = this.layerStack[this.layerStack.length - 1];

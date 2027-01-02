@@ -38,6 +38,7 @@ import cn.enaium.compencil.graphics.CircleShape
 import cn.enaium.compencil.graphics.Shape
 import cn.enaium.compencil.runtime.Composable
 import cn.enaium.compencil.runtime.CompositionLocalProvider
+import cn.enaium.compencil.runtime.ReadOnlyComposable
 import cn.enaium.compencil.runtime.State
 import cn.enaium.compencil.runtime.remember
 import cn.enaium.compencil.ui.BorderStroke
@@ -61,6 +62,13 @@ import cn.enaium.compencil.ui.size
 
 internal val ControlMotion = tween(150)
 
+internal fun directStateLayerAlpha(source: MutableInteractionSource, enabled: Boolean): Float = when {
+    !enabled -> 0f
+    source.pressed -> 0.12f
+    source.hovered -> 0.08f
+    else -> 0f
+}
+
 @Composable
 internal fun animatedStateLayerAlpha(source: MutableInteractionSource, enabled: Boolean): State<Float> {
     val target = when {
@@ -82,6 +90,38 @@ data class ButtonColors(
     val disabledContainerColor: Color,
     val disabledContentColor: Color,
 )
+
+internal val ColorScheme.resolvedButtonColors: ButtonColors
+    get() = cachedButtonColors ?: ButtonColors(
+        primary, onPrimary, onSurface.withAlpha(0.12f), onSurface.withAlpha(0.38f),
+    ).also { cachedButtonColors = it }
+
+internal val ColorScheme.resolvedFilledTonalButtonColors: ButtonColors
+    get() = cachedFilledTonalButtonColors ?: ButtonColors(
+        secondaryContainer, onSecondaryContainer, onSurface.withAlpha(0.12f), onSurface.withAlpha(0.38f),
+    ).also { cachedFilledTonalButtonColors = it }
+
+internal val ColorScheme.resolvedOutlinedButtonColors: ButtonColors
+    get() = cachedOutlinedButtonColors ?: ButtonColors(
+        Color.Transparent, primary, Color.Transparent, onSurface.withAlpha(0.38f),
+    ).also { cachedOutlinedButtonColors = it }
+
+internal val ColorScheme.resolvedTextButtonColors: ButtonColors
+    get() = cachedTextButtonColors ?: ButtonColors(
+        Color.Transparent, primary, Color.Transparent, onSurface.withAlpha(0.38f),
+    ).also { cachedTextButtonColors = it }
+
+internal val defaultButtonColors: ButtonColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedButtonColors
+
+internal val defaultFilledTonalButtonColors: ButtonColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedFilledTonalButtonColors
+
+internal val defaultOutlinedButtonColors: ButtonColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedOutlinedButtonColors
+
+internal val defaultTextButtonColors: ButtonColors
+    @Composable @ReadOnlyComposable get() = LocalColorScheme.current.resolvedTextButtonColors
 
 object ButtonDefaults {
 
@@ -124,7 +164,7 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    colors: ButtonColors = defaultButtonColors,
     elevation: Dp = 2.dp,
     contentPadding: Dp = 24.dp,
     border: BorderStroke? = null,
@@ -180,7 +220,7 @@ fun FilledTonalButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
-    colors: ButtonColors = ButtonDefaults.filledTonalColors(),
+    colors: ButtonColors = defaultFilledTonalButtonColors,
     elevation: Dp = 0.dp,
     contentPadding: Dp = 24.dp,
     border: BorderStroke? = null,
@@ -207,7 +247,7 @@ fun OutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    colors: ButtonColors = defaultOutlinedButtonColors,
     elevation: Dp = 0.dp,
     contentPadding: Dp = 24.dp,
     border: BorderStroke? = null,
@@ -262,7 +302,7 @@ fun TextButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
-    colors: ButtonColors = ButtonDefaults.textButtonColors(),
+    colors: ButtonColors = defaultTextButtonColors,
     elevation: Dp = 0.dp,
     contentPadding: Dp = 12.dp,
     border: BorderStroke? = null,

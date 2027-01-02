@@ -22,6 +22,9 @@
 
 package cn.enaium.compencil.material3
 
+import cn.enaium.compencil.runtime.Immutable
+import cn.enaium.compencil.runtime.ReadOnlyComposable
+
 import cn.enaium.compencil.geometry.Color
 import cn.enaium.compencil.geometry.dp
 import cn.enaium.compencil.graphics.RoundedCornerShape
@@ -34,10 +37,12 @@ import cn.enaium.compencil.runtime.CompositionLocalProvider
 import cn.enaium.compencil.runtime.staticCompositionLocalOf
 import cn.enaium.compencil.ui.LocalContentColor
 import cn.enaium.compencil.ui.LocalTextStyle
+import kotlin.concurrent.Volatile
 
 /**
  * Material 3 color roles.
  */
+@Immutable
 data class ColorScheme(
     val primary: Color,
     val onPrimary: Color,
@@ -88,7 +93,22 @@ data class ColorScheme(
     val onTertiaryFixed: Color = onTertiaryContainer,
     val tertiaryFixedDim: Color = tertiaryContainer,
     val onTertiaryFixedVariant: Color = onTertiaryContainer,
-)
+) {
+    @Volatile internal var cachedTextFieldColors: TextFieldColors? = null
+    @Volatile internal var cachedOutlinedTextFieldColors: TextFieldColors? = null
+    @Volatile internal var cachedCheckboxColors: CheckboxColors? = null
+    @Volatile internal var cachedRadioButtonColors: RadioButtonColors? = null
+    @Volatile internal var cachedSwitchColors: SwitchColors? = null
+    @Volatile internal var cachedSliderColors: SliderColors? = null
+    @Volatile internal var cachedSegmentedButtonColors: SegmentedButtonColors? = null
+    @Volatile internal var cachedButtonColors: ButtonColors? = null
+    @Volatile internal var cachedFilledTonalButtonColors: ButtonColors? = null
+    @Volatile internal var cachedOutlinedButtonColors: ButtonColors? = null
+    @Volatile internal var cachedTextButtonColors: ButtonColors? = null
+    @Volatile internal var cachedCardColors: CardColors? = null
+    @Volatile internal var cachedElevatedCardColors: CardColors? = null
+    @Volatile internal var cachedOutlinedCardColors: CardColors? = null
+}
 
 fun lightColorScheme(
     primary: Color = Color.parse("#6750A4"),
@@ -273,19 +293,19 @@ val LocalShapes = staticCompositionLocalOf { Shapes() }
 object MaterialTheme {
 
     val colorScheme: ColorScheme
-        @Composable get() = LocalColorScheme.current
+        @ReadOnlyComposable @Composable inline get() = LocalColorScheme.current
 
     val typography: Typography
-        @Composable get() = LocalTypography.current
+        @ReadOnlyComposable @Composable inline get() = LocalTypography.current
 
     val shapes: Shapes
-        @Composable get() = LocalShapes.current
+        @ReadOnlyComposable @Composable inline get() = LocalShapes.current
 
     val motionScheme: MotionScheme
-        @Composable get() = LocalMotionScheme.current
+        @ReadOnlyComposable @Composable inline get() = LocalMotionScheme.current
 
     val contentColor: Color
-        @Composable get() = LocalContentColor.current
+        @ReadOnlyComposable @Composable inline get() = LocalContentColor.current
 
     /** Applies the provided tokens, or inherits the tokens already in scope. */
     @Composable
